@@ -1,0 +1,832 @@
+rust_file	rust_line	rust_symbol	kind	status	blood_file	blood_symbol	evidence	notes
+cli/src/main.rs	54	args	function	partial	blood/cli/main.blood	parse	blood/cli/smoke_cli.py	Native launcher plus explicit Rust delegation for original commands.
+cli/src/main.rs	104	library_dir	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	117	print	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	219	run	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	267	local_jar	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	280	check_local	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	290	copy_warning	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	304	unused_game	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	312	confirm	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	332	convert	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	379	port	function	unverified				No individually reviewed mapping yet; do not count as ported.
+cli/src/main.rs	431	main	function	partial	blood/cli/main.blood	main	blood/cli/smoke_cli.py	Native launcher plus explicit Rust delegation for original commands.
+cli/src/worker.rs	52	run	function	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	74	wait_for_long_job	function	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	85	answer	function	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	105	save	function	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+core/examples/starters.rs	35	Class::add	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	42	Class::text	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	46	Class::class	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	52	Class::annotation	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	60	Class::file	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	86	uses	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	90	fabric	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	302	mods	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	387	zip	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	396	project	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/examples/starters.rs	432	main	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/branches.rs	11	fitting	function	implemented-tested	blood/metadata/branches.blood	fitting	blood/metadata/branches.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	32	Target::name	method	implemented-tested	blood/checker/library.blood	target_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	40	Target::parse	method	implemented-tested	blood/checker/library.blood	parse_target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	49	Target::id	method	implemented-tested	blood/cli/catalog.blood	game_id	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	59	Target::words	method	implemented-tested	blood/checker/library.blood	target_words	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	82	Target::hooks	method	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	100	Target::client_hook	method	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	110	Target::parts	method	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	150	Build::short	method	implemented-tested	blood/cli/catalog.blood	Build.short	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	155	Build::label	method	partial	blood/cli/catalog.blood	Build.label	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
+core/src/builds.rs	168	Build::fits	method	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	174	Build::has	method	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	184	load	function	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	191	all	function	partial	blood/cli/catalog_data.blood	catalog	blood/cli/cli_tests.blood	Snapshot has commits, dates and versions but not lacks, was or mixin revision.
+core/src/builds.rs	200	newest	function	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	206	newest_for	function	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	211	find	function	partial	blood/cli/catalog.blood	find_build	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
+core/src/builds.rs	223	oldest_with	function	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/classfile.rs	62	Reader::bytes	method	implemented-tested	blood/classfile/classfile.blood	Reader.span	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	68	Reader::u1	method	implemented-tested	blood/classfile/classfile.blood	Reader.u1	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	71	Reader::u2	method	implemented-tested	blood/classfile/classfile.blood	Reader.u2	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	75	Reader::u4	method	implemented-tested	blood/classfile/classfile.blood	Reader.u4	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	99	Annotation::strings	method	implemented-tested	blood/classfile/classfile.blood	Annotation.strings	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	110	flatten	function	implemented-tested	blood/classfile/classfile.blood	Annotation.strings	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	119	classes	function	implemented-tested	blood/classfile/classfile.blood	classes	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	159	neoforge_params	function	implemented-tested	blood/classfile/classfile.blood	neoforge_params	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	168	names_target_method	function	implemented-tested	blood/classfile/classfile.blood	names_target_method	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	188	parse	function	implemented-tested	blood/classfile/classfile.blood	parse	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	354	name_like	function	implemented-tested	blood/classfile/classfile.blood	name_like	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	360	attributes	function	implemented-tested	blood/classfile/classfile.blood	attributes	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	379	annotation	function	implemented-tested	blood/classfile/classfile.blood	annotation	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	390	value	function	implemented-tested	blood/classfile/classfile.blood	element	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/convert/classes/game.rs	40	style	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	56	styled	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	64	Game::of_class	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	81	Game::is_copy	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	85	Game::is_key	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	90	Game::is_lent	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	95	Game::is_known	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	99	Game::rust	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	114	is_id	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	119	with	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	131	each	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	139	Writer::fractions	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	144	Writer::numbers	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	149	Writer::text	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	158	Writer::new_game	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	173	Writer::id	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	179	Writer::game_constant	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	195	Writer::game_static	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	246	Writer::styled	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	259	Writer::of_game	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	398	Writer::graphics	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	407	Writer::draw	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	470	Writer::apart	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	500	Writer::game_field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/game.rs	520	Writer::same_game	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	27	uses	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	68	nullable	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	104	may_change	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	133	changes	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	229	items	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	238	is_known	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	252	is_constant	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	262	is_kept	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	269	write	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/kept.rs	293	drop_circles	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	57	Ex::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	61	Ex::atom	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	65	Ex::number	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	69	Ex::form	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	75	Ex::known	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	82	Ex::at	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	87	Ex::typed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	97	Ex::object	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	102	Ex::method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	111	Ex::then	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	116	Ex::there	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	129	Ex::lent	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	134	Ex::key	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	141	Hook::value	trait-method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	144	Hook::graphics	trait-method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	190	nullable	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	195	nulls	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	210	gives	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	221	gives_null	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	241	root	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	252	change	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	273	changed	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	279	declared	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	286	changes	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	310	promoted	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	317	indent	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	323	change_kept	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	348	arguments	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	370	placed	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	384	leaves	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	392	in_condition	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	397	end_of_text	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	442	Writer::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	477	Writer::changing	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	481	Writer::t	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	485	Writer::info	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	492	Writer::as_type	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	526	Writer::is_changed_text	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	531	Writer::give	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	536	Writer::cast	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	558	Writer::expr	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	570	Writer::value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	687	Writer::known	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	713	Writer::with	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	723	Writer::there	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	734	Writer::whole	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	755	Writer::quoted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	780	Writer::array	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	790	Writer::truth	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	796	Writer::index	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	801	Writer::place	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	809	Writer::name	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	835	Writer::inherited	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	862	Writer::own_field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	894	Writer::path	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	899	Writer::class_named	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	907	Writer::game	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	913	Writer::field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	959	Writer::unary	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	980	Writer::operate	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1034	Writer::shift	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1058	Writer::pair	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1064	Writer::join	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1088	Writer::shown	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1099	Writer::has_method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1103	Writer::arguments	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1107	Writer::creation	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1145	Writer::made	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1199	Writer::value_for	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1231	Writer::pick	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1249	Writer::given	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1255	Writer::given_parts	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1298	Writer::nearest	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1317	Writer::call	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1400	Writer::color	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1433	Writer::of_java	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1528	Writer::same	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1546	Writer::formatted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1588	Writer::of_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1636	Writer::nested	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1646	Writer::declare	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1656	Writer::param	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1673	Writer::whole_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1681	Writer::statement	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1800	Writer::made_none	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1808	Writer::local	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1865	Writer::looped	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1872	Writer::each	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1901	Writer::counted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1946	Writer::range	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	1996	Writer::done	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2008	Writer::act	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2086	Writer::kept	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2096	Writer::combined	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2104	Writer::combine_kept	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2111	Writer::combine	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2129	Writer::is_own	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2135	Writer::target	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2151	Writer::changes_list	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2219	Writer::appended	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2233	Writer::pattern	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2256	Writer::switched	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2266	Writer::switch	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2319	Writer::group	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2335	Writer::switch_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes/writer.rs	2369	Writer::begin	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	57	Ty::is_copy	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	64	Ty::is_number	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	68	Ty::is_whole	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	73	Ty::is_shared	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	78	Ty::is_key	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	83	Ty::has_shared	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	90	Ty::rust	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	110	Ty::borrowed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	121	Ty::is_lent	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	126	Ty::is_known	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	131	Ty::maybe	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	140	Ty::zero	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	152	link	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	157	linked	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	164	no	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	240	children	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	244	part	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	249	inner	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	257	all_nodes	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	264	pascal	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	274	snake	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	291	variable	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	295	shout	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	300	All::src	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	304	All::place	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	309	All::kept_ty	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	314	All::ty	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	361	All::game	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	367	All::boxed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	379	All::field_type	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	393	All::fields	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	416	All::methods	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	528	ready	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	563	components	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	572	first_look	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	655	field_method	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	670	method	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	750	new	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	759	field	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	785	of_enum	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	842	settle	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	863	write	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	894	Ready::code	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	912	Ready::field_type	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	917	Ready::all_needed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	928	Ready::changing	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	937	Ready::methods	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	948	Ready::files	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	959	Names::written	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	972	wanted	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	1038	files	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	1108	plain_text	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/classes.rs	1113	one	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	41	Tried::order	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	55	kind	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	71	parse	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	80	named	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	87	base	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	102	condition	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	107	part	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	126	usage	function	partial	blood/converter/commands.blood	collect_usage	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/commands.rs	161	has_quoted	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	168	exposed	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	186	needs_java	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	213	usage_text	function	partial	blood/converter/commands.blood	usage_text	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/commands.rs	227	sunrise	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/commands.rs	278	commands	function	partial	blood/converter/commands.blood	record_commands	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/config.rs	34	children	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	39	words	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	46	key	function	partial	blood/converter/config.blood	config_key	blood/converter/differential-results.json	Boolean key/configuration cases only.
+core/src/convert/config.rs	52	number	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	58	current_name	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	68	range	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	79	bounds	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	89	Config::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	239	Config::leave_old	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	248	Config::name	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	262	Config::option	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	267	Config::any	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	272	Config::has	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	276	Config::settings	method	partial	blood/converter/config.blood	visible_toggles	blood/converter/differential-results.json	Boolean key/configuration cases only.
+core/src/convert/config.rs	284	choice	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/config.rs	293	spec	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/copies.rs	21	Span::holds	method	partial	blood/converter/copies.blood	holds	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	37	undotted	function	partial	blood/converter/copies.blood	undotted	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	52	version	function	partial	blood/converter/copies.blood	version	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	67	span	function	partial	blood/converter/copies.blood	span	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	76	Place::of	method	partial	blood/converter/copies.blood	place	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	91	Place::rank	method	partial	blood/converter/copies.blood	rank	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	105	wanted	function	partial	blood/converter/copies.blood	chosen	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	116	one_of_each	function	partial	blood/converter/copies.blood	one_of_each	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/java/kinds.rs	18	Kind::of_type	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	29	is_same	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	37	read_again	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	69	format	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	75	Translator::kind	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	136	Translator::is_moved	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	153	Translator::first_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	173	Translator::fraction	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	187	Translator::fractions	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	193	Translator::text_of	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	200	Translator::join	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	217	Translator::looked_at	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java/kinds.rs	224	Translator::assigned	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	39	Mod::key	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	87	Frame::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	124	Frame::declare	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	131	Frame::forget	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	179	snake	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	196	variable	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	208	in_block	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	213	named	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	220	height	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	240	reassigned	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	250	has_word	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	256	is_plain	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	286	can_leave	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	306	code_follows	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	327	compared	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	335	hex	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	343	widened	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	348	wraps	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	359	is_code	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	367	Translator::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	393	Translator::in_mixin	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	410	Translator::for_sunrise	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	416	Translator::with_args	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	421	Translator::t	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	426	Translator::body	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	455	Translator::code	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	471	Translator::code_once	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	498	Translator::tidy_lets	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	513	Translator::tidy_once	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	556	Translator::keep_java	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	576	Translator::block	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	591	Translator::allowed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	602	Translator::nested	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	606	Translator::statement	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	614	Translator::best_lines	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	655	Translator::click_loop	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	679	Translator::typed	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	711	Translator::typed_statement	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	754	Translator::names_in	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	759	Translator::count	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	770	Translator::drawn_together	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	804	Translator::learn_types	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	819	Translator::typed_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	842	Translator::statement_lines	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1001	Translator::declaration	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1051	Translator::leave	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1074	Translator::enter	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1082	Translator::effect	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1111	Translator::own_method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1150	Translator::given	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1208	Translator::statement_expr	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1254	Translator::changed_field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1261	Translator::change	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1296	Translator::changed_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1313	Translator::config_class	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1333	Translator::is_players	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1339	Translator::option	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1354	Translator::read_option	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1364	Translator::option_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1381	Translator::option_is	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1391	Translator::set_option	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1404	Translator::saves_config	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1425	Translator::field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1435	Translator::is_kept_text	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1447	Translator::client_execute	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1460	Translator::is_screen	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1481	Translator::condition	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1487	Translator::is_player	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1492	Translator::is_client	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1513	Translator::role	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1540	Translator::is_cancel	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1552	Translator::next_code	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1562	Translator::at_end	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1582	Translator::args	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1587	Translator::arg_nodes	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1593	Translator::key_var	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1610	Translator::call	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1841	Translator::text_call	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1874	Translator::sets_screen	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1894	Translator::own_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1928	Translator::is_hud	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1938	Translator::is_logger	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1944	Translator::log_line	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1967	Translator::is_connection	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	1983	Translator::draw_call	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2011	Translator::color	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2023	Translator::expr	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2034	Translator::hook_value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2106	Translator::wide	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2169	Translator::same_width	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2178	Translator::declared_width	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2188	Translator::either	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2208	Translator::binary	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2273	Translator as Hook::graphics	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2280	Translator as Hook::value	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2329	one_graphics	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2357	with_graphics	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/java.rs	2386	can_be_typed	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	41	children	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	46	annotations	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	53	argument	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	62	all	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	72	method_name	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	78	layer	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	97	rules	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	133	kept	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mixin.rs	145	injected	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	79	shape	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	101	hud_layer	function	partial	blood/converter/converter.blood	hud_layer	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	128	hud_element	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	166	neoforge_shape	function	partial	blood/converter/converter.blood	neo_shape	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	195	library_shape	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	204	library_name	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	214	neoforge_layer	function	partial	blood/converter/converter.blood	nf_layer	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	238	resolve_type	function	partial	blood/converter/converter.blood	resolve_type	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	249	first_param_type	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	257	variables	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	297	Listener::of_method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	317	Finder::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	323	Finder::src	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	327	Finder::place	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	333	Finder::of	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	340	Finder::variables	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	346	Finder::referenced	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	355	Finder::listener	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	396	neoforge_listeners	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	446	input_key_name	function	partial	blood/converter/converter.blood	input_key_name	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	486	glfw_key_name	function	partial	blood/converter/converter.blood	glfw_key_name	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	505	parser	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	511	text	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	517	walk	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	533	imports	function	partial	blood/converter/converter.blood	imports	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	558	overview	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	621	code_size	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	627	convert	function	partial	blood/converter/converter.blood	convert	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	679	conditional_registration	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	708	new_registration_guard	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	731	kept_registration	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/mod.rs	743	listeners	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	62	Class::place	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	67	Class::all_methods	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	71	Class::has_method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	76	Class::parents	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	97	children	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	102	is	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	108	simple	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	113	params	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	120	Method::params	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	125	Method::types	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	132	Method::key	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	139	Own::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	164	Own::add	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	215	Own::members	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	237	Own::bodies	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	243	Own::take	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	249	Own::text	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	254	Own::around	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	259	Own::class	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	268	Own::start_again	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	272	Own::classes	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	277	Own::field	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	285	Own::declared	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	342	Own::object	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	364	Own::class_index	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	369	Own::instance	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	374	Own::type_of	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	379	Own::class_of	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	385	Own::method	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	398	Own::around_with	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	411	Own::called	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/own.rs	423	Own::referenced	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	33	Written::len	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	38	Written::cut	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	45	Written::split	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	54	Written::add	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	80	value	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	125	whole	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	170	State::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	257	State::constant	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	262	State::variable	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	267	State::cast	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	276	State::declarations	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	283	State::check	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	292	State::stale	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	306	State::give_up	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	312	imports_static	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	323	constant_name	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	352	Check::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	389	Check::is_converted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	398	Check::only_converted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	429	Check::runs_converted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	449	Check::called_converted	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	503	args	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/convert/state.rs	508	nodes	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	114	key_id	function	implemented-tested	blood/generator/generate.blood	key_id	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	121	assign_key_ids	function	implemented-tested	blood/generator/generate.blood	assign_key_ids	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	159	plain_lang	function	implemented-tested	blood/generator/port.blood	plain_lang	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	210	Project::zip	method	partial	blood/generator/pack.blood	Project.zip	blood/generator/README.md	Supported project/file subset; not the full original generator.
+core/src/generate.rs	222	hook_signatures	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	228	side_fits	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	237	calls	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	256	apis	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	317	leading_name	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	325	handle_method	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	347	for_build	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	370	sunrise_keys	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	390	needed	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	409	too_new	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	417	horizon_id	function	implemented-tested	blood/generator/generate.blood	horizon_id	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	424	toml_str	function	implemented-tested	blood/generator/generate.blood	toml_str	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	444	link	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	449	comment_line	function	implemented-tested	blood/generator/generate.blood	comment_line	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	454	metadata	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	468	generate	function	partial	blood/generator/pack.blood	native_starter	blood/generator/README.md	Supported project/file subset; not the full original generator.
+core/src/generate.rs	613	license_files	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	645	install_tool	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	653	build_steps	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	671	porting_md	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	749	agents_md	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	830	cargo_toml	function	partial	blood/generator/generate.blood	cargo_toml	blood/generator/README.md	Narrow native starter and content examples; incomplete starter not a finished mod.
+core/src/generate.rs	852	manifest	function	partial	blood/generator/generate.blood	make_manifest	blood/generator/README.md	Narrow native starter and content examples; incomplete starter not a finished mod.
+core/src/generate.rs	888	for_target	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	894	note_for	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	915	said	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	927	key_read	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	937	params	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	959	status	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	968	imports	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	985	setting	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1001	lib_rs	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1269	variables	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1301	does_nothing	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1312	owner	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1325	part_call	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/generate.rs	1337	readme	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/jars.rs	21	Jars::open	method	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	29	Jars::path	method	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	35	Jars::get	method	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	46	Jars::put	method	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	52	checksum	function	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	57	write_whole	function	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/lib.rs	89	Report::for_game	method	implemented-tested	blood/checker/report.blood	UpstreamReport.for_game	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	177	Scan::bundled_unread	method	implemented-tested	blood/checker/report.blood	bundled_unread	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	227	check	function	partial	blood/checker/checker.blood	run_jar	blood/checker/proof/report-differential.json	Equivalent report cases; local file and supplied license, no license-only/no-JAR API and stricter local gates.
+core/src/lib.rs	237	Report::without_original_files	method	implemented-tested	blood/checker/report.blood	UpstreamReport.without_original_files	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	252	check_for	function	partial	blood/checker/checker.blood	run_jar	blood/checker/proof/report-differential.json	Equivalent report cases; local file and supplied license, no license-only/no-JAR API and stricter local gates.
+core/src/lib.rs	284	sunrise_mixins	function	implemented-tested	blood/checker/classify.blood	classify	blood/checker/proof/report-differential.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	304	on_sunrise	function	implemented-tested	blood/checker/classify.blood	classify	blood/checker/proof/report-differential.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	325	sort_rows	function	implemented-tested	blood/checker/classify.blood	sort_rows	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	329	mapped	function	implemented-tested	blood/checker/classify.blood	map_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	411	other_code	function	implemented-tested	blood/checker/classify.blood	other_code_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	417	package	function	partial	blood/checker/jar.blood	package_name	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	425	compat_target	function	implemented-tested	blood/checker/classify.blood	compat_target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	462	idle	function	implemented-tested	blood/checker/classify.blood	idle	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	482	old_name	function	implemented-tested	blood/checker/classify.blood	old_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	490	is_number	function	implemented-tested	blood/checker/classify.blood	old_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	497	Reading::leave_out_old_names	method	partial	blood/checker/jar.blood	leave_out_old_names	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	510	Reading::owns	method	partial	blood/checker/jar.blood	own_classes	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	515	Reading::class	method	partial	blood/checker/jar.blood	note_class	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	577	Reading::follow	method	partial	blood/checker/jar.blood	note_class	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	614	Reading::service	method	partial	blood/checker/jar.blood	read_classes	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	624	Reading::starts	method	partial	blood/checker/jar.blood	starts	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	648	Reading::bundled	method	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	704	Reading::nested_ids	method	partial	blood/checker/jar.blood	read_bundle_ids	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	731	unreadable	function	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/lib.rs	735	scan	function	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/lib.rs	739	scan_within	function	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/lib.rs	931	row	function	implemented-tested	blood/checker/classify.blood	row	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	949	neoforge_environment	function	implemented-tested	blood/checker/classify.blood	neoforge_environment	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	958	short	function	implemented-tested	blood/checker/classify.blood	short_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	964	counted	function	implemented-tested	blood/checker/classify.blood	counted	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	969	judge	function	implemented-tested	blood/checker/classify.blood	judge	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	79	Entry::keys	method	implemented-tested	blood/checker/library.blood	Entry.keys	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	89	Entry::target	method	implemented-tested	blood/checker/library.blood	Entry.target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	106	Entry::on	method	implemented-tested	blood/checker/library.blood	Entry.on	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	169	Library::new	method	implemented-tested	blood/checker/library.blood	Library.new	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	174	Library::load	method	partial	blood/checker/library.blood	Library.load	blood/checker/README.md	Full production TOML corpus loads. Sequential reader; malformed TOML/JSON equivalence not established.
+core/src/library.rs	209	Library::from_json	method	partial	blood/checker/library.blood	Library.from_json	blood/checker/README.md	Full production TOML corpus loads. Sequential reader; malformed TOML/JSON equivalence not established.
+core/src/library.rs	223	Library::index	method	implemented-tested	blood/checker/library.blood	Library.new	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	246	Library::entry	method	implemented-tested	blood/checker/library.blood	Library.entry	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	252	Library::known_classes	method	implemented-tested	blood/checker/library.blood	Library.known_classes	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	259	Library::find	method	implemented-tested	blood/checker/library.blood	Library.find	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	275	Library::find_mixin	method	implemented-tested	blood/checker/library.blood	Library.find_mixin	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	108	words	function	implemented-tested	blood/metadata/license.blood	words	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	115	reserved	function	implemented-tested	blood/metadata/license.blood	reserved	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	121	says	function	implemented-tested	blood/metadata/license.blood	says	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	193	closed_text	function	implemented-tested	blood/metadata/license.blood	closed_text	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	198	restricted	function	implemented-tested	blood/metadata/license.blood	restricted	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	208	name	function	implemented-tested	blood/metadata/license.blood	name	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	239	later	function	implemented-tested	blood/metadata/license.blood	later	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	246	same	function	implemented-tested	blood/metadata/license.blood	same	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	255	without_pointer	function	implemented-tested	blood/metadata/license.blood	without_pointer	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	266	parts	function	implemented-tested	blood/metadata/license.blood	parts	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	277	portable	function	implemented-tested	blood/metadata/license.blood	portable	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	289	permissive	function	implemented-tested	blood/metadata/license.blood	permissive	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	295	permissive_and	function	implemented-tested	blood/metadata/license.blood	permissive_and	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	306	conflict	function	implemented-tested	blood/metadata/license.blood	conflict	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	343	check	function	implemented-tested	blood/metadata/license.blood	check	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	47	Limits as Default::default	method	implemented-tested	blood/classfile/limits.blood	Limits.default	blood/classfile/limits_tests.blood	Limits tested via original fixtures.
+core/src/limits.rs	64	Limits::check	method	implemented-tested	blood/classfile/limits.blood	Limits.check	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	69	Limits::stop	method	implemented-tested	blood/classfile/limits.blood	Limits.stop	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	76	Limits::take	method	implemented-tested	blood/classfile/limits.blood	count	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	87	Limits::read	method	implemented-tested	blood/classfile/limits.blood	Limits.read	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	95	Limits::error	method	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	101	Limits::end_record	method	implemented-tested	blood/classfile/limits.blood	Limits.end_record	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	115	Limits::open	method	partial	blood/classfile/zip_limits.blood	open	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	129	Limits::unpack	method	partial	blood/classfile/zip_limits.blood	extract	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	144	Limits::metadata	method	partial	blood/classfile/zip_limits.blood	extract_metadata	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	159	Limits::class	method	implemented-tested	blood/classfile/limits.blood	Limits.class	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	164	Limits::name	method	implemented-tested	blood/classfile/limits.blood	Limits.name	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	170	Limits::report	method	implemented-tested	blood/classfile/limits.blood	Limits.report	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	176	cost	function	implemented-tested	blood/classfile/limits.blood	cost	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	182	toml_nesting	function	implemented-tested	blood/classfile/limits.blood	toml_nesting	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	216	string_end	function	implemented-tested	blood/classfile/limits.blood	string_end	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	240	Counted as Read::read	method	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	255	Counted as Seek::seek	method	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	259	Counted as Seek::stream_position	method	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	266	entry_name	function	implemented-tested	blood/classfile/limits.blood	entry_name	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	18	Loader::name	method	implemented-tested	blood/metadata/meta.blood	Loader.name	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	27	Loader::bundles	method	implemented-tested	blood/metadata/meta.blood	Loader.bundles	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	36	Loader::metadata_file	method	implemented-tested	blood/metadata/meta.blood	Loader.metadata_file	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	52	BundlePaths::new	method	implemented-tested	blood/metadata/meta.blood	BundlePaths.new	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	65	BundlePaths::has	method	implemented-tested	blood/metadata/meta.blood	BundlePaths.has	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	89	part_of_the_loader	function	implemented-tested	blood/metadata/meta.blood	part_of_the_loader	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	111	other_mods	function	implemented-tested	blood/metadata/meta.blood	other_mods	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	118	fabric_requires	function	implemented-tested	blood/metadata/meta.blood	fabric_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	126	neoforge_dependencies	function	implemented-tested	blood/metadata/meta.blood	neoforge_dependencies	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	136	neoforge_requires	function	implemented-tested	blood/metadata/meta.blood	neoforge_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	159	Minecraft::holds	method	implemented-tested	blood/metadata/meta.blood	Minecraft.holds	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	167	Minecraft::named	method	implemented-tested	blood/metadata/meta.blood	Minecraft.named	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	172	Minecraft::versions	method	implemented-tested	blood/metadata/meta.blood	Minecraft.versions	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	190	bundled	function	implemented-tested	blood/metadata/meta.blood	bundled	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	213	bundled_ids	function	implemented-tested	blood/metadata/meta.blood	bundled_ids	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	250	Parts::of	method	implemented-tested	blood/metadata/meta.blood	Parts.of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	263	Parts::read	method	implemented-tested	blood/metadata/meta.blood	Parts.read	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	272	part_of	function	implemented-tested	blood/metadata/meta.blood	part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	297	maybe_part_of	function	implemented-tested	blood/metadata/meta.blood	maybe_part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	316	Files::of	method	implemented-tested	blood/metadata/meta.blood	Files.of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	324	Files::wants	method	implemented-tested	blood/metadata/meta.blood	Files.wants	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	328	Files::add	method	implemented-tested	blood/metadata/meta.blood	Files.add	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	340	Files::licenses	method	implemented-tested	blood/metadata/meta.blood	Files.licenses	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	369	license_text	function	implemented-tested	blood/metadata/meta.blood	license_text	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	379	toml_licenses	function	implemented-tested	blood/metadata/meta.blood	append_toml	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	397	starts	function	implemented-tested	blood/metadata/meta.blood	starts	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	417	mixin_plugin	function	implemented-tested	blood/metadata/meta.blood	mixin_plugin	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	426	fabric_api	function	implemented-tested	blood/metadata/meta.blood	fabric_api	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	431	loader_of	function	partial	blood/checker/jar.blood	get_files	blood/metadata/README.md	Bounded JAR reader performs equivalent selection; no standalone bytes-to-loader entry point.
+core/src/meta.rs	436	loader_in	function	implemented-tested	blood/metadata/meta.blood	loader_in	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	448	one_line	function	implemented-tested	blood/metadata/meta.blood	one_line	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	455	Meta::on_one_line	method	implemented-tested	blood/metadata/meta.blood	Meta.on_one_line	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	467	read	function	partial	blood/metadata/meta.blood	read	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	482	lenient	function	partial	blood/metadata/meta.blood	lenient	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	487	fabric	function	partial	blood/metadata/meta.blood	fabric	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	511	neoforge	function	partial	blood/metadata/meta.blood	neoforge	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	546	accepts	function	implemented-tested	blood/metadata/meta.blood	accepts	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	558	in_range	function	implemented-tested	blood/metadata/meta.blood	in_range	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	585	numbers	function	implemented-tested	blood/metadata/meta.blood	numbers	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	598	compare	function	implemented-tested	blood/metadata/meta.blood	compare	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	604	predicate	function	implemented-tested	blood/metadata/meta.blood	predicate	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	35	slug	function	implemented-tested	blood/modrinth/modrinth.blood	slug	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	47	game_ok	function	implemented-tested	blood/modrinth/modrinth.blood	game_ok	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	91	pick	function	implemented-tested	blood/modrinth/modrinth.blood	pick	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	97	pick_for_game	function	implemented-tested	blood/modrinth/modrinth.blood	pick_for_game	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	106	settled	function	implemented-tested	blood/modrinth/modrinth.blood	settled	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	114	as_listed	function	implemented-tested	blood/modrinth/modrinth.blood	as_listed	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	122	has_loader	function	implemented-tested	blood/modrinth/modrinth.blood	has_loader	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	127	newest_release	function	implemented-tested	blood/modrinth/modrinth.blood	newest_release	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	133	for_newest_game	function	implemented-tested	blood/modrinth/modrinth.blood	newest_index	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	142	fabric_beside	function	implemented-tested	blood/modrinth/modrinth.blood	fabric_beside	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	154	no_version	function	implemented-tested	blood/modrinth/modrinth.blood	no_version	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	173	project_url	function	implemented-tested	blood/modrinth/modrinth.blood	project_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	178	file_url	function	implemented-tested	blood/modrinth/modrinth.blood	file_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	185	versions_url	function	implemented-tested	blood/modrinth/modrinth.blood	versions_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	195	read_project	function	implemented-tested	blood/modrinth/modrinth.blood	read_project	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	210	stopped	function	partial	blood/modrinth/modrinth.blood	resolve_project	blood/modrinth/modrinth_tests.blood	Typed license policy, not the original Checked envelope.
+core/src/mod_page.rs	228	plan	function	implemented-tested	blood/modrinth/modrinth.blood	plan	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	266	games_of	function	implemented-tested	blood/modrinth/modrinth.blood	games_of	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	276	kept	function	implemented-tested	blood/source/archive.blood	kept	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	289	license_file	function	implemented-tested	blood/source/archive.blood	license_file	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	298	slim	function	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	302	slim_within	function	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	312	own_code	function	implemented-tested	blood/source/archive.blood	own_code	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	318	classes	function	implemented-tested	blood/source/archive.blood	classes	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	343	metadata	function	implemented-tested	blood/source/archive.blood	metadata	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	350	copy	function	partial	blood/source/archive.blood	copy	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	395	bundled_mod	function	partial	blood/source/archive.blood	copy	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	416	report	function	not-ported			blood/checker/README.md	Raw Rust-format report exists, not an end-to-end Modrinth Checked envelope.
+core/src/modrinth.rs	26	get	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	36	json	function	partial	blood/modrinth/modrinth.blood	json_answer	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	43	project_of	function	partial	blood/modrinth/modrinth.blood	project_id_of_version	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	51	project_named	function	partial	blood/modrinth/modrinth.blood	named_project	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	68	sha512	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	74	found	function	partial	blood/modrinth/modrinth.blood	found	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	86	check	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	103	fetch	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	125	resolve	function	partial	blood/modrinth/modrinth.blood	resolve_project	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	140	download_once	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	155	download	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	178	part	function	partial	blood/modrinth/modrinth.blood	range_header	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	188	download_whole	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	208	TempFile::new	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	217	TempFile as Drop::drop	method	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	223	github_repo	function	implemented-tested	blood/modrinth/git_refs.blood	github_repo	blood/modrinth/git_refs_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/modrinth.rs	233	other_loader_folder	function	partial	blood/source/archive.blood	other_loader_folder	blood/source/source_tests.blood	Central-directory bounded local source selection; no streaming source download.
+core/src/modrinth.rs	262	refs	function	partial	blood/modrinth/git_refs.blood	read_refs	blood/modrinth/README.md	Git packet parsing only, no live transport.
+core/src/modrinth.rs	283	read_refs	function	implemented-tested	blood/modrinth/git_refs.blood	read_refs	blood/modrinth/git_refs_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/modrinth.rs	307	java_sources	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	327	in_address	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/modrinth.rs	336	java_files	function	partial	blood/source/archive.blood	java_files	blood/source/source_tests.blood	Central-directory bounded local source selection; no streaming source download.
+core/src/original.rs	12	folder	function	implemented-tested	blood/source/original.blood	folder	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	118	for_others	function	implemented-tested	blood/source/original.blood	for_others	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	134	can_name	function	implemented-tested	blood/source/original.blood	can_name	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	154	original	function	implemented-tested	blood/source/original.blood	original	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	181	list	function	implemented-tested	blood/source/original.blood	list	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	187	Original::manifest	method	implemented-tested	blood/source/original.blood	Original.manifest	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	213	Original::readme	method	implemented-tested	blood/source/original.blood	Original.readme	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/port.rs	30	port	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/port.rs	77	check_jar	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/port.rs	101	check_file	function	partial	blood/checker/checker.blood	run_jar	blood/qa/local-license-v3.json	Local corpus and conflict checks; no matching-file network lookup.
+core/src/port.rs	162	closed_license_file	function	partial	blood/checker/jar.blood	closed_in	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/port.rs	178	closed_in	function	partial	blood/checker/jar.blood	closed_in	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/port.rs	195	text	function	partial	blood/checker/jar.blood	license_text	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/port.rs	206	port_jar	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/port.rs	224	in_jar	function	partial	blood/generator/port.blood	in_jar	blood/generator/README.md	Local content generator membership; no complete original source conversion.
+core/src/port.rs	231	source_game	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/port.rs	250	read_source	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/port.rs	288	generate_for	function	unverified				No individually reviewed mapping yet; do not count as ported.
+core/src/reach.rs	54	Links::id	method	implemented-tested	blood/metadata/reach.blood	Links.id	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	69	Links::pair	method	implemented-tested	blood/metadata/reach.blood	Links.pair	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	78	Links::class	method	implemented-tested	blood/metadata/reach.blood	Links.class	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	95	Links::give_up	method	implemented-tested	blood/metadata/reach.blood	Links.give_up	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	100	Links::start	method	implemented-tested	blood/metadata/reach.blood	Links.start	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	107	Links::plugin	method	implemented-tested	blood/metadata/reach.blood	Links.plugin	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	114	Links::entry_point	method	implemented-tested	blood/metadata/reach.blood	Links.entry_point	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	120	Links::service	method	implemented-tested	blood/metadata/reach.blood	Links.service	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	134	Links::only_optional	method	implemented-tested	blood/metadata/reach.blood	Links.only_optional	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	171	reads_annotations	function	implemented-tested	blood/metadata/reach.blood	reads_annotations	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	177	started_by_mixin	function	implemented-tested	blood/metadata/reach.blood	started_by_mixin	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/remote.rs	25	Remote::new	method	partial	blood/source/remote.blood	Remote.new	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	30	Remote::next_part	method	partial	blood/source/remote.blood	Remote.request	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	49	Remote as Read::read	method	partial	blood/source/remote.blood	Remote.read_cached	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	63	Remote as Seek::seek	method	partial	blood/source/remote.blood	Remote.seek	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+server/build.rs	7	main	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/cache.rs	40	fnv	function	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	48	stamp	function	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	75	Cache::new	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	79	Cache::new_with_owner	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	104	Cache::path	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	109	Cache::get	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	121	Cache::put	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	137	Cache::remember	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	153	Cache::once	method	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	162	owns	function	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	170	prune	function	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/limit.rs	17	client	function	implemented-tested	blood/server-data/limit.blood	client	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/limit.rs	35	Limiter::allow	method	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/limit.rs	39	Limiter::allow_at	method	implemented-tested	blood/server-data/limit.blood	Limiter.allow_at	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/main.rs	99	error	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	104	answer	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	111	lookup	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	139	report_key	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	158	result	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	203	check	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	211	too_many	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	219	library_stats	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	238	library_list	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	261	library_entries	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	266	full_library	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	272	web_file	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	279	web_js	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	283	check_worker	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	291	web_wasm	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	296	build_list	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	320	old_ports	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	325	no_www	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	336	no_framing	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	358	version_of	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	366	versioned	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	373	layout	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	386	preview_tags	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	426	sitemap	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	438	html	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	442	check_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	446	docs_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	450	auto_porter_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	455	not_found	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	462	library_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	466	survey_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	476	survey_find	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	483	survey_data	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	488	roadmap_page	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	492	style	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	496	security_txt	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	501	preview_image	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	505	logo	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	516	args	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/main.rs	539	main	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/roadmap.rs	38	slug	function	implemented-tested	blood/server-data/roadmap.blood	slug	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	50	push_line	function	implemented-tested	blood/server-data/roadmap.blood	push_line	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	68	parse	function	implemented-tested	blood/server-data/roadmap.blood	parse_roadmap	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	96	escape	function	implemented-tested	blood/server-data/roadmap.blood	escape	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	101	inline	function	implemented-tested	blood/server-data/roadmap.blood	inline	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	149	kind	function	implemented-tested	blood/server-data/roadmap.blood	kind	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	160	blocks	function	implemented-tested	blood/server-data/roadmap.blood	render_blocks	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	187	progress	function	implemented-tested	blood/server-data/roadmap.blood	progress	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	192	items	function	implemented-tested	blood/server-data/roadmap.blood	item_count	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	198	state	function	implemented-tested	blood/server-data/roadmap.blood	state	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	218	Page::fill	method	implemented-tested	blood/server-data/roadmap.blood	Page.fill	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	227	render	function	implemented-tested	blood/server-data/roadmap.blood	render	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	50	none	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/survey.rs	56	closest	function	unverified				No individually reviewed mapping yet; do not count as ported.
+server/src/survey.rs	73	Finder::load	method	implemented-tested	blood/server-data/survey.blood	Finder.load	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	86	Finder::find	method	implemented-tested	blood/server-data/survey.blood	Finder.find	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	110	known	function	implemented-tested	blood/server-data/library_index.blood	LibraryIndex.known	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	119	page_data	function	implemented-tested	blood/server-data/survey.blood	page_data	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+web/src/lib.rs	22	err	function	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	26	json	function	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	32	slug	function	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	38	project_url	function	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	51	Checker::new	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	56	Checker::entries	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	63	Checker::start	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	77	Checker::pick	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	83	Checker::check	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	103	Checker::port	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	122	Checker::version	method	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	140	make_starter	function	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.

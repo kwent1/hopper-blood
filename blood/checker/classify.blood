@@ -271,7 +271,7 @@ pub fn judge(input: Input, rows: Vec<Mapped>, unknown_classes: u64, unknown_mixi
             summary = "This mod is only files, but some are for another mod or an older Minecraft: the game itself doesn't read the folders named ${std.text.join(names, ", ")}."
             overall = .Partial
         } else if others.len() == 0u64 && input.no_original {
-            summary = "This mod is only files, such as textures, recipes or translations, but the starter project can't use them from the mod's jar: put its asset and data files into the port yourself."
+            summary = NO_ORIGINAL_FILES
             overall = .Partial
         } else if others.len() == 0u64 {
             summary = "This mod is only files, such as textures, recipes or translations, and $gn reads those as they are: Hopper's port has all of it. Test it in the game."

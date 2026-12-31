@@ -33,3 +33,10 @@ These checks do not establish full functional equivalence of all 26,738 lines of
 - Real-mod algorithm benchmarks: [Anti-Bot](../../benchmarks/anti-bot/README.md), [Replay Studio](../../benchmarks/replay-studio/README.md). Pinned MIT source, comparable deterministic inputs and actual measured execution/test-loop results; no gameplay or native release compatibility claimed.
 
 These modules are callable as explicit offline Blood backend commands. The legacy full check/port/convert/network/HTTP routes still use Rust until complete behavior is supported and verified. The port is not advertised as full parity.
+
+## Third integration pass, first rolling checkpoint
+
+- Unchanged Rust workspace: 338 tests passed again. Blood workspace: 196/196 tests executed, all passed, no skips or refusals.
+- New checker upstream JSON report mode: 123 exact report comparisons, 18 matching refusal outcomes with differing details and six deliberately stricter local license gates; native checker tests passed 20/20.
+- New Mixin rules: 14/14 exact Rust CLI projections; 37/37 standalone converter tests on both VM and native. Existing converter projection results remain 19/21.
+- Function inventory: 831 non-test Rust declarations, 176 marked implemented-tested at their stated boundary, 77 partial, 47 reviewed absent, and 531 not individually verified. See [inventory](FUNCTION-INVENTORY.md).

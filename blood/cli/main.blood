@@ -60,9 +60,16 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         return move a
     }
     if verb == .CheckBlood {
-        if argv.len() < 5u64 || argv.len() > 6u64 || argv[2] != "--jar" || (argv.len() == 6u64 && argv[5] != "--private") {
-            fail .Bad { message: "Usage: hopper check-blood LIBRARY --jar MOD.jar SPDX [--private]" }
+        if argv.len() < 5u64 { fail .Bad { message: "Usage: hopper check-blood LIBRARY --jar|--jar-report MOD.jar SPDX [options]" } }
+        if argv[2] == "--jar" {
+            if argv.len() > 6u64 || (argv.len() == 6u64 && argv[5] != "--private") {
+                fail .Bad { message: "Usage: hopper check-blood LIBRARY --jar MOD.jar SPDX [--private]" }
+            }
+        } else if argv[2] != "--jar-report" {
+            fail .Bad { message: "Expected --jar or --jar-report" }
         }
+        // The native checker validates --jar-report options and game names.
+
         return move a
     }
     if verb == .Worker {

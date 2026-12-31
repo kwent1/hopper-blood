@@ -256,7 +256,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     }
     out
 }
-priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false}
+priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false}
 priv fn fabric(full:str,field:str)->Option<Shape>{
     match (full,field){
         ("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","END_CLIENT_TICK")=>.Some(Shape{hook:"client_tick_post",roles:["client"]}),
@@ -305,7 +305,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -316,6 +316,7 @@ priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<C
             "draw"=>{ctx.draw=names[i].clone()},
             "overlay"=>{ctx.overlay=names[i].clone()},
             "event"=>{ctx.event=names[i].clone()},
+            "callback"=>{ctx.callback=names[i].clone()},
             _=>{}
         }
     }
@@ -354,6 +355,14 @@ priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
         let constant: str = if x.starts_with(left)&&x.ends_with(")") {x[left.len()..x.len()-1].clone()}
           else if x.starts_with(prefix)&&x.ends_with(right){x[prefix.len()..x.len()-right.len()].clone()}else{""}
         if nf_layer(constant,ctx.sunrise) is .Some(layer){return .Some("event.layer.ends_with(\"$layer\")")}
+    }
+    if ctx.shape.mixin_player {
+        if x=="player==null"||x=="null==player"||x=="this.player==null"||x=="null==this.player"{return .Some("host.local_player().is_none()")}
+        if x=="player!=null"||x=="null!=player"||x=="this.player!=null"||x=="null!=this.player"{return .Some("host.local_player().is_some()")}
+    }
+    if ctx.shape.mixin_lookup {
+        if x=="Minecraft.getInstance().isPaused()"{return .Some("host.is_paused()")}
+        if x=="!Minecraft.getInstance().isPaused()"{return .Some("!host.is_paused()")}
     }
     if ctx.client!=""{
         if x=="${ctx.client}.gui.screen()==null" || x=="${ctx.client}.screen==null" {return .Some("host.playing()")}
@@ -426,15 +435,15 @@ priv fn call_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     let name=t(ts,open-1)
     let receiver=compact(ts,a,open-2)
     let args=split_args(ts,open+1,b-1)
-    if !read_only(ctx)&&ctx.client!=""{
+    if !read_only(ctx)&&(ctx.client!=""||ctx.shape.mixin_player){
         let player="${ctx.client}.player"
         if receiver==ctx.client&&name=="setScreen"&&args.len()==1&&compact(ts,args[0].a,args[0].b)=="null"{return .Some("host.close_screen();")}
-        if receiver==player&&(name=="sendSystemMessage"||name=="sendOverlayMessage")&&args.len()==1{
+        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player")))&&(name=="sendSystemMessage"||name=="sendOverlayMessage")&&args.len()==1{
             let value=text_expr(ts,args[0],ctx)?
             let method=if name=="sendSystemMessage"{"chat_line"}else{"show_action_bar"}
             return .Some("let _ = host.$method($value);")
         }
-        if receiver==player&&(name=="sendMessage"||name=="displayClientMessage")&&args.len()==2{
+        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player")))&&(name=="sendMessage"||name=="displayClientMessage")&&args.len()==2{
             let value=text_expr(ts,args[0],ctx)?
             let overlay=compact(ts,args[1].a,args[1].b)
             if overlay!="false"&&overlay!="true"{return .None}
@@ -622,7 +631,7 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
         else if end==a+2&&ctx.shape.allow&&t(ts,a+1)=="true"{.Some("return Flow::Continue;")}
         else if end==a+2&&ctx.shape.allow&&t(ts,a+1)=="false"{.Some("return Flow::Cancel;")}
         else{.None}
-    }else if ctx.shape.cancel&&tail&&ctx.event!=""&&compact(ts,a,end)=="${ctx.event}.setCanceled(true)"{.Some("return Flow::Cancel;")}
+    }else if ctx.shape.cancel&&tail&&((ctx.event!=""&&compact(ts,a,end)=="${ctx.event}.setCanceled(true)")||(ctx.callback!=""&&compact(ts,a,end)=="${ctx.callback}.cancel()")){.Some("return Flow::Cancel;")}
     else if local_stmt(ts,a,end,ctx) is .Some(local){.Some(local.clone())}
     else{call_stmt(ts,a,end,ctx)}
     if line is .Some(l){out.lines.push(l.clone());out.seen=1;out.done=1;return out}
@@ -683,6 +692,13 @@ priv fn wrap(lines:Vec<str>,guard:str)->Vec<str>{
     out.push("}")
     out
 }
+priv fn shaped_lines(lines:Vec<str>,shape:Shape,guard:str)->Vec<str>{
+    let wrapped=wrap(lines,guard)
+    if shape.origin==""{return wrapped}
+    let result:Vec<str>=["// ${shape.origin}:"]
+    for line in wrapped{result.push(line.clone())}
+    result
+}
 priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
     if context(shape,l.params,keys) is .Some(ctx){
         ctx.toggles=toggles.clone()
@@ -690,11 +706,11 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             let field=if key.ends_with(".get()"){key[..key.len()-6].clone()}else{key.clone()}
             if name_changed(ts,l.a,l.b,field){let _=ctx.keys.remove(key)}
         }
-        if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event){
+        if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event)||name_changed(ts,l.a,l.b,ctx.callback)||(shape.mixin_player&&name_changed(ts,l.a,l.b,"player")){
             let unsafe_code=Output{};todo(mut unsafe_code,raw(src.text,ts,l.a,l.b))
             out.statements+=unsafe_code.seen
-            emit_block(mut out,shape.hook,src.path,wrap(unsafe_code.lines,shape.guard))
-            emit_sunrise(mut out,shape.hook,src.path,wrap(unsafe_code.lines,shape.guard))
+            emit_block(mut out,shape.hook,src.path,shaped_lines(unsafe_code.lines,shape,shape.guard))
+            emit_sunrise(mut out,shape.hook,src.path,shaped_lines(unsafe_code.lines,shape,shape.guard))
             return
         }
         let level=if l.a<l.b{ts[l.a].braces}else{0u64}
@@ -723,6 +739,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         let invalid=false
         for line in b.lines{
             if !line.trim().starts_with("// TODO"){continue}
+            if shape.origin!=""&&ctx.callback!=""&&line.contains(ctx.callback){invalid=true}
             for name in ctx.ints.keys_cloned(){
                 if line.contains(name){invalid=true}
             }
@@ -733,16 +750,16 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         if invalid{
             let kept=Output{};todo(mut kept,raw(src.text,ts,l.a,l.b))
             out.statements+=kept.seen
-            emit_block(mut out,shape.hook,src.path,wrap(kept.lines,shape.guard))
-            emit_sunrise(mut out,shape.hook,src.path,wrap(kept.lines,shape.guard))
+            emit_block(mut out,shape.hook,src.path,shaped_lines(kept.lines,shape,shape.guard))
+            emit_sunrise(mut out,shape.hook,src.path,shaped_lines(kept.lines,shape,shape.guard))
             return
         }
         out.statements+=b.seen;out.converted+=b.done
-        emit_block(mut out,shape.hook,src.path,wrap(b.lines,shape.guard))
+        emit_block(mut out,shape.hook,src.path,shaped_lines(b.lines,shape,shape.guard))
         ctx.sunrise=true
         let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
         let sg=if shape.sun_guard==""{shape.guard.clone()}else{shape.sun_guard.clone()}
-        emit_sunrise(mut out,shape.hook,src.path,wrap(sun.lines,sg))
+        emit_sunrise(mut out,shape.hook,src.path,shaped_lines(sun.lines,shape,sg))
     }else{out.warnings.push("${src.path}: incompatible listener parameter shape")}
 }
 priv fn registration_outer(ts:Vec<Token>,i:u64,end:u64)->Range {
@@ -790,7 +807,6 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
 }
 priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
     let imp=imports(ts)
-    if file.text.contains("@Mixin")||file.text.contains("@Inject"){out.warnings.push("${file.path}: mixin analysis is not implemented")}
     for i in 1..ts.len(){
         if t(ts,i+1)=="."&&t(ts,i+3)=="."&&t(ts,i+4)=="register"&&t(ts,i+5)=="("{
             let class=t(ts,i)
@@ -882,6 +898,7 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
             }
         }
     }
+    convert_mixins(mut out,file,ts,keys,toggles)
 }
 priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
 pub fn convert(files:Vec<JavaFile>)->Converted{

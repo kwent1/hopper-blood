@@ -49,3 +49,22 @@ The `--classify` option accepts JSON containing the `refs`, `own_classes`, and `
 - Native analysis of the real `craftable-items-1.9.0.jar` (MIT) reported 0 classes, only_files=true, and fully_portable (theoretical; port_verified=false).
 - An independent agent compared 39 synthetic JARs with the Rust core oracle before the local license post-check: 31 matching normalized reports or errors, and 37/39 matching exit statuses. Ordinary valid JARs matched on common fields, summary, and Sunrise. The two initial exit-status differences were oversized MANIFEST.MF and trailing ZIP padding; six further failures differed in wording.
 - The final CLI was separately verified against JARs with supplied MIT and ARR in metadata or a LICENSE file: both returned cant_port and scan=null. Explicit All-Rights-Reserved for a nonexistent path does not open the file. A private license remains a separate branch.
+
+## Opt-in Rust-format reports
+
+Use the existing Blood launcher, not the network-enabled Rust CLI:
+
+```sh
+bash blood/run.sh check-blood ./library --jar-report mod.jar MIT
+bash blood/run.sh check-blood ./library --jar-report mod.jar MIT --target sunrise
+bash blood/run.sh check-blood ./library --jar-report mod.jar MIT --without-original
+```
+
+The protocol is the upstream Rust `Report` JSON (including which empty fields are omitted). Without `--target` both games are reported; choosing either game drops the nested Sunrise report. `--without-original` is for a caller who knows the original JAR cannot be referenced: a “fully portable” resources verdict then becomes partial, while unrelated verdicts remain unchanged. `--private` is still a separate license decision. The reporting command neither resolves a Modrinth file hash nor downloads a copy. A report is a theoretical assessment, not proof of a finished mod or a game run; use the existing `--jar` format to retain the explicit provenance fields. Stronger checks on embedded local licenses are applied even in Rust-format mode. Bundles now report actual candidate components by name (`bundled_maybe`), and an unread bundle is not fabricated as a dependency.
+
+The [complete-object oracle](proof/report_diff.py) invokes the upstream Rust core unchanged. The opt-in oracle supports `--target` using upstream `Report::for_game`. The checked-in [result](proof/report-differential.json) covers 45 deterministic JARs, both games and each single-game view, plus 12 private-file cases: 123 exact JSON values or diagnostic strings, 18 equal refusals whose diagnostic wording differs, and 6 intentionally stricter local-license decisions (2 JARs × 3 views). The differential run uses a real upstream mapping in a small library for speed; `--library ./library` selects the entire corpus. No normalized-field comparison is counted as exact here.
+
+```sh
+cargo build --locked --offline --manifest-path blood/qa/rust/Cargo.toml
+python3 blood/checker/proof/report_diff.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/hopper-qa-oracle
+```

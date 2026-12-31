@@ -9,7 +9,9 @@ pub struct StatedLicense { file: str, license: str }
 pub struct JarInfo {
     loader: str, mod_id: str, name: str, version: str, environment: str,
     classes: u64, mixins: u64, obfuscated: bool, only_files: bool,
-    bundled: Vec<str>, bundled_read: Vec<str>, other_files: Vec<str>,
+    bundled: Vec<str>, bundled_read: Vec<str>,
+    @std.Json(omit_empty: true) bundled_maybe: Vec<str> = [],
+    other_files: Vec<str>,
     declared_licenses: Vec<StatedLicense>, closed_license_file: Option<str>, r#requires: Vec<RequiredMod>,
     other_code: Vec<OtherCode>, optional_code: Vec<OtherCode>, limitations: Vec<str>,
 }
@@ -353,11 +355,13 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> Jar
     for item in ar.entries() { names.push(item.path.clone()) }
     let text = match meta.loader { .Fabric => files.fabric ?? "", .NeoForge => files.neoforge ?? "" }
     let bundles = hopper_metadata.meta.BundlePaths.new(meta.loader, text)
-    let parts = hopper_metadata.meta.Parts.of(meta.loader, own_code(ar), text)
+    let own_code_here = own_code(ar)
+    let parts = hopper_metadata.meta.Parts.of(meta.loader, own_code_here, text)
     for i in 0u64..ar.entries().len() {
         let name = ar.entries()[i].path
         if !bundles.has(name) { continue }
         let short = short_file(name)
+        if !limits.report(short.len) { limits.check()? }
         read.bundled.push(short.clone())
         let bytes = hopper.limits.extract(ar, i, mut limits, std.u64.MAX)?
         let opened: Option<zip.Archive> = try hopper.limits.open(bytes, mut limits)
@@ -398,7 +402,7 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> Jar
         if id != meta.id && !read.bundle_ids.contains(id) {
             let known = known_mod(id)
             if !known { alone = false }
-            required.push(RequiredMod { id: id.clone(), known })
+            required.push(RequiredMod { id: hopper_metadata.meta.one_line(id), known })
         }
     }
     let other = grouped_other(read, files.neoforge is .Some)
@@ -419,14 +423,17 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> Jar
         obfuscated, only_files, no_original: private_port || !can_name(meta.id, meta.version),
         other_files: extra.clone(), r#requires: required.clone(), other_code: other.clone(),
     }
-    if read.unread && input.other_code.len() == 0u64 {
-        input.other_code.push(OtherCode { package: "unread bundled JAR", classes: [] })
+    let maybe: Vec<str> = []
+    if own_code_here && read.bundled_read.len() == 0u64 {
+        for name in bundled_unread(read.bundled, read.bundled_read) {
+            if hopper_metadata.meta.maybe_part_of(meta.id, meta.name, name) { maybe.push(name.clone()) }
+        }
     }
     let classification = classify(library, input)
     let info = JarInfo {
         loader: std.text.lower(meta.loader.name()), mod_id: meta.id.clone(), name: meta.name.clone(), version: meta.version.clone(),
         environment: env, classes: read.classes, mixins: read.mixins, obfuscated, only_files,
-        bundled: read.bundled, bundled_read: read.bundled_read, other_files: extra,
+        bundled: read.bundled, bundled_read: read.bundled_read, bundled_maybe: maybe, other_files: extra,
         declared_licenses: read.stated, closed_license_file: read.closed_license_file, r#requires: required, other_code: other, optional_code, limitations: notes,
     }
     JarScan { info, classification }

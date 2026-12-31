@@ -12,8 +12,8 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 |---|---|---|
 | JVM classfile parsing and bounded ZIP/JAR reading | [classfile](classfile/README.md) | Native Blood, boundary tests and Rust oracle |
 | Licenses, metadata, branches, reachability | [metadata](metadata/README.md) | Native Blood; parser differences documented |
-| TOML mappings, lookup, classification and local JAR | [checker](checker/README.md) | Native Blood; theoretical verdict, not confirmation of a finished port |
-| Java to Rust conversion | [converter](converter/README.md) | Deterministic subset; `complete:false`; unsupported constructs stay TODO |
+| TOML mappings, lookup, classification and local JAR | [checker](checker/README.md) | Native Blood; upstream report schema optional; theoretical verdict, not confirmation of a finished port |
+| Java to Rust conversion | [converter](converter/README.md) | Deterministic subset including supported Mixin injections; `complete:false`; unsupported constructs stay TODO |
 | Content-only and Rust starter generator | [generator](generator/README.md) | Real ZIP-compatible .hmod for supported content; incomplete native starter remains a ZIP |
 | Modrinth metadata and selection | [modrinth](modrinth/README.md) | Pure policy, 690/690 differential cases; transport remains Rust |
 | Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline Blood source tools; no live transport |
@@ -41,6 +41,7 @@ Scripts do not modify source or publish mods. The initial `blood pkg fetch` retr
 
 ```sh
 bash blood/run.sh check-blood ./library --jar /path/to/mod.jar MIT
+bash blood/run.sh check-blood ./library --jar-report /path/to/mod.jar MIT --target horizon
 bash blood/run.sh inspect-mapping ./library net.minecraft.world.entity.player.Player getUUID horizon
 bash blood/run.sh convert-subset < java-files.json
 bash blood/run.sh generate-demo hopper_demo "Demonstration" ./hopper_demo.hmod
@@ -83,6 +84,8 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 185 tests without skips, refusals or failures. Eight release backends built. The converter now matches 19 of 21 original Rust CLI fixture projections exactly. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 196 tests without skips, refusals or failures. Eight release backends built. The converter matches 19 of 21 original and 14 of 14 new Mixin Rust CLI fixture projections exactly. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
+
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates 831 upstream production declarations with reviewed evidence and explicit unknowns. It is not a completion percentage.

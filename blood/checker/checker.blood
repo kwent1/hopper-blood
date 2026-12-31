@@ -44,15 +44,29 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --classify INPUT.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: TOML directory or JSON list)")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-report MOD.jar SPDX [--private] [--without-original] [--target horizon|sunrise]")
 }
 fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError } {
     let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
     let .Some(class) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
-    if class == "--jar" {
+    if class == "--jar" || class == "--jar-report" {
         let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
         let .Some(spdx) = std.sys.Env.arg(3u64) else { usage(); return 2u8 }
-        let requested = (std.sys.Env.arg(4u64) ?? "") == "--private"
-        return run_jar(root, path, spdx, requested)?
+        let opts = ReportOptions { upstream: class == "--jar-report" }
+        let requested = false
+        let i = 4u64
+        while std.sys.Env.arg(i) is .Some(flag) {
+            if flag == "--private" { requested = true }
+            else if opts.upstream && flag == "--without-original" { opts.without_original = true }
+            else if opts.upstream && flag == "--target" {
+                i += 1u64
+                let .Some(name) = std.sys.Env.arg(i) else { usage(); return 2u8 }
+                let .Some(target) = parse_target(name) else { usage(); return 2u8 }
+                opts.target = .Some(target)
+            } else { usage(); return 2u8 }
+            i += 1u64
+        }
+        return run_jar(root, path, spdx, requested, opts)?
     }
     let l = load_library(root)?
     if class == "--known-classes" {
@@ -104,7 +118,7 @@ pub fn load_library(root: str) -> Library needs { std.sys.Fs } fails { LibraryEr
     }
     Library.load(root)?
 }
-fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
+fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOptions) -> u8
     needs { std.sys.Fs, std.sys.Stdio }
     fails { LibraryError, std.sys.IoError, hopper.limits.LimitError, zip.Error, ScanError } {
     let license = hopper_metadata.license.check(spdx)
@@ -113,7 +127,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
         let report = JarJson { license: license_wire(license), scan: .None, classification: .None,
             verdict: "cant_port", summary: license.reason.clone(), basis: "license_gate", port_verified: false,
             note: "Hopper does not analyze the JAR under the specified license. The file was not read.", note_ru: "Hopper does not analyze the JAR under the specified license. The file was not read.", private: .None }
-        std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+        std.sys.Stdio.write_out("${report_text(report, options)}\n")?
         return 0u8
     }
     let stat = std.sys.Fs.stat(path)?
@@ -131,7 +145,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
             basis: "embedded_license_conflict", port_verified: false,
             note: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", note_ru: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", private: .None,
         }
-        std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+        std.sys.Stdio.write_out("${report_text(report, options)}\n")?
         return 0u8
     }
     let v = scanned.classification.verdict
@@ -140,7 +154,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
         verdict: overall_text(v.overall), summary: v.summary.clone(),
         basis: "upstream_hopper_theoretical_mapping", port_verified: false,
         note: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", note_ru: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", private: if private_port { .Some(true) } else { .None } }
-    std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+    std.sys.Stdio.write_out("${report_text(report, options)}\n")?
     0u8
 }
 

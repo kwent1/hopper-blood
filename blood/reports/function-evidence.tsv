@@ -1,0 +1,301 @@
+rust_file	rust_symbol	status	blood_file	blood_symbol	evidence	notes
+cli/src/main.rs	args	partial	blood/cli/main.blood	parse	blood/cli/smoke_cli.py	Native launcher plus explicit Rust delegation for original commands.
+cli/src/main.rs	main	partial	blood/cli/main.blood	main	blood/cli/smoke_cli.py	Native launcher plus explicit Rust delegation for original commands.
+cli/src/worker.rs	answer	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	run	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	save	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+cli/src/worker.rs	wait_for_long_job	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
+core/src/branches.rs	fitting	implemented-tested	blood/metadata/branches.blood	fitting	blood/metadata/branches.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	Build::fits	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Build::has	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Build::label	partial	blood/cli/catalog.blood	Build.label	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
+core/src/builds.rs	Build::short	implemented-tested	blood/cli/catalog.blood	Build.short	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	Target::client_hook	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Target::hooks	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Target::id	implemented-tested	blood/cli/catalog.blood	game_id	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	Target::name	implemented-tested	blood/checker/library.blood	target_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	Target::parse	implemented-tested	blood/checker/library.blood	parse_target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	Target::parts	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Target::words	implemented-tested	blood/checker/library.blood	target_words	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/builds.rs	all	partial	blood/cli/catalog_data.blood	catalog	blood/cli/cli_tests.blood	Snapshot has commits, dates and versions but not lacks, was or mixin revision.
+core/src/builds.rs	find	partial	blood/cli/catalog.blood	find_build	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
+core/src/builds.rs	load	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	newest	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	newest_for	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	oldest_with	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/classfile.rs	Annotation::strings	implemented-tested	blood/classfile/classfile.blood	Annotation.strings	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	Reader::bytes	implemented-tested	blood/classfile/classfile.blood	Reader.span	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	Reader::u1	implemented-tested	blood/classfile/classfile.blood	Reader.u1	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	Reader::u2	implemented-tested	blood/classfile/classfile.blood	Reader.u2	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	Reader::u4	implemented-tested	blood/classfile/classfile.blood	Reader.u4	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	annotation	implemented-tested	blood/classfile/classfile.blood	annotation	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	attributes	implemented-tested	blood/classfile/classfile.blood	attributes	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	classes	implemented-tested	blood/classfile/classfile.blood	classes	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	flatten	implemented-tested	blood/classfile/classfile.blood	Annotation.strings	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	name_like	implemented-tested	blood/classfile/classfile.blood	name_like	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	names_target_method	implemented-tested	blood/classfile/classfile.blood	names_target_method	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	neoforge_params	implemented-tested	blood/classfile/classfile.blood	neoforge_params	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	parse	implemented-tested	blood/classfile/classfile.blood	parse	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/classfile.rs	value	implemented-tested	blood/classfile/classfile.blood	element	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
+core/src/convert/commands.rs	commands	partial	blood/converter/commands.blood	record_commands	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/commands.rs	usage	partial	blood/converter/commands.blood	collect_usage	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/commands.rs	usage_text	partial	blood/converter/commands.blood	usage_text	blood/converter/differential-results.json	Known command cases only.
+core/src/convert/config.rs	Config::settings	partial	blood/converter/config.blood	visible_toggles	blood/converter/differential-results.json	Boolean key/configuration cases only.
+core/src/convert/config.rs	key	partial	blood/converter/config.blood	config_key	blood/converter/differential-results.json	Boolean key/configuration cases only.
+core/src/convert/copies.rs	Place::of	partial	blood/converter/copies.blood	place	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	Place::rank	partial	blood/converter/copies.blood	rank	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	Span::holds	partial	blood/converter/copies.blood	holds	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	one_of_each	partial	blood/converter/copies.blood	one_of_each	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	span	partial	blood/converter/copies.blood	span	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	undotted	partial	blood/converter/copies.blood	undotted	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	version	partial	blood/converter/copies.blood	version	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/copies.rs	wanted	partial	blood/converter/copies.blood	chosen	blood/converter/differential-results.json	Version/path-selection subset; no blanket converter parity.
+core/src/convert/mod.rs	convert	partial	blood/converter/converter.blood	convert	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	glfw_key_name	partial	blood/converter/converter.blood	glfw_key_name	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	hud_layer	partial	blood/converter/converter.blood	hud_layer	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	imports	partial	blood/converter/converter.blood	imports	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	input_key_name	partial	blood/converter/converter.blood	input_key_name	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	neoforge_layer	partial	blood/converter/converter.blood	nf_layer	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	neoforge_shape	partial	blood/converter/converter.blood	neo_shape	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/convert/mod.rs	resolve_type	partial	blood/converter/converter.blood	resolve_type	blood/converter/differential-results.json	Fixture-level converter subset; not full Java front end or source parity.
+core/src/generate.rs	Project::zip	partial	blood/generator/pack.blood	Project.zip	blood/generator/README.md	Supported project/file subset; not the full original generator.
+core/src/generate.rs	assign_key_ids	implemented-tested	blood/generator/generate.blood	assign_key_ids	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	cargo_toml	partial	blood/generator/generate.blood	cargo_toml	blood/generator/README.md	Narrow native starter and content examples; incomplete starter not a finished mod.
+core/src/generate.rs	comment_line	implemented-tested	blood/generator/generate.blood	comment_line	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	generate	partial	blood/generator/pack.blood	native_starter	blood/generator/README.md	Supported project/file subset; not the full original generator.
+core/src/generate.rs	horizon_id	implemented-tested	blood/generator/generate.blood	horizon_id	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	key_id	implemented-tested	blood/generator/generate.blood	key_id	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	manifest	partial	blood/generator/generate.blood	make_manifest	blood/generator/README.md	Narrow native starter and content examples; incomplete starter not a finished mod.
+core/src/generate.rs	plain_lang	implemented-tested	blood/generator/port.blood	plain_lang	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/generate.rs	toml_str	implemented-tested	blood/generator/generate.blood	toml_str	blood/generator/generate_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/jars.rs	Jars::get	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	Jars::open	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	Jars::path	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	Jars::put	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	checksum	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/jars.rs	write_whole	not-ported			blood/source/README.md	No upstream JAR-cache implementation in the baseline.
+core/src/lib.rs	Reading::bundled	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::class	partial	blood/checker/jar.blood	note_class	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::follow	partial	blood/checker/jar.blood	note_class	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::leave_out_old_names	partial	blood/checker/jar.blood	leave_out_old_names	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::nested_ids	partial	blood/checker/jar.blood	read_bundle_ids	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::owns	partial	blood/checker/jar.blood	own_classes	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::service	partial	blood/checker/jar.blood	read_classes	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Reading::starts	partial	blood/checker/jar.blood	starts	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	Report::for_game	implemented-tested	blood/checker/report.blood	UpstreamReport.for_game	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	Report::without_original_files	implemented-tested	blood/checker/report.blood	UpstreamReport.without_original_files	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	Scan::bundled_unread	implemented-tested	blood/checker/report.blood	bundled_unread	blood/checker/report_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	check	partial	blood/checker/checker.blood	run_jar	blood/checker/proof/report-differential.json	Equivalent report cases; local file and supplied license, no license-only/no-JAR API and stricter local gates.
+core/src/lib.rs	check_for	partial	blood/checker/checker.blood	run_jar	blood/checker/proof/report-differential.json	Equivalent report cases; local file and supplied license, no license-only/no-JAR API and stricter local gates.
+core/src/lib.rs	compat_target	implemented-tested	blood/checker/classify.blood	compat_target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	counted	implemented-tested	blood/checker/classify.blood	counted	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	idle	implemented-tested	blood/checker/classify.blood	idle	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	is_number	implemented-tested	blood/checker/classify.blood	old_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	judge	implemented-tested	blood/checker/classify.blood	judge	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	mapped	implemented-tested	blood/checker/classify.blood	map_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	neoforge_environment	implemented-tested	blood/checker/classify.blood	neoforge_environment	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	old_name	implemented-tested	blood/checker/classify.blood	old_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	on_sunrise	implemented-tested	blood/checker/classify.blood	classify	blood/checker/proof/report-differential.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	other_code	implemented-tested	blood/checker/classify.blood	other_code_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	package	partial	blood/checker/jar.blood	package_name	blood/checker/proof/report-differential.json	Covered by end-to-end cases; not separately verified for all class, limit and nested archive paths.
+core/src/lib.rs	row	implemented-tested	blood/checker/classify.blood	row	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	scan	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/lib.rs	scan_within	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/lib.rs	short	implemented-tested	blood/checker/classify.blood	short_class	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	sort_rows	implemented-tested	blood/checker/classify.blood	sort_rows	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	sunrise_mixins	implemented-tested	blood/checker/classify.blood	classify	blood/checker/proof/report-differential.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/lib.rs	unreadable	partial	blood/checker/jar.blood	scan_jar	blood/checker/proof/report-differential.json	Bounded in-memory scanner; native ZIP/parser diagnostics are not identical.
+core/src/library.rs	Entry::keys	implemented-tested	blood/checker/library.blood	Entry.keys	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Entry::on	implemented-tested	blood/checker/library.blood	Entry.on	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Entry::target	implemented-tested	blood/checker/library.blood	Entry.target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::entry	implemented-tested	blood/checker/library.blood	Library.entry	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::find	implemented-tested	blood/checker/library.blood	Library.find	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::find_mixin	implemented-tested	blood/checker/library.blood	Library.find_mixin	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::from_json	partial	blood/checker/library.blood	Library.from_json	blood/checker/README.md	Full production TOML corpus loads. Sequential reader; malformed TOML/JSON equivalence not established.
+core/src/library.rs	Library::index	implemented-tested	blood/checker/library.blood	Library.new	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::known_classes	implemented-tested	blood/checker/library.blood	Library.known_classes	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/library.rs	Library::load	partial	blood/checker/library.blood	Library.load	blood/checker/README.md	Full production TOML corpus loads. Sequential reader; malformed TOML/JSON equivalence not established.
+core/src/library.rs	Library::new	implemented-tested	blood/checker/library.blood	Library.new	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	check	implemented-tested	blood/metadata/license.blood	check	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	closed_text	implemented-tested	blood/metadata/license.blood	closed_text	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	conflict	implemented-tested	blood/metadata/license.blood	conflict	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	later	implemented-tested	blood/metadata/license.blood	later	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	name	implemented-tested	blood/metadata/license.blood	name	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	parts	implemented-tested	blood/metadata/license.blood	parts	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	permissive	implemented-tested	blood/metadata/license.blood	permissive	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	permissive_and	implemented-tested	blood/metadata/license.blood	permissive_and	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	portable	implemented-tested	blood/metadata/license.blood	portable	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	reserved	implemented-tested	blood/metadata/license.blood	reserved	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	restricted	implemented-tested	blood/metadata/license.blood	restricted	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	same	implemented-tested	blood/metadata/license.blood	same	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	says	implemented-tested	blood/metadata/license.blood	says	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	without_pointer	implemented-tested	blood/metadata/license.blood	without_pointer	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	words	implemented-tested	blood/metadata/license.blood	words	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Counted as Read::read	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	Counted as Seek::seek	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	Counted as Seek::stream_position	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	Limits as Default::default	implemented-tested	blood/classfile/limits.blood	Limits.default	blood/classfile/limits_tests.blood	Limits tested via original fixtures.
+core/src/limits.rs	Limits::check	implemented-tested	blood/classfile/limits.blood	Limits.check	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::class	implemented-tested	blood/classfile/limits.blood	Limits.class	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::end_record	implemented-tested	blood/classfile/limits.blood	Limits.end_record	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::error	not-ported			blood/source/README.md	No generic streaming Rust Read+Seek wrapper in the bounded native ZIP implementation.
+core/src/limits.rs	Limits::metadata	partial	blood/classfile/zip_limits.blood	extract_metadata	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	Limits::name	implemented-tested	blood/classfile/limits.blood	Limits.name	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::open	partial	blood/classfile/zip_limits.blood	open	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	Limits::read	implemented-tested	blood/classfile/limits.blood	Limits.read	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::report	implemented-tested	blood/classfile/limits.blood	Limits.report	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::stop	implemented-tested	blood/classfile/limits.blood	Limits.stop	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::take	implemented-tested	blood/classfile/limits.blood	count	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	Limits::unpack	partial	blood/classfile/zip_limits.blood	extract	blood/classfile/README.md	Memory/ZIP adapter; malformed archive diagnostics and sparse I/O are not identical.
+core/src/limits.rs	cost	implemented-tested	blood/classfile/limits.blood	cost	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	entry_name	implemented-tested	blood/classfile/limits.blood	entry_name	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	string_end	implemented-tested	blood/classfile/limits.blood	string_end	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/limits.rs	toml_nesting	implemented-tested	blood/classfile/limits.blood	toml_nesting	blood/classfile/limits_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	BundlePaths::has	implemented-tested	blood/metadata/meta.blood	BundlePaths.has	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	BundlePaths::new	implemented-tested	blood/metadata/meta.blood	BundlePaths.new	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Files::add	implemented-tested	blood/metadata/meta.blood	Files.add	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Files::licenses	implemented-tested	blood/metadata/meta.blood	Files.licenses	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Files::of	implemented-tested	blood/metadata/meta.blood	Files.of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Files::wants	implemented-tested	blood/metadata/meta.blood	Files.wants	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Loader::bundles	implemented-tested	blood/metadata/meta.blood	Loader.bundles	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Loader::metadata_file	implemented-tested	blood/metadata/meta.blood	Loader.metadata_file	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Loader::name	implemented-tested	blood/metadata/meta.blood	Loader.name	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Meta::on_one_line	implemented-tested	blood/metadata/meta.blood	Meta.on_one_line	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Minecraft::holds	implemented-tested	blood/metadata/meta.blood	Minecraft.holds	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Minecraft::named	implemented-tested	blood/metadata/meta.blood	Minecraft.named	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Minecraft::versions	implemented-tested	blood/metadata/meta.blood	Minecraft.versions	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Parts::of	implemented-tested	blood/metadata/meta.blood	Parts.of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Parts::read	implemented-tested	blood/metadata/meta.blood	Parts.read	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	accepts	implemented-tested	blood/metadata/meta.blood	accepts	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	bundled	implemented-tested	blood/metadata/meta.blood	bundled	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	bundled_ids	implemented-tested	blood/metadata/meta.blood	bundled_ids	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	compare	implemented-tested	blood/metadata/meta.blood	compare	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	fabric	partial	blood/metadata/meta.blood	fabric	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	fabric_api	implemented-tested	blood/metadata/meta.blood	fabric_api	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	fabric_requires	implemented-tested	blood/metadata/meta.blood	fabric_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	in_range	implemented-tested	blood/metadata/meta.blood	in_range	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	lenient	partial	blood/metadata/meta.blood	lenient	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	license_text	implemented-tested	blood/metadata/meta.blood	license_text	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	loader_in	implemented-tested	blood/metadata/meta.blood	loader_in	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	loader_of	partial	blood/checker/jar.blood	get_files	blood/metadata/README.md	Bounded JAR reader performs equivalent selection; no standalone bytes-to-loader entry point.
+core/src/meta.rs	maybe_part_of	implemented-tested	blood/metadata/meta.blood	maybe_part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	mixin_plugin	implemented-tested	blood/metadata/meta.blood	mixin_plugin	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	neoforge	partial	blood/metadata/meta.blood	neoforge	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	neoforge_dependencies	implemented-tested	blood/metadata/meta.blood	neoforge_dependencies	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	neoforge_requires	implemented-tested	blood/metadata/meta.blood	neoforge_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	numbers	implemented-tested	blood/metadata/meta.blood	numbers	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	one_line	implemented-tested	blood/metadata/meta.blood	one_line	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	other_mods	implemented-tested	blood/metadata/meta.blood	other_mods	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	part_of	implemented-tested	blood/metadata/meta.blood	part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	part_of_the_loader	implemented-tested	blood/metadata/meta.blood	part_of_the_loader	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	predicate	implemented-tested	blood/metadata/meta.blood	predicate	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	read	partial	blood/metadata/meta.blood	read	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	starts	implemented-tested	blood/metadata/meta.blood	starts	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	toml_licenses	implemented-tested	blood/metadata/meta.blood	append_toml	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	as_listed	implemented-tested	blood/modrinth/modrinth.blood	as_listed	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	bundled_mod	partial	blood/source/archive.blood	copy	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	classes	implemented-tested	blood/source/archive.blood	classes	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	copy	partial	blood/source/archive.blood	copy	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	fabric_beside	implemented-tested	blood/modrinth/modrinth.blood	fabric_beside	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	file_url	implemented-tested	blood/modrinth/modrinth.blood	file_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	for_newest_game	implemented-tested	blood/modrinth/modrinth.blood	newest_index	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	game_ok	implemented-tested	blood/modrinth/modrinth.blood	game_ok	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	games_of	implemented-tested	blood/modrinth/modrinth.blood	games_of	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	has_loader	implemented-tested	blood/modrinth/modrinth.blood	has_loader	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	kept	implemented-tested	blood/source/archive.blood	kept	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	license_file	implemented-tested	blood/source/archive.blood	license_file	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	metadata	implemented-tested	blood/source/archive.blood	metadata	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	newest_release	implemented-tested	blood/modrinth/modrinth.blood	newest_release	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	no_version	implemented-tested	blood/modrinth/modrinth.blood	no_version	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	own_code	implemented-tested	blood/source/archive.blood	own_code	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	pick	implemented-tested	blood/modrinth/modrinth.blood	pick	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	pick_for_game	implemented-tested	blood/modrinth/modrinth.blood	pick_for_game	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	plan	implemented-tested	blood/modrinth/modrinth.blood	plan	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	project_url	implemented-tested	blood/modrinth/modrinth.blood	project_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	read_project	implemented-tested	blood/modrinth/modrinth.blood	read_project	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	report	not-ported			blood/checker/README.md	Raw Rust-format report exists, not an end-to-end Modrinth Checked envelope.
+core/src/mod_page.rs	settled	implemented-tested	blood/modrinth/modrinth.blood	settled	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	slim	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	slim_within	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
+core/src/mod_page.rs	slug	implemented-tested	blood/modrinth/modrinth.blood	slug	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/mod_page.rs	stopped	partial	blood/modrinth/modrinth.blood	resolve_project	blood/modrinth/modrinth_tests.blood	Typed license policy, not the original Checked envelope.
+core/src/mod_page.rs	versions_url	implemented-tested	blood/modrinth/modrinth.blood	versions_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
+core/src/modrinth.rs	found	partial	blood/modrinth/modrinth.blood	found	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	github_repo	implemented-tested	blood/modrinth/git_refs.blood	github_repo	blood/modrinth/git_refs_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/modrinth.rs	java_files	partial	blood/source/archive.blood	java_files	blood/source/source_tests.blood	Central-directory bounded local source selection; no streaming source download.
+core/src/modrinth.rs	json	partial	blood/modrinth/modrinth.blood	json_answer	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	other_loader_folder	partial	blood/source/archive.blood	other_loader_folder	blood/source/source_tests.blood	Central-directory bounded local source selection; no streaming source download.
+core/src/modrinth.rs	part	partial	blood/modrinth/modrinth.blood	range_header	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	project_named	partial	blood/modrinth/modrinth.blood	named_project	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	project_of	partial	blood/modrinth/modrinth.blood	project_id_of_version	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/modrinth.rs	read_refs	implemented-tested	blood/modrinth/git_refs.blood	read_refs	blood/modrinth/git_refs_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/modrinth.rs	refs	partial	blood/modrinth/git_refs.blood	read_refs	blood/modrinth/README.md	Git packet parsing only, no live transport.
+core/src/modrinth.rs	resolve	partial	blood/modrinth/modrinth.blood	resolve_project	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
+core/src/original.rs	Original::manifest	implemented-tested	blood/source/original.blood	Original.manifest	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	Original::readme	implemented-tested	blood/source/original.blood	Original.readme	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	can_name	implemented-tested	blood/source/original.blood	can_name	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	folder	implemented-tested	blood/source/original.blood	folder	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	for_others	implemented-tested	blood/source/original.blood	for_others	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	list	implemented-tested	blood/source/original.blood	list	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/original.rs	original	implemented-tested	blood/source/original.blood	original	blood/source/qa/compare.py	Tested at the listed observable boundary; not proof for all inputs.
+core/src/port.rs	check_file	partial	blood/checker/checker.blood	run_jar	blood/qa/local-license-v3.json	Local corpus and conflict checks; no matching-file network lookup.
+core/src/port.rs	closed_in	partial	blood/checker/jar.blood	closed_in	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/port.rs	closed_license_file	partial	blood/checker/jar.blood	closed_in	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/port.rs	in_jar	partial	blood/generator/port.blood	in_jar	blood/generator/README.md	Local content generator membership; no complete original source conversion.
+core/src/port.rs	text	partial	blood/checker/jar.blood	license_text	blood/checker/jar_tests.blood	Equivalent local license checks with bounded archive; private upstream methods not directly compared.
+core/src/reach.rs	Links::class	implemented-tested	blood/metadata/reach.blood	Links.class	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::entry_point	implemented-tested	blood/metadata/reach.blood	Links.entry_point	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::give_up	implemented-tested	blood/metadata/reach.blood	Links.give_up	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::id	implemented-tested	blood/metadata/reach.blood	Links.id	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::only_optional	implemented-tested	blood/metadata/reach.blood	Links.only_optional	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::pair	implemented-tested	blood/metadata/reach.blood	Links.pair	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::plugin	implemented-tested	blood/metadata/reach.blood	Links.plugin	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::service	implemented-tested	blood/metadata/reach.blood	Links.service	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	Links::start	implemented-tested	blood/metadata/reach.blood	Links.start	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	reads_annotations	implemented-tested	blood/metadata/reach.blood	reads_annotations	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/reach.rs	started_by_mixin	implemented-tested	blood/metadata/reach.blood	started_by_mixin	blood/metadata/reach.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/remote.rs	Remote as Read::read	partial	blood/source/remote.blood	Remote.read_cached	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	Remote as Seek::seek	partial	blood/source/remote.blood	Remote.seek	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	Remote::new	partial	blood/source/remote.blood	Remote.new	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+core/src/remote.rs	Remote::next_part	partial	blood/source/remote.blood	Remote.request	blood/source/qa/compare.py	Range trace verified with offline data; no live sparse Read+Seek transport.
+server/src/cache.rs	Cache::get	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::new	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::new_with_owner	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::once	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::path	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::put	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	Cache::remember	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	fnv	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	owns	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	prune	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/cache.rs	stamp	not-ported			blood/server/README.md	Original production cache not replaced by HTTP preview.
+server/src/limit.rs	Limiter::allow_at	implemented-tested	blood/server-data/limit.blood	Limiter.allow_at	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/limit.rs	client	implemented-tested	blood/server-data/limit.blood	client	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	Page::fill	implemented-tested	blood/server-data/roadmap.blood	Page.fill	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	blocks	implemented-tested	blood/server-data/roadmap.blood	render_blocks	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	escape	implemented-tested	blood/server-data/roadmap.blood	escape	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	inline	implemented-tested	blood/server-data/roadmap.blood	inline	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	items	implemented-tested	blood/server-data/roadmap.blood	item_count	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	kind	implemented-tested	blood/server-data/roadmap.blood	kind	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	parse	implemented-tested	blood/server-data/roadmap.blood	parse_roadmap	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	progress	implemented-tested	blood/server-data/roadmap.blood	progress	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	push_line	implemented-tested	blood/server-data/roadmap.blood	push_line	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	render	implemented-tested	blood/server-data/roadmap.blood	render	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	slug	implemented-tested	blood/server-data/roadmap.blood	slug	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/roadmap.rs	state	implemented-tested	blood/server-data/roadmap.blood	state	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	Finder::find	implemented-tested	blood/server-data/survey.blood	Finder.find	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	Finder::load	implemented-tested	blood/server-data/survey.blood	Finder.load	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	known	implemented-tested	blood/server-data/library_index.blood	LibraryIndex.known	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+server/src/survey.rs	page_data	implemented-tested	blood/server-data/survey.blood	page_data	blood/server-data/differential.py	Tested at the listed observable boundary; not proof for all inputs.
+web/src/lib.rs	Checker::check	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::entries	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::new	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::pick	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::port	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::start	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	Checker::version	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	err	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	json	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	make_starter	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	project_url	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.
+web/src/lib.rs	slug	not-ported			blood/README.md	Upstream browser WebAssembly exports are not a native browser port.

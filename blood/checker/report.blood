@@ -1,0 +1,96 @@
+namespace hopper.checker
+
+// Rust's serde report schema. Keep it separate from the richer experimental
+// --jar report: callers that need provenance must continue using that format.
+@derive(std.Json)
+pub struct ReportLicense {
+    id: str, verdict: str, reason: str,
+    @std.Json(omit_empty: true) private: Option<bool>,
+}
+@derive(std.Json)
+pub struct ReportScan {
+    loader: str, mod_id: str, name: str, version: str, environment: str,
+    classes: u64, mixins: u64,
+    @std.Json(omit_empty: true) only_files: Option<bool>,
+    @std.Json(omit_empty: true) other_files: Vec<str>,
+    bundled: Vec<str>,
+    @std.Json(omit_empty: true) bundled_read: Vec<str>,
+    @std.Json(omit_empty: true) bundled_maybe: Vec<str>,
+    obfuscated: bool, mapped: Vec<RowJson>, unknown: Vec<Unknown>,
+    unknown_mixins: Vec<str>, compat_mixins: Vec<str>, r#requires: Vec<RequiredMod>,
+    @std.Json(omit_empty: true) other_code: Vec<OtherCode>,
+    @std.Json(omit_empty: true) optional_code: Vec<OtherCode>,
+}
+@derive(std.Json)
+pub struct UpstreamReport {
+    license: ReportLicense, scan: Option<ReportScan>, verdict: str, summary: str,
+    @std.Json(omit_empty: true) private: Option<bool>,
+    @std.Json(omit_empty: true) sunrise: Option<SunriseJson>,
+}
+
+pub const NO_ORIGINAL_FILES: str = "This mod is only files, such as textures, recipes or translations, but the starter project can't use them from the mod's jar: put its asset and data files into the port yourself."
+
+fn true_only(value: bool) -> Option<bool> { if value { .Some(true) } else { .None } }
+
+// Upstream Scan::bundled_unread retains order, including more than one
+// occurrence of an unread basename.
+pub fn bundled_unread(all: Vec<str>, read: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in all { if !read.contains(name) { out.push(name.clone()) } }
+    out
+}
+
+pub fn as_upstream_report(r: JarJson) -> UpstreamReport {
+    let license = ReportLicense { id: r.license.id.clone(), verdict: r.license.verdict.clone(),
+        reason: r.license.reason.clone(), private: true_only(r.license.private) }
+    let scan: Option<ReportScan> = .None
+    let sunrise: Option<SunriseJson> = .None
+    if r.scan is .Some(info) && r.classification is .Some(c) {
+        scan = .Some(ReportScan {
+            loader: info.loader.clone(), mod_id: info.mod_id.clone(), name: info.name.clone(), version: info.version.clone(),
+            environment: info.environment.clone(), classes: info.classes, mixins: info.mixins, obfuscated: info.obfuscated,
+            only_files: true_only(info.only_files), other_files: info.other_files.clone(),
+            bundled: info.bundled.clone(), bundled_read: info.bundled_read.clone(), bundled_maybe: info.bundled_maybe.clone(),
+            mapped: c.mapped.clone(), unknown: c.unknown.clone(), unknown_mixins: c.unknown_mixins.clone(),
+            compat_mixins: c.compat_mixins.clone(), r#requires: info.r#requires.clone(),
+            other_code: info.other_code.clone(), optional_code: info.optional_code.clone(),
+        })
+        sunrise = .Some(c.sunrise.clone())
+    }
+    UpstreamReport { license, scan, verdict: r.verdict.clone(), summary: r.summary.clone(), private: r.private, sunrise }
+}
+
+// This capability is needed after a file-hash lookup misses without changing
+// the outcome of a dependency or unsupported-resource verdict.
+pub fn UpstreamReport.without_original_files(mut r: UpstreamReport) {
+    if r.verdict == "fully_portable" { r.verdict = "partial"; r.summary = NO_ORIGINAL_FILES }
+    if r.sunrise is .Some(on) && on.verdict == "fully_portable" {
+        let changed = on.clone()
+        changed.verdict = "partial"
+        changed.summary = NO_ORIGINAL_FILES
+        r.sunrise = .Some(move changed)
+    }
+}
+
+pub fn UpstreamReport.for_game(move r: UpstreamReport, target: Target) -> UpstreamReport {
+    if target is .Sunrise && r.sunrise is .Some(on) && r.scan is .Some(s) {
+        let scan = s.clone()
+        scan.mapped = on.mapped.clone()
+        scan.unknown_mixins = on.unknown_mixins.clone()
+        r.scan = .Some(move scan)
+        r.verdict = on.verdict.clone()
+        r.summary = on.summary.clone()
+    }
+    r.sunrise = .None
+    move r
+}
+
+@derive(Copy)
+pub struct ReportOptions { upstream: bool = false, target: Option<Target> = .None, without_original: bool = false }
+pub fn report_text(report: JarJson, options: ReportOptions) -> str {
+    if !options.upstream { return std.json.encode(report) }
+    let out = as_upstream_report(report)
+    if options.without_original { out.without_original_files() }
+    if options.target is .Some(target) { return std.json.encode(UpstreamReport.for_game(move out, target)) }
+    std.json.encode(out)
+}
