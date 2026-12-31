@@ -10,10 +10,10 @@ pub struct FixtureRow {
 // substitutes fixture data for live results.
 pub struct Runtime {
     fixtures:Option<Vec<FixtureRow>>, cache:Cache, lookups:LookupCache,
-    limiter:hopper.server_data.Limiter
+    limiter:hopper.server_data.Limiter, live:bool, live_lookups:Map<str,LiveLookup>
 }
-pub fn Runtime.new(fixtures:Option<Vec<FixtureRow>>,cache:Cache)->Runtime{
-    Runtime{fixtures:fixtures.clone(),cache:cache.clone(),lookups:LookupCache.new(),limiter:hopper.server_data.Limiter.new()}
+pub fn Runtime.new(fixtures:Option<Vec<FixtureRow>>,cache:Cache,live:bool=false)->Runtime{
+    Runtime{fixtures:fixtures.clone(),cache:cache.clone(),lookups:LookupCache.new(),limiter:hopper.server_data.Limiter.new(),live,live_lookups:Map.new<str,LiveLookup>()}
 }
 
 
@@ -23,7 +23,7 @@ pub fn api_error(code:u16,message:str)->http.Response{
     http.Response.json(code,ErrorJson{error:message.clone()})
 }
 pub fn unavailable_live()->http.Response{
-    api_error(501u16,"Live Modrinth transport is not configured in Blood; use the original Hopper server. Offline fixtures require --fixtures.")
+    api_error(501u16,"Live Modrinth transport is disabled by default. An operator may explicitly enable --live-modrinth, or use the original Hopper server. Offline fixtures require --fixtures.")
 }
 fn too_many()->http.Response{
     api_error(429u16,"You've checked a lot of new mods in a short time. Wait a few minutes and try again; mods someone already checked still answer right away.")

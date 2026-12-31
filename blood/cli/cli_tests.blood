@@ -53,7 +53,11 @@ test "catalog target isolation and formatting" {
 
 test "route map" {
     assert route("GET", "/api/builds") == .ApiBuilds
-    assert route("HEAD", "/api/check") == .Backend
+    assert route("HEAD", "/api/check") == .OptIn
+    assert route("GET", "/api/check-native") == .OptIn
+    assert route("GET", "/api/library/full") == .NativePreview
+    assert route("GET", "/api/survey/find") == .NativePreview
+    assert route("GET", "/web/check-worker.js") == .OptIn
     assert route("GET", "/ports/old") == .Redirect
     assert route("POST", "/api/builds") == .MethodNotAllowed
     assert route("GET", "/no-such") == .NotFound

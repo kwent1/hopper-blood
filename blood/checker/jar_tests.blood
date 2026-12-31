@@ -83,3 +83,43 @@ test "local license conflicts: metadata and UTF-16 LICENSE" {
     assert is_license_file("LiCeNcE.md")
     assert !is_license_file("META-INF/LICENSE")
 }
+
+test "scanner: only a selected part contributes its extra loader metadata" {
+    let outer=zip.Archive.new()
+    outer.put("fabric.mod.json",r#"{"id":"demo","name":"Demo","version":"1","jars":[{"file":"META-INF/jars/part.jar"}]}"#,.Stored)?
+    let inner=zip.Archive.new()
+    inner.put("fabric.mod.json",r#"{"id":"demo-core","name":"Demo Core","version":"1","license":"MIT"}"#,.Stored)?
+    let bytes:Vec<u8>=[255u8,254u8]
+    inner.put("META-INF/mods.toml",bytes,.Stored)?
+    outer.put("META-INF/jars/part.jar",inner.to_bytes(),.Stored)?
+    let s=scan_jar(Library.new([]),outer.to_bytes())?
+    assert s.info.bundled_read==["part.jar"]
+    assert local_license_conflict(s.info,"MIT") is .Some
+}
+
+test "scanner: limits charge all JVM target/method pairs, including duplicates and omitted methods" {
+    let r=Reading {}
+    let l=hopper.limits.Limits.default()
+    let library=Library.new([])
+    let start=l.names
+    let before=l.report_left
+    let a=hopper.classfile.ClassInfo {mixin:.Some(hopper.classfile.MixinInfo {targets:["game.Class","game.Class"]})}
+    note_class(library,mut r,a,mut l)
+    assert r.mixin_targets==["game.Class"]
+    assert start-l.names==2u64*(64u64+10u64+64u64)
+    assert before-l.report_left==74u64
+    let b=hopper.classfile.ClassInfo {mixin:.Some(hopper.classfile.MixinInfo {targets:["game.Class"],methods:["eat","eat"]})}
+    note_class(library,mut r,b,mut l)
+    assert r.mixin_targets==["game.Class","game.Class#eat"]
+    assert before-l.report_left==74u64+77u64
+}
+
+test "scanner: batch manifest accepts only a single file and shares exact per-game report conversion" {
+    assert batch_name("demo-über.v2.jar") && batch_name("1.jar")
+    for name in ["","../bad.jar","/absolute.jar","a/b.jar","a\\b.jar",".hidden.jar","C:foo.jar","bad.txt","q\u{0000}.jar"] {assert !batch_name(name)}
+    let ar=zip.Archive.new()
+    ar.put("fabric.mod.json",r#"{"id":"demo","version":"1","license":"MIT"}"#,.Stored)?
+    let r=report_for_bytes(Library.new([]),ar.to_bytes(),"MIT",false)?
+    let s=batch_project(BatchCase {file:"a.jar",spdx:"MIT",target:.Some("sunrise")},move r)
+    assert s.scan is .Some && s.sunrise is .None
+}

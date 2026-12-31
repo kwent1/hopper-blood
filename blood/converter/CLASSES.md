@@ -33,17 +33,29 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   the class is final. Unknown overloads make a call target ambiguous. Recursion,
   mutable instance receiver calls, overloads, virtual dispatch and cross-class
   calls remain Java.
-* Bounded private primitive mutable static values using the upstream
+* Bounded private primitive and proven non-null String mutable static values,
+  plus private static final lists of boxed integers or strings, using the upstream
   `super::Kept<T>` helper. The writer removes state whose field declaration,
   references, initializer, or dependent methods cannot be converted. Explicit
   external class references also disable kept values. Atomic Java concurrency
-  behavior, shared object identity and mutable collection state are not modeled.
+  behavior is not modeled. A retained list must have a known Java collection
+  type import and be created as an empty ArrayList. Only size, isEmpty, contains,
+  get and standalone add, set, insert, positional remove, clear are accepted.
+  Every write argument is evaluated before entering the Kept change closure,
+  including a read of the same retained list. This prevents self-deadlock and
+  preserves argument evaluation order. Aliases, reassignment and nullable list
+  elements are not modeled; unsupported field references remove dependent methods.
+  Public mutable collections, arbitrary constructors, boxed object removal, and
+  imported lookalike types are refused.
 * Explicit Minecraft imports determine supported SDK value types: BlockPos,
   ChunkPos, Vec3, Direction, Identifier/ResourceLocation, Component. Game methods
   have small, known mappings to the real Horizon SDK, including coordinates,
-  offset, chunk positioning, vector scaling, direction normal and opposite,
-  identifier parsing/parts, and text literal/translation. Unsupported imports
-  and shared Text mutation are left unconverted. These mappings use the
+  offset/subtraction/relative positioning, coordinate and squared/manhattan
+  distance, chunk positioning, vector arithmetic/dot/distance/length/centers,
+  direction normal/opposite/ordinal, identifier parsing/parts, text literal/
+  translation and styling/appending a newly constructed, unshared component.
+  Unsupported imports, unknown coloring constants and shared Text mutation are
+  left unconverted. These mappings use the
   native SDK and assume valid identifiers, non-null strings/references and
   applicable non-null value inputs; they are not a replacement for game tests.
 
@@ -55,7 +67,7 @@ file with no meaningful complete method emits no class module. In that case,
 the caller must not treat an empty classes list as successful conversion of
 the Java class. Field dependencies, source collisions, input size, lexer
 limits, expression nesting and output size are bounded. Overloaded/delegating constructors, constructors with unsupported reference defaults,
-nested classes, records, enums, arrays, generic collections, overload
+nested classes, records, enums, arrays, general generic collections, overload
 resolution, object aliasing, exception handling, synchronized/volatile,
 dynamic dispatch, unsafe code, arbitrary external calls, config graphs,
 graphics and integration into game events are not full-parity in this slice.
@@ -75,7 +87,7 @@ populated package cache:
 ```sh
 blood check converter --offline
 blood test converter --offline
-blood build hopper.apps.converter.main -o hopper-converter --offline
+blood build converter.main -o hopper-converter --offline
 python3 converter/classes_differential.py \
   --rust /path/to/upstream/hopper \
   --blood ./hopper-converter \
@@ -92,7 +104,7 @@ expected strings. It uses the original Kept helper and the actual Horizon
 `--sdk` leaves SDK execution explicitly untested.
 
 Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
-* 56 converter unit tests passed, including 27 new class cases.
+* 71 converter unit tests passed, including 42 new class cases; lint found no findings.
 * 12/12 primitive/string/loop/Kept fixture executions matched.
 * 10/10 SDK-value executions matched when compiled and run against the
   pinned Horizon SDK; 8/10 generated method bodies matched exactly.
@@ -100,6 +112,14 @@ Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
 * 6/6 supplemental constructor, explicit field shadowing, immutable dispatch
   and static void-call executions matched; 3 additional cases intentionally
   use stricter Blood refusal rules than upstream.
+* 5/5 supplemental private retained state/list executions matched, including
+  reading a list from an argument before its own update lock and a Unicode
+  string. 11/11 supplemental game-value/style executions matched using the
+  pinned official Horizon Rust SDK.
+* 5/5 additional collection/text refusal cases were refused by Blood; two
+  were also refused upstream, and three were deliberate stricter limits.
+* Overall 44/44 executed generated-Rust fixtures matched; 13 conservative
+  refusal fixtures passed (7 shared upstream, 6 stricter Blood).
 
 The supplemental differential is reproducible as follows (same executables):
 
@@ -115,3 +135,20 @@ The result files `classes-differential-results.json` and
 `classes-dispatch-differential-results.json` record the comparisons
 and outputs. This is a native type/behavior check, not an in-game test, a
 complete class converter, or proof that all third-party Java mods can run.
+
+For the collection/state and expanded SDK differential:
+
+```sh
+python3 converter/classes_state_differential.py \
+  --rust /path/to/upstream/hopper \
+  --blood ./hopper-converter \
+  --upstream /path/to/upstream/hopper-checkout \
+  --rustc /path/to/rustc \
+  --cargo /path/to/cargo \
+  --sdk /path/to/pinned/horizon-checkout
+```
+
+The state differential result file is `classes-state-differential-results.json`.
+The two executables emitted the compared code. The retained values were
+executed with the original Hopper Kept helper and the game values were
+compiled against and executed with the real pinned SDK, not substitutes.

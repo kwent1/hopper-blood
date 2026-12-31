@@ -41,6 +41,7 @@ pub fn classification_json(c: Classification) -> str { std.json.encode(classific
 
 fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-checker --metadata-policy CASES.json | --loader-of MOD.jar SPDX [--private]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-batch JAR_FOLDER CASES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --checked MOD.jar CAPTURE.json [--private]")
     std.sys.Stdio.eprintln("hopper-checker CORE_DATA --build-policy QUERIES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
@@ -64,6 +65,12 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
         return run_loader(path,spdx,private_port is .Some)?
     }
     let .Some(class) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
+    if class == "--jar-batch" {
+        let .Some(folder)=std.sys.Env.arg(2u64) else {usage();return 2u8}
+        let .Some(path)=std.sys.Env.arg(3u64) else {usage();return 2u8}
+        if std.sys.Env.arg(4u64) is .Some {usage();return 2u8}
+        return run_jar_batch(root,folder,path)?
+    }
     if class == "--checked" {
         let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
         let .Some(capture) = std.sys.Env.arg(3u64) else { usage(); return 2u8 }

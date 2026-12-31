@@ -1,0 +1,69 @@
+{
+  "method": "Same three tests and 1024 finite Replay interpolations, native release Blood and generated Rust. No external dependencies in either test package. Generated Rust emitted before timing (not original Rust authoring and excludes transpiler time). Isolated fresh build caches for cold; retained caches for five warm samples, alternating language order, two compiler workers and matching x86-64-v3 target; actual tests on every invocation; Blood result cache disabled. Wall clock includes driver overhead, compile as needed and test run.",
+  "commands": {
+    "blood": [
+      "blood",
+      "--frozen",
+      "test",
+      "replay_tests.blood",
+      "--release",
+      "--engine",
+      "native",
+      "--offline"
+    ],
+    "rust": [
+      "cargo",
+      "test",
+      "--lib",
+      "--release",
+      "--locked",
+      "--offline"
+    ]
+  },
+  "timings": {
+    "cold": {
+      "blood": {
+        "median_ns": 651807140,
+        "min_ns": 651807140,
+        "max_ns": 651807140,
+        "samples_ns": [
+          651807140
+        ]
+      },
+      "rust": {
+        "median_ns": 159151051,
+        "min_ns": 159151051,
+        "max_ns": 159151051,
+        "samples_ns": [
+          159151051
+        ]
+      }
+    },
+    "warm": {
+      "blood": {
+        "median_ns": 71778514,
+        "min_ns": 69527535,
+        "max_ns": 74215328,
+        "samples_ns": [
+          71778514,
+          74215328,
+          69527535,
+          71782470,
+          69960430
+        ]
+      },
+      "rust": {
+        "median_ns": 7729377,
+        "min_ns": 6434501,
+        "max_ns": 8746209,
+        "samples_ns": [
+          7831079,
+          6434501,
+          7729377,
+          7225387,
+          8746209
+        ]
+      }
+    }
+  }
+}

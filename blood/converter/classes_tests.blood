@@ -156,3 +156,88 @@ test "Nonconstant Rust math not emitted as a constant initializer"{
     assert c.methods==1&&c.left>=1
     assert !class_code(c).contains("pub const A")
 }
+
+test "Retained typed integer list with explicit Java imports"{
+    let c=class_fixture("import java.util.List; import java.util.ArrayList; class Demo {private static final List<Integer> SEEN=new ArrayList<>(); static void f(int n){SEEN.add(n);SEEN.add(SEEN.size());} static int size(){return SEEN.size()+SEEN.get(1);} }")
+    assert c.methods==2&&c.keeps&&c.left==0
+    let s=class_code(c)
+    assert s.contains("super::Kept<Vec<i32>>")
+    assert s.contains("let hopper_value = Self::seen().read().len() as i32; Self::seen().change")
+    assert s.contains("Self::seen().read()[hopper_at as usize]")
+}
+test "Retained String list explicit generic constructor and qualified field"{
+    let c=class_fixture(r#"import java.util.*; class Demo {private static final List<String> SEEN=new ArrayList<String>(); static void f(String s){Demo.SEEN.add(s);SEEN.set(0,s+"!");} static boolean match(String s){return SEEN.contains(s)||SEEN.isEmpty();} static String first(){return SEEN.get(0);} }"#)
+    assert c.methods==3&&c.keeps&&c.left==0
+    let s=class_code(c)
+    assert s.contains("super::Kept<Vec<String>>")&&s.contains("s.to_string()")
+    assert s.contains("all[hopper_at as usize] = hopper_value")
+    assert s.contains(".contains(&hopper_needle)")&&s.contains("[hopper_at as usize].clone()")
+}
+test "Retained positional add remove clear preserve list mutation"{
+    let c=class_fixture("import java.util.*; class Demo {private static final List<Integer> SEEN=new ArrayList<>(); static void f(int n){SEEN.add(n);SEEN.add(0,n+1);SEEN.remove(0);SEEN.clear();} static int safe(int a){return a+1;} }")
+    assert c.methods==2&&c.keeps&&c.left==0
+    let s=class_code(c)
+    assert s.contains("all.insert(hopper_at as usize, hopper_value)")
+    assert s.contains("all.remove(hopper_at as usize)")&&s.contains("all.clear()")
+}
+test "Retained nonnull String field with owned value semantics"{
+    let c=class_fixture(r#"class Demo {private static String last=""; static void put(String s){last=s;} static String show(){return last+"!";} }"#)
+    assert c.methods==2&&c.keeps&&c.left==0
+    assert class_code(c).contains("super::Kept<String>")
+    assert class_code(c).contains("Self::last().set(s.to_string())")
+}
+test "Unknown list alias blocks retained state across siblings"{
+    let c=class_fixture("import java.util.*; class Demo {private static final List<Integer> SEEN=new ArrayList<>(); static void f(int n){SEEN.add(n);unknown(SEEN);} static int read(){return SEEN.size()+1;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&!c.keeps&&c.left==2
+    assert !class_code(c).contains("pub fn read")&&!class_code(c).contains("pub fn f")
+}
+test "List type import is never guessed"{
+    let c=class_fixture("import x.List; import java.util.ArrayList; class Demo {private static final List<Integer> SEEN=new ArrayList<>(); static int read(){return SEEN.size()+1;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&!c.keeps&&c.left>=1
+    assert !class_code(c).contains("Vec<i32>")
+}
+test "Public mutable collection is not retained"{
+    let c=class_fixture("import java.util.*; class Demo {public static final List<Integer> SEEN=new ArrayList<>(); static void f(int n){SEEN.add(n);} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&!c.keeps&&c.left==1
+}
+test "Null or unsupported mutation loses all retained String methods"{
+    let c=class_fixture(r#"class Demo {private static String last=""; static void reset(){last=null;} static String read(){return last+"!";} static int safe(int a){return a+1;} }"#)
+    assert !c.keeps&&c.methods==1&&c.left==2
+}
+test "Negative BlockPos movement uses typed signed wrapping negation"{
+    let c=class_fixture("import net.minecraft.core.BlockPos; class Demo {static BlockPos f(BlockPos p){return p.below(-2);}}")
+    assert c.methods==1
+    assert class_code(c).contains("i32::wrapping_neg(-2)")
+}
+test "Vector operations compose from actual SDK value array rule"{
+    let c=class_fixture("import net.minecraft.world.phys.Vec3; class Demo { static double f(Vec3 a,Vec3 b){ return a.add(b).subtract(a).distanceTo(b); }}")
+    assert c.methods==1&&c.left==0
+    let s=class_code(c)
+    assert s.contains("v[i] + w[i]")&&s.contains("v[i] - w[i]")&&s.contains("sum::<f64>().sqrt()")
+}
+test "BlockPos and vector center round trip"{
+    let c=class_fixture("import net.minecraft.world.phys.Vec3; import net.minecraft.core.BlockPos; class Demo {static BlockPos f(BlockPos p){return BlockPos.containing(Vec3.atCenterOf(p));}}")
+    assert c.methods==1
+    assert class_code(c).contains("p.x as f64 + 0.5")&&class_code(c).contains("v[0].floor() as i32")
+}
+test "BlockPos relative and atY preserve typed argument evaluation"{
+    let c=class_fixture("import net.minecraft.core.BlockPos; import net.minecraft.core.Direction; class Demo {static BlockPos f(BlockPos p,Direction d,int n){return p.relative(d,n).atY(5);}}")
+    assert c.methods==1
+    assert class_code(c).contains("x.wrapping_mul(n)")&&class_code(c).contains("mod_api::BlockPos::new(p.x, y, p.z)")
+}
+test "Fresh text style append uses actual text builder"{
+    let c=class_fixture(r#"import net.minecraft.network.chat.Component; import net.minecraft.ChatFormatting; class Demo {static Component f(int n){return Component.literal("a").withStyle(ChatFormatting.RED,ChatFormatting.BOLD).append("b");}}"#)
+    assert c.methods==1
+    let s=class_code(c)
+    assert s.contains("t.style.color = Some(\"red\".into())")&&s.contains("t.style.bold = Some(true)")&&s.contains(".append(mod_api::Text::literal(\"b\"))")
+}
+test "Mutation of shared text stays Java"{
+    let c=class_fixture(r#"import net.minecraft.network.chat.Component; class Demo {static Component f(Component a){return a.append("b");} static int safe(int a){return a+1;} }"#)
+    assert c.methods==1&&c.left==1
+    assert !class_code(c).contains("pub fn f")
+}
+test "Unverified ChatFormatting name stays Java"{
+    let c=class_fixture(r#"import net.minecraft.network.chat.Component; import x.ChatFormatting; class Demo {static Component f(int a){return Component.literal("!").withStyle(ChatFormatting.RED);} static int safe(int a){return a+1;} }"#)
+    assert c.methods==1&&c.left==1
+    assert !class_code(c).contains("pub fn f")
+}

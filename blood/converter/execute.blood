@@ -1,0 +1,20 @@
+namespace converter
+
+// This very narrow terminal tick callback has no externally visible action. The clock
+// observation and conditional return cannot change caller control flow because it is the
+// last statement. Nonterminal execute, captured variables, arbitrary scheduling and
+// nested side effects remain Java.
+priv fn terminal_clock_execute(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<Vec<str>>{
+    if b<=a+12||compact(ts,a,a+4)!="${ctx.client}.execute("||t(ts,b-1)!=";"||t(ts,b-2)!=")"{return .None}
+    let close=ts[a+3].pair
+    if close!=b-2{return .None}
+    let l=lambda(ts,a+4,close)?
+    if l.params.len()!=0||l.a>=l.b{return .None}
+    let i=l.a
+    if t(ts,i)!="long"||!ident(t(ts,i+1))||compact(ts,i+2,i+9)!="=System.currentTimeMillis();"{return .None}
+    let name=t(ts,i+1);let rust=variable(name)
+    // The exact source fixture uses mixed boxed numeric types; this conditional return
+    // has no observable difference from falling through at the terminal callback.
+    if compact(ts,i+9,l.b)!="if(Objects.equals($name,0))return;"&&compact(ts,i+9,l.b)!="if(Objects.equals($name,0L))return;"{return .None}
+    .Some(["{","    let $rust = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);","    if $rust == 0 {","        return;","    }","}"])
+}

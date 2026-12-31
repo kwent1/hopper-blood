@@ -41,6 +41,8 @@ assert (result.returncode, result.stdout, result.stderr) == (0, "\n".join(lines)
 result = invoke("api-builds")
 assert result.returncode == 0 and json.loads(result.stdout) == expected and result.stderr == "", result
 assert invoke("route-probe", "GET", "/api/builds").stdout == "native-builds-body\n"
+assert invoke("route-probe", "GET", "/api/check-native").stdout == "native-opt-in\n"
+assert invoke("route-probe", "GET", "/api/library/full").stdout == "native-preview\n"
 assert invoke("route-probe", "POST", "/api/builds").stdout == "method-not-allowed\n"
 assert invoke("check", "sodium").returncode == 69
 assert invoke("modrinth-policy", "cases.json").returncode == 69

@@ -14,13 +14,14 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 | Licenses, metadata, branches, reachability | [metadata](metadata/README.md) | Native Blood; parser differences documented |
 | TOML mappings, lookup, classification and local JAR | [checker](checker/README.md) | Native Blood; upstream report schema, capture checks, build and metadata policies; theoretical verdict, not a finished port |
 | Java to Rust conversion | [converter](converter/README.md) | Deterministic subset including supported Mixin injections, typed classes, bounded state and collections; `complete:false`; unsupported constructs stay TODO |
-| Content-only and Rust starter generator | [generator](generator/README.md) | Real .hmod for fully supported content (125/125 recipe fixture); Blood Pulse and real Zoom native Rust-source generation; incomplete native starter remains ZIP |
+| Content-only and Rust starter generator | [generator](generator/README.md) | Real .hmod for fully supported content (125/125 recipe fixture); Blood Pulse, real Zoom and Replay Studio native Rust-source generation; incomplete native starter remains ZIP |
 | Modrinth metadata and selection | [modrinth](modrinth/README.md) | Pure policy, 690/690 differential cases |
 | Native HTTPS transport | [network](network/README.md) | Blood-managed bounded system curl/TLS, hash-verified JARs, 3/3 exact loopback report parity; live external DNS blocked in test cloud |
-| Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline Blood source tools; no live transport |
+| Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline source tools plus explicit bounded HTTPS source/resource index; live external DNS blocked in test environment |
 | Server data: roadmap, survey, rate limiter | [server-data](server-data/README.md) | Pure logic with Rust differential tests; not a production HTTP replacement |
+| Browser WASM | [browser](browser/README.md) | Actual Blood wasm32 checker loaded in Node and served over native HTTP; opt-in, starter generation still Rust |
 | CLI | [cli](cli/README.md) | Native commands plus explicit upstream Rust fallback |
-| HTTP preview | [server](server/README.md) | Native HTTP data, cache, rate policy and page routes; fixture checks only; production live route and native browser integration still incomplete |
+| HTTP preview | [server](server/README.md) | Native HTTP data, cache, rate policy and page routes; explicit opt-in live HTTPS and native browser check, verified local fixtures; external network and browser starter gaps remain |
 | Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
 
 ## Installation and build
@@ -59,7 +60,7 @@ The converter accepts JSON containing a list of `{"path":"Example.java","text":"
 
 ## Blood-first native mod development
 
-See the separate [Blood Pulse example](../examples/blood-native/README.md) and [real Zoom example](../examples/blood-native-zoom/README.md). Zoom uses Blood for three scalar logic kernels, preserves the original Rust SDK adapter, and has 300,009 bit-identical outputs plus eight original SDK tests passing. A strict code generator implemented in Blood converts a narrow, tested Blood source function to ordinary Rust source. Native Blood and generated Rust produced identical results for 100,003 inputs. The real Horizon SDK adapter passed source-level Cargo check and build, and the resulting Rust-source-only native .hmod passed the pinned Horizon package and native-bundle admission. The player still compiles Rust, with no Blood installation required. This does not establish an overall compilation speedup; the tiny Blood test fixture was slower than Rust, while its warm check was slightly faster.
+See the separate [Blood Pulse example](../examples/blood-native/README.md), [real Zoom example](../examples/blood-native-zoom/README.md), and [Replay Studio example](../examples/blood-native-replay/README.md). Zoom uses Blood for three scalar logic kernels, preserves the original Rust SDK adapter, and has 300,009 bit-identical outputs plus eight original SDK tests passing. Replay Studio replaces seven-channel interpolation kernels and retains the original Rust SDK adapter; 700,021 bit-identical outputs and 37 original mod tests passed. A strict code generator implemented in Blood converts a narrow, tested Blood source function to ordinary Rust source. Native Blood and generated Rust produced identical results for 100,003 inputs. The real Horizon SDK adapter passed source-level Cargo check and build, and the resulting Rust-source-only native .hmod passed the pinned Horizon package and native-bundle admission. The player still compiles Rust, with no Blood installation required. This does not establish an overall compilation speedup; the tiny Blood test fixture was slower than Rust, while its warm check was slightly faster.
 
 ## Generating real .hmod files
 
@@ -87,7 +88,7 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 265 tests without skips, refusals or failures. Nine release backends built, including a standalone HTTPS backend. The converter matches 19/21 original and 14/14 new Mixin Rust CLI fixture projections; class and state evidence separately records supported cases and deliberate differences. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 309 tests without skips, refusals or failures. Nine release backends built, including a standalone HTTPS backend. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 44/44 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 

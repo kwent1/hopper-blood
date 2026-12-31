@@ -62,7 +62,7 @@ bash blood/run.sh check-blood ./library --jar-report mod.jar MIT --without-origi
 
 The protocol is the upstream Rust `Report` JSON (including which empty fields are omitted). Without `--target` both games are reported; choosing either game drops the nested Sunrise report. `--without-original` is for a caller who knows the original JAR cannot be referenced: a “fully portable” resources verdict then becomes partial, while unrelated verdicts remain unchanged. `--private` is still a separate license decision. The reporting command neither resolves a Modrinth file hash nor downloads a copy. A report is a theoretical assessment, not proof of a finished mod or a game run; use the existing `--jar` format to retain the explicit provenance fields. Stronger checks on embedded local licenses are applied even in Rust-format mode. Bundles now report actual candidate components by name (`bundled_maybe`), and an unread bundle is not fabricated as a dependency.
 
-The [complete-object oracle](proof/report_diff.py) invokes the upstream Rust core unchanged. The opt-in oracle supports `--target` using upstream `Report::for_game`. The checked-in [result](proof/report-differential.json) covers 45 deterministic JARs, both games and each single-game view, plus 12 private-file cases: 123 exact JSON values or diagnostic strings, 18 equal refusals whose diagnostic wording differs, and 6 intentionally stricter local-license decisions (2 JARs × 3 views). The differential run uses a real upstream mapping in a small library for speed; `--library ./library` selects the entire corpus. No normalized-field comparison is counted as exact here.
+The [complete-object oracle](proof/report_diff.py) invokes the upstream Rust core unchanged. The opt-in oracle supports `--target` using upstream `Report::for_game`. The checked-in [result](proof/report-differential.json) covers 45 deterministic JARs, both games and each single-game view, plus 12 private-file cases: 135 exact JSON values or diagnostic strings, 6 equal refusals whose diagnostic wording differs, and 6 intentionally stricter local-license decisions (2 JARs × 3 views). The differential run uses a real upstream mapping in a small library for speed; `--library ./library` selects the entire corpus. No normalized-field comparison is counted as exact here.
 
 ```sh
 cargo build --locked --offline --manifest-path blood/qa/rust/Cargo.toml
@@ -112,3 +112,24 @@ bash blood/run.sh check-blood --metadata-policy inputs.json
 Metadata operations are `read`, `licenses`, `check`, `conflict` and `closed-text`. For `read` or `licenses`, supply the literal optional `fabric` JSON, `neoforge` / `forge` TOML, and `manifest` texts. Those strings are data, not filesystem paths. `--loader-of` looks only for root loader metadata by pathname, Fabric first; malformed/unsupported archives or no supported loader produce `null`. It does not unpack class bodies, prove a declared license, or authorize conversion. A stopped supplied license refuses before opening the named JAR.
 
 [8,580 direct Rust policy cases](proof/metadata-differential.json): 8,577 exact outputs including 7,921 license conflict pairs; three malformed documents rejected by both parsers with different error text. Eleven bounded JAR fixtures matched `meta::loader_of`. The tests exposed and fixed five mismatches in how the Blood TOML adapter represented an author's non-textual license. [Reproduce the comparison](proof/metadata_diff.py) after building the `metadata-oracle` binary in the QA Cargo package; it uses the original core as a path dependency. The license decisions are upstream Hopper's heuristics, not legal advice.
+
+## Native batch scanner: fast Rust/Blood testing without recompiling a mod
+
+```sh
+# Example manifest: [{"file":"demo.jar","spdx":"MIT","target":"sunrise"},{"file":"other.jar","spdx":"MIT"}]
+bash blood/run.sh check-blood ./library --jar-batch ./test-jars ./cases.json
+```
+
+Each result is `{"file":...,"report":...,"error":...}`. Rows stay in order, including repeated filenames. Omit `target` to get both games; `private` defaults to false. Each case names one nonhidden regular `.jar` directly inside the operator-selected directory; invalid manifest paths, unknown targets and symlinks to files are never followed. The manifest is capped at 4 MiB or 4,096 cases, and an input JAR is capped at 256 MiB. An ordinary per-file refusal does not stop the remaining rows. Shared mappings are loaded once, or not at all if every supplied license stops analysis. No class runs, no network request is made, and nothing is installed into Horizon.
+
+- [Original Rust fixture replay](proof/upstream-scanner-differential.json): 38 original Rust tests passed while generating inputs; 34 emitted 209 distinct JAR/mapping pairs across two real mapping sets. The unmodified `check_for` oracle and native batch checker produced 207 identical complete reports and two identical diagnostic strings. Includes only-optional code, service and plugin starts, nested parts and IDs, loader-specific metadata, Forge sides, old class names, and real library references.
+- [Archive edges](proof/scanner-edge-differential.json): 23 exact reports/refusals, plus two expected stricter local-license gates for unreadable alternate metadata in mod-owned parts. The scanner distinguishes a corrupt root class from a corrupt class in a selected bundled part, reads only selected inner metadata, and reproduces upstream error order for old class names and invalid metadata.
+- [Batch comparison](proof/batch-differential.json): 54 exact mixed-target and mixed-license rows; ten separate guards. Eight prebuilt Blood scans with a real 4,929,904-byte mapping set took a median 0.404 s in eight standalone invocations vs 0.054 s in one batch (three timings per mode, warm files, one Linux environment). This measures repeated scanner startup and mapping loads, **not Rust compilation, Blood compilation, .hmod packaging, or game startup**; no general speed multiplier is claimed.
+
+Reproduce after building the package's independent Rust oracle and native checker:
+```sh
+cargo build --locked --offline --manifest-path blood/qa/rust/Cargo.toml --bins
+python3 blood/checker/proof/upstream_scans.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/scanner-oracle
+python3 blood/checker/proof/edge_scans.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/scanner-oracle
+python3 blood/checker/proof/batch_diff.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/scanner-oracle
+```

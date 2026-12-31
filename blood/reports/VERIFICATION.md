@@ -54,3 +54,13 @@ These modules are callable as explicit offline Blood backend commands. The legac
 - Real MIT Zoom v3.1.0: three generated scalar kernels, 300,009 bit-identical numeric outputs, eight original Rust tests against the pinned Horizon SDK, and official native package admission; remaining hooks/state machine stay original Rust.
 
 - Integrated workspace check and lint passed (zero warnings); nine release backend executables built through independent app entry wrappers.
+
+## Third rolling checkpoint
+
+- Integrated Blood tests: 309 passed, 309 executed, no skips/refusals.
+- Full native server opt-in live check and experimental actual wasm32 checker. Production invalid requests fail closed; injected local fixtures match 2/2 complete original Rust Checked reports. Actual HTTP-served JS/WASM executed in Node, all 5,680 mapping entries loaded, original worker call shape exercised. Browser starter generation explicitly unsupported.
+- Checker batch: 209/209 original generated JAR/mapping inputs (207 full reports, two errors); edge scan 23/25 exact, two deliberately stricter license gates; historic report parity improved to 135/147 (six refusal wording differences and six stronger license gates).
+- Typed class executable fixtures now 44/44 equal, including 21 actual Horizon SDK fixtures. 13 refusals match or are deliberately stricter. Config/command slice 12/24 exact eight-field & CLI comparisons, 7/7 config-only, 15/15 positive emitted Rust harnesses. More restrictive input validation is not counted as exact.
+- Network verified-cache, source fitting, bounded resource extraction; real MIT Craftable Items local index 125 paths/39,540 bytes, no external provenance claim.
+- Replay Studio native-source archive passed official admissions and 37/37 original SDK tests; 700,021 bit-identical camera interpolation outputs, with the pinned upstream Rust adapter retained.
+- Reviewed function ledger: 240 implemented-tested at stated boundaries, 220 partial, 31 reviewed absent, 340 individually unverified. Not a percent complete.

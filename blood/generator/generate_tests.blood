@@ -192,3 +192,31 @@ test "typed translator rejects incompatible types, malformed arguments, unknown 
         "namespace t pub fn f(x:f32)->f32 {let x:f32=x x}"
     ] {assert generator.typed_codegen.emit(src) is .None}
 }
+
+test "typed arrays, earlier checked calls and bounded loops emit checked indexing" {
+    let src="namespace t pub fn twice(x:f64)->f64 { x*2.0f64 } pub fn map(a:[f64;3])->[f64;3] { let out:[f64;3]=[0.0f64,0.0f64,0.0f64] for i in 0u64..3u64 {out[i]=twice(a[i])} out }"
+    let r=generator.typed_codegen.emit(src) ?? ""
+    assert r.contains("pub fn map(a: [f64; 3]) -> [f64; 3]")
+    assert r.contains("let mut out: [f64; 3]")
+    assert r.contains("for i in 0u64..3u64")
+    assert r.contains("usize::try_from(i).expect")
+    assert r.contains("twice(a[")
+}
+test "extended translator rejects dynamic or over-limit loops, recursion, parameter writes and invalid array types" {
+    for src in [
+        "namespace t pub fn f(a:[f64;33])->f64 {a[0u64]}",
+        "namespace t pub fn f(a:[f64;0])->f64 {a[0u64]}",
+        "namespace t pub fn f(a:[f64;2])->f64 {a[0.0f64]}",
+        "namespace t pub fn f(a:[f64;2])->f64 {a[0u64]=1.0f64 a[0u64]}",
+        "namespace t pub fn f(a:u64)->u64 {a=1u64 a}",
+        "namespace t pub fn f(a:u64)->u64 {let x:u64=0u64 for i in 0u64..a {x=x+i} x}",
+        "namespace t pub fn f(a:u64)->u64 {let x:u64=0u64 for i in 0u64..33u64 {x=x+i} x}",
+        "namespace t pub fn f(a:u64)->u64 {let x:u64=0u64 for i in 0u64..3u64 {i=4u64} x}",
+        "namespace t pub fn f(a:u64)->u64 {f(a)}",
+        "namespace t pub fn f(a:u64)->u64 {g(a)} pub fn g(a:u64)->u64 {a}",
+        "namespace t pub fn f(a:f64)->f64 {a} pub fn g()->f64 {f(1u64)}",
+        "namespace t pub fn f()->[f64;2] {[1.0f64,2u64]}",
+        "namespace t pub fn f()->[f64;2] {[1.0f64]}",
+        "namespace t pub fn f(a:u64)->u64 {while true {a} a}"
+    ] {assert generator.typed_codegen.emit(src) is .None}
+}

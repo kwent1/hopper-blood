@@ -346,7 +346,7 @@ class Chat {
     assert c.statements==8 && c.converted==6
 }
 
-test "client_commands phase-two exact fixture" {
+test "client_commands validated command fixture" {
     let c=convert([JavaFile{path:"Test.java",text:r#"
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -372,7 +372,7 @@ class E {
 }"#}])
     let b0=c.hooks.get_cloned("command")??[]
     assert b0.len()==1
-    let expected0_0:Vec<str>=["// /hello", "if let [\"hello\"] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    let _ = host.chat_line(Text::literal(\"Hi!\"));", "    return Flow::Cancel;", "}", "// /hello times <count:integer>", "if let [\"hello\", \"times\", count] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    if let Ok(count) = count.parse::<i64>() {", "        let _ = host.chat_line(Text::literal(format!(\"{}{}\", \"x\", count)));", "        return Flow::Cancel;", "    }", "}", "// /say <message:text>", "if let Some(message) = event.command.strip_prefix(\"say \") {", "    let _ = host.chat_line(Text::literal(message));", "    return Flow::Cancel;", "}"]
+    let expected0_0:Vec<str>=["// /hello", "if let [\"hello\"] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    let _ = host.chat_line(Text::literal(\"Hi!\"));", "    return Flow::Cancel;", "}", "// /hello times <count:integer>", "if let [\"hello\", \"times\", count] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    if count.bytes().all(|b| b.is_ascii_digit() || b == b'-') {", "        if let Ok(count) = count.parse::<i32>() {", "            let _ = host.chat_line(Text::literal(format!(\"{}{}\", \"x\", count)));", "            return Flow::Cancel;", "        }", "    }", "}", "// /say <message:text>", "if let Some(message) = event.command.strip_prefix(\"say \") {", "    if !message.is_empty() {", "        let _ = host.chat_line(Text::literal(message));", "        return Flow::Cancel;", "    }", "}"]
     assert b0[0].lines==expected0_0
     let b1=c.hooks.get_cloned("register_client_commands")??[]
     assert b1.len()==1
@@ -384,13 +384,13 @@ class E {
     let joined=std.text.join(sun[0].lines,"\n")
     assert joined.contains("Command::new(\"hello\").executes_client(|host, _invocation|")
     assert joined.contains("let Some(CommandArgumentValue::Integer(count)) = invocation.argument(\"count\")")
-    assert joined.contains("let count = i64::from(*count);")
+    assert joined.contains("let count = *count;")
     assert joined.contains("let Some(CommandArgumentValue::String(message)) = invocation.argument(\"message\")")
     assert !joined.contains("Flow::") && !joined.contains("event.command.")
     assert (c.sunrise.get_cloned("command")??[]).len()==0
 }
 
-test "a_quoted_command_argument_is_not_a_word phase-two exact fixture" {
+test "a_quoted_command_argument_is_not_a_word validated command fixture" {
     let c=convert([JavaFile{path:"Test.java",text:r#"
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -407,7 +407,7 @@ class E {
 }"#}])
     let b0=c.hooks.get_cloned("command")??[]
     assert b0.len()==1
-    let expected0_0:Vec<str>=["// /word <message:word>", "if let [\"word\", message] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    let _ = host.chat_line(Text::literal(message));", "    return Flow::Cancel;", "}"]
+    let expected0_0:Vec<str>=["// /word <message:word>", "if let [\"word\", message] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    if !message.is_empty() && message.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'+')) {", "        let _ = host.chat_line(Text::literal(message));", "        return Flow::Cancel;", "    }", "}"]
     assert b0[0].lines==expected0_0
     let b1=c.hooks.get_cloned("register_client_commands")??[]
     assert b1.len()==1
@@ -419,7 +419,7 @@ class E {
     for line in sun[0].lines{if line.contains("say"){assert line.starts_with("//")}}
 }
 
-test "a_command_argument_named_like_rusts_own_words phase-two exact fixture" {
+test "a_command_argument_named_like_rusts_own_words validated command fixture" {
     let c=convert([JavaFile{path:"Test.java",text:r#"
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 class Words {
@@ -437,7 +437,7 @@ class Words {
 }"#}])
     let b0=c.hooks.get_cloned("command")??[]
     assert b0.len()==1
-    let expected0_0:Vec<str>=["// /a <type:word> <in:integer>", "if let [\"a\", type_, in_] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    if let Ok(in_) = in_.parse::<i64>() {", "        let _ = host.chat_line(Text::literal(format!(\"{}{}{}\", type_, \": \", in_)));", "        return Flow::Cancel;", "    }", "}"]
+    let expected0_0:Vec<str>=["// /a <type:word> <in:integer>", "if let [\"a\", type_, in_] = event.command.split_whitespace().collect::<Vec<_>>()[..] {", "    if !type_.is_empty() && type_.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'+')) {", "        if in_.bytes().all(|b| b.is_ascii_digit() || b == b'-') {", "            if let Ok(in_) = in_.parse::<i32>() {", "                let _ = host.chat_line(Text::literal(format!(\"{}{}{}\", type_, \": \", in_)));", "                return Flow::Cancel;", "            }", "        }", "    }", "}"]
     assert b0[0].lines==expected0_0
     let b1=c.hooks.get_cloned("register_client_commands")??[]
     assert b1.len()==1

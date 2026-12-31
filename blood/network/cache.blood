@@ -1,0 +1,132 @@
+namespace hopper.network
+
+// Unlike Rust's legacy slim+FNV cache, this optional native cache stores only a complete,
+// verified, publicly licensed JAR under its authenticated SHA-512 digest. It is never shared.
+@derive(Eq, Show)
+pub struct CachePolicy { directory:str, capacity:u64 }
+@derive(Copy, Eq, Show)
+pub enum CacheResult { Hit, Stored, MissNotStored, Disabled }
+@derive(std.Json)
+pub struct CachedEnvelope { checked:CompatChecked, evidence:RemoteEvidence, cache:str }
+pub const DEFAULT_CACHE_CAP:u64=512u64<<20
+pub const MAX_CACHE_CAP:u64=4u64<<30
+
+pub fn cache_name(digest:str)->Option<str> {
+    if !valid_sha512(digest) {return .None}
+    .Some("${std.text.ascii_lower_str(digest)}.jar")
+}
+fn public_cache_allowed(ready:ReadyRemote)->bool {
+    !ready.private_port && hopper_metadata.license.check(ready.project.license).verdict != .Stop
+}
+pub fn cache_directory(policy:CachePolicy)->str needs {std.sys.Fs} fails {NetworkError} {
+    if policy.capacity==0u64 || policy.capacity>MAX_CACHE_CAP {
+        fail net_error(.InvalidRequest,"Cache capacity must be between 1 byte and 4 GiB")
+    }
+    let st=try {std.sys.Fs.stat(policy.directory)?} catch {
+        _=>fail net_error(.InvalidRequest,"Create a private cache directory first (on Linux, mkdir -m 700)"),
+    }
+    // Do not write into an arbitrary shared directory. The caller must supply a private,
+    // existing directory, and the kernel still applies its normal account permissions.
+    if st.kind != .Dir || (st.mode & 63u16)!=0u16 {
+        fail net_error(.InvalidRequest,"The cache must be an existing private directory, not a link or shared directory")
+    }
+    policy.directory.clone()
+}
+fn expected_digest(ready:ReadyRemote)->str fails {NetworkError} {
+    let .Some(digest)=ready.version.sha512 else {fail net_error(.Integrity,"The version has no SHA-512 digest")}
+    if !valid_sha512(digest){fail net_error(.Integrity,"The version digest is malformed")}
+    std.text.ascii_lower_str(digest)
+}
+fn cache_path(policy:CachePolicy,digest:str)->str needs {std.sys.Fs} fails {NetworkError} {
+    let .Some(name)=cache_name(digest) else {fail net_error(.Integrity,"The cache key is not a SHA-512 digest")}
+    std.path.join(cache_directory(policy)?,name)
+}
+/// A damaged, missing, wrong-sized, or linked cache file is a miss. A successful hit
+/// always recalculates the whole-file digest; metadata is never trusted from the cache.
+pub fn cache_get(policy:CachePolicy,ready:ReadyRemote)->Option<Vec<u8>>
+    needs {std.sys.Fs,ByteDigest} fails {NetworkError} {
+    ensure_policy(ready.project,ready.private_port)?
+    if !public_cache_allowed(ready){return .None}
+    if ready.max_jar==0u64 || ready.max_jar>MAX_FILE{return .None}
+    let digest=expected_digest(ready)?
+    let path=cache_path(policy,digest)?
+    let st:Option<std.sys.Stat>=try std.sys.Fs.stat(path)
+    let .Some(meta)=st else {return .None}
+    if meta.kind!=.File || meta.len>ready.max_jar || meta.len>policy.capacity ||
+        (ready.version.size>0u64 && meta.len!=ready.version.size){return .None}
+    let bytes:Option<std.bytes.Bytes>=try std.sys.Fs.read_regular_bounded_nofollow(path,ready.max_jar)
+    let .Some(bytes)=bytes else {return .None}
+    let owned=std.bytes.Bytes.into_vec(move bytes)
+    if ready.version.size>0u64 && owned.len()!=ready.version.size {return .None}
+    let actual=ByteDigest.sha512(owned)?
+    if !std.text.eq_ignore_ascii_case(digest,actual) {return .None}
+    .Some(owned)
+}
+fn own_cache_file(name:str)->bool {
+    if name.len!=132u64 || !name.ends_with(".jar"){return false}
+    let sha: str = name[..128u64].clone()
+    valid_sha512(sha) && name==std.text.ascii_lower_str(name)
+}
+fn cache_fits(policy:CachePolicy,dir:str,path:str,body_size:u64)->bool needs {std.sys.Fs} {
+    if body_size>policy.capacity{return false}
+    let listing:Option<Vec<std.sys.DirEntry>>=try std.sys.Fs.list(dir)
+    let .Some(entries)=listing else {return false}
+    if entries.len()>10000u64{return false}
+    let used:u64=0
+    for entry in entries {
+        if !own_cache_file(entry.name){continue}
+        let file=std.path.join(dir,entry.name)
+        if file==path {continue}
+        let st:Option<std.sys.Stat>=try std.sys.Fs.stat(file)
+        let .Some(meta)=st else {return false}
+        if meta.kind!=.File {continue}
+        if meta.len>policy.capacity-used{return false}
+        used+=meta.len
+    }
+    body_size<=policy.capacity-used
+}
+/// Cache writes happen only after static analysis and embedded-license checking succeed.
+/// The hash and expected size are independently checked again before the atomic write.
+priv fn cache_put(policy:CachePolicy,ready:ReadyRemote,bytes:Vec<u8>)->bool
+    needs {std.sys.Fs,ByteDigest} fails {NetworkError} {
+    ensure_policy(ready.project,ready.private_port)?
+    if !public_cache_allowed(ready){return false}
+    if bytes.len()>ready.max_jar || ready.max_jar>MAX_FILE ||
+        (ready.version.size>0u64 && bytes.len()!=ready.version.size){return false}
+    let digest=expected_digest(ready)?
+    let actual=ByteDigest.sha512(bytes)?
+    if !std.text.eq_ignore_ascii_case(actual,digest){fail net_error(.Integrity,"Refusing to cache a file with an incorrect SHA-512")}
+    let dir=cache_directory(policy)?
+    let path=cache_path(policy,digest)?
+    let existing:Option<std.sys.Stat>=try std.sys.Fs.stat(path)
+    if existing is .Some(meta) && meta.kind!=.File {return false}
+    if !cache_fits(policy,dir,path,bytes.len()){return false}
+    // At capacity, keep the existing cache and return the result without saving. Never delete
+    // unrelated files or evict data automatically. This preflight is not a cross-process lock.
+    let saved=try std.sys.Fs.write_atomic(path,bytes)
+    saved is .Ok
+}
+pub fn checked_cached(library:hopper.checker.Library,p:RemotePlan,policy:CachePolicy)->CachedEnvelope
+    needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError} {
+    if p is .Stopped {
+        let result=checked_compat(library,p)?
+        return CachedEnvelope {checked:result.checked,evidence:result.evidence,cache:"disabled_by_license"}
+    }
+    let .Ready(ready)=p else {fail net_error(.BadResponse,"Invalid remote plan")}
+    if !public_cache_allowed(ready) {
+        let result=checked_ranged(library,p)?
+        return CachedEnvelope {checked:result.checked,evidence:result.evidence,cache:"disabled_by_license"}
+    }
+    // Validate once before either using or writing the user-selected directory.
+    let _=cache_directory(policy)?
+    if cache_get(policy,ready)? is .Some(bytes) {
+        let result=check_from_scan(ready,scan_downloaded(library,ready,bytes)?)
+        let env=compatibility(result,"cache_full_verified",0u64,0u64)
+        return CachedEnvelope {checked:env.checked,evidence:env.evidence,cache:"hit"}
+    }
+    let downloaded=download_prefer_ranges(ready)?
+    let checked=check_from_scan(ready,scan_downloaded(library,ready,downloaded.body)?)
+    let saved=cache_put(policy,ready,downloaded.body)?
+    let env=compatibility(checked,downloaded.mode,downloaded.range_bytes,downloaded.range_requests)
+    CachedEnvelope {checked:env.checked,evidence:env.evidence,cache:if saved {"stored"}else{"miss_not_stored"}}
+}

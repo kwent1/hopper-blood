@@ -4,7 +4,7 @@ priv fn MemoryCache.len(m:MemoryCache)->u64{m.entries.len()}
 
 priv fn PublicData.empty() -> PublicData {
     PublicData {stats:"{\"entries\":0,\"mods_checked\":0,\"direct\":0,\"partial\":0,\"missing\":0}",entries_json:"[]",full_json:"[]",survey_json:"{}",
-        finder:hopper.server_data.Finder.load(""),roadmap:hopper.server_data.render("")}
+        finder:hopper.server_data.Finder.load(""),roadmap:hopper.server_data.render(""),library:hopper.checker.Library.new([])}
 }
 
 priv fn Runtime.empty()->Runtime needs {std.sys.Fs}{
@@ -20,7 +20,7 @@ priv fn Cache.memory_count(c:Cache)->u64{c.memory.len()}
 test "local HTTP contract" {
     provide { std.sys.MemFs, std.sys.Clock.Fixed } {
         let state=std.sync.Mutex.new(Runtime.empty())
-        provide {NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty())} {
+        provide {RefuseTransport,NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),false)} {
             let h = http.call(.Get, "/health")
             assert h.status == 200u16
             assert h.header("X-Frame-Options") == .Some("DENY")
@@ -168,5 +168,64 @@ test "explicit browser files validate and serve without external fetch" {
         assert relative is .None
         let changed=WebAssets.load("/up",.Some("/web"),"[{}]")?
         assert changed.checker_version!=loaded.checker_version
+    }
+}
+
+priv layer RefuseTransport:hopper.network.Transport {
+    fn send(request:hopper.network.Request)->hopper.network.Response fails {hopper.network.NetworkError}{
+        fail hopper.network.NetworkError{kind:.Transport,message:"Unexpected request in offline server test"}
+    }
+}
+
+// Synthetic resource-only JAR, generated for the test rather than downloaded.
+const LIVE_TEST_JAR:str="504b0304140000000000c1b59f5dc509909a42000000420000000f0000006661627269632e6d6f642e6a736f6e7b226964223a2022736d616c6c222c202276657273696f6e223a202231222c20226c6963656e7365223a20224d4954222c20226e616d65223a2022736d616c6c227d504b0304140000000000c1b59f5d43bfa6a302000000020000001b0000006173736574732f64656d6f2f6c616e672f656e5f75732e6a736f6e7b7d504b01021403140000000000c1b59f5dc509909a42000000420000000f00000000000000000000008001000000006661627269632e6d6f642e6a736f6e504b01021403140000000000c1b59f5d43bfa6a302000000020000001b000000000000000000000080016f0000006173736574732f64656d6f2f6c616e672f656e5f75732e6a736f6e504b0506000000000200020086000000aa0000000000"
+const LIVE_TEST_SHA:str="08a0d02fce8a364444c77b1e0ee939656ac1382b86766c25d977a59e32c502318d189378a7519347b5ba663fcd6cea2b89a051d77a37ea1f3a3118bb4bfb0361"
+
+priv fn bytes(s:str)->Vec<u8>{let b:Vec<u8>=[];b.push_bytes(s);b}
+priv layer LiveTestTransport:hopper.network.Transport {
+    fn send(request:hopper.network.Request)->hopper.network.Response fails {hopper.network.NetworkError}{
+        let api="https://api.modrinth.com/v2/project/"
+        if request.url.starts_with(api){
+            let path=std.text.split(request.url,"?")[0]
+            let parts=std.text.split(path,"/")
+            if parts.len()<6u64{return hopper.network.Response{status:404u16}}
+            let slug=parts[5]
+            if slug=="missing"{return hopper.network.Response{status:404u16}}
+            let license=if slug=="closed"{"All-Rights-Reserved"}else{"MIT"}
+            if parts.len()==6u64{
+                let body="{\"project_type\":\"mod\",\"slug\":\"${slug}\",\"title\":\"Small\",\"icon_url\":\"https://cdn.modrinth.com/icon.png\",\"license\":{\"id\":\"${license}\"},\"source_url\":\"https://github.com/a/b\",\"loaders\":[\"fabric\"],\"game_versions\":[\"26.3\"]}"
+                return hopper.network.Response{status:200u16,body:bytes(body)}
+            }
+            if slug=="closed"{fail hopper.network.NetworkError{kind:.License,message:"Closed project must not retrieve versions"}}
+            let sha=if slug=="tampered"{"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}else{LIVE_TEST_SHA}
+            let body="[{\"id\":\"smallv1\",\"version_number\":\"1.0\",\"loaders\":[\"fabric\"],\"game_versions\":[\"26.3\"],\"files\":[{\"primary\":true,\"filename\":\"small.jar\",\"url\":\"https://cdn.modrinth.com/data/small.jar\",\"size\":${LIVE_TEST_JAR.len()/2u64},\"hashes\":{\"sha512\":\"${sha}\"}}]}]"
+            return hopper.network.Response{status:200u16,body:bytes(body)}
+        }
+        if request.url=="https://cdn.modrinth.com/data/small.jar"{
+            let body=std.enc.hex_decode_vec(LIVE_TEST_JAR) catch {_=>{fail hopper.network.NetworkError{kind:.BadResponse,message:"Invalid test data"}}}
+            return hopper.network.Response{status:200u16,body:move body,sha512:.Some(LIVE_TEST_SHA)}
+        }
+        fail hopper.network.NetworkError{kind:.Transport,message:"Unexpected test URL"}
+    }
+}
+test "live check compatibility and evidence with bounded injected transport" {
+    provide {std.sys.MemFs,std.sys.Clock.Fixed,LiveTestTransport}{
+        let state=std.sync.Mutex.new(Runtime.new(.None,Cache.open(.None,"",0i64),true))
+        provide {NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),false)}{
+            let first=http.call(.Get,"/api/check?mod=small")
+            assert first.status==200u16
+            assert first.header("X-Hopper-Cache")==.Some("miss")
+            assert first.header("X-Hopper-SHA512")==.Some("verified")
+            assert first.header("X-Hopper-Port-Verified")==.Some("false")
+            let hit=http.call(.Get,"/api/check-native?mod=small")
+            assert hit.status==200u16
+            assert hit.header("X-Hopper-Cache")==.Some("hit")
+            assert http.call(.Get,"/api/check?mod=closed").header("X-Hopper-SHA512")==.Some("not-downloaded")
+            assert http.call(.Get,"/api/check?mod=tampered").status==422u16
+            assert http.call(.Get,"/api/check?mod=missing").status==422u16
+            for i in 0..12u64{assert http.call(.Get,"/api/check?mod=unique${i}").status==200u16}
+            assert http.call(.Get,"/api/check?mod=extra").status==429u16
+            assert http.call(.Get,"/api/check?mod=small").header("X-Hopper-Cache")==.Some("hit")
+        }
     }
 }

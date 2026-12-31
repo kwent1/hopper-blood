@@ -1,0 +1,27 @@
+namespace replay_native_probe
+fn key(seed:u64,k:u64)->[f64;7] {
+    let i=seed*4+k
+    [((i*31%1021).to_i64()-500).to_f64()/8.0,64.0+(i*11%301).to_f64()/4.0,((i*73%2047).to_i64()-1000).to_f64()/16.0,
+     ((i*193%721).to_i64()-360).to_f64(),((i*71%221).to_i64()-110).to_f64(),((i*127%721).to_i64()-360).to_f64(),((i*19%210).to_i64()-15).to_f64()]
+}
+pub fn row(i:u64)->[f64;7] {
+    let t=(i*7919%4999).to_f64()+0.25
+    let z:[f64;7]=[0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    let a=key(i,0);let b=key(i,1);let c=key(i,2);let d=key(i,3)
+    let out=if t<1000.0 {replay_native_logic.interpolate_fields([0.0,0.0,1000.0,2500.0],z,a,b,c,false,true,t)}
+    else if t<2500.0 {replay_native_logic.interpolate_fields([0.0,1000.0,2500.0,5000.0],a,b,c,d,true,true,t)}
+    else {replay_native_logic.interpolate_fields([1000.0,2500.0,5000.0,0.0],b,c,d,z,true,false,t)}
+    for j in 3..7u64 {out[j]=out[j].to_f32().to_f64()}
+    out
+}
+pub fn main() needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let buffer=""
+    for i in 0..100_003u64 {
+        let v=row(i)
+        buffer.push("$i")
+        for x in v {let bits=std.f64.to_bits(x);buffer.push("\t$bits")}
+        buffer.push("\n")
+        if buffer.len()>32768 {std.sys.Stdio.write_out(buffer)?;buffer=""}
+    }
+    if buffer!="" {std.sys.Stdio.write_out(buffer)?}
+}

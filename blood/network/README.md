@@ -51,7 +51,7 @@ blood test network --engine native
 blood build hopper.apps.network.main -o hopper-network
 ```
 
-The separate `hopper.apps.modrinth.main` fixture entry point remains offline.
+The original `hopper.modrinth.main` fixture entry point remains offline and unchanged.
 
 `RangeReader` feeds real exact half-open CDN byte ranges into the existing `hopper.source.remote.Remote` state machine. It retains a bounded cache, validates offsets and read progress, and limits cumulative transferred bytes and requests. The range-first route downloads the entire JAR through that reader, hashes the reconstructed bytes with system sha512sum, and accepts the result only if the whole digest matches. If the range transport fails in an eligible way, it falls back once to an independently verified whole download. It never retries after HTTP 429, a license refusal, an unapproved redirect/URL, or an integrity mismatch. This is not the original Rust sparse ZIP optimization: the entire file must be obtained to verify its full SHA-512. Range counters in the compatibility evidence count a successful range reconstruction; a failed partial attempt is not reported as successful range traffic.
 
@@ -72,3 +72,44 @@ Observed result in `proof/workflow-tls-results.json`: 14 local HTTP requests, si
 The live native `--resolve craftable-items` attempt against the official Modrinth endpoint failed with curl exit 6 (DNS resolution unavailable on the direct, no-proxy cloud path). No live Modrinth response or download is claimed. The system transport has verified TLS behavior and complete mocked workflow evidence, not a verified successful production Internet transfer from this environment.
 
 Final standalone member validation: full workspace `blood --all-errors check` succeeded; all 13 network tests executed and passed in the ordinary suite (the optional loopback tests execute their external fixture assertions in the separate proof harnesses). Native standalone executable built successfully. The upstream policy member is unchanged; the previously verified 690-case pure policy regression remains separate.
+
+## Local verified cache, source fitting, and original resource extraction
+
+These optional routes live in the same standalone `hopper.network` library. The executable entry is exposed through the independent apps wrapper so that the network package can also be a server dependency. With the unified root entrypoints, build `hopper.apps.network.main` rather than declaring a host-dependent main inside the network library.
+
+```sh
+mkdir -m 700 ~/.hopper-verified-jars
+hopper-network --check-remote-cache ~/.hopper-verified-jars LIBRARY MODRINTH_SLUG [GAME|-] [--private]
+hopper-network --source-fit-index LIBRARY MODRINTH_SLUG VERIFIED_SOURCE_SPDX TARGET_GAME
+hopper-network --resource-index LIBRARY MODRINTH_SLUG horizon|sunrise BUILD_DATE [GAME]
+hopper-network --resource-local-index LIBRARY LOCAL_JAR SPDX horizon|sunrise BUILD_DATE
+```
+
+### Cache
+
+An opt-in existing private directory (mode 0700 on Linux) stores complete publicly licensed JARs under exact lowercase SHA-512 filenames. A cache hit re-reads a bounded non-symlink regular file, checks the declared length and recalculates the full SHA-512 with the trusted system digest service. The project's current license is checked before accessing a cache file; private/restricted checks never cache. New files are written atomically only after full-file verification, successful static analysis and embedded-license conflict checking. No raw source code is stored by this cache, and the cache is not shared externally.
+
+The default capacity is 512 MiB (1 byte–4 GiB for explicit programmatic policy). At capacity, the check returns without storing a new file. It never silently evicts or removes unrelated entries. The capacity check is not a cross-process locking scheme: use a private exclusively managed directory, not a shared multi-writer cache. The new cache intentionally does not reuse old Rust slim+FNV cache files.
+
+### Source fitting
+
+The fitted-source selector determines a Minecraft game release from the JAR's listed games and selected target game. It reads repository branches/tags via Git v2 and reuses the ported upstream branch-fitting algorithm. Java paths are retained only when a complete suffix matches a class path from the slimmed analysis JAR. The original converter's `one_of_each` chooses the loader/game-specific source copy.
+
+A fitting branch/tag with at least 95% coverage of JAR class paths wins. When it is incomplete, the default branch is selected only if it provides more matching classes. A GitHub HTTP 429, license refusal or invalid endpoint is not retried via the default branch. The original ref name is included in the returned source address, but branch and tag names are not immutable commit hashes. Repository/branch licensing must be independently verified by the caller; the project license alone is not proof. The CLI exposes selected paths, not the source bodies.
+
+### Original resources
+
+The public-license-only resource extractor checks the archive and its stated license, uses the original Horizon/Sunrise target/date resource selection rules, decompresses the actual selected assets/data bytes, rejects unsafe paths, links and duplicates, and applies per-file 8 MiB and total 64 MiB extraction ceilings (caller may request lower limits). It never executes bytecode and does not write arbitrary archive paths to the filesystem. The CLI outputs a path/size inventory; library callers can use the extracted bytes where their verified license permits it.
+
+The verified remote route may return the upstream external-JAR manifest using the Modrinth-published SHA-512. The local-JAR route computes a local digest and checks embedded licenses but cannot prove Modrinth provenance, so its manifest is intentionally null and `origin_verified: false`.
+
+### Verification of the additional slice
+
+Native tests exercise:
+- exact hash key, verified repeated cache hit, damaged-file miss/replacement, symlink refusal, capacity without deletion, no private/closed-license store, no store after embedded conflict;
+- game release selection, branch/tag fitting, class-path suffix filtering, source variants, matching-tag versus more complete default, no rate-limit fallback;
+- real compressed ZIP resource bytes, target/date-dependent selection, exclusion of pending tags and bytecode, extraction caps, and private-license refusal.
+
+The additional network tests passed on the native engine. The original direct cloud Modrinth DNS blocker remains unchanged; these capabilities were verified locally with synthetic fixtures rather than claiming successful external live requests.
+
+The final additional slice passed **24/24 native network tests**, full workspace check and lint (one existing sticky range-cache advisory). The independent executable-wrapper build succeeded. The offline local extraction of the available MIT Craftable Items 1.9.0 JAR yielded 125 resource paths and 39,540 decompressed bytes, with `manifest: null` and `origin_verified: false` (see `proof/local-resource-results.json`).

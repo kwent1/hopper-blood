@@ -204,6 +204,15 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let bytes=native_zoom_hmod(code.to_str()?,adapter.view_of(),license.view_of(),lang.view_of(),icon.view_of())?
         save_new(output,bytes)?
         std.sys.Stdio.write_out("Wrote native Zoom Rust source .hmod from the typed Blood scalar logic and pinned MIT SDK adapter. Not precompiled or gameplay-tested.\n")?
+    } else if command=="native-replay" {
+        let source=required(1)?
+        let dir=required(2)?
+        let output=required(3)?
+        if !output.ends_with(".hmod") || std.sys.Env.arg(4) is .Some {fail Usage{reason:"native-replay SOURCE.blood PINNED_REPLAY_TEMPLATE_DIR OUTPUT.hmod"}}
+        let code=std.sys.Fs.read_regular_bounded_nofollow(source,8192)?
+        let bytes=native_replay_hmod(code.to_str()?,dir)?
+        save_new(output,bytes)?
+        std.sys.Stdio.write_out("Wrote native Replay Studio Rust source .hmod with generated camera path interpolation. Not precompiled or gameplay-tested.\n")?
     } else if command=="native-pulse" {
         let id=required(1)?
         let name=required(2)?
@@ -304,5 +313,5 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
 }

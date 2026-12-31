@@ -1,0 +1,108 @@
+namespace hopper.network
+
+fn series(game:str)->Vec<str> {
+    let parts=std.text.split(game,".")
+    let out:Vec<str>=[]
+    for i in 0u64..std.num.min<u64>(2u64,parts.len()){out.push(parts[i].clone())}
+    out
+}
+/// The Rust source_game policy: exact game first, then matching release series, then newest
+/// recognized release; a snapshot with no parseable release falls back to the target game.
+pub fn source_game(games:Vec<str>,target_game:str)->str {
+    if games.contains(target_game){return target_game.clone()}
+    let best:Option<(bool,Vec<u32>,str)>=.None
+    for game in games {
+        let release=game.clone()
+        if (try std.text.split_once(game,"-")) is .Ok(parts){release=parts.before.clone()}
+        if converter.version(release) is .Some(v) {
+            let preferred=series(release)==series(target_game)
+            if best is .Some((old,prior,_)) {
+                if preferred && !old || preferred==old && v>=prior {best=.Some((preferred,v,release))}
+            } else {best=.Some((preferred,v,release))}
+        }
+    }
+    if best is .Some((_,_,ret)){ret.clone()}else{target_game.clone()}
+}
+/// A Java path belongs to the JAR only when a complete slash-separated suffix names its class.
+pub fn in_jar(classes:Vec<str>,path:str)->bool {
+    if !path.ends_with(".java"){return false}
+    let name=path[..path.len-5u64].clone()
+    if classes.contains(name){return true}
+    let b:[u8]=name
+    for i in 0u64..b.len(){
+        if b[i]==47u8 && classes.contains(name[i+1u64..name.len].clone()){return true}
+    }
+    false
+}
+pub fn fitting_ref(refs:hopper.modrinth.Refs,mod_version:str,game:str,loader:hopper_metadata.meta.Loader)->Option<hopper.modrinth.Ref> {
+    let all:Vec<hopper_metadata.branches.Ref>=[]
+    for r in refs.all{all.push(hopper_metadata.branches.Ref{name:r.name.clone(),tag:r.tag})}
+    let adapted=hopper_metadata.branches.Refs{default:refs.default.clone(),all}
+    if hopper_metadata.branches.fitting(adapted,mod_version,game,loader) is .Some(ref){
+        .Some(hopper.modrinth.Ref{name:ref.name.clone(),tag:ref.tag})
+    }else{.None}
+}
+pub fn select_sources(files:Vec<hopper.source.archive.JavaFile>,classes:Vec<str>,game:str,loader:hopper_metadata.meta.Loader)->Vec<converter.JavaFile> {
+    let filtered:Vec<converter.JavaFile>=[]
+    for f in files {
+        if in_jar(classes,f.path){filtered.push(converter.JavaFile{path:f.path.clone(),text:f.text.clone()})}
+    }
+    converter.one_of_each(filtered,game,std.text.ascii_lower_str(loader.name()))
+}
+@derive(Eq,Show)
+pub struct SourceFitRequest {target_game:str,verified_source_license:str,max:u64}
+pub struct SelectedSource {files:Vec<converter.JavaFile>,source_url:str,ref_value:Option<hopper.modrinth.Ref>,game:str,class_count:u64}
+fn select_ref_source(ready:ReadyRemote,request:SourceFitRequest,at:Option<hopper.modrinth.Ref>,
+    classes:Vec<str>,game:str,loader:hopper_metadata.meta.Loader)->Vec<converter.JavaFile>
+    needs {Transport} fails {NetworkError} {
+    let files=source_files(ready,SourceSelection{ref_value:at.clone(),loader,verified_source_license:request.verified_source_license.clone(),max:request.max})?
+    select_sources(files,classes,game,loader)
+}
+pub fn fitted_sources(library:hopper.checker.Library,ready:ReadyRemote,request:SourceFitRequest)->SelectedSource
+    needs {Transport,ByteDigest} fails {NetworkError} {
+    source_policy(ready,request.verified_source_license)?
+    let .Some(source)=ready.project.source_url else {fail net_error(.InvalidRequest,"The project has no public source URL")}
+    let .Some(repo)=hopper.modrinth.github_repo(source) else {fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now")}
+    let game=source_game(ready.version.games,request.target_game)
+    let downloaded=download_prefer_ranges(ready)?
+    let scan=scan_downloaded(library,ready,downloaded.body)?
+    let slim=try {hopper.source.archive.slim_for_analysis(downloaded.body,ready.project.license,false)?} catch {
+        _=>fail net_error(.BadResponse,"Cannot identify the JAR classes for source selection"),
+    }
+    let classes=try {hopper.source.archive.classes(slim,ready.project.license,false)?} catch {
+        _=>fail net_error(.BadResponse,"Cannot identify the JAR classes for source selection"),
+    }
+    if classes.len()==0u64{fail net_error(.BadResponse,"the mod has no code of its own")}
+    let loader=if scan.info.loader=="neoforge" {hopper_metadata.meta.Loader.NeoForge}else{hopper_metadata.meta.Loader.Fabric}
+    let refs=try github_refs(ready,request.verified_source_license)
+    let at:Option<hopper.modrinth.Ref>=.None
+    match refs {
+        .Ok(list)=>{at=fitting_ref(list,scan.info.version,game,loader)},
+        .Err(e)=>{if !fallback_eligible(e){fail e}},
+    }
+    if at is .Some(ref){
+        let result=try select_ref_source(ready,request,at,classes,game,loader)
+        match result {
+            .Ok(files)=>{
+                if files.len()>0u64 {
+                    let from="https://github.com/${repo.owner}/${repo.repo}/tree/${ref.name}"
+                    if files.len()*20u64>=classes.len()*19u64{
+                        return SelectedSource{files,source_url:from,ref_value:at,game,class_count:classes.len()}
+                    }
+                    let defaults=try select_ref_source(ready,request,.None,classes,game,loader)
+                    match defaults {
+                        .Ok(other)=>{
+                            if other.len()>files.len(){return SelectedSource{files:other,source_url:source.clone(),ref_value:.None,game,class_count:classes.len()}}
+                        },
+                        .Err(e)=>{if !fallback_eligible(e){fail e}},
+                    }
+                    return SelectedSource{files,source_url:from,ref_value:at,game,class_count:classes.len()}
+                }
+            },
+            .Err(e)=>{if !fallback_eligible(e){fail e}},
+        }
+    }
+    let files=select_ref_source(ready,request,.None,classes,game,loader)?
+    if files.len()==0u64 {fail net_error(.BadResponse,"the source at $source has none of the mod's classes as Java")}
+    SelectedSource{files,source_url:source.clone(),ref_value:.None,game,class_count:classes.len()}
+}

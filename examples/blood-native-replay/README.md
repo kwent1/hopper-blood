@@ -1,0 +1,28 @@
+# Replay Studio: typed Blood camera-path logic emitted as native Rust
+
+This is a partial authoring-language port of real [Replay Studio v0.2.1 at pinned horizon-mods f16d7ff966740aca0e9c285dc7c7efb6879be48d](https://github.com/horizon-rust/horizon-mods/tree/f16d7ff966740aca0e9c285dc7c7efb6879be48d/native/replay-studio), MIT. The spline attribution to Ludovic Marie and Horizon contributors is retained in the original source and MIT notice. `upstream/spline.rs` is the exact source (SHA-256 a0db5d0d1bbeb2633aef94ef0d32c6a3bcdd6662883ed6ebc04d972df133d524). The entire pinned host adapter is retained under `blood/generator/replay-template` with original LICENSE and README.
+
+## What is actually in Blood
+
+`logic/replay_native_logic.blood` implements the original Hermite cubic, angle short-turn logic, seven-channel interpolation and pitch/FOV clamping. It uses f64, seven-element and four-element fixed arrays, typed local mutation, a bounded seven-iteration loop and calls to earlier functions. Generated Rust is installed into the exact original spline module: the upstream CameraTrack segment search, endpoints, Pose construction and sample path still use the original Rust adapter. All other modules (including editor, settings/UI, host lifecycle, camera rotation and frustum, JSON persistence, free camera and other timeline values) remain Rust. This is not a full Blood rewrite or a claim of equivalent native game behavior.
+
+## Reproduce
+
+Install Blood 0.0.29, Clang/LLD and Rust/Cargo with dependencies cached. From blood/ build the actual generator with `blood --frozen build generator.main --release --offline -o hopper-generator`. From repository root:
+
+    blood/hopper-generator native-replay examples/blood-native-replay/logic/replay_native_logic.blood blood/generator/replay-template replay_studio_blood_native.hmod
+    python3 examples/blood-native-replay/differential.py blood/hopper-generator --output replay-diff.json
+    python3 examples/blood-native-replay/verify_sdk_archive.py replay_studio_blood_native.hmod /path/to/exact/horizon/checkout
+    python3 examples/blood-native-replay/measure_matched.py blood/hopper-generator --cache-root /path/outside/source --output kernel-timing.json
+
+The SDK checkout must be pinned to b7fad5b4222906033b3a3621924169e9256b1eee, game 26.4.1, mixins 4b21053b491513f3991272cca1898e39889de06c. SDK verifier validates exact archive SHA, extracts known entries to a temporary project, substitutes only the portable dependency path, uses the retained SDK check Cargo.lock and runs locked offline actual tests/build. It assumes the supplied SDK directory really is the pinned checkout; native loader/gameplay is not tested. The official admission QA is in `blood/qa/phase3-native-admission`. The distributable archive contains only conventional native Rust source, original MIT/README, Hopper notice and manifest. It contains no `.blood`, no Blood runtime, no build script and no precompiled launcher binary. Keep original ID replay_studio: do not install with upstream mod simultaneously.
+
+## Differential evidence
+
+The direct oracle compiles the **original unchanged** upstream Rust spline plus the generated-Rust patched copy. Eight original spline tests and eight equivalent patched tests pass, plus a 100,003-row direct differential (17/17). Four unevenly spaced source keyframes per row, deterministic position/angle/FOV variation, all three interior segment configurations with first/middle/last neighbor availability, positive/fractional interior times. Actual original and patched Rust poses match bit-for-bit for all seven outputs on every row. The native canonical Blood probe uses the same inputs and f32 conversion as original; all 700,021 output values exactly match as f64 bit strings after conversion. Predeclared tolerance 1e-9 + 1e-12*max(abs(value_a),abs(value_b)); zero maximum absolute/ULP error observed. This covers finite deterministic game-domain data, not all floating point special cases. `differential-results.json` records exact results. The original 17-test differential suite and scripts are rerunnable. Canonical Blood has 3/3 VM and 3/3 native tests (unit iteration bounded to 1024 for VM instruction budget; full 100003 fixture is the separate native probe).
+
+Exact emitted .hmod SHA-256 `8b0613598b7e4636aab7d2ed41798fd613ce6bd1638e0dad4208995cfc70857b`. Official pinned Horizon Package::read and native Bundle::read admitted 13 files. Extracted exact archive Rust SDK tests 37/37, locked cargo build passed; only redundant-parenthesis/braces style warnings. No game launch or loader/runtime test. Every upstream source used by the package is SHA-256 pinned in `blood/generator/native_replay.blood`; template preserves the exact upstream MIT notice and source attribution.
+
+## Matched kernel test timing, not general language speed
+
+Same three tests and same 1,024 finite kernel rows in canonical Blood vs generated Rust. No dependencies in either test package; generated Rust emitted before timing, so codegen time is excluded. Fresh isolated build caches cold; retained caches for 5 alternating warm samples. 2 workers, release builds, x86-64-v3 target, actual tests on every invocation; Blood verdict cache disabled. Wall clock includes command/build/test overhead; not gameplay or original full-mod development loop. On this cloud Linux run: Blood cold 651.807 ms versus generated Rust 159.151 ms; Blood warm median 71.779 ms versus generated Rust 7.729 ms. This small dependency-free Rust test workload is faster here. Raw results `matched-timings.json` and reproducible `measure_matched.py`. Do not mix with the original broader Replay benchmark in benchmarks/replay-studio, which measures different source and dependency graph.

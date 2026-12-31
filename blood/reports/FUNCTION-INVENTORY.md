@@ -2,7 +2,7 @@
 
 [function-inventory.tsv](function-inventory.tsv) is a declaration-by-declaration ledger, not a percentage estimate. It names the upstream path, line, qualified function (including methods and trait implementations), native Blood implementation if reviewed, status, evidence path and limitations. Filter on `status != implemented-tested` for the conservative remaining queue. A small unit and a large converter pass each count as one declaration; declaration counts do not measure effort.
 
-At this checkpoint (pinned upstream commit `188929e16228e38e2281a41d85bcfc52fd59d6f8`, fork starting at `f489b1c` plus the native Rust-schema checker and build-catalog/captured-report changes), the Rust AST yields **831** non-test function/method declarations. Counts are reproduced by the script rather than used to guess a percentage.
+At this checkpoint (pinned upstream commit `188929e16228e38e2281a41d85bcfc52fd59d6f8`, fork starting at `f489b1c` plus rolling native checker, transport, converter, generator, HTTP and browser changes), the Rust AST yields **831** non-test function/method declarations. Counts are reproduced by the script rather than used to guess a percentage.
 
 - **implemented-tested**: an identified implementation and a named direct or integration test/evidence artifact exercise this behavior. This is not a proof over all valid inputs or a claim of runtime/launcher compatibility.
 - **partial**: the identified native function implements a subset or changes a meaningful boundary; the stated limitation is open.

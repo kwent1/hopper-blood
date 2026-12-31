@@ -31,7 +31,7 @@ struct LibraryStats { entries: u64, mods_checked: u64, direct: u64, partial: u64
 
 pub struct PublicData {
     stats: str, entries_json: str, full_json: str, survey_json: str,
-    finder: hopper.server_data.Finder, roadmap: hopper.server_data.Page
+    finder: hopper.server_data.Finder, roadmap: hopper.server_data.Page, library:hopper.checker.Library
 }
 
 fn wire_entry(e: hopper.checker.Entry) -> WireEntry {
@@ -97,5 +97,5 @@ pub fn PublicData.from_library(l: hopper.checker.Library,survey:str,road:str) ->
     let summary_json = std.json.encode(summaries)
     let data = hopper.server_data.page_data_library(survey,wire)?
     PublicData {stats:move stats,entries_json:move summary_json,full_json:move wire,survey_json:move data,
-        finder:hopper.server_data.Finder.load(survey),roadmap:hopper.server_data.render(road)}
+        finder:hopper.server_data.Finder.load(survey),roadmap:hopper.server_data.render(road),library:l.clone()}
 }

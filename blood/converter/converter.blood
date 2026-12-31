@@ -235,9 +235,10 @@ priv fn imports(ts:Vec<Token>)->std.BTreeMap<str,str>{
     }
     m
 }
-priv struct Key {name:str,lang:str,default_key:str,lazy:bool=false}
+priv struct Key {name:str,lang:str,default_key:str,lazy:bool=false,class:str="",pkg:str="",public_static:bool=false}
 priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     let out:Vec<Key>=[]
+    let pkg=java_package(ts)
     for i in 3..ts.len(){
         if t(ts,i)!="new"||(t(ts,i+1)!="KeyMapping"&&t(ts,i+1)!="KeyBinding")||t(ts,i+2)!="("{continue}
         if ts[i].braces!=1{continue}
@@ -251,7 +252,14 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
             let lang=q[1..q.len()-1].clone()
             let default_key:str=""
             for a in args {if glfw_key_name(compact(ts,a.a,a.b)) is .Some(k){default_key=k.clone();break}}
-            out.push(Key{name:name.clone(),lang,default_key,lazy:t(ts,i-1)!="="})
+            let class="";let field_start=i
+            for j in 0..i {if ts[j].braces==0&&t(ts,j)=="class"&&ident(t(ts,j+1)){class=t(ts,j+1)}}
+            while field_start>0&&ts[field_start-1].braces==1&&t(ts,field_start-1)!=";"&&t(ts,field_start-1)!="{"&&t(ts,field_start-1)!="}"{field_start-=1}
+            let pub_found=false;let static_found=false;let final_found=false
+            for j in field_start..i{
+                if t(ts,j)=="public"{pub_found=true};if t(ts,j)=="static"{static_found=true};if t(ts,j)=="final"{final_found=true}
+            }
+            out.push(Key{name:name.clone(),lang,default_key,lazy:t(ts,i-1)!="=",class,pkg:pkg.clone(),public_static:pub_found&&static_found&&final_found})
         }
     }
     out
@@ -336,11 +344,14 @@ priv fn nf_layer(name:str,sunrise:bool)->Option<str>{
         _=>.None
     }
 }
-priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
+priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{cond_depth(ts,a,b,ctx,0)}
+priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>{
+    if depth>32||a>=b{return .None}
+    if t(ts,a)=="("&&ts[a].pair==b-1{let inside=cond_depth(ts,a+1,b-1,ctx,depth+1)?;return .Some("($inside)")}
     let x=compact(ts,a,b)
     if !ctx.sunrise{
-        if ctx.toggles.get_cloned(x) is .Some(opt){return .Some("host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
-        if x.starts_with("!")&&ctx.toggles.get_cloned(x[1..]) is .Some(opt){return .Some("!host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
+        if ctx.toggles.get_cloned(x) is .Some(opt){if opt.kind!="toggle"{return .None};return .Some("host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
+        if x.starts_with("!")&&ctx.toggles.get_cloned(x[1..]) is .Some(opt){if opt.kind!="toggle"{return .None};return .Some("!host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
     }
     if ctx.overlay!=""&&x==ctx.overlay{return .Some("event.overlay")}
     if ctx.overlay!=""&&x=="!${ctx.overlay}"{return .Some("!event.overlay")}
@@ -379,11 +390,29 @@ priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     if x.starts_with("!")&&ctx.bools.get_cloned(x[1..]) is .Some(name){return .Some("!$name")}
     if state_bool(ts,Range{a,b},ctx) is .Some(value){return .Some(value)}
     if collection_bool(ts,Range{a,b},ctx) is .Some(value){return .Some(value)}
+    if config_comparison(ts,a,b,ctx) is .Some(value){return .Some(value)}
     if numeric_condition(ts,a,b,ctx) is .Some(value){return .Some(value)}
+    for name in ctx.keys.keys_cloned(){
+        let id=ctx.keys.get_cloned(name)??""
+        if x=="$name.isDown()"||x=="$name.isPressed()"{return .Some("host.is_down(ID, \"$id\")")}
+        if x=="!$name.isDown()"||x=="!$name.isPressed()"{return .Some("!host.is_down(ID, \"$id\")")}
+    }
     if !read_only(ctx){
         for name in ctx.keys.keys_cloned() {
             let id=ctx.keys.get_cloned(name)??""
             if x=="$name.consumeClick()"||x=="$name.wasPressed()"||x=="$name!=null&&$name.consumeClick()"||x=="$name!=null&&$name.wasPressed()"{return .Some("host.consume_click(ID, \"$id\")")}
+        }
+    }
+    for op in ["||","&&"]{
+        let i=a
+        while i<b{
+            if t(ts,i)=="("||t(ts,i)=="["{i=ts[i].pair+1;continue}
+            if t(ts,i)==op&&i>a&&i+1<b{
+                let lhs=cond_depth(ts,a,i,ctx,depth+1)?
+                let rhs=cond_depth(ts,i+1,b,ctx,depth+1)?
+                return .Some("$lhs $op $rhs")
+            }
+            i+=1
         }
     }
     .None
@@ -578,7 +607,7 @@ priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
     if collection_stmt(ts,a,end,ctx) is .Some(value){return .Some(value)}
     if !ctx.sunrise&&!read_only(ctx)&&end>a+2&&t(ts,end-2)=="="&&(t(ts,end-1)=="true"||t(ts,end-1)=="false"){
         let field=compact(ts,a,end-2)
-        if ctx.toggles.get_cloned(field) is .Some(opt){return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
+        if ctx.toggles.get_cloned(field) is .Some(opt){if opt.kind!="toggle"{return .None};return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
     }
     if t(ts,a)=="boolean"&&end==a+4&&t(ts,a+2)=="="&&(t(ts,a+3)=="true"||t(ts,a+3)=="false"){
         let name=ctx.bools.get_cloned(t(ts,a+1))?
@@ -621,6 +650,9 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
     let out=Output{}
     if a>=b{return out}
     let first=t(ts,a)
+    if tail&&depth<=64&&(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")&&ctx.client!=""&&first==ctx.client{
+        if terminal_clock_execute(ts,a,b,ctx) is .Some(lines){out.lines=lines;out.seen=4;out.done=4;return out}
+    }
     if first=="{"&&ts[a].pair==b-1&&depth<=64{return body(s,ts,a+1,b-1,ctx,depth+1,tail)}
     if depth<=64&&(first=="if"||first=="while")&&t(ts,a+1)=="("{
         let close=ts[a+1].pair
@@ -727,7 +759,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         ctx.toggles=toggles.clone()
         for key in ctx.keys.keys_cloned(){
             let field=if key.ends_with(".get()"){key[..key.len()-6].clone()}else{key.clone()}
-            if name_changed(ts,l.a,l.b,field){let _=ctx.keys.remove(key)}
+            if name_changed(ts,l.a,l.b,last_part(field,".")){let _=ctx.keys.remove(key)}
         }
         if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event)||name_changed(ts,l.a,l.b,ctx.callback)||(shape.mixin_player&&name_changed(ts,l.a,l.b,"player")){
             let unsafe_code=Output{};todo(mut unsafe_code,raw(src.text,ts,l.a,l.b))
@@ -975,18 +1007,35 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
     out.keys=lang.clone()
     let toggles:Vec<Toggle>=[]
     if all_toggles.len()<=200{
-        for toggle in all_toggles{
-            let count:u64=0
-            for other in all_toggles{if other.key==toggle.key{count+=1}}
-            if count==1{toggles.push(toggle.clone());out.settings.push(toggle_json(toggle))}
-        }
+        for toggle in named_toggles(all_toggles){toggles.push(toggle.clone());out.settings.push(toggle_json(toggle))}
     }else{out.warnings.push("Config setting count exceeds supported limit; settings left unconverted")}
     for p in parsed{
         let table=std.BTreeMap.new<str,str>()
         for k in p.keys{
             let count:u64=0
             for other in p.keys{if other.name==k.name{count+=1}}
-            if count==1{let refname=if k.lazy{"${k.name}.get()"}else{k.name.clone()};table.insert(refname,out.key_ids.get_cloned(k.lang)??"")}
+            if count==1{
+                let refname=if k.lazy{"${k.name}.get()"}else{k.name.clone()}
+                let id=out.key_ids.get_cloned(k.lang)??""
+                table.insert(refname.clone(),id.clone())
+                if k.class!=""{table.insert("${k.class}.$refname",id.clone());table.insert("this.$refname",id.clone())}
+            }
+        }
+        let imp=imports(p.ts);let pkg=java_package(p.ts)
+        for other in parsed{
+            if p.index==other.index{continue}
+            for k in other.keys{
+                if !k.public_static||k.class==""{continue}
+                let full=if k.pkg==""{k.class.clone()}else{"${k.pkg}.${k.class}"}
+                let imported=imp.get_cloned(k.class)
+                if imported is .Some(other_full){if other_full!=full{continue}}else if pkg!=k.pkg{continue}
+                let count:u64=0
+                for q in parsed{for candidate in q.keys{if candidate.class==k.class&&candidate.name==k.name{count+=1}}}
+                if count==1{
+                    let refname=if k.lazy{"${k.class}.${k.name}.get()"}else{"${k.class}.${k.name}"}
+                    if !table.contains(refname){table.insert(refname,out.key_ids.get_cloned(k.lang)??"")}
+                }
+            }
         }
         convert_file(mut out,files[p.index],p.ts,table,visible_toggles(p.ts,toggles),files.len()==1&&parsed.len()==1)
     }

@@ -4,7 +4,7 @@ Package `hopper.cli`, targeting Blood 0.0.29. Native commands:
 
 - `builds` lists Horizon/Sunrise builds from the original TOML files at the pinned upstream commit. Tests compare exact text, order, newest marks and JSON semantics.
 - `api-builds` returns the native JSON body matching upstream `GET /api/builds`, without HTTP.
-- `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Full original HTTP handling, the cache, rate limiter, Modrinth lookup and browser WASM remain behind the Rust backend.
+- `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Public library/survey/roadmap HTTP data is native. Live Modrinth checks and experimental native Blood browser checks are explicit opt-ins; the original Rust server and Rust browser starter path remain available.
 - The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. Full upstream scanning and project writing remain with the original Rust backend until functional parity is demonstrated.
 
 ## Build and test

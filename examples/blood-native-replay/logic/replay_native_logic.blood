@@ -1,0 +1,32 @@
+namespace replay_native_logic
+pub fn near(from: f64, v: f64, angle: bool) -> f64 {
+    if angle { from + std.f64.rem_euclid(v - from + 180.0f64, 360.0f64) - 180.0f64 } else { v }
+}
+pub fn hermite(times: [f64;4], values: [f64;4], have0: bool, have3: bool, t: f64) -> f64 {
+    let t1: f64 = times[1u64]
+    let t2: f64 = times[2u64]
+    let v1: f64 = values[1u64]
+    let v2: f64 = values[2u64]
+    let dt: f64 = std.f64.max(t2 - t1, 0.000000001f64)
+    let slope: f64 = (v2 - v1) / dt
+    let m1: f64 = if have0 { (v2 - values[0u64]) / std.f64.max(t2 - times[0u64], 0.000000001f64) } else { slope }
+    let m2: f64 = if have3 { (values[3u64] - v1) / std.f64.max(times[3u64] - t1, 0.000000001f64) } else { slope }
+    let u: f64 = std.f64.clamp((t - t1) / dt, 0.0f64, 1.0f64)
+    let u2: f64 = u * u
+    let u3: f64 = u * u * u
+    (2.0f64 * u3 - 3.0f64 * u2 + 1.0f64) * v1 + (u3 - 2.0f64 * u2 + u) * dt * m1 + (3.0f64 * u2 - 2.0f64 * u3) * v2 + (u3 - u2) * dt * m2
+}
+pub fn interpolate_fields(times: [f64;4], k0: [f64;7], k1: [f64;7], k2: [f64;7], k3: [f64;7], have0: bool, have3: bool, time: f64) -> [f64;7] {
+    let out: [f64;7] = [0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64]
+    for i in 0u64..7u64 {
+        let angle: bool = i == 3u64 || i == 5u64
+        let v1: f64 = k1[i]
+        let v2: f64 = near(v1, k2[i], angle)
+        let v0: f64 = if angle { v1 - (near(k0[i], v1, true) - k0[i]) } else { k0[i] }
+        let v3: f64 = near(v2, k3[i], angle)
+        let values: [f64;4] = [v0, v1, v2, v3]
+        let v: f64 = hermite(times, values, have0, have3, time)
+        out[i] = if i == 4u64 { std.f64.clamp(v, -90.0f64, 90.0f64) } else if i == 6u64 { std.f64.clamp(v, 1.0f64, 170.0f64) } else { v }
+    }
+    out
+}

@@ -6,6 +6,7 @@ Package {
     deps: [
         Dep { name: "hopper.checker", source: .Path { path: "../checker" } },
         Dep { name: "hopper.server_data", source: .Path { path: "../server-data" } },
+        Dep { name: "hopper.network", source: .Path { path: "../network" } },
         Dep { name: "hopper.modrinth", source: .Path { path: "../modrinth" } },
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]

@@ -6,13 +6,31 @@ priv fn ct_in(parts:[str],s:str)->bool {for p in parts{if p==s{return true}};fal
 // Deliberately bounded classes writer: only whole supported methods become Rust.
 // Unsupported statements leave the entire method as a TODO, never a runnable stub.
 @derive(Copy,Eq,Show)
-priv enum CT { Byte, Short, Int, Long, Float, Double, Bool, Str, Pos, Chunk, Vec3, Direction, Id, Text, Void }
+priv enum CT { Byte, Short, Int, Long, Float, Double, Bool, Str, Pos, Chunk, Vec3, Direction, Id, Text, ListInt, ListStr, Void }
 priv fn ct_rust(t:CT)->str {
     match t {
         .Byte=>"i8",.Short=>"i16",.Int=>"i32",.Long=>"i64",.Float=>"f32",.Double=>"f64",.Bool=>"bool",.Str=>"String",
         .Pos=>"mod_api::BlockPos",.Chunk=>"mod_api::ChunkPos",.Vec3=>"[f64; 3]",.Direction=>"mod_api::Direction",
-        .Id=>"mod_api::Identifier",.Text=>"mod_api::Text",.Void=>"()"
+        .Id=>"mod_api::Identifier",.Text=>"mod_api::Text",.ListInt=>"Vec<i32>",.ListStr=>"Vec<String>",.Void=>"()"
     }
+}
+priv fn ct_list(t:CT)->bool{t==.ListInt||t==.ListStr}
+priv fn ct_element(t:CT)->Option<CT>{match t{.ListInt=>.Some(.Int),.ListStr=>.Some(.Str),_=>.None}}
+priv fn ct_util(name:str,ts:Vec<Token>,imp:std.BTreeMap<str,str>)->bool{
+    let full=ct_cat(["java.util.",name.clone()])
+    if imp.get_cloned(name) is .Some(imported){return imported==full}
+    for i in 0..ts.len(){
+        if t(ts,i)=="import"&&t(ts,i+1)=="java"&&t(ts,i+2)=="."&&t(ts,i+3)=="util"&&t(ts,i+4)=="."&&t(ts,i+5)=="*"&&t(ts,i+6)==";"{return true}
+    }
+    false
+}
+priv fn ct_collection_type(ts:Vec<Token>,i:u64,imp:std.BTreeMap<str,str>)->Option<CT>{
+    let name=t(ts,i)
+    if !(name=="List"||name=="ArrayList")||!ct_util(name,ts,imp)||t(ts,i+1)!="<"||t(ts,i+3)!=">"{return .None}
+    let element=t(ts,i+2)
+    if element=="Integer"&&(imp.get_cloned(element)??"java.lang.Integer")=="java.lang.Integer"{return .Some(.ListInt)}
+    if element=="String"&&(imp.get_cloned(element)??"java.lang.String")=="java.lang.String"{return .Some(.ListStr)}
+    .None
 }
 priv fn ct_rank(t:CT)->u64 {
     match t {.Byte=>1,.Short=>2,.Int=>3,.Long=>4,.Float=>5,.Double=>6,_=>0}
@@ -71,8 +89,9 @@ priv fn ct_shout(s:str)->str{
     if s.ascii_upper_str()==s{s.replace("__","_")}else{ct_snake(s).ascii_upper_str()}
 }
 
-priv struct CE{code:str,ty:CT,p:u64=20,lit:bool=false,borrowed:bool=false,busy:bool=false}
+priv struct CE{code:str,ty:CT,p:u64=20,lit:bool=false,borrowed:bool=false,busy:bool=false,fresh_text:bool=false}
 priv fn ce(code:str,ty:CT)->CE{CE{code:code.clone(),ty}}
+priv fn ce_text(code:str,p:u64=20)->CE{CE{code:code.clone(),ty:.Text,p,fresh_text:true,busy:true}}
 priv fn ce_at(x:CE,p:u64)->str{if x.p<p{ct_cat(["(",x.code.clone(),")"])}else{x.code.clone()}}
 priv fn ce_obj(x:CE)->str{ce_at(x,20)}
 priv fn ce_cast(x:CE,ty:CT,explicit:bool)->Option<CE>{
@@ -100,12 +119,14 @@ priv fn ce_cast(x:CE,ty:CT,explicit:bool)->Option<CE>{
     .Some(CE{code:ct_cat([ce_at(x,14),middle," as ",ct_rust(ty)]),ty,p:14,busy:x.busy})
 }
 priv fn ce_owned(x:CE,ty:CT)->Option<str>{
+    if ct_list(ty){return .None}
     let c=ce_cast(x,ty,false)?
     if c.borrowed&&ty==.Str{return .Some(ct_cat([ce_obj(c),".to_string()"]))}
     if c.borrowed&&(ty==.Id||ty==.Text){return .Some(ct_cat([ce_obj(c),".clone()"]))}
     .Some(c.code.clone())
 }
 priv fn ce_lent(x:CE,ty:CT)->Option<str>{
+    if ct_list(ty){return .None}
     let c=ce_cast(x,ty,false)?
     if ty==.Str||ty==.Id||ty==.Text {
         if c.borrowed{return .Some(c.code.clone())}
@@ -196,6 +217,8 @@ priv fn ce_binary(a:CE,b:CE,op:str,p:u64)->Option<CE>{
 priv struct CV {java:str,rust:str,ty:CT,borrowed:bool=false,field:bool=false,kept:bool=false,constant:bool=false}
 priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,dispatch_final:bool=false,params:Vec<CV>,body:Range}
 priv struct CF {java:str,rust:str,ty:CT,static_:bool,fixed:bool,private_:bool,value:Option<Range>}
+priv fn cf_kept(f:CF)->bool{f.static_&&(!f.fixed||ct_list(f.ty))}
+priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_list(f.ty)}
 priv struct CClass {name:str,module:str,path:str,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false}
 priv struct CEnv { class_name:str,imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
@@ -207,7 +230,7 @@ priv fn cv_field(e:CEnv,name:str)->Option<CV>{
     .None
 }
 priv fn cv_read(v:CV,e:CEnv)->CE{
-    let code=if v.kept{ct_cat(["Self::",v.rust.clone(),"().get()"])}else if v.constant{ct_cat(["Self::",v.rust.clone()])}else if v.field{ct_cat([e.receiver.clone(),".",v.rust.clone()])}else{v.rust.clone()}
+    let code=if v.kept{ct_cat(["Self::",v.rust.clone(),if ct_list(v.ty){"().read()"}else{"().get()"}])}else if v.constant{ct_cat(["Self::",v.rust.clone()])}else if v.field{ct_cat([e.receiver.clone(),".",v.rust.clone()])}else{v.rust.clone()}
     CE{code,ty:v.ty,borrowed:v.borrowed}
 }
 priv fn cv_read_value(e:CEnv,v:CV)->Option<CE>{
@@ -247,11 +270,19 @@ priv fn game_static(ty:CT,name:str,args:Vec<CE>)->Option<CE>{
     if ty==.Pos{
         if name=="of"{return .Some(ce(ct_cat(["mod_api::BlockPos::unpack(",ce_args_as(args,[.Long])?,")"]),.Pos))}
         if name=="asLong"{return .Some(ce(ct_cat(["mod_api::BlockPos::new(",ce_args_as(args,[.Int,.Int,.Int])? ,").pack()"]),.Long))}
+        if name=="containing"&&args.len()==1&&args[0].ty==.Vec3{
+            return .Some(CE{code:ct_cat(["{ let v = ",args[0].code.clone(),"; mod_api::BlockPos::new(v[0].floor() as i32, v[1].floor() as i32, v[2].floor() as i32) }"]),ty:.Pos,p:0,busy:true})
+        }
         if name=="containing"&&args.len()==3{
             let parts:Vec<str>=[]
             for a in args{parts.push(ct_cat(["f64::floor(",ce_cast(a,.Double,false)?.code,") as i32"]))}
             return .Some(ce(ct_cat(["mod_api::BlockPos::new(",std.text.join(parts,", "),")"]),.Pos))
         }
+    }
+    if ty==.Vec3&&args.len()==1&&args[0].ty==.Pos&&ct_in(["atLowerCornerOf","atCenterOf","atBottomCenterOf"],name){
+        let side=if name=="atLowerCornerOf"{""}else{" + 0.5"}
+        let up=if name=="atCenterOf"{" + 0.5"}else{""}
+        return .Some(CE{code:ct_cat(["{ let p = ",args[0].code.clone(),"; [p.x as f64",side.clone(),", p.y as f64",up,", p.z as f64",side,"] }"]),ty:.Vec3,p:0,busy:true})
     }
     if ty==.Chunk{
         if name=="containing"&&args.len()==1&&args[0].ty==.Pos{return .Some(ce(ct_cat([ce_obj(args[0]),".chunk()"]),.Chunk))}
@@ -264,8 +295,8 @@ priv fn game_static(ty:CT,name:str,args:Vec<CE>)->Option<CE>{
         if name=="withDefaultNamespace"{return .Some(ce(ct_cat(["mod_api::Identifier::from_parts(\"minecraft\", ",ce_args_as(args,[.Str])?,").unwrap()"]),.Id))}
     }
     if ty==.Text{
-        if name=="empty"&&args.len()==0{return .Some(ce("mod_api::Text::literal(\"\")",.Text))}
-        if name=="literal"{return .Some(ce(ct_cat(["mod_api::Text::literal(",ce_args_as(args,[.Str])?,")"]),.Text))}
+        if name=="empty"&&args.len()==0{return .Some(ce_text("mod_api::Text::literal(\"\")"))}
+        if name=="literal"{return .Some(ce_text(ct_cat(["mod_api::Text::literal(",ce_args_as(args,[.Str])?,")"])))}
         if name=="translatable"&&args.len()>0&&args[0].ty==.Str{
             let translated:Vec<str>=[]
             for i in 1..args.len(){
@@ -276,13 +307,27 @@ priv fn game_static(ty:CT,name:str,args:Vec<CE>)->Option<CE>{
                 else{return .None}
             }
             let rest=if translated.len()==0{"Vec::new()"}else{ct_cat(["vec![",std.text.join(translated,", "),"]"])}
-            return .Some(ce(ct_cat(["mod_api::Text::translate(",ce_lent(args[0],.Str)?,", ",rest,")"]),.Text))
+            return .Some(ce_text(ct_cat(["mod_api::Text::translate(",ce_lent(args[0],.Str)?,", ",rest,")"])))
         }
     }
     .None
 }
 priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>{
     let o=ce_obj(x)
+    if ct_list(x.ty)&&called{
+        let elem=ct_element(x.ty)?
+        if name=="size"&&args.len()==0{return .Some(CE{code:ct_cat([o,".len() as i32"]),ty:.Int,p:14,busy:true})}
+        if name=="isEmpty"&&args.len()==0{return .Some(ce(ct_cat([o,".is_empty()"]),.Bool))}
+        if name=="get"&&args.len()==1&&args[0].ty==.Int{
+            let value=ct_cat(["{ let hopper_at = ",args[0].code.clone(),"; ",o,"[hopper_at as usize]",if elem==.Str{".clone()"}else{""}," }"])
+            return .Some(CE{code:value,ty:elem,p:0,busy:true})
+        }
+        if name=="contains"&&args.len()==1&&args[0].ty==elem{
+            // Vec<String>::contains needs &String, not &str; build the exact owned value.
+            let value=ce_owned(args[0],elem)?
+            return .Some(CE{code:ct_cat(["{ let hopper_needle = ",value,"; ",o,".contains(&hopper_needle) }"]),ty:.Bool,p:0,busy:true})
+        }
+    }
     if x.ty==.Pos{
         if called&&args.len()==0{
             let field=match name{"getX"=>"x","getY"=>"y","getZ"=>"z",_=>""}
@@ -291,11 +336,31 @@ priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>{
         }
         if called&&ct_in(["above","below","north","south","west","east"],name)&&args.len()<=1{
             let n=if args.len()==0{ce("1",.Int)}else{ce_cast(args[0],.Int,false)?}
-            let by=if ct_in(["below","north","west"],name){if n.lit||n.code=="1"{ct_cat(["-",n.code.clone()])}else{ct_cat([ce_obj(n),".wrapping_neg()"])}}else{n.code.clone()}
+            let by=if ct_in(["below","north","west"],name){if (n.lit&&!n.code.starts_with("-"))||n.code=="1"{ct_cat(["-",n.code.clone()])}else{ct_cat(["i32::wrapping_neg(",n.code.clone(),")"])}}else{n.code.clone()}
             let xyz=if name=="above"||name=="below"{ct_cat(["0, ",by,", 0"])}else if name=="north"||name=="south"{ct_cat(["0, 0, ",by])}else{ct_cat([by,", 0, 0"])}
             return .Some(ce(ct_cat([o,".offset(",xyz,")"]),.Pos))
         }
         if called&&name=="offset"&&args.len()==3{return .Some(ce(ct_cat([o,".offset(",ce_args_as(args,[.Int,.Int,.Int])?,")"]),.Pos))}
+        if called&&args.len()==1&&args[0].ty==.Pos&&(name=="offset"||name=="subtract"){
+            let movement=if name=="offset"{"p.offset(q.x, q.y, q.z)"}else{"p.offset(q.x.wrapping_neg(), q.y.wrapping_neg(), q.z.wrapping_neg())"}
+            return .Some(CE{code:ct_cat(["{ let (p, q) = (",x.code.clone(),", ",args[0].code.clone(),"); ",movement," }"]),ty:.Pos,p:0,busy:true})
+        }
+        if called&&name=="atY"&&args.len()==1{
+            let y=ce_cast(args[0],.Int,false)?
+            return .Some(CE{code:ct_cat(["{ let (p, y) = (",x.code.clone(),", ",y.code.clone(),"); mod_api::BlockPos::new(p.x, y, p.z) }"]),ty:.Pos,p:0,busy:true})
+        }
+        if called&&name=="relative"&&(args.len()==1||args.len()==2)&&args[0].ty==.Direction{
+            if args.len()==1{return .Some(CE{code:ct_cat(["{ let (p, [x, y, z]) = (",x.code.clone(),", ",ce_obj(args[0]),".normal()); p.offset(x, y, z) }"]),ty:.Pos,p:0,busy:true})}
+            let n=ce_cast(args[1],.Int,false)?
+            return .Some(CE{code:ct_cat(["{ let (p, [x, y, z], n) = (",x.code.clone(),", ",ce_obj(args[0]),".normal(), ",n.code.clone(),"); p.offset(x.wrapping_mul(n), y.wrapping_mul(n), z.wrapping_mul(n)) }"]),ty:.Pos,p:0,busy:true})
+        }
+        if called&&args.len()==1&&args[0].ty==.Pos&&(name=="distManhattan"||name=="distSqr"){
+            let result=if name=="distManhattan"{"p.x.wrapping_sub(q.x).wrapping_abs().wrapping_add(p.y.wrapping_sub(q.y).wrapping_abs()).wrapping_add(p.z.wrapping_sub(q.z).wrapping_abs())"}else{"f64::powi(p.x as f64 - q.x as f64, 2) + f64::powi(p.y as f64 - q.y as f64, 2) + f64::powi(p.z as f64 - q.z as f64, 2)"}
+            return .Some(CE{code:ct_cat(["{ let (p, q) = (",x.code.clone(),", ",args[0].code.clone(),"); ",result," }"]),ty:if name=="distManhattan"{.Int}else{.Double},p:0,busy:true})
+        }
+        if called&&name=="toShortString"&&args.len()==0{
+            return .Some(CE{code:ct_cat(["{ let p = ",x.code.clone(),"; format!(\"{}, {}, {}\", p.x, p.y, p.z) }"]),ty:.Str,p:0,busy:true})
+        }
         if called&&name=="equals"&&args.len()==1&&args[0].ty==.Pos{return .Some(CE{code:ct_cat([ce_at(x,7)," == ",ce_at(args[0],8)]),ty:.Bool,p:7,busy:true})}
     }
     if called&&(x.ty==.Pos||x.ty==.Chunk)&&args.len()==0&&ct_in(["asLong","pack","toLong"],name){return .Some(ce(ct_cat([o,".pack()"]),.Long))}
@@ -314,17 +379,45 @@ priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>{
         let i=if name=="x"{"0"}else if name=="y"{"1"}else{"2"}
         return .Some(ce(ct_cat([o,"[",i,"]"]),.Double))
     }
+    if x.ty==.Vec3&&called&&ct_in(["add","subtract","multiply","distanceTo","distanceToSqr","dot"],name){
+        let other=if args.len()==1&&args[0].ty==.Vec3{args[0].code.clone()}else if args.len()==3&&name!="dot"{
+            ct_cat(["[",ce_args_as(args,[.Double,.Double,.Double])?,"]"])
+        }else{return .None}
+        let code=match name{
+            "add"=>"std::array::from_fn::<f64, 3, _>(|i| v[i] + w[i])",
+            "subtract"=>"std::array::from_fn::<f64, 3, _>(|i| v[i] - w[i])",
+            "multiply"=>"std::array::from_fn::<f64, 3, _>(|i| v[i] * w[i])",
+            "distanceTo"=>"(0..3).map(|i| (v[i] - w[i]) * (v[i] - w[i])).sum::<f64>().sqrt()",
+            "distanceToSqr"=>"(0..3).map(|i| (v[i] - w[i]) * (v[i] - w[i])).sum::<f64>()",
+            _=>"v[0] * w[0] + v[1] * w[1] + v[2] * w[2]"
+        }
+        let ty:CT=if ct_in(["distanceTo","distanceToSqr","dot"],name){.Double}else{.Vec3}
+        return .Some(CE{code:ct_cat(["{ let (v, w) = (",x.code.clone(),", ",other,"); ",code," }"]),ty,p:0,busy:true})
+    }
+    if x.ty==.Vec3&&called&&args.len()==0&&ct_in(["length","lengthSqr","horizontalDistance"],name){
+        let code=if name=="length"{"(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()"}else if name=="lengthSqr"{"(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])"}else{"(v[0] * v[0] + v[2] * v[2]).sqrt()"}
+        return .Some(CE{code:ct_cat(["{ let v = ",x.code.clone(),"; ",code," }"]),ty:.Double,p:0,busy:true})
+    }
     if x.ty==.Vec3&&called&&name=="scale"&&args.len()==1{
         let n=ce_cast(args[0],.Double,false)?
         return .Some(CE{code:ct_cat(["{ let (v, n) = (",x.code.clone(),", ",n.code.clone(),"); std::array::from_fn::<f64, 3, _>(|i| v[i] * n) }"]),ty:.Vec3,p:0,busy:true})
     }
     if x.ty==.Direction&&called&&args.len()==0{
         if name=="getOpposite"{return .Some(ce(ct_cat([o,".opposite()"]),.Direction))}
+        if name=="ordinal"||name=="get3DDataValue"{return .Some(CE{code:ct_cat([ce_at(x,14)," as i32"]),ty:.Int,p:14,busy:true})}
         if ct_in(["getStepX","getStepY","getStepZ"],name){let i=if name.ends_with("X"){"0"}else if name.ends_with("Y"){"1"}else{"2"};return .Some(ce(ct_cat([o,".normal()[",i,"]"]),.Int))}
     }
     if x.ty==.Id&&called&&args.len()==0{
         if name=="getNamespace"||name=="getPath"{return .Some(CE{code:ct_cat([o,if name=="getPath"{".path()"}else{".namespace()"}]),ty:.Str,borrowed:true})}
         if name=="toString"{return .Some(ce(ct_cat([o,".to_string()"]),.Str))}
+    }
+    if x.ty==.Text&&called&&x.fresh_text&&!x.borrowed{
+        if name=="copy"&&args.len()==0{return .Some(ce_text(ct_cat([o,".clone()"])))}
+        if name=="append"&&args.len()==1{
+            let a=args[0]
+            let value=if a.ty==.Str{ct_cat(["mod_api::Text::literal(",ce_lent(a,.Str)?,")"])}else if a.ty==.Text&&a.fresh_text&&!a.borrowed{ce_owned(a,.Text)?}else{return .None}
+            return .Some(ce_text(ct_cat([o,".append(",value,")"])))
+        }
     }
     if x.ty==.Str&&called{
         if name=="equals"&&args.len()==1&&args[0].ty==.Str{return .Some(CE{code:ct_cat([ce_at(x,7)," == ",ce_at(args[0],8)]),ty:.Bool,p:7,busy:true})}
@@ -367,6 +460,23 @@ priv fn ct_op(ts:Vec<Token>,i:u64,b:u64)->Option<(str,u64,u64)>{
 }
 priv fn ct_rust_priority(op:str)->u64{
     match op{"||"=>5,"&&"=>6,"=="|"!="|"<"|">"|"<="|">="=>7,"|"=>8,"^"=>9,"&"=>10,"<<"|">>"|">>>"=>11,"+"|"-"=>12,"*"|"/"|"%"=>13,_=>0}
+}
+priv fn ct_styled_text(ts:Vec<Token>,a:u64,b:u64,e:CEnv,x:CE)->Option<CE>{
+    if x.ty!=.Text||!x.fresh_text||x.borrowed||(e.imp.get_cloned("ChatFormatting")??"")!="net.minecraft.ChatFormatting"{return .None}
+    let styles:Vec<str>=[]
+    for r in split_args(ts,a,b){
+        if r.b!=r.a+3||t(ts,r.a)!="ChatFormatting"||t(ts,r.a+1)!="."||cv_find(e,"ChatFormatting") is .Some{return .None}
+        let color=t(ts,r.a+2)
+        let style=match color{
+            "BOLD"=>"t.style.bold = Some(true)","ITALIC"=>"t.style.italic = Some(true)",
+            "UNDERLINE"=>"t.style.underlined = Some(true)","STRIKETHROUGH"=>"t.style.strikethrough = Some(true)",
+            "OBFUSCATED"=>"t.style.obfuscated = Some(true)",
+            _=>if ct_in(["BLACK","DARK_BLUE","DARK_GREEN","DARK_AQUA","DARK_RED","DARK_PURPLE","GOLD","GRAY","DARK_GRAY","BLUE","GREEN","AQUA","RED","LIGHT_PURPLE","YELLOW","WHITE"],color){ct_cat(["t.style.color = Some(\"",color.ascii_lower_str(),"\".into())"])}else{return .None}
+        }
+        styles.push(style)
+    }
+    if styles.len()==0{return .None}
+    .Some(ce_text(ct_cat(["{ let mut t = ",x.code.clone(),"; ",std.text.join(styles,"; "),"; t }"]),0))
 }
 priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
     if a>=b||depth>=64||b-a>1024{return .None}
@@ -439,6 +549,10 @@ priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
         let close=ts[a+1].pair
         if close>=b{return .None}
         out=class_method_call(first,ce_args(ts,a+2,close,e,depth+1)?,e)?;at=close+1
+    }else if a+2<b&&t(ts,a+1)=="."&&first==e.class_name&&cv_find(e,first) is .None&&(a+3>=b||t(ts,a+3)!="("){
+        let field=cv_field(e,t(ts,a+2))?
+        if !field.kept&&!field.constant{return .None}
+        out=cv_read_value(e,field)?;at=a+3
     }else if a+2<b&&t(ts,a+1)=="."&&ct_type(first,e.imp) is .Some(ty)&&cv_find(e,first) is .None{
         let member=t(ts,a+2)
         if a+3<b&&t(ts,a+3)=="("{
@@ -471,7 +585,9 @@ priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
         let name=t(ts,at+1);at+=2
         if at<b&&t(ts,at)=="("{
             let close=ts[at].pair;if close>=b{return .None}
-            out=game_member(out,name,ce_args(ts,at+1,close,e,depth+1)?,true)?;at=close+1
+            if name=="withStyle"{out=ct_styled_text(ts,at+1,close,e,out)?}
+            else{out=game_member(out,name,ce_args(ts,at+1,close,e,depth+1)?,true)?}
+            at=close+1
         }else{out=game_member(out,name,[],false)?}
         out.busy=true
     }
@@ -534,7 +650,9 @@ priv fn class_parse(file:JavaFile)->Option<CClass>{
         if i>=end{return .None}
         if t(ts,i)==";"{i+=1;continue}
         let java_type=t(ts,i)
-        let java_name=t(ts,i+1)
+        let collection=ct_collection_type(ts,i,imp)
+        let name_at=if collection is .Some(_){i+4}else{i+1}
+        let java_name=t(ts,name_at)
         let j=i
         while j<end&&t(ts,j)!=";"&&t(ts,j)!="{"{
             if t(ts,j)=="("||t(ts,j)=="["{j=ts[j].pair+1;continue}
@@ -548,8 +666,8 @@ priv fn class_parse(file:JavaFile)->Option<CClass>{
             left.push(if ident(java_type){java_type}else{"member"})
             unknown_fields=true;i=after;continue
         }
-        let ty:Option<CT>=if constructor{.Some(.Void)}else{ct_type(java_type,imp)}
-        let paren=if constructor{i+1}else{i+2}
+        let ty:Option<CT>=if constructor{.Some(.Void)}else if collection is .Some(_){collection}else{ct_type(java_type,imp)}
+        let paren=if constructor{i+1}else{name_at+1}
         if t(ts,paren)=="("&&t(ts,j)=="{"&&ts[paren].pair+1==j{
             let close=ts[paren].pair
             let params:Vec<CV>=[]
@@ -565,13 +683,13 @@ priv fn class_parse(file:JavaFile)->Option<CClass>{
                 params.push(CV{java:pname,rust,ty:pt,borrowed:pt==.Str||pt==.Id||pt==.Text})
             }
             let method_name=if constructor{java_type}else{java_name.clone()}
-            if ok&&ty is .Some(ret)&&(constructor||!ct_in(["new","Self","self"],java_name))&&!(constructor&&static_){
+            if ok&&ty is .Some(ret)&&!ct_list(ret)&&(constructor||!ct_in(["new","Self","self"],java_name))&&!(constructor&&static_){
                 methods.push(CM{java:method_name.clone(),rust:if constructor{"new"}else{ct_snake(method_name)},ty:ret,static_,constructor,dispatch_final:private_||fixed||class_final,params,body:Range{a:j+1,b:after-1}})
             }else{left.push(method_name.clone())}
-        }else if t(ts,j)==";"&&(i+2==j||t(ts,i+2)=="="){
+        }else if t(ts,j)==";"&&(name_at+1==j||t(ts,name_at+1)=="="){
             if ty is .Some(ft)&&ft!=.Void{
-                let val:Option<Range>=if i+2==j{.None}else{.Some(Range{a:i+3,b:j})}
-                let rust=if static_&&fixed{ct_shout(java_name)}else{ct_snake(java_name)}
+                let val:Option<Range>=if name_at+1==j{.None}else{.Some(Range{a:name_at+2,b:j})}
+                let rust=if static_&&fixed&&!ct_list(ft){ct_shout(java_name)}else{ct_snake(java_name)}
                 fields.push(CF{java:java_name.clone(),rust,ty:ft,static_,fixed,private_,value:val})
             }else{left.push(java_name.clone());unknown_fields=true}
         }else{
@@ -597,9 +715,10 @@ priv fn ct_field_vars(c:CClass,blocked:[str])->Vec<CV>{
     let vars:Vec<CV>=[]
     for f in c.fields{
         if ct_in(blocked,f.java){continue}
-        let kept=f.static_&&!f.fixed
-        let constant=f.static_&&f.fixed
-        if kept&&(!f.private_||!(ct_numeric(f.ty)||f.ty==.Bool)){continue}
+        let kept=cf_kept(f)
+        let constant=cf_constant(f)
+        if kept&&(!f.private_||!(ct_numeric(f.ty)||f.ty==.Bool||f.ty==.Str||ct_list(f.ty))){continue}
+        if ct_list(f.ty)&&!(f.private_&&f.static_&&f.fixed){continue}
         if constant&&!(ct_numeric(f.ty)||f.ty==.Bool||f.ty==.Str){continue}
         vars.push(CV{java:f.java.clone(),rust:f.rust.clone(),ty:f.ty,field:true,kept,constant,borrowed:constant&&f.ty==.Str})
     }
@@ -619,12 +738,24 @@ priv fn ct_const_expression(ts:Vec<Token>,r:Range)->bool{
     }
     true
 }
+priv fn ct_list_initializer(ts:Vec<Token>,r:Range,ty:CT,imp:std.BTreeMap<str,str>)->bool{
+    if t(ts,r.a)!="new"||t(ts,r.a+1)!="ArrayList"||!ct_util("ArrayList",ts,imp)||t(ts,r.a+2)!="<"{return false}
+    let at=if t(ts,r.a+3)==">"{r.a+4}else{
+        if ct_collection_type(ts,r.a+1,imp)!=.Some(ty){return false}
+        r.a+5
+    }
+    at+2==r.b&&t(ts,at)=="("&&t(ts,at+1)==")"
+}
 priv fn ct_field(c:CClass,f:CF,vars:Vec<CV>)->Option<(str,str)>{
     let _=cv_find(CEnv{class_name:c.name.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:[],ready:[],static_:true},f.java)?
     let e=CEnv{class_name:c.name.clone(),imp:c.imp.clone(),vars:[],methods:[],ready:[],static_:true}
-    let value=if f.value is .Some(r){ce_owned(ct_expr(c.ts,r.a,r.b,e,0)?,f.ty)?}else{ct_zero(f.ty)?}
+    let value=if ct_list(f.ty){
+        let r=f.value?
+        if !ct_list_initializer(c.ts,r,f.ty,c.imp){return .None}
+        "Vec::new()"
+    }else if f.value is .Some(r){ce_owned(ct_expr(c.ts,r.a,r.b,e,0)?,f.ty)?}else{ct_zero(f.ty)?}
     if f.static_{
-        if f.fixed{
+        if cf_constant(f){
             if f.value is .None{return .None}
             // String constants must be literals and keep their &'static str representation.
             if f.ty==.Str{
@@ -679,7 +810,7 @@ priv fn ct_assignment(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<(str,bool)>{
     let explicit=t(ts,a)=="this"&&t(ts,a+1)=="."
     if explicit{at+=2}
     let name=t(ts,at);let v=if explicit{cv_field(e,name)?}else{cv_find(e,name)?}
-    if (e.static_&&v.field&&!v.kept&&!v.constant)||v.constant||v.borrowed{return .None}
+    if (e.static_&&v.field&&!v.kept&&!v.constant)||v.constant||v.borrowed||ct_list(v.ty){return .None}
     if v.field&&!v.kept&&(v.ty==.Id||v.ty==.Text){return .None}
     let op=t(ts,at+1)
     let rhs:CE=ce("",.Void)
@@ -697,6 +828,33 @@ priv fn ct_assignment(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<(str,bool)>{
     let value=ce_owned(rhs,v.ty)?
     if v.kept{return .Some((ct_cat(["Self::",v.rust.clone(),"().set(",value,");"]),false))}
     .Some((ct_cat([left," = ",value,";"]),v.field))
+}
+priv fn ct_list_update(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<str>{
+    let at=a
+    let explicit=false
+    if a+5<b&&t(ts,a+1)=="."&&(t(ts,a)=="this"||(t(ts,a)==e.class_name&&cv_find(e,t(ts,a)) is .None)){at=a+2;explicit=true}
+    let name=t(ts,at)
+    let v=if explicit{cv_field(e,name)?}else{cv_find(e,name)?}
+    if !v.kept||!ct_list(v.ty)||t(ts,at+1)!="."||t(ts,at+3)!="("||ts[at+3].pair!=b-1{return .None}
+    let method=t(ts,at+2)
+    let args=ce_args(ts,at+4,b-1,e,0)?
+    let elem=ct_element(v.ty)?
+    let of=ct_cat(["Self::",v.rust.clone(),"()"])
+    if method=="clear"&&args.len()==0{return .Some(ct_cat([of,".change(|all| all.clear());"]))}
+    if method=="add"&&args.len()==1&&args[0].ty==elem{
+        let value=ce_owned(args[0],elem)?
+        return .Some(ct_cat(["{ let hopper_value = ",value,"; ",of,".change(|all| all.push(hopper_value)); }"]))
+    }
+    if method=="remove"&&args.len()==1&&args[0].ty==.Int{
+        // Java's remove(int) is positional; boxed remove(Object) is not represented here.
+        return .Some(ct_cat(["{ let hopper_at = ",args[0].code.clone(),"; ",of,".change(|all| { all.remove(hopper_at as usize); }); }"]))
+    }
+    if (method=="set"||method=="add")&&args.len()==2&&args[0].ty==.Int&&args[1].ty==elem{
+        let value=ce_owned(args[1],elem)?
+        let change=if method=="set"{"all[hopper_at as usize] = hopper_value"}else{"all.insert(hopper_at as usize, hopper_value)"}
+        return .Some(ct_cat(["{ let (hopper_at, hopper_value) = (",args[0].code.clone(),", ",value,"); ",of,".change(|all| ",change,"); }"]))
+    }
+    .None
 }
 priv fn ct_call_statement(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<str>{
     let name=t(ts,a)
@@ -802,7 +960,8 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
         }else{
             if ct_assignment(ts,i,semi,env) is .Some(result){
                 body.lines.push(result.0);body.mut_self=body.mut_self||result.1;body.busy=true
-            }else{body.lines.push(ct_call_statement(ts,i,semi,env)?);body.busy=true}
+            }else if ct_list_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
+            else{body.lines.push(ct_call_statement(ts,i,semi,env)?);body.busy=true}
         }
         body.statements+=1
         i=semi+1
@@ -866,7 +1025,7 @@ priv fn ct_write(c:CClass)->Classes{
     blocked=failed_field
     if c.left.len()>0{
         // Unparsed methods/fields may reference or mutate a field. Refuse kept state rather than inventing an independent snapshot.
-        for f in c.fields{if f.static_&&!f.fixed&&!ct_in(blocked,f.java){blocked.push(f.java.clone())}}
+        for f in c.fields{if cf_kept(f)&&!ct_in(blocked,f.java){blocked.push(f.java.clone())}}
     }
     let written:Vec<CWritten>=[]
     for pass in 0..16{
@@ -889,7 +1048,7 @@ priv fn ct_write(c:CClass)->Classes{
         }
         let old=blocked.len()
         for f in c.fields{
-            if f.static_&&!f.fixed&&!ct_in(blocked,f.java){
+            if cf_kept(f)&&!ct_in(blocked,f.java){
                 for m in c.methods{
                     if !ready.contains(m.rust)&&ct_method_uses(c,m,f.java){blocked.push(f.java.clone());break}
                 }
@@ -910,7 +1069,7 @@ priv fn ct_write(c:CClass)->Classes{
         if ct_in(blocked,f.java){fields.push(ct_cat(["    // TODO (Java): ",f.java.clone()," (unsupported field or initializer)"]));continue}
         if ct_field(c,f,active) is .Some((line,first)){
             if f.static_{
-                if f.fixed{constants.push(ct_indent(line))}else{kept.push(ct_indent(line));out.keeps=true}
+                if cf_constant(f){constants.push(ct_indent(line))}else{kept.push(ct_indent(line));out.keeps=true}
             }else{fields.push(line);init.push(first)}
         }
     }
@@ -953,7 +1112,7 @@ pub fn convert_classes(files:Vec<JavaFile>)->Classes{
             for other in files{if other.path!=f.path&&other.text.contains(ct_cat([c.name.clone(),"."])){unsafe_kept=true}}
             if unsafe_kept{
                 let fs:Vec<CF>=[]
-                for field in c.fields{if !(field.static_&&!field.fixed){fs.push(field.clone())}else{c.left.push(ct_cat([field.java.clone()," (externally referenced mutable static field)"]))}}
+                for field in c.fields{if !cf_kept(field){fs.push(field.clone())}else{c.left.push(ct_cat([field.java.clone()," (externally referenced mutable static field)"]))}}
                 c.fields=fs
             }
             let part=ct_write(c)

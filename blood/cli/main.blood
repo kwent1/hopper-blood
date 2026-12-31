@@ -75,6 +75,10 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
             }
             return move a
         }
+        if argv.len() >= 3u64 && argv[2] == "--jar-batch" {
+            if argv.len() != 5u64 { fail .Bad {message:"Usage: hopper check-blood LIBRARY --jar-batch JAR_FOLDER CASES.json"} }
+            return move a
+        }
         if argv.len() >= 3u64 && argv[2] == "--build-policy" {
             if argv.len() != 4u64 { fail .Bad { message: "Usage: hopper check-blood CORE_DATA --build-policy QUERIES.json" } }
             return move a
@@ -265,7 +269,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
             .Asset => "upstream-asset",
             .ApiBuilds => "native-builds-body",
             .NativePreview => "native-preview",
-            .Backend => "upstream-backend",
+            .OptIn => "native-opt-in",
             .NotFound => "not-found",
             .MethodNotAllowed => "method-not-allowed"
         }
