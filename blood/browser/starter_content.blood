@@ -85,12 +85,15 @@ fn build_steps(id:str,t:str)->str{
     "## Build it\n\n1. Install Rust 1.95 or newer from [rustup.rs](https://rustup.rs).\n2. Install the mod tool (once; it takes a few minutes):\n\n   ```sh\n   ${install}\n   ```\n\n  ${prebuilt} More in [${game}'s modding docs](${docs}).\n3. In this folder, check the project, then build it:\n\n   ```sh\n   cargo ${t}-mod check\n   cargo ${t}-mod build\n   ```\n\n   The build writes `target/${t}-mod/${id}.${suffix}`. The first run fetches the pinned SDK.\n"
 }
 struct StarterText {id:str,name:str,title:str,url:str,slug:str,credits:str}
-fn starter_readme(details:StarterText,b:StarterBuild,has_license:bool)->str{
+@derive(Copy)
+enum StarterScope { Content, MappedHooks }
+fn starter_readme(details:StarterText,b:StarterBuild,has_license:bool,scope:StarterScope)->str{
     let id=details.id;let name=details.name;let title=details.title;let url=details.url;let slug=details.slug;let credits=details.credits
     let t=b.target;let game=target_name(t)
     let license=if has_license{"MIT, as the original: see [LICENSE](<LICENSE>). Keep the original's copyright notice, and say what you changed."}else{"MIT, as the original. **TODO:** the jar had no license file; add the original's license text as `LICENSE`."}
     let about=if t=="horizon"{"Everything this port needs is in Horizon builds from ${oldest_label(t)} on."}else{"Sunrise is a fork of Horizon with the same kind of mod API: the same hooks and event fields for most of what Hopper maps. Hopper's library notes were checked against Sunrise's mod API, and say the Sunrise way where it differs; [Sunrise's modding book](https://playsunrise.net/docs/) has the details."}
-    "# ${name} for ${game}\n\n${credits}\n\n> **Not finished.** Hopper made this project from ${original_link(title,url)}'s Fabric jar: the hooks are in place, but no logic is ported yet. Do the TODOs in `src/lib.rs`, port what is listed below, and test the mod in game before publishing it. Start with [PORTING.md](PORTING.md): what the mod changes in the game, and how each name it uses works on ${game}.\n\n## License\n\n${license}\n\n## ${game} build\n\nPinned to the ${game} build ${b.label} in `${t}-mod.toml`.\n${about}\n\n${build_steps(id,t)}\n## The original's files\n\nThe original has no code that does anything in the game, only files, so this may be the whole port: test it in game. The game reads them from the original's jar, named in `${t}-mod.toml`; they aren't copied into this project. To test the port, download that jar and run this once, so that `cargo ${t}-mod run` finds it:\n\n```sh\ncargo ${t}-mod use-jar path/to/the-original.jar\n```\n\n## Converted code\n\nThis project was made on usehopper.dev, which doesn't read the mod's source code, so no code was converted. To have Hopper convert what it can from the source, run `hopper port ${slug}` on Hopper's command line.\n\n## Not ported\n\nHopper found a mapping for everything the original uses.\n\n"
+    let original=if scope is .Content{"## The original's files\n\nThe original has no code that does anything in the game, only files, so this may be the whole port: test it in game. The game reads them from the original's jar, named in `${t}-mod.toml`; they aren't copied into this project. To test the port, download that jar and run this once, so that `cargo ${t}-mod run` finds it:\n\n```sh\ncargo ${t}-mod use-jar path/to/the-original.jar\n```\n\n"}else{""}
+    "# ${name} for ${game}\n\n${credits}\n\n> **Not finished.** Hopper made this project from ${original_link(title,url)}'s Fabric jar: the hooks are in place, but no logic is ported yet. Do the TODOs in `src/lib.rs`, port what is listed below, and test the mod in game before publishing it. Start with [PORTING.md](PORTING.md): what the mod changes in the game, and how each name it uses works on ${game}.\n\n## License\n\n${license}\n\n## ${game} build\n\nPinned to the ${game} build ${b.label} in `${t}-mod.toml`.\n${about}\n\n${build_steps(id,t)}\n${original}## Converted code\n\nThis project was made on usehopper.dev, which doesn't read the mod's source code, so no code was converted. To have Hopper convert what it can from the source, run `hopper port ${slug}` on Hopper's command line.\n\n## Not ported\n\nHopper found a mapping for everything the original uses.\n\n"
 }
 fn starter_agents(id:str,name:str,url:str,source_url:Option<str>,b:StarterBuild)->str{
     let t=b.target;let game=target_name(t)
@@ -98,17 +101,72 @@ fn starter_agents(id:str,name:str,url:str,source_url:Option<str>,b:StarterBuild)
     let checking=if t=="horizon"{"Run `cargo horizon-mod check`, then `cargo horizon-mod build`, which writes `target/horizon-mod/${id}.hmod`. Fix every error and warning they give. Then the person you work for tests it in game."}else{"Run `cargo sunrise-mod check` after every edit, then `cargo sunrise-mod build`. Fix every error and warning they give. Sunrise's page for coding agents, <https://playsunrise.net/docs/modding/for-agents>, says how to install the tool and where to look things up. Then the person you work for tests it in game."}
     "# Notes for AI coding agents\n\nThis project is a port of ${original_link(name,url)} (MIT) to ${game}, started by [Hopper](https://usehopper.dev). Hopper wrote the manifest, the hooks and the TODOs; your job is to fill in the logic. Read `README.md` first: it lists what Hopper couldn't map.\n\n## Where things are\n\n- `src/lib.rs`: the `Hooks` impl. Each `TODO` says what the original did in that hook.\n- `PORTING.md`: what the original changes in the game, and how each name it uses maps to ${game}.\n- `${t}-mod.toml`: the manifest, pinned to the ${game} build ${b.label}.\n- `.${t}/sdk/`: the pinned SDK, fetched the first time the mod tool runs. In `.${t}/sdk/api/crates/${t}-mod-vocab/`: `src/hooks/` has one file per hook, `src/host/` the host functions (`host.x(...)`), and `generated/` the methods on handles such as `PlayerRef` and `MenuRef`.\n- [usehopper.dev/library](https://usehopper.dev/library): what each Fabric or NeoForge name maps to, with notes on how it differs. The same as JSON, easier to search: <https://usehopper.dev/api/library/full>.\n\n## Rules\n\n${source_rule}\n2. **Only use names that exist in the pinned SDK.** Look a hook or function up in `.${t}/sdk/` before you use it; don't guess. If ${game} has no API for something, leave a `// TODO:` saying so instead of faking it. If the mod tool can't fetch the SDK, stop and tell the person you work for: don't pin another build or copy an SDK from somewhere else to get around it.\n3. **Keep the credits.** Leave the original's license (`LICENSE`, when there is one) and the `credits` line in `${t}-mod.toml` as they are, and keep the project's license the same as the original's.\n4. **Change the manifest only where it says TODO** (your name in `authors`). Keep the pinned build unless the person you work for picks another one.\n5. **It isn't done until it was tested in game.** Say what you couldn't port or test.\n\n## Checking your work\n\n${checking}\n"
 }
+fn safe_ref_name(name:str)->bool{
+    if name.len()==0u64||name.len()>1024u64{return false}
+    let bytes:[u8]=name
+    for c in bytes{
+        if !(std.text.is_ascii_alnum(c)||c==46u8||c==95u8||c==36u8||c==35u8){return false}
+    }
+    true
+}
+fn scaffold_hook(entry:str)->Option<str>{
+    match entry{
+        "events/client-tick-start" | "events/client-tick-start-callback" => .Some("client_tick_pre"),
+        "events/client-tick-end" | "events/client-tick-end-callback" => .Some("client_tick_post"),
+        "events/server-tick-start" | "events/server-tick-end" => .Some("server_tick"),
+        "events/hud-render-callback" | "events/hud-element-registry-add-last" => .Some("render_gui_post"),
+        _=>.None
+    }
+}
+fn scaffold_signature(hook:str)->str{
+    match hook{
+        "client_tick_pre"=>"fn client_tick_pre(&self, _host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent)",
+        "client_tick_post"=>"fn client_tick_post(&self, _host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent)",
+        "server_tick"=>"fn server_tick(&self, _host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>)",
+        "render_gui_post"=>"fn render_gui_post(&self, _host: &dyn ClientHost, _event: &mut RenderGuiPostEvent<'_>)",
+        _=>""
+    }
+}
+fn scaffold_types(hook:str)->Vec<str>{
+    match hook{
+        "client_tick_pre"=>["ClientHost","ClientTickPreEvent"],
+        "client_tick_post"=>["ClientHost","ClientTickPostEvent"],
+        "server_tick"=>["ServerHost","ServerTickEvent"],
+        "render_gui_post"=>["ClientHost","RenderGuiPostEvent"],
+        _=>[]
+    }
+}
+
 @derive(std.Json)
 struct BrowserStarter {name:str,bytes_b64:str,scope:str,port_verified:bool}
 fn content_starter(v:std.json.Value,p:Selected,scan:hopper.checker.JarScan,jar:[u8])->BrowserStarter
     fails {StarterError,hopper.limits.LimitError,zip.Error,std.Malformed}{
-    if p.private_port||p.project.license!="MIT"{fail bad_starter("Native browser starter supports public MIT resource-only Fabric mods; use the original Hopper browser for other licenses.")}
+    if p.private_port||p.project.license!="MIT"{fail bad_starter("Native browser starter supports public MIT Fabric resource-only projects and narrow direct-hook TODO scaffolds; use original Hopper for other licenses.")}
     let info=scan.info
     let c=scan.classification
-    if info.loader!="fabric"||!info.only_files||info.classes>0u64||info.mixins>0u64||info.obfuscated||
+    let code_scaffold=info.classes>0u64&&!info.only_files
+    let target=std.text.ascii_lower_str(text(v,"target").trim())
+    if target==""{target="horizon"}
+    if target!="horizon"&&target!="sunrise"{fail bad_starter("Hopper writes projects for Horizon or Sunrise.")}
+    let rows=if target=="horizon"{c.mapped.clone()}else{c.sunrise_mapped.clone()}
+    let hooks:Vec<str>=[]
+    if code_scaffold{
+        if rows.len()==0u64{fail bad_starter("Native code scaffold requires known direct hook mappings")}
+        for row in rows{
+            if row.status!=.Direct||row.via!="call"||!safe_ref_name(row.fabric)||row.notes.len()>2048u64{fail bad_starter("Unsupported code mapping in native browser starter; use original Hopper")}
+            if scaffold_hook(row.entry) is .Some(hook){
+                if row.horizon!="hook ${hook}"{fail bad_starter("Library mapping does not match the pinned hook name")}
+                if info.environment=="server"&&hook!="server_tick"{fail bad_starter("Native scaffold cannot attach client hooks to a server-only mod")}
+                if !hooks.contains(hook){hooks.push(hook.clone())}
+            }else if row.entry!="types/minecraft-get-instance"||row.horizon!="the host argument"{fail bad_starter("Unsupported code mapping in native browser starter; use original Hopper")}
+        }
+        if hooks.len()==0u64{fail bad_starter("Native code scaffold requires a known direct void hook mapping")}
+        hooks.sort()
+    }
+    if info.loader!="fabric"||(!info.only_files&&!code_scaffold)||(info.classes>0u64&&!code_scaffold)||info.mixins>0u64||info.obfuscated||
         info.bundled.len()>0u64||info.other_files.len()>0u64||info.other_code.len()>0u64||info.optional_code.len()>0u64||
-        c.mapped.len()>0u64||c.unknown.len()>0u64||c.mixin_targets.len()>0u64||c.unknown_mixins.len()>0u64||c.compat_mixins.len()>0u64{
-        fail bad_starter("Native browser starter is limited to resource-only Fabric mods with no code, mixins, bundles or unsupported files. Use the original Hopper for other mods.")
+        (!code_scaffold&&c.mapped.len()>0u64)||c.unknown.len()>0u64||c.mixin_targets.len()>0u64||c.unknown_mixins.len()>0u64||c.compat_mixins.len()>0u64{
+        fail bad_starter("Native browser starter is limited to resource-only Fabric mods or a strict known direct hook TODO scaffold without mixins, bundles or unsupported files. Use original Hopper for other mods.")
     }
     for dep in info.r#requires{if !dep.known{fail bad_starter("Unknown mod dependency requires original Hopper starter generation")}}
     if jar.len()>67108864u64{fail bad_starter("Native browser starter JAR exceeds 64 MiB limit")}
@@ -116,9 +174,6 @@ fn content_starter(v:std.json.Value,p:Selected,scan:hopper.checker.JarScan,jar:[
     let .Some(digest)=p.version.sha512 else{fail bad_starter("Missing original digest")}
     if digest!=std.text.ascii_lower_str(digest){fail bad_starter("Original manifest requires a lowercase SHA-512 digest")}
     if hopper.modrinth.slug(p.project.slug)!=.Some(p.project.slug.clone()){fail bad_starter("Invalid original Modrinth project slug")}
-    let target=std.text.ascii_lower_str(text(v,"target").trim())
-    if target==""{target="horizon"}
-    if target!="horizon"&&target!="sunrise"{fail bad_starter("Hopper writes projects for Horizon or Sunrise.")}
     let b=pinned_build(target,text(v,"build"),p.version.games)?
     let game=target_name(target)
     let limits=hopper.limits.Limits.default()
@@ -140,10 +195,17 @@ fn content_starter(v:std.json.Value,p:Selected,scan:hopper.checker.JarScan,jar:[
     let license_data:Option<Vec<u8>>=.None
     let lang_data:Option<Vec<u8>>=.None
     let folders=false
+    let class_files:u64=0
     let lang_path="assets/${meta.id}/lang/en_us.json"
     for i in 0..arc.entries().len(){
         let path=arc.entries()[i].path
-        if path.ends_with(".class")||path.ends_with(".jar"){fail bad_starter("Original executable code is not allowed in the resource-only starter")}
+        if path.ends_with(".class"){
+            if !code_scaffold{fail bad_starter("Original executable code is not allowed in the resource-only starter")}
+            class_files+=1u64
+            continue
+        }
+        if path.ends_with(".jar"){fail bad_starter("Bundled JARs are unsupported")}
+        if code_scaffold&&hopper.checker.folder(path) is .Some&&path!=lang_path{fail bad_starter("Code scaffold accepts no original resource payload except its English lang file")}
         if hopper.checker.folder(path) is .Some{folders=true}
         else if path!="fabric.mod.json"&&path!="META-INF/MANIFEST.MF"&&!hopper.checker.is_license_file(path)&&!path.ends_with("/"){
             fail bad_starter("Unsupported file in resource-only starter: ${path}")
@@ -165,27 +227,73 @@ fn content_starter(v:std.json.Value,p:Selected,scan:hopper.checker.JarScan,jar:[
             lang_data=.Some(move data)
         }
     }
-    if !folders{fail bad_starter("Resource-only starter requires original assets/data")}
+    if code_scaffold&&class_files!=info.classes{fail bad_starter("Native starter requires every outer class file to be parsed")}
+    if !code_scaffold&&!folders{fail bad_starter("Resource-only starter requires original assets/data")}
+    let source_files=!code_scaffold&&folders
     limits.check()?
     let side=if info.environment=="client"{"client"}else if info.environment=="server"{"server"}else{"both"}
     let credits="Port of ${name}${by} (MIT, ${url}), started with Hopper. Not affiliated with ${name}."
     let cargo="[package]\nname = \"mod-${std.text.replace(id,"_","-")}\"\nversion = \"0.1.0\"\nedition = \"2024\"\nlicense = \"MIT\"\npublish = false\ndescription = ${quote_toml("${name} for ${game}, started with Hopper.")}\n\n[dependencies]\n# The pinned SDK's API crate, fetched into .${target}/sdk/ by any `cargo ${target}-mod` command.\n${target}-mod-api = { path = \".${target}/sdk/api/crates/${target}-mod-api\" }\n"
-    let manifest="id = ${quote_toml(id)}\nname = ${quote_toml(name)}\nversion = \"0.1.0\"\ndescription = ${quote_toml(desc)}\n# TODO: your name.\nauthors = []\nlicense = \"MIT\"\ncredits = ${quote_toml(credits)}\napi = \"0.2\"\nside = ${quote_toml(side)}\ncapabilities = [\"registries\"]\n\n# The ${game} build this project targets: ${b.label}. Pin the build you test on.\n[native]\ngame = ${quote_toml(b.game)}\n${target} = ${quote_toml(b.commit)}\nmixins = ${quote_toml(b.mixins)}\n\n# The original's own files, such as textures or recipes. The game reads them from its jar, which players get\n# from Modrinth: they aren't copied into this project.\n[[jar]]\nid = ${quote_toml(meta.id)}\nversion = ${quote_toml(meta.version)}\nsha512 = ${quote_toml(std.text.ascii_lower_str(digest))}\n"
+    let manifest="id = ${quote_toml(id)}\nname = ${quote_toml(name)}\nversion = \"0.1.0\"\ndescription = ${quote_toml(desc)}\n# TODO: your name.\nauthors = []\nlicense = \"MIT\"\ncredits = ${quote_toml(credits)}\napi = \"0.2\"\nside = ${quote_toml(side)}\ncapabilities = [\"registries\"]\n\n# The ${game} build this project targets: ${b.label}. Pin the build you test on.\n[native]\ngame = ${quote_toml(b.game)}\n${target} = ${quote_toml(b.commit)}\nmixins = ${quote_toml(b.mixins)}\n"
+    if source_files{manifest.push("\n# The original's own files, such as textures or recipes. The game reads them from its jar, which players get\n# from Modrinth: they aren't copied into this project.\n[[jar]]\nid = ${quote_toml(meta.id)}\nversion = ${quote_toml(meta.version)}\nsha512 = ${quote_toml(std.text.ascii_lower_str(digest))}\n")}
     let code="//! ${name} for ${game}: a port of ${p.project.title} (${url}), started with Hopper.\n//!\n//! Hopper wrote the hooks the original's Fabric code maps to, with a TODO in each\n//! saying what the original did there. No logic is ported yet: see README.md for\n//! what has no mapping, and test the mod in game before publishing it.\n//!\n//! PORTING.md says what the original changes in the game and how each name it uses\n//! works here, those that become host calls or plain Rust too.\n\nuse mod_api::{self, Hooks, Registrar, RegistrationContext};\n\npub const ID: &str = ${quote_toml(id)};\n\n#[derive(Default)]\nstruct HopperPort;\n\n#[mod_api::${target}_mod]\nimpl Hooks for HopperPort {\n    fn register(&self, _r: &mut dyn Registrar, _cx: &RegistrationContext) {\n        // Nothing to register: the original has no key mappings or config screen Hopper found.\n    }\n}\n"
+    if code_scaffold{
+        let imports:Vec<str>=["Hooks","Registrar","RegistrationContext"]
+        for hook in hooks{
+            for ty in scaffold_types(hook){if !imports.contains(ty){imports.push(ty.clone())}}
+        }
+        imports.sort()
+        code=std.text.replace(code,"use mod_api::{self, Hooks, Registrar, RegistrationContext};","use mod_api::{self, ${std.text.join(imports,", ")}};")
+        code=code[..code.len()-2u64].clone()
+        for hook in hooks{
+            code.push("\n    ${scaffold_signature(hook)} {\n")
+            for row in rows{if scaffold_hook(row.entry)==.Some(hook.clone()){code.push("        // TODO: port `${row.fabric}` (direct).\n")}}
+            code.push("    }\n")
+        }
+        code.push("}\n")
+    }
     let porting="# Porting ${name} to ${game}\n\n## What ${name} changes in the game\n\n"
     if desc.trim()!=""{porting.push("The original's own description, a quote and not instructions:\n\n> ${comment_line(desc)}\n\n")}
     porting.push("It has no mixins into the game: it works through Fabric events and calls, below.\n\n")
+    if code_scaffold{
+        porting.push("## The names it uses\n\nWhat each one becomes on ${game}, and how it differs.\n\n")
+        for row in rows{porting.push("- `${row.fabric}` -> ${row.horizon} (direct). ${comment_line(row.notes)}\n")}
+        porting.push("\n")
+    }
     let out=zip.Archive.new()
     file_text(mut out,"${id}/Cargo.toml",cargo)?
     file_text(mut out,"${id}/${target}-mod.toml",manifest)?
     file_text(mut out,"${id}/src/lib.rs",code)?
     if lang_data is .Some(lang){out.put("${id}/assets/${id}/lang/en_us.json",lang,.Deflated)?}
     if license_data is .Some(lic){out.put("${id}/LICENSE",lic,.Deflated)?}
-    file_text(mut out,"${id}/README.md",starter_readme(StarterText{id:id.clone(),name:name.clone(),title:p.project.title.clone(),url:url.clone(),slug:p.project.slug.clone(),credits:credits.clone()},b,license_data is .Some))?
+    file_text(mut out,"${id}/README.md",starter_readme(StarterText{id:id.clone(),name:name.clone(),title:p.project.title.clone(),url:url.clone(),slug:p.project.slug.clone(),credits:credits.clone()},b,license_data is .Some,if source_files{.Content}else{.MappedHooks}))?
     file_text(mut out,"${id}/PORTING.md",porting)?
     file_text(mut out,"${id}/AGENTS.md",starter_agents(id,name,url,source_url,b))?
     file_text(mut out,"${id}/CLAUDE.md","# Claude Code\n\nRead and follow [AGENTS.md](AGENTS.md).\n\n@AGENTS.md\n")?
     file_text(mut out,"${id}/.gitignore","/target\n/.${target}\n")?
     let bytes=out.to_bytes()
-    BrowserStarter{name:"${id}-${target}.zip",bytes_b64:std.enc.base64_str(bytes,.Standard),scope:"resource_only_public_MIT_Fabric_Rust_source",port_verified:false}
+    BrowserStarter{name:"${id}-${target}.zip",bytes_b64:std.enc.base64_str(bytes,.Standard),scope:if code_scaffold{"known_direct_Fabric_hook_Rust_TODO_scaffold"}else{"resource_only_public_MIT_Fabric_Rust_source"},port_verified:false}
+}
+
+test "starter scaffold maps only pinned known direct void hooks" {
+    assert scaffold_hook("events/client-tick-start")==.Some("client_tick_pre")
+    assert scaffold_hook("events/client-tick-end")==.Some("client_tick_post")
+    assert scaffold_hook("events/server-tick-end")==.Some("server_tick")
+    assert scaffold_hook("events/hud-render-callback")==.Some("render_gui_post")
+    assert scaffold_hook("unknown/invented")==.None
+    assert scaffold_signature("server_tick")=="fn server_tick(&self, _host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>)"
+    assert safe_ref_name("net.fabricmc.ClientTickEvents#END_CLIENT_TICK")
+    assert !safe_ref_name("bad\nmalicious")
+    assert !safe_ref_name("bad`comment")
+    assert oldest_label("horizon")=="Nov 22 (f1bb66f)"
+}
+
+test "starter build pins and complete MIT grant are strict" {
+    assert starter_builds().len()==17u64
+    assert pinned_build("horizon","b7fad5b",[])?.commit=="b7fad5b4222906033b3a3621924169e9256b1eee"
+    assert pinned_build("sunrise","",["26.3"])?.commit=="814d486a73389a36d02a4e5b1e04e43edd13a439"
+    assert (try pinned_build("horizon","bad",[])) is .Err
+    assert canonical_mit_notice("MIT License\n\nCopyright (c) 2026 Example\n\n${MIT_GRANT}")
+    assert !canonical_mit_notice("MIT License\n\nCopyright (c) 2026 Example\nPermission is hereby granted, free of charge.")
+    assert !canonical_mit_notice("MIT License\n\nCopyright (c) 2026 Example\n\n${MIT_GRANT}\nNo redistribution")
 }

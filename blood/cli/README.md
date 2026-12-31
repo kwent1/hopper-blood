@@ -1,5 +1,8 @@
 # Blood CLI and Hopper server boundary
 
+For the original native check command, opt-in network behavior, and verified compatibility limits, see [FRONT-DOOR.md](FRONT-DOOR.md).
+For the supervised, opt-in native survey worker, see [WORKER.md](WORKER.md). For the non-writing port review and verified package/starter writer, see [PORT-FRONT.md](PORT-FRONT.md).
+
 Package `hopper.cli`, targeting Blood 0.0.29. Native commands:
 
 - `builds` lists Horizon/Sunrise builds from the original TOML files at the pinned upstream commit. Tests compare exact text, order, newest marks and JSON semantics.

@@ -20,6 +20,7 @@ pub struct Converted {
     pub converted: u64 = 0
     pub kept: u64 = 0
     pub warnings: Vec<str> = []
+    pub resource_fragments: Vec<SelectedFragment> = []
     // This implementation does not yet cover all semantics of the original Rust converter.
     pub complete: bool = false
 }
@@ -313,7 +314,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -403,6 +404,7 @@ priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>
     if collection_bool(ts,Range{a,b},ctx) is .Some(value){return .Some(value)}
     if config_comparison(ts,a,b,ctx) is .Some(value){return .Some(value)}
     if numeric_condition(ts,a,b,ctx) is .Some(value){return .Some(value)}
+    if hook_condition(ts,a,b,ctx) is .Some(value){return .Some(value)}
     for name in ctx.keys.keys_cloned(){
         let id=ctx.keys.get_cloned(name)??""
         if x=="$name.isDown()"||x=="$name.isPressed()"{return .Some("host.is_down(ID, \"$id\")")}
@@ -442,6 +444,7 @@ priv fn display_expr(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     .None
 }
 priv fn string_arg(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
+    if hook_string_arg(ts,r,ctx) is .Some(value){return .Some(value)}
     if literal(ts,r) is .Some(q){return .Some(q.clone())}
     if state_ref(ts,r,ctx) is .Some(f){if f.constant&&f.kind=="String"{return .Some(f.initial.clone())}}
     if r.b<=r.a+2{return .None}
@@ -519,14 +522,14 @@ priv fn call_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     }
     let draw=(ctx.draw!=""&&receiver==ctx.draw)||(ctx.shape.neo&&ctx.event!=""&&(ctx.shape.hook=="render_gui_post"||ctx.shape.hook.starts_with("gui_layer_"))&&receiver=="${ctx.event}.getGuiGraphics()")
     if draw&&name=="fill"&&args.len()==5{
-        let x=numeric(ts,args[0])?;let y=numeric(ts,args[1])?
-        let x2=numeric(ts,args[2])?;let y2=numeric(ts,args[3])?;let c=color(ts,args[4])?
+        let x=hook_draw_num(ts,args[0],ctx)?;let y=hook_draw_num(ts,args[1],ctx)?
+        let x2=hook_draw_num(ts,args[2],ctx)?;let y2=hook_draw_num(ts,args[3],ctx)?;let c=hook_draw_color(ts,args[4],ctx)?
         return .Some("event.draw.fill([($x) as f32, ($y) as f32, ($x2) as f32 - ($x) as f32, ($y2) as f32 - ($y) as f32], $c);")
     }
     if draw&&(name=="drawString"||name=="text"||name=="drawText"||name=="drawTextWithShadow")&&(args.len()==5||args.len()==6){
         if args[0].b!=args[0].a+1||!ident(t(ts,args[0].a)){return .None}
         let value=literal(ts,args[1])?
-        let x=numeric(ts,args[2])?;let y=numeric(ts,args[3])?;let c=color(ts,args[4])?
+        let x=hook_draw_num(ts,args[2],ctx)?;let y=hook_draw_num(ts,args[3],ctx)?;let c=hook_draw_color(ts,args[4],ctx)?
         let shadow=if args.len()==6{compact(ts,args[5].a,args[5].b)}else{"true"}
         if shadow!="true"&&shadow!="false"{return .None}
         return .Some("event.draw.text($value, [($x) as f32, ($y) as f32], $c, $shadow);")
@@ -716,6 +719,8 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
         else{.None}
     }else if ctx.shape.cancel&&tail&&((ctx.event!=""&&compact(ts,a,end)=="${ctx.event}.setCanceled(true)")||(ctx.callback!=""&&compact(ts,a,end)=="${ctx.callback}.cancel()")){.Some("return Flow::Cancel;")}
     else if local_stmt(ts,a,end,ctx) is .Some(local){.Some(local.clone())}
+    else if hook_local_stmt(ts,a,end,ctx) is .Some(local){.Some(local.clone())}
+    else if hook_local_mutation(ts,a,end,ctx) is .Some(local){.Some(local.clone())}
     else{call_stmt(ts,a,end,ctx)}
     if line is .Some(l){out.lines.push(l.clone());out.seen=1;out.done=1;return out}
     todo(mut out,raw(s,ts,a,b));out.unsafe_flow=may_leave(ts,a,b)||first=="if"||first=="while"||first=="for"||first=="switch"||first=="synchronized"
@@ -823,9 +828,21 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             names.push(rust.clone());ctx.ints.insert(java.clone(),rust)
             if changed{ctx.mutable_ints.push(java.clone())}
         }
+        ctx.hook_math=(imp.get_cloned("Math")??"java.lang.Math")=="java.lang.Math"&&hook_unshadowed(ts,"Math")
+        ctx.hook_system=(imp.get_cloned("System")??"java.lang.System")=="java.lang.System"&&hook_unshadowed(ts,"System")
+        ctx.hook_objects=imp.get_cloned("Objects")==.Some("java.util.Objects")&&hook_unshadowed(ts,"Objects")
+        ctx.hook_input_constants=imp.get_cloned("InputConstants")==.Some("com.mojang.blaze3d.platform.InputConstants")&&hook_unshadowed(ts,"InputConstants")
+        ctx.hook_glfw=imp.get_cloned("GLFW")==.Some("org.lwjgl.glfw.GLFW")&&hook_unshadowed(ts,"GLFW")
+        ctx.hook_minecraft=hook_unshadowed(ts,"Minecraft")&&hook_unshadowed(ts,"MinecraftClient")
+        ctx.hook_java=hook_unshadowed(ts,"java")
+        for site in class_sites(ts){if site.name=="Math"{ctx.hook_math=false};if site.name=="System"{ctx.hook_system=false};if site.name=="Objects"{ctx.hook_objects=false}}
+        for name in ["Math","System","Objects"]{
+            if name_changed(ts,l.a,l.b,name){if name=="Math"{ctx.hook_math=false}else if name=="System"{ctx.hook_system=false}else{ctx.hook_objects=false}}
+        }
         let (player_alias,level_alias)=role_aliases(ts,l,ctx)
         ctx.player_alias=player_alias;ctx.level_alias=level_alias
         ctx.collections=collection_candidates(ts,l,ctx)
+        ctx.hook_locals=hook_local_candidates(ts,l,ctx)
         let b=body(src.text,ts,l.a,l.b,ctx,0,true)
         ctx.sunrise=true
         let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
@@ -861,7 +878,9 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             for name in ctx.bools.keys_cloned(){
                 if line.contains(name){invalid=true}
             }
+            for local in ctx.hook_locals {if line.contains(local.java){invalid=true}}
         }
+        for line in sun.lines {if line.trim().starts_with("// TODO"){for local in ctx.hook_locals {if line.contains(local.java){invalid=true}}}}
         if invalid{
             let kept=Output{};todo(mut kept,raw(src.text,ts,l.a,l.b))
             out.statements+=kept.seen
@@ -926,7 +945,7 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
     }
     found
 }
-priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,single_file:bool,mut seen:Vec<EventSeen>){
+priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>){
     let file=source.file;let ts=source.ts;let keys=source.keys;let toggles=source.toggles
     let imp=imports(ts);let guards:Vec<GuardRecord>=[]
     for i in 1..ts.len(){
@@ -962,7 +981,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                 }else{
                     let arity:Option<u64>=if sh.kept{.None}else{.Some(sh.roles.len())}
                     if event_listener(sources,source,args[args.len()-1],arity) is .Some(l){
-                        record_resolved(mut out,sources,sh,l,single_file,mut seen)
+                        record_resolved(mut out,sources,sh,l,bindings,mut seen)
                     }else{preserve_registration(mut out,file,ts,call_start,close,sh,mut guards)}
                 }
             }
@@ -987,7 +1006,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
               }else{.None}
             if shape is .Some(sh){
                 if plain_registration(ts,start,close){
-                    if event_listener(sources,source,args[args.len()-1],.Some(2u64)) is .Some(l){record_resolved(mut out,sources,sh,l,false,mut seen)}
+                    if event_listener(sources,source,args[args.len()-1],.Some(2u64)) is .Some(l){record_resolved(mut out,sources,sh,l,bindings,mut seen)}
                     else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
                 }else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
             }else{out.warnings.push("${file.path}: unsupported HudElementRegistry call")}
@@ -1007,7 +1026,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
             let shape:Option<Shape>=match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None)}
             if shape is .Some(sh){
                 if plain_registration(ts,start,close)&&(args.len()==1||args.len()==2&&t(ts,args[0].b-1)=="class"){
-                    if l is .Some(resolved){record_resolved(mut out,sources,sh,resolved,false,mut seen)}
+                    if l is .Some(resolved){record_resolved(mut out,sources,sh,resolved,bindings,mut seen)}
                     else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
                 }else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
             }else{out.warnings.push("${file.path}: unresolved NeoForge listener type; source retained in original project")}
@@ -1029,11 +1048,11 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                 if shape is .Some(sh){
                     let l=Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair}
                     let resolved=EventListener{source:source.index,listener:l}
-                    if a.params.a==a.params.b||sh.kept{record_resolved(mut out,sources,sh,resolved,false,mut seen)}
+                    if a.params.a==a.params.b||sh.kept{record_resolved(mut out,sources,sh,resolved,bindings,mut seen)}
                     else{
                         // Any explicit event ordering/cancellation option is not guessed.
                         let inert=sh.clone();inert.kept=true
-                        record_resolved(mut out,sources,inert,resolved,false,mut seen)
+                        record_resolved(mut out,sources,inert,resolved,bindings,mut seen)
                     }
                 }
             }
@@ -1114,8 +1133,10 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
         }
         sources.push(EventFile{index:p.index,file:files[p.index].clone(),ts:p.ts.clone(),keys:table,toggles:visible_toggles(p.ts,toggles)})
     }
+    let bindings=ownership_plan(sources,files.len()==parsed.len())
     let seen:Vec<EventSeen>=[]
-    for source in sources{convert_file(mut out,source,sources,event_hooks,files.len()==1&&parsed.len()==1,mut seen)}
+    for source in sources{convert_file(mut out,source,sources,event_hooks,bindings,mut seen)}
+    out.variables.sort_by {a,b => state_order(bindings,a.0).cmp(state_order(bindings,b.0))}
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]
         let b=out.hooks.get_cloned(hook)??[]
@@ -1124,19 +1145,20 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
     out
 }
 @derive(std.Json)
-priv struct ConversionRequest { files:Vec<JavaFile>, game:Option<str>=.None, loader:Option<str>=.None, event_hooks:Vec<EventHook>=[] }
-priv fn request_files(input:[u8])->Option<ConversionRequest>{
+priv struct ConversionRequest { files:Vec<JavaFile>, game:Option<str>=.None, loader:Option<str>=.None, event_hooks:Vec<EventHook>=[], resources:Vec<SourceFragment>=[] }
+priv struct ParsedRequest {files:Vec<JavaFile>,event_hooks:Vec<EventHook>=[],selected_resources:Vec<SelectedFragment>=[]}
+priv fn request_files(input:[u8])->Option<ParsedRequest>{
     let parsed:Option<Vec<JavaFile>>=try std.json.decode_bytes<Vec<JavaFile>>(input)
-    if parsed is .Some(f){return .Some(ConversionRequest{files:f.clone()})}
+    if parsed is .Some(f){return .Some(ParsedRequest{files:f.clone()})}
     let request:Option<ConversionRequest>=try std.json.decode_bytes<ConversionRequest>(input)
     let r=request?
-    if r.files.len()>4096||r.event_hooks.len()>4096{return .None}
+    if r.files.len()>4096||r.event_hooks.len()>4096||r.resources.len()>4096{return .None}
     if r.game is .Some(game){
         let loader=r.loader?
-        return .Some(ConversionRequest{files:one_of_each(r.files,game,loader),event_hooks:r.event_hooks.clone()})
+        return .Some(ParsedRequest{files:one_of_each(r.files,game,loader),event_hooks:r.event_hooks.clone(),selected_resources:select_fragments(r.resources,game,loader)})
     }
-    if r.loader is .Some(_){return .None}
-    .Some(r.clone())
+    if r.loader is .Some(_)||r.resources.len()>0{return .None}
+    .Some(ParsedRequest{files:r.files.clone(),event_hooks:r.event_hooks.clone()})
 }
 pub fn main()->u8 needs {std.sys.Stdio}{
     cli_main()
@@ -1149,6 +1171,7 @@ pub fn cli_main()->u8 needs {std.sys.Stdio}{
         let request=request_files(input.view_of())
         let r=match request{.Some(f)=>f.clone(),.None=>{std.sys.Stdio.eprintln("converter: invalid request or too many files for version selection");return 1u8}}
         let converted=if r.event_hooks.len()==0{convert(r.files)}else{convert_with_hooks(r.files,r.event_hooks)}
+        converted.resource_fragments=r.selected_resources.clone()
         std.sys.Stdio.write_out(std.json.encode(converted))?
         std.sys.Stdio.write_out("\n")?
         0u8

@@ -138,11 +138,11 @@ pub fn valid_recipe(data: [u8]) -> bool {
     used.len()>0 && used.len()==keys.len()
 }
 
-priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], source_title: str, source_url: str, full: bool) -> Vec<u8> fails {Invalid, hopper.limits.LimitError, zip.Error,std.Malformed} {
+priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], source_title: str, source_url: str, full: bool, generic: bool) -> Vec<u8> fails {Invalid, hopper.limits.LimitError, zip.Error,std.Malformed} {
     if jar.len()>64*1024*1024 || expected_sha512.len()!=128 || std.enc.hex_str(std.crypto.sha512(jar))!=expected_sha512 {
         fail Invalid {message:"JAR SHA-512 does not match the trusted publication"}
     }
-    if source_title.trim()=="" || !source_url.starts_with("https://modrinth.com/mod/") || selected.len()==0 || selected.len()>128 {
+    if source_title.trim()=="" || !source_url.starts_with("https://modrinth.com/mod/") || selected.len()==0 || selected.len()>(if generic {1024u64}else{128u64}) {
         fail Invalid {message:"Specify verified source credits, URL and explicit recipe selection"}
     }
     let limits = hopper.limits.Limits.default()
@@ -193,7 +193,7 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
     let original=match hopper_metadata.meta.read(files) { .Ok(m)=>m.clone(), .Err(e)=>fail Invalid {message:e.clone()} }
     if original.id != id || original.version!=version {fail Invalid {message:"Inconsistent parsed Fabric metadata"}}
     if full {
-        if original.environment!="*" || original.r#requires.len()>0 {fail Invalid {message:"Unsupported environment or required external mod"}}
+        if (!generic && original.environment!="*") || (generic && original.environment!="*" && original.environment!="client" && original.environment!="server") || original.r#requires.len()>0 {fail Invalid {message:"Unsupported environment or required external mod"}}
         full_fabric_metadata(root)?
         if files.neoforge is .Some(s) {validate_toml_metadata(s,id,version)?}
         if files.forge is .Some(s) {validate_toml_metadata(s,id,version)?}
@@ -203,7 +203,12 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
         }
         if arc.find("pack.mcmeta") is .Some(i) {
             let b=hopper.limits.extract(arc,i,mut limits,65_536)?
-            validate_pack_metadata(b)?
+            if generic {
+                let has_data=false;let has_assets=false
+                for path in selected {if path.starts_with("data/") {has_data=true};if path.starts_with("assets/") {has_assets=true}}
+                if has_data {validate_pack_metadata_for(b,129u64)?}
+                if has_assets {validate_pack_metadata_for(b,104u64)?}
+            }else{validate_pack_metadata(b)?}
         }
     }
     let verdict=hopper_metadata.license.check(license)
@@ -245,9 +250,14 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
             }
         }
     }
-    let scope = if full {"Complete supported recipe payload from the original; loader metadata replaced, oversized icons resized to the Horizon limit when needed. Official package and gameplay validation are separate."} else if all_content {"All original assets/data entries are selected; Java loader metadata replaced. Runtime test pending."} else {"Partial port; excludes every unselected recipe or resource."}
-    let credits="Recipe port of ${source_title} ${version} (MIT), ${source_url}. Original MIT notice retained. ${scope}"
-    let manifest=if full {content_manifest(id,source_title,scope,license,credits,original.authors)?} else {make_manifest(id,source_title,scope,license,credits,"both")?}
+    let scope = if generic {"Complete supported data and assets from verified original; loader metadata replaced. Package admission and gameplay tests are separate."} else if full {"Complete supported recipe payload from the original; loader metadata replaced, oversized icons resized to the Horizon limit when needed. Official package and gameplay validation are separate."} else if all_content {"All original assets/data entries are selected; Java loader metadata replaced. Runtime test pending."} else {"Partial port; excludes every unselected recipe or resource."}
+    let family=if generic {"Data/resource"}else{"Recipe"}
+    let credits="$family port of ${source_title} ${version} (MIT), ${source_url}. Original MIT notice retained. ${scope}"
+    let manifest=if generic {
+        let side=if original.environment=="client" {"client"} else if original.environment=="server" {"server"}else{"both"}
+        if !simple_version(version) {fail Invalid{message:"Original version is not a supported three-part numeric semver"}}
+        content_manifest_side(id,source_title,scope,license,credits,original.authors,side)?.replace("version = \"0.1.0\"", "version = ${toml_str(version)}")
+    }else if full {content_manifest(id,source_title,scope,license,credits,original.authors)?} else {make_manifest(id,source_title,scope,license,credits,"both")?}
     let out:Vec<File>=[text_file("horizon-mod.toml",manifest),File {path:"LICENSE.txt",bytes:move license_bytes}]
     if all_content {
         let selected_icon:Option<u64>=if arc.find("icon.png") is .Some(i) {.Some(i)} else if full {arc.find("pack.png")} else {.None}
@@ -276,6 +286,26 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
             }
         }
     }
+    if generic {
+        let notice="Hopper complete supported resource conversion\nSource: $source_url\nOriginal publication SHA-512: $expected_sha512\nOriginal Fabric loader metadata follows for attribution and provenance (not loaded by Horizon):\n${std.bytes.to_str(meta_bytes)?}\n"
+        out.push(text_file("NOTICE-Port.txt",notice))
+        if original.environment=="server" {for path in selected {if path.starts_with("assets/") {fail Invalid{message:"Server-only metadata cannot carry client asset conversion"}}}}
+        if root.get("icon") is .Some(n) {
+            let icon=n.as_str()??""
+            if icon!="icon.png" && icon!="pack.png" {fail Invalid{message:"Unsupported Fabric icon location in complete generic route"}}
+            if arc.find(icon) is .None {fail Invalid{message:"Declared Fabric icon is missing"}}
+        }
+        let inventory=Set.new<str>()
+        for path in selected {if !content_path(path) || !inventory.insert(path.clone()) {fail Invalid{message:"Unsafe or duplicate content path: $path"}}}
+        for path in selected {
+            let index=match arc.find(path) {.Some(i)=>i,.None=>fail Invalid{message:"Selected resource missing: $path"}}
+            let data=hopper.limits.extract(arc,index,mut limits,8*1024*1024)?
+            if !supported_resource(id,path,data,inventory) {fail Invalid{message:"Unsupported or unresolved resource mapping: $path"}}
+            out.push(File{path:path.clone(),bytes:move data})
+        }
+        limits.check()?
+        return zip_stored(out)?
+    }
     let picked=Set.new<str>()
     let prefix="data/${id}/recipe/"
     for path in selected {
@@ -293,7 +323,7 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
 }
 
 pub fn port_recipe_subset(jar:[u8],expected_sha512:str,selected:[str],source_title:str,source_url:str)->Vec<u8> fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
-    port_recipe_selection(jar,expected_sha512,selected,source_title,source_url,false)?
+    port_recipe_selection(jar,expected_sha512,selected,source_title,source_url,false,false)?
 }
 
 // Full recipe-only route: inventory the original first. Never silently skip a file.
@@ -320,7 +350,25 @@ pub fn port_recipes_all(jar:[u8],expected_sha512:str,source_title:str,source_url
     }
     if selected.len()==0 || selected.len()>128 {fail Invalid{message:"Complete recipe count outside supported 1..128 limit"}}
     selected.sort()
-    port_recipe_selection(jar,expected_sha512,selected,source_title,source_url,true)?
+    port_recipe_selection(jar,expected_sha512,selected,source_title,source_url,true,false)?
+}
+
+// Complete resource route inventories the original, not the untrusted export. Only explicit
+// supported mappings are allowed; any unknown functional payload refuses a complete mod.
+pub fn port_resources_all(jar:[u8],expected_sha512:str,source_title:str,source_url:str)->Vec<u8> fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    if jar.len()>64*1024*1024 || expected_sha512.len()!=128 || std.enc.hex_str(std.crypto.sha512(jar))!=expected_sha512 {fail Invalid{message:"Original JAR SHA-512 does not match trusted publication"}}
+    let limits=hopper.limits.Limits.default()
+    let arc=hopper.limits.open(jar,mut limits)?
+    let selected:Vec<str>=[]
+    for e in arc.entries() {
+        let path=e.path
+        if path.ends_with("/") {continue}
+        if path.starts_with("assets/") || path.starts_with("data/") {selected.push(path.clone())}
+        else if !complete_metadata_path(path) {fail Invalid{message:"Unsupported original file (no complete content mapping): $path"}}
+    }
+    if selected.len()==0 || selected.len()>1024 {fail Invalid{message:"Complete resource count outside supported 1..1024 limit"}}
+    selected.sort()
+    port_recipe_selection(jar,expected_sha512,selected,source_title,source_url,true,true)?
 }
 
 priv fn node_str(node:std.json.DocNode,key:str)->str {
@@ -340,9 +388,12 @@ priv fn complete_metadata_path(path:str)->bool {
     }
 }
 priv fn content_manifest(id:str,title:str,scope:str,license:str,credits:str,authors:[str])->str fails {Invalid} {
+    content_manifest_side(id,title,scope,license,credits,authors,"both")?
+}
+priv fn content_manifest_side(id:str,title:str,scope:str,license:str,credits:str,authors:[str],side:str)->str fails {Invalid} {
     let authored=""
     for i in 0..authors.len() {if i>0 {authored.push(", ")};authored.push(toml_str(authors[i]))}
-    make_manifest(id,title,scope,license,credits,"both")?.replace("authors = []
+    make_manifest(id,title,scope,license,credits,side)?.replace("authors = []
 ","authors = [${authored}]
 ")
 }
@@ -417,7 +468,8 @@ priv fn validate_quilt_metadata(data:[u8],id:str,version:str) fails {Invalid} {
         }
     }
 }
-priv fn validate_pack_metadata(data:[u8]) fails {Invalid} {
+priv fn validate_pack_metadata(data:[u8]) fails {Invalid} {validate_pack_metadata_for(data,129u64)?}
+priv fn validate_pack_metadata_for(data:[u8],major:u64) fails {Invalid} {
     let d=match try std.json.Doc.parse_bytes(data) {.Ok(v)=>v,.Err(_)=>fail Invalid{message:"Invalid pack metadata"}}
     let root=d.root()
     if !fields_ok(root,["pack"]) {fail Invalid{message:"Pack overlays, filters or features are unsupported"}}
@@ -428,20 +480,20 @@ priv fn validate_pack_metadata(data:[u8]) fails {Invalid} {
     if modern {
         let .Some(lo)=p.get("min_format") else {fail Invalid{message:"Incomplete data pack format range"}}
         let .Some(hi)=p.get("max_format") else {fail Invalid{message:"Incomplete data pack format range"}}
-        if !format_holds(lo,hi) {fail Invalid{message:"Pack metadata excludes data pack format 129.0"}}
+        if !format_holds(lo,hi,major) {fail Invalid{message:"Pack metadata excludes target pack format ${major}.0"}}
     } else if p.get("supported_formats") is .Some(r) {
         if r.is_array() {
             if r.len()!=2 {fail Invalid{message:"Invalid legacy data pack range"}}
             let .Some(lo)=r.at(0) else {fail Invalid{message:"Invalid legacy data pack range"}}
             let .Some(hi)=r.at(1) else {fail Invalid{message:"Invalid legacy data pack range"}}
-            if !format_holds(lo,hi) {fail Invalid{message:"Pack metadata excludes data pack format 129.0"}}
+            if !format_holds(lo,hi,major) {fail Invalid{message:"Pack metadata excludes target pack format ${major}.0"}}
         } else if r.is_object() {
             let .Some(lo)=r.get("min_inclusive") else {fail Invalid{message:"Invalid legacy data pack range"}}
             let .Some(hi)=r.get("max_inclusive") else {fail Invalid{message:"Invalid legacy data pack range"}}
-            if !format_holds(lo,hi) {fail Invalid{message:"Pack metadata excludes data pack format 129.0"}}
-        } else if r.as_u64()!=.Some(129u64) {fail Invalid{message:"Pack metadata excludes data pack format 129.0"}}
+            if !format_holds(lo,hi,major) {fail Invalid{message:"Pack metadata excludes target pack format ${major}.0"}}
+        } else if r.as_u64()!=.Some(major) {fail Invalid{message:"Pack metadata excludes target pack format ${major}.0"}}
     } else if p.get("pack_format") is .Some(f) {
-        if f.as_u64()!=.Some(129u64) {fail Invalid{message:"Pack metadata excludes data pack format 129.0"}}
+        if f.as_u64()!=.Some(major) {fail Invalid{message:"Pack metadata excludes target pack format ${major}.0"}}
     } else {fail Invalid{message:"No supported pack format declaration"}}
 }
 
@@ -454,10 +506,10 @@ priv fn format_pair(n:std.json.DocNode)->Option<(u64,u64)> {
     }
     .None
 }
-priv fn format_holds(lo:std.json.DocNode,hi:std.json.DocNode)->bool {
+priv fn format_holds(lo:std.json.DocNode,hi:std.json.DocNode,major:u64)->bool {
     let .Some(a)=format_pair(lo) else {return false}
     let .Some(b)=format_pair(hi) else {return false}
-    a <= (129u64,0u64) && b >= (129u64,0u64)
+    a <= (major,0u64) && b >= (major,0u64)
 }
 
 priv fn checked_icon(data:[u8],w:u32)->image.Image fails {Invalid} {

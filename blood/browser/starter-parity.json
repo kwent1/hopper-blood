@@ -9,8 +9,8 @@
       "same_extracted_files": true,
       "differences": [],
       "files": 9,
-      "native_zip_bytes": 4665,
-      "rust_zip_bytes": 4671
+      "native_zip_bytes": 4666,
+      "rust_zip_bytes": 4672
     },
     {
       "case": "horizon_explicit_pin",
@@ -19,7 +19,7 @@
       "differences": [],
       "files": 10,
       "native_zip_bytes": 5632,
-      "rust_zip_bytes": 5642
+      "rust_zip_bytes": 5640
     },
     {
       "case": "sunrise_license",
@@ -27,8 +27,8 @@
       "same_extracted_files": true,
       "differences": [],
       "files": 10,
-      "native_zip_bytes": 5625,
-      "rust_zip_bytes": 5632
+      "native_zip_bytes": 5624,
+      "rust_zip_bytes": 5633
     },
     {
       "case": "keys",

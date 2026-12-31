@@ -1,9 +1,9 @@
 namespace hopper.cli
 
-pub const USAGE: str = "Usage: hopper check <Modrinth link | slug | file.jar> [options]\n       hopper port <Modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <Java source folder> [--json]\n       hopper builds                    Horizon builds and Sunrise SDKs for port --build\n\nOptions:\n  --out <folder>\n  --license <SPDX>\n  --yes\n  --game <version>\n  --target <horizon|sunrise>\n  --build <commit>\n  --library <directory>\n  --json\n  --all\n  --private\n"
+pub const USAGE: str = "Usage: hopper check <modrinth link | slug | file.jar> [options]\n       hopper port <modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <folder of Java source> [--json]\n       hopper builds                    the Horizon builds and Sunrise SDKs `port --build` can target\n\nOptions:\n  --out <folder>      where `port` writes the project (must not exist yet)\n  --license <SPDX>    the license of a local jar, for one Modrinth doesn't have (it must be the\n                      license the jar states, when it states one)\n  --yes               `port` a jar Modrinth doesn't have without asking first (Hopper still asks\n                      when a mod with the same id has another license on Modrinth)\n  --game <version>    check the newest Fabric (else NeoForge) file for this Minecraft version\n                      (not used for a local jar)\n  --target <game>     the game to check or port for: horizon (the default) or sunrise\n  --build <commit>    the build `port` targets (default: the newest one for the Minecraft version\n                      of the mod's file; `builds` lists them)\n  --library <dir>     the library folder (default: ./library, or the repo's)\n  --json              print the report as JSON\n  --all               list every unknown class, not just the first 15\n  --private           for a mod with a custom license: check it and write a private port,\n                      for your own use only (read its license first; nothing is copied from it)"
 
 @derive(Copy, Eq)
-pub enum Verb { Check, CheckBlood, Port, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
+pub enum Verb { Check, CheckBlood, Port, PortReview, PortVerified, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
 
 pub struct Args {
     pub verb: Verb
@@ -28,6 +28,8 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         "check" => .Check,
         "check-blood" => .CheckBlood,
         "port" => .Port,
+        "port-review" => .PortReview,
+        "port-verified" => .PortVerified,
         "convert" => .Convert,
         "builds" => .Builds,
         "worker" => .Worker,
@@ -103,8 +105,14 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
 
         return move a
     }
+    if verb == .PortVerified {
+        if argv.len()<6u64 || argv.len()>7u64 || (argv.len()==7u64 && argv[6]!="--yes") {
+            fail .Bad{message:"Usage: hopper port-verified ANALYSIS.zip ORIGINAL.jar TRUSTED_SHA512 SOURCE_MODRINTH_URL OUTPUT_BASE [--yes]"}
+        }
+        return move a
+    }
     if verb == .Worker {
-        if argv.len() < 2 { fail .Bad { message: "worker needs a folder to store JARs" } }
+        if argv.len() < 2 { fail .Bad { message: "worker needs the folder for the jars it keeps" } }
         return move a
     }
     let i: u64 = 1
@@ -120,7 +128,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
                 "--out" => { a.out = .Some(value.clone()) },
                 "--library" => { a.library = .Some(value.clone()) },
                 "--target" => {
-                    let .Some(g) = parse_game(value) else { fail .Bad { message: "--target: ${value} is neither horizon nor sunrise" } }
+                    let .Some(g) = parse_game(value) else { fail .Bad { message: "--target: ${value} isn't horizon or sunrise" } }
                     a.for_game = g
                 },
                 _ => {}
@@ -141,7 +149,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         i += 1u64
     }
     if a.target == "" { fail .Bad { message: USAGE } }
-    if verb == .Port && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
+    if (verb == .Port || verb==.PortReview) && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
     move a
 }
 
@@ -253,12 +261,19 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         }
         words.push(move s)
     }
+    // Internal supervised child: never enable network work by selecting a hidden verb alone.
+    if words.len()>0u64 && words[0]=="--worker-native-one"{
+        if std.sys.Env.var("HOPPER_BLOOD_NATIVE_WORKER")!=.Some("online") || words.len()!=4u64 {
+            std.sys.Stdio.eprintln("Native worker requires explicit HOPPER_BLOOD_NATIVE_WORKER=online");return 1u8
+        }
+        return native_worker_one(words[1],words[2],words[3])
+    }
     let a = parse(words) catch {
         ParseError.Bad { message } => { std.sys.Stdio.eprintln(message); return 1u8 }
     }
     if a.verb == .Help {
         std.sys.Stdio.eprintln(USAGE)
-        std.sys.Stdio.eprintln("Additional Blood commands: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
+        std.sys.Stdio.eprintln("Additional Blood commands: port-review, port-verified, check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
         return 0u8
     }
     if a.verb == .RouteProbe {
@@ -287,6 +302,21 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         std.sys.Stdio.write_out(content) catch { e => { std.sys.Stdio.eprintln("Write failed: ${e}"); return 1u8 } }
         return 0u8
     }
+    if a.verb==.Worker && std.sys.Env.var("HOPPER_BLOOD_NATIVE_WORKER")==.Some("online"){
+        return native_worker(words)
+    }
+    if a.verb==.PortVerified{return port_verified(words)}
+    if a.verb==.PortReview {
+        if std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT_REVIEW")!=.Some("online"){
+            std.sys.Stdio.eprintln("Port review makes Modrinth identity or version lookups. Set HOPPER_BLOOD_NATIVE_PORT_REVIEW=online to opt in. No project was written.");return 69u8
+        }
+        return port_review(a)
+    }
+    // Both local hash lookups and remote downloads are network work. Do not enable
+    // them simply because a JAR or --license was supplied. No silent Rust retry.
+    if a.verb == .Check && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK") == .Some("online") {
+        return native_check(a)
+    }
     if a.verb == .Port {
         if a.out is .Some(path) {
             let exists = std.sys.Fs.exists(path) catch {
@@ -299,7 +329,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         }
         if a.build is .Some(name) {
             if find_build(a.for_game, name) is .None {
-                std.sys.Stdio.eprintln("--build: unknown ${game_name(a.for_game)} build (run hopper builds)")
+                std.sys.Stdio.eprintln("--build: not a ${game_name(a.for_game)} build Hopper knows (run `hopper builds`)")
                 return 1u8
             }
         }
@@ -308,18 +338,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     // are handled by the explicitly configured backend; the CLI does not use the network.
     if (a.verb == .Check || a.verb == .Port) && local_intent(a.target) {
         let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(a.target)) catch {
-            _ => { std.sys.Stdio.eprintln("${a.target}: file not found. Check its name and directory."); return 1u8 }
+            _ => { std.sys.Stdio.eprintln("${a.target}: there is no such file. Check its name and folder."); return 1u8 }
         }
         if info.kind != .File {
-            std.sys.Stdio.eprintln("${a.target}: file not found. Check its name and directory.")
+            std.sys.Stdio.eprintln("${a.target}: there is no such file. Check its name and folder.")
             return 1u8
         }
         if std.text.ascii_lower_str(std.path.extension(a.target) ?? "") != "jar" {
-            std.sys.Stdio.eprintln("${a.target}: not a .jar file")
+            std.sys.Stdio.eprintln("${a.target} isn't a .jar file")
             return 1u8
         }
         if info.len > 209715200u64 {
-            std.sys.Stdio.eprintln("${a.target}: exceeds Hopper's 200 MiB read limit")
+            std.sys.Stdio.eprintln("${a.target} is larger than Hopper reads (200 MB)")
             return 1u8
         }
     }

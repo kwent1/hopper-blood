@@ -125,7 +125,7 @@ priv fn chosen(p:Place,places:Vec<Place>,game:Vec<u32>)->bool{
         if other.vers is .Some(v){
             if holds(v,game){holding=true}
             if compare_version(v.to,game)<0{
-                if prior is .Some(old){if compare_version(v.to,old.to)>0{prior=.Some(v.clone())}}else{prior=.Some(v.clone())}
+                if prior is .Some(old){if compare_version(v.to,old.to)>0||(v.to==old.to&&compare_version(v.from,old.from)>0){prior=.Some(v.clone())}}else{prior=.Some(v.clone())}
             }
             if first is .Some(old){if compare_version(v.from,old.from)<0||(v.from==old.from&&compare_version(v.to,old.to)<0){first=.Some(v.clone())}}
             else{first=.Some(v.clone())}

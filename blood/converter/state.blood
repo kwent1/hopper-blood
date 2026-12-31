@@ -3,7 +3,7 @@ namespace converter
 // A fail-closed initial state subset. Only one fully lexed source file, one top-level class,
 // and direct tick-lambda use can establish ownership. No cross-file, instance, reflective,
 // nested-class, multi-declarator or unknown-body state migration is implied.
-priv struct StateField { class:str, java:str, rust:str, kind:str, initial:str, constant:bool=false }
+priv struct StateField { class:str, java:str, rust:str, kind:str, initial:str, constant:bool=false, refs:Vec<str>=[], order:u64=0 }
 priv struct NumberExpr { text:str, kind:str, atom:bool=true }
 priv struct IntegerValue { value:i64, kind:str, text:str, wrapped:bool=false }
 
@@ -159,7 +159,7 @@ priv fn state_candidates(ts:Vec<Token>,l:Listener)->Vec<StateField>{
 priv fn state_ref(ts:Vec<Token>,r:Range,ctx:Context)->Option<StateField>{
     let name=compact(ts,r.a,r.b)
     for field in ctx.shape.state_fields{
-        if name==field.java||name=="${field.class}.${field.java}"||name=="this.${field.java}"{return .Some(field.clone())}
+        if field.refs.len()>0{if field.refs.contains(name){return .Some(field.clone())}}else if name==field.java||name=="${field.class}.${field.java}"||name=="this.${field.java}"{return .Some(field.clone())}
     }
     .None
 }
@@ -270,6 +270,8 @@ priv fn state_declarations(mut out:Converted,fields:Vec<StateField>){
         if f.constant{continue}
         let ty=match f.kind{"int"=>"AtomicI32","long"=>"AtomicI64","boolean"=>"AtomicBool",_=>""}
         if ty==""{continue}
+        let exists=for prior in out.variables{if prior.0==f.rust{break true}}else{false}
+        if exists{continue}
         out.variables.push((f.rust.clone(),"/// `${f.class}.${f.java}` in the original.\nstatic ${f.rust}: $ty = $ty::new(${f.initial});"))
     }
 }

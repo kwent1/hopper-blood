@@ -7,10 +7,47 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
 
 ## Implemented
 
-* One non-generic, non-inheriting outer class per source file; deterministic
+* One non-generic, non-inheriting outer class or immutable top-level record per source file; deterministic
   module and Rust identifier names, typed primitive and selected game-value
   fields and method arguments. Emits Rust structs and impls, static functions,
-  instance methods, static constants, default construction and one simple explicit constructor. The constructor instantiates supported fields with their original initializer or Java primitive default, then executes supported statements before returning the object. Explicit field access resolves correctly even when the constructor parameter has the same name. Unsupported or overloaded constructors do not generate a replacement default constructor.
+  instance methods, static constants, default construction and one simple
+  explicit constructor. The constructor instantiates supported fields with
+  their original initializer or Java primitive default, then executes
+  supported statements before returning the object. Explicit field access
+  resolves correctly even when the constructor parameter has the same name.
+  Blank final known immutable reference fields (for example String,
+  Identifier, BlockPos, Vec3) are accepted only when a leading direct
+  assignment prefix proves every missing field. The declaration initializers
+  run first, then the original constructor assignment order in typed
+  temporaries, then Self is made. No null/default reference is fabricated.
+  Unsupported or overloaded constructors do not generate a replacement
+  default constructor.
+* Top-level records with supported scalar or immutable game-value components
+  get an explicit canonical constructor and accessors. Explicit accessor
+  overrides use the whole-method converter; an unavailable override is never
+  replaced by a raw field getter. Compact/explicit record constructors,
+  mutable record component types and nested records remain unsupported.
+  A final immutable class or supported record may use its own object type in
+  read-only borrowed parameters, freshly constructed locals, owned return
+  values and exact immutable receiver method chains.
+* Cross-source immutable user-defined values use distinct typed source slots.
+  Same-package names and explicit public imports resolve exact qualified
+  identities; a same-shaped different record cannot satisfy a parameter or
+  constructor slot. The generated Rust aliases point to the actual emitted
+  class modules. Constructors, direct visible final fields, implicit record
+  accessors, and already-emitted immutable instance methods are accepted only
+  after the target class has an actual usable constructor and all immutable
+  fields proved. Multiple different foreign record types can occur in one
+  caller. A slot referring back to the current class is normalized to Self
+  only on exact identity. A foreign final immutable field may be initialized
+  directly or by an explicit leading constructor assignment; an immutable
+  record component or final field stores a cloned, proven immutable value
+  when its input is borrowed. This supports nested acyclic value layouts,
+  while arbitrary reference/object identity, borrowed-object returns,
+  existing-local aliases, recursive layouts, mutable foreign objects,
+  inherited/virtual dispatch and inaccessible fields/constructors are refused.
+  Immutable value cloning does not preserve Java object identity. Public
+  foreign class/method/constructor/field accessibility is checked, not inferred.
 * A whole-method writer for return, primitive and supported value declarations,
   assignment, increments, compound arithmetic, if/else, while, canonical
   increasing for loops, break and continue. The loop shape is rejected when
@@ -35,7 +72,9 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   package or through explicit public imports, only when the target method's
   output was actually emitted. Recursive or cyclic graphs are never seeded,
   class/module collisions are refused, private targets are blocked, and no
-  wildcard cross-package resolution is guessed. Foreign qualifications are
+  wildcard cross-package resolution is guessed. Object-valued signatures are
+  published only with exact source slots and actual immutable-value proof.
+  Foreign qualifications are
   detected lexically (including whitespace/comments), so kept state is blocked
   rather than silently detached from external source references. Recursion,
   mutable instance receiver calls, overloads and virtual dispatch remain Java.
@@ -84,7 +123,9 @@ file with no meaningful complete method emits no class module. In that case,
 the caller must not treat an empty classes list as successful conversion of
 the Java class. Field dependencies, source collisions, input size, lexer
 limits, expression nesting and output size are bounded. Overloaded/delegating constructors, constructors with unsupported reference defaults,
-nested classes, records, enums, arrays, general generic collections, overload
+nested classes and records, compact/explicit record constructors, enums, arrays,
+general generic collections, arbitrary mutable/recursive user-defined
+foreign object values or fields, static retained foreign object fields, overload
 resolution, object aliasing, exception handling, synchronized/volatile,
 dynamic dispatch, unsafe code, arbitrary external calls, config graphs,
 graphics and integration into game events are not full-parity in this slice.
@@ -121,7 +162,7 @@ expected strings. It uses the original Kept helper and the actual Horizon
 `--sdk` leaves SDK execution explicitly untested.
 
 Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
-* 87 converter unit tests passed, including 58 new class cases; lint found no findings.
+* 115 converter unit tests passed, including 86 new class cases; lint found no findings.
 * 12/12 primitive/string/loop/Kept fixture executions matched.
 * 10/10 SDK-value executions matched when compiled and run against the
   pinned Horizon SDK; 8/10 generated method bodies matched exactly.
@@ -141,8 +182,23 @@ Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
   deliberately stricter Blood). One independent distinct-NaN-payload fixture
   compiled and matched Java's canonicalized equality expectation, not
   upstream's raw-bit result.
-* Overall 57/57 executed generated-Rust fixtures matched; 20 conservative
-  refusal fixtures passed (11 shared upstream, 9 stricter Blood). One separate
+* 6/6 supplemental record and immutable user-object executions matched,
+  including primitive/String canonical accessors, explicit accessor override,
+  own-object method chains, and direct reference initializer order.
+* 5/5 supplemental real SDK immutable field/record executions matched,
+  including Identifier, BlockPos and Vec3.
+* 6/6 new record/constructor/alias refusal cases passed (four shared upstream,
+  two deliberately stricter Blood).
+* 9/9 supplemental cross-source immutable object graph executions matched,
+  including public imports, nested record/final fields, multiple distinct
+  object slots, foreign static factories, current Self slot adaptation, and
+  direct visible field resolution.
+* 3/3 supplemental official SDK foreign object graph executions matched
+  (nested BlockPos records, Identifier and Vec3). Eight additional refusal
+  cases passed (five shared upstream, three deliberately stricter Blood).
+* Overall 80/80 executed generated-Rust fixtures matched, of which 34 were
+  compiled and executed with the pinned official Horizon SDK. 34 conservative
+  refusal fixtures passed (20 shared upstream, 14 stricter Blood). One separate
   numeric edge test passed its expected Java behavior.
 
 The supplemental differential is reproducible as follows (same executables):
@@ -193,3 +249,39 @@ The result file is `classes-cross-differential-results.json`.
 It verifies the native generated class graph by compilation and execution,
 including all referenced modules. The Java numeric edge check is independently
 asserted and does not inflate the matched upstream count.
+
+For the immutable user-object/record and reference-field constructor differential:
+
+```sh
+python3 converter/classes_records_differential.py \
+  --rust /path/to/upstream/hopper \
+  --blood ./hopper-converter \
+  --upstream /path/to/upstream/hopper-checkout \
+  --rustc /path/to/rustc \
+  --cargo /path/to/cargo \
+  --sdk /path/to/pinned/horizon-checkout
+```
+
+See `classes-records-differential-results.json` for the actual executable
+outputs and refusals. All comparisons compile emitted Rust. Types that rely on
+the SDK are checked against the pinned Horizon Rust crate, not substitutes.
+
+For the cross-source immutable user-object graph differential:
+
+```sh
+python3 converter/classes_foreign_differential.py \
+  --rust /path/to/upstream/hopper \
+  --blood ./hopper-converter \
+  --upstream /path/to/upstream/hopper-checkout \
+  --rustc /path/to/rustc \
+  --cargo /path/to/cargo \
+  --sdk /path/to/pinned/horizon-checkout
+```
+
+See `classes-foreign-differential-results.json`.
+Every matched fixture runs both converters, compiles all emitted class modules,
+then compares runtime values. The source graph is bounded to 256 identified
+classes, 16 fixed-point passes and the existing input/output limits. Unresolved
+foreign constructor or field graphs are not completed with dummy values.
+Same simple names with colliding Rust modules are refused as a whole instead
+of resolving by file visitation order. No fixture certifies in-game loading.

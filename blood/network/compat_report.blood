@@ -52,22 +52,15 @@ pub fn compatibility(c:CheckJson,mode:str,range_bytes:u64,range_requests:u64)->C
     let sunrise:Option<hopper.checker.SunriseJson>=.None
     let limitations:Vec<str>=[]
     if c.scan is .Some(s) && c.classification is .Some(m) {
-        let maybe:Vec<str>=[]
-        if s.classes>0u64 && s.bundled_read.len()==0u64 {
-            for jar in s.bundled {if hopper_metadata.meta.maybe_part_of(s.mod_id,s.name,jar){maybe.push(jar.clone())}}
-        }
         scan=.Some(CompatScan {
             loader:s.loader.clone(),mod_id:s.mod_id.clone(),name:s.name.clone(),version:s.version.clone(),environment:s.environment.clone(),
             classes:s.classes,mixins:s.mixins,only_files:true_only(s.only_files),other_files:s.other_files.clone(),
-            bundled:s.bundled.clone(),bundled_read:s.bundled_read.clone(),bundled_maybe:maybe,obfuscated:s.obfuscated,
+            bundled:s.bundled.clone(),bundled_read:s.bundled_read.clone(),bundled_maybe:s.bundled_maybe.clone(),obfuscated:s.obfuscated,
             mapped:m.mapped.clone(),unknown:m.unknown.clone(),unknown_mixins:m.unknown_mixins.clone(),compat_mixins:m.compat_mixins.clone(),
             r#requires:s.r#requires.clone(),other_code:s.other_code.clone(),optional_code:s.optional_code.clone(),
         })
         sunrise=.Some(m.sunrise.clone())
         limitations=s.limitations.clone()
-    }
-    if c.scan is .Some {
-        limitations.push("The bundled_maybe heuristic uses parsed outer class count; malformed outer class files may differ from the original Rust checker.")
     }
     let file:Option<str>=.None
     let version:Option<str>=.None

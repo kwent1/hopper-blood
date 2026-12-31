@@ -14,6 +14,17 @@ for target,path in (("horizon","core/data/builds.toml"),("sunrise","core/data/su
             raise SystemExit("Pinned catalog changed register signature; review starter generator")
         date=datetime.date.fromisoformat(b["date"])
         label=f"{date.strftime('%b')} {date.day} ({b[target][:7]})"
+        expected_hooks={
+            "client_tick_post":"fn client_tick_post(&self, host: &mut dyn ClientHost, event: &mut ClientTickPostEvent)",
+            "client_tick_pre":"fn client_tick_pre(&self, host: &mut dyn ClientHost, event: &mut ClientTickPreEvent)",
+            "server_tick":"fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>)",
+            "render_gui_post":"fn render_gui_post(&self, host: &dyn ClientHost, event: &mut RenderGuiPostEvent<'_>)",
+        }
+        hooks_file=(root/("core/data/hooks.txt" if target=="horizon" else "core/data/sunrise/hooks.txt")).read_text()
+        for hook,tick in expected_hooks.items():
+            exact=any(line.split("\t")==[hook,tick] for line in hooks_file.splitlines())
+            if not exact or hook in b.get("lacks",[]) or b.get("was",{}).get(hook,tick)!=tick:
+                raise SystemExit(f"Pinned {hook} ABI changed; review scaffold generator")
         fields={"target":target,"commit":b[target],"game":b["game"],"mixins":b["mixins"],"label":label}
         rows.append("    StarterBuild{"+",".join(f"{k}:{json.dumps(v)}" for k,v in fields.items())+"},")
 out.write_text("namespace hopper.browser\n\n// Generated from the pinned original core/data build catalogs.\nstruct StarterBuild {target:str,commit:str,game:str,mixins:str,label:str}\nfn starter_builds()->Vec<StarterBuild>{[\n"+"\n".join(rows)+"\n]}\n")

@@ -1,0 +1,33 @@
+namespace hopper.cli
+
+test "worker native next versions and all versions do not write reports" {
+    provide {std.sys.Host,hopper.network.SystemCurl,hopper.network.SystemDigest}{
+        let p=std.json.decode<std.json.Value>(r#"{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"MIT"},"loaders":["fabric"],"game_versions":["26.2","26.3"]}"#)?
+        let job=WorkerJob{slug:"demo",project:p,report:"not-used"}
+        assert worker_answer("missing-cache","missing-output","missing-library",job)?=="{\"needs\":\"newest\"}"
+        job.versions=.Some([])
+        assert worker_answer("missing-cache","missing-output","missing-library",job)?=="{\"needs\":\"all\"}"
+    }
+}
+test "worker saves a closed license before touching versions or cache" {
+    provide {std.sys.Host,hopper.network.SystemCurl,hopper.network.SystemDigest}{
+        let dir=std.test.TempDir.with_prefix("hop-worker")?;defer std.test.TempDir.close_quiet(move dir)
+        let file=dir.join("report.json")?
+        let p=std.json.decode<std.json.Value>(r#"{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"ARR"}}"#)?
+        let job=WorkerJob{slug:"demo",project:p,report:file.clone()}
+        assert worker_answer("no-cache",dir.path(),"no-library",job)?=="{\"done\":\"cant_port\"}"
+        let saved=std.sys.Fs.read_text(file)?
+        let report=std.json.decode<hopper.checker.UpstreamReport>(saved)?
+        assert report.scan is .None && report.verdict=="cant_port" && report.sunrise is .None
+    }
+}
+
+test "worker pure staged planning distinguishes absent, partial and final sets" {
+    let project=std.json.decode<std.json.Value>(r#"{"loaders":["fabric"],"game_versions":["26.2","26.3"]}"#)?
+    let j=WorkerJob{slug:"demo",project,report:"./demo.json"}
+    assert worker_versions(j) is .NeedsNewest
+    j.versions=.Some([])
+    assert worker_versions(j) is .NeedsAll
+    j.all=true
+    assert worker_versions(j) is .Versions(v) && v.len()==0u64
+}

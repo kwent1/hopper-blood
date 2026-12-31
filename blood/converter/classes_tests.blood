@@ -348,3 +348,211 @@ test "Vector equality preserves signed zero and canonical NaN"{
     assert c.methods==1
     assert class_code(c).contains("0x7ff8000000000000_u64")
 }
+
+test "Top-level Java record canonical constructor and own value methods"{
+    let c=convert([JavaFile{path:"Point.java",text:"record Point(int x,int y){Point plus(Point o){return new Point(x+o.x,y+o.y());} int sum(){return x()+y;} static int f(int a){Point p=new Point(a,2);return p.plus(new Point(1,3)).sum();}}"}]).classes
+    assert c.methods==3&&c.left==0
+    let s=class_code(c)
+    assert s.contains("pub struct Point")&&s.contains("pub fn new(x: i32, y: i32) -> Self")
+    assert s.contains("pub fn plus(&self, o: &Self) -> Self")&&s.contains("p.plus(&Self::new(1, 3)).sum()")
+}
+test "Record String value field and canonical constructor safely own data"{
+    let c=class_fixture(r#"record Demo(String name,int value){String show(){return name()+"!"+value;} Demo withValue(int n){return new Demo(name,n);} static String f(String s){return new Demo(s,1).withValue(4).show();}}"#)
+    assert c.methods==3&&c.left==0
+    let s=class_code(c);assert s.contains("pub name: String")&&s.contains("name: name.to_string()")&&s.contains("Self::new(&self.name, n)")
+}
+test "Final immutable class blank reference fields assigned in original constructor order"{
+    let c=class_fixture("final class Demo {private final String name; private final int count; Demo(String name,int count){this.count=count;this.name=name;} String show(){return name+count;} static String f(String s){return new Demo(s,7).show();}}")
+    assert c.methods==3&&c.left==0
+    let s=class_code(c)
+    assert s.contains("let mut hopper_init_name: String;")
+    assert s.contains("hopper_init_count = count;\n        hopper_init_name = name.to_string();")
+    assert s.contains("Self::new(s, 7).show()")
+}
+test "Final immutable Identifier field initialized from official SDK constructors"{
+    let c=class_fixture(r#"import net.minecraft.resources.Identifier; final class Demo {private final Identifier id; Demo(String path){this.id=Identifier.fromNamespaceAndPath("demo",path);} String show(){return id.toString();} static String f(String s){return new Demo(s).show();}}"#)
+    assert c.methods==3&&c.left==0
+    let s=class_code(c)
+    assert s.contains("let mut hopper_init_id: mod_api::Identifier;")
+    assert s.contains("hopper_init_id = mod_api::Identifier::from_parts(\"demo\", path).unwrap()")
+}
+test "Final immutable class with own typed receiver and value return"{
+    let c=class_fixture("final class Demo {private final int n; Demo(int n){this.n=n;} Demo plus(Demo p){return new Demo(n+p.n);} int read(){return n;} static int f(int a){return new Demo(a).plus(new Demo(4)).read();}}")
+    assert c.methods==4&&c.left==0
+    let s=class_code(c);assert s.contains("pub fn plus(&self, p: &Self) -> Self")&&s.contains("Self::new(a).plus(&Self::new(4)).read()")
+}
+test "Explicit record accessor overrides implicit field getter"{
+    let c=class_fixture("record Demo(int x){public int x(){return x+1;} int field(){return x;} static int f(int a){return new Demo(a).x()+new Demo(a).field();}}")
+    assert c.methods==3&&c.left==0
+    let s=class_code(c);assert s.contains("pub fn x(&self) -> i32")&&s.contains("Self::new(a).x()")&&s.contains("i32::wrapping_add(self.x, 1)")
+}
+test "Unconverted record accessor never substituted by raw field"{
+    let c=class_fixture("record Demo(int x){public int x(){return unknown(x);} static int f(int a){return new Demo(a).x();} static int safe(int a){return a+1;}}")
+    assert c.methods==1&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn x(")&&!s.contains("pub fn f(")
+}
+test "Compact record constructor does not get fabricated canonical implementation"{
+    let c=class_fixture(r#"record Demo(int x){Demo { if(x<0)throw new RuntimeException("x"); } static int safe(int n){return n+1;}}"#)
+    assert c.files.len()==0
+}
+test "Returning borrowed user object or aliasing existing owned object is refused"{
+    let c=class_fixture("record Demo(int x){static Demo alias(Demo a){return a;} static int f(int n){Demo p=new Demo(n);Demo q=p;return q.x();} static int safe(int a){return a+1;}}")
+    assert c.methods==1&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn alias(")&&!s.contains("pub fn f(")
+}
+test "Blank reference not definitely initialized stays as refused constructor"{
+    let c=class_fixture(r#"final class Demo {private final String name; Demo(String n){if(n.isEmpty()) name="x";else name=n;} String show(){return name+"!";} static int safe(int a){return a+1;} }"#)
+    assert c.methods==2&&c.left==1
+    assert !class_code(c).contains("pub fn new(")
+}
+test "Mutable final class is not accepted as immutable user value"{
+    let c=class_fixture("final class Demo {private int n; Demo(int n){this.n=n;} Demo next(){return new Demo(n+1);} static int safe(int a){return a+1;}}")
+    assert c.methods==2&&c.left==1
+    assert !class_code(c).contains("pub fn next(")
+}
+test "Record SDK BlockPos value and immutable receiver chaining"{
+    let c=class_fixture("import net.minecraft.core.BlockPos; record Demo(BlockPos at) {Demo up(){return new Demo(at.above());} int f(){return at.getY();} static int run(int x){return new Demo(new BlockPos(0,x,0)).up().f();}}")
+    assert c.methods==3&&c.left==0
+    let s=class_code(c);assert s.contains("pub at: mod_api::BlockPos")&&s.contains("Self::new(self.at.offset(0, 1, 0))")
+}
+
+test "Foreign same-package record constructor and immutable receiver chain"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){Point plus(Point q){return new Point(x+q.x,y+q.y());} int sum(){return x+y;}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){Point p=new Point(a,2);return p.plus(new Point(3,4)).sum();}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    let out=class_named(c,"demo")
+    assert out.contains("use super::point::Point as HopperForeign0Value;")
+    assert out.contains("p.plus(&HopperForeign0Value::new(3, 4)).sum()")
+}
+test "Explicitly imported public foreign record and accessor"{
+    let c=convert([
+        JavaFile{path:"p/Point.java",text:"package p; public record Point(int x,int y){public int sum(){return x+y;}}"},
+        JavaFile{path:"demo/Demo.java",text:"package demo; import p.Point; class Demo {static int f(int a){return new Point(a,2).sum()+new Point(1,3).x();}}"}
+    ]).classes
+    assert c.methods==2&&c.left==0
+    assert class_named(c,"demo").contains("HopperForeign0Value::new(1, 3).x()")
+}
+test "Distinct foreign type slots retain exact type identity"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){int sum(){return x+y;}}"},
+        JavaFile{path:"Size.java",text:"record Size(int width,int height){int sum(){return width+height;}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(Point p,Size s){return p.sum()+s.sum();} static int g(int a){return f(new Point(a,2),new Size(3,4));}}"}
+    ]).classes
+    assert c.methods==4&&c.left==0
+    let s=class_named(c,"demo")
+    assert s.contains("p: &HopperForeign0Value, s: &HopperForeign1Value")
+    assert s.contains("Self::f(&HopperForeign0Value::new(a, 2), &HopperForeign1Value::new(3, 4))")
+}
+test "Same-shape distinct Java record cannot impersonate another type"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){}"},
+        JavaFile{path:"Size.java",text:"record Size(int x,int y){}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(Point p){return p.x();} static int g(int a){return f(new Size(a,2));} static int safe(int a){return a+1;}}"}
+    ]).classes
+    let s=class_named(c,"demo")
+    assert s.contains("pub fn f(")&&!s.contains("pub fn g(")&&s.contains("pub fn safe(")
+}
+test "Final class immutable foreign field initialized by proved constructor prefix"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){int sum(){return x+y;}}"},
+        JavaFile{path:"Box.java",text:"final class Box {private final Point p; Box(Point p){this.p=p;} int read(){return p.sum();}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return new Box(new Point(a,2)).read();}}"}
+    ]).classes
+    assert c.methods==4&&c.left==0
+    let s=class_named(c,"box_")
+    assert s.contains("pub p: HopperForeign0Value")&&s.contains("hopper_init_p = p.clone();")
+    assert class_named(c,"demo").contains("HopperForeign1Value::new(&HopperForeign0Value::new(a, 2)).read()")
+}
+test "Nested immutable record component canonical constructor and accessor"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){int sum(){return x+y;}}"},
+        JavaFile{path:"Box.java",text:"record Box(Point p,int n){int show(){return p.sum()+n;}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return new Box(new Point(a,2),5).p().sum();}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    let s=class_named(c,"box_")
+    assert s.contains("p: p.clone()")&&s.contains("pub fn p(&self) -> HopperForeign0Value")
+    assert class_named(c,"demo").contains(".p().sum()")
+}
+test "Immutable foreign field declaration initializer preserved in default constructor"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){int sum(){return x+y;}}"},
+        JavaFile{path:"Box.java",text:"final class Box {private final Point p=new Point(3,4); int read(){return p.sum();}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return new Box().read()+a;}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    assert class_named(c,"box_").contains("Self { p: HopperForeign0Value::new(3, 4) }")
+}
+test "Foreign static factory returns exact immutable class value"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){static Point make(int x){return new Point(x,7);} int sum(){return x+y;}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return Point.make(a).sum();}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    assert class_named(c,"demo").contains("super::point::Point::make(a).sum()")
+}
+test "Foreign identity adapts to the current Self slot when a helper borrows it"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){static int f(int a){return Helper.sum(new Point(a,2));} int read(){return x+y;}}"},
+        JavaFile{path:"Helper.java",text:"class Helper {static int sum(Point p){return p.read();}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    assert class_named(c,"point").contains("super::helper::Helper::sum(&Self::new(a, 2))")
+    assert class_named(c,"helper").contains("p: &HopperForeign0Value")
+}
+test "Public immutable foreign field direct access and private field refusal"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"final class Point {public final int x; private final int hidden; Point(int n){this.x=n;this.hidden=n+1;} int read(){return x;}}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(Point p){return p.x;} static int g(Point p){return p.hidden;} static int safe(int a){return a+1;}}"}
+    ]).classes
+    let s=class_named(c,"demo");assert s.contains("pub fn f(")&&!s.contains("pub fn g(")
+}
+test "Unimported same-name foreign class does not resolve across packages"{
+    let c=convert([
+        JavaFile{path:"p/Point.java",text:"package p; public record Point(int x,int y){}"},
+        JavaFile{path:"demo/Demo.java",text:"package demo; class Demo {static int f(int a){return new Point(a,2).x();} static int safe(int a){return a+1;}}"}
+    ]).classes
+    let s=class_named(c,"demo");assert !s.contains("pub fn f(")&&s.contains("pub fn safe(")
+}
+test "Mutable or unproved foreign class cannot acquire immutable value proof"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"final class Point {private int x; Point(int n){this.x=n;} int read(){return x;} }"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return new Point(a).read();} static int safe(int a){return a+1;}}"}
+    ]).classes
+    let s=class_named(c,"demo");assert !s.contains("pub fn f(")&&s.contains("pub fn safe(")
+}
+test "Foreign borrowed return and existing local alias remain refused"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:"record Point(int x,int y){}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static Point alias(Point p){return p;} static int f(int a){Point p=new Point(a,2);Point q=p;return q.x();} static int safe(int a){return a+1;}}"}
+    ]).classes
+    let s=class_named(c,"demo");assert !s.contains("pub fn alias(")&&!s.contains("pub fn f(")
+}
+test "Foreign compact record constructor is unavailable, not fabricated"{
+    let c=convert([
+        JavaFile{path:"Point.java",text:r#"record Point(int x){Point { if(x<0)throw new RuntimeException("x"); }}"#},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return new Point(a).x();} static int safe(int a){return a+1;}}"}
+    ]).classes
+    assert class_named(c,"point")==""
+    assert !class_named(c,"demo").contains("pub fn f(")
+}
+test "Foreign recursive record field graph never acquires constructor proof"{
+    let c=convert([
+        JavaFile{path:"A.java",text:"record A(B b){}"},
+        JavaFile{path:"B.java",text:"record B(A a){}"},
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(A a){return a.b()==null?1:2;} static int safe(int a){return a+1;}}"}
+    ]).classes
+    assert !class_named(c,"a").contains("pub fn new(")&&!class_named(c,"b").contains("pub fn new(")
+    assert !class_named(c,"demo").contains("pub fn f(")
+}
+test "Foreign SDK-valued nested record field remains exact"{
+    let c=convert([
+        JavaFile{path:"Position.java",text:"import net.minecraft.core.BlockPos; record Position(BlockPos at){Position up(){return new Position(at.above());} int y(){return at.getY();}}"},
+        JavaFile{path:"Wrap.java",text:"record Wrap(Position pos){}"},
+        JavaFile{path:"Demo.java",text:"import net.minecraft.core.BlockPos; class Demo {static int f(int a){return new Wrap(new Position(new BlockPos(0,a,0))).pos().up().y();}}"}
+    ]).classes
+    assert c.methods==3&&c.left==0
+    assert class_named(c,"demo").contains(".pos().up().y()")
+}

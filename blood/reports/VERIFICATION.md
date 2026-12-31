@@ -77,3 +77,14 @@ These modules are callable as explicit offline Blood backend commands. The legac
 - Published reproducible optimized benchmark harness plus preliminary shared-machine pilot, no general performance claim.
 
 - Experimental browser starter: actual import-free Blood WASM; three exact original Rust decompressed source ZIP entry/filename comparisons, five explicit refusals, and real HTTP/Node worker check+port shape. Explicit opt-in, public MIT resource-only Fabric subset, source starter ZIP not a finished .hmod.
+
+## Fifth rolling checkpoint
+- Integrated workspace: 414/414 tests, no skips/refusals, zero lint warnings.
+
+- Native opt-in original `check`: 55/55 actual Rust CLI stdout/stderr/exit/request-path comparisons exact, six deliberately stricter embedded-license refusals. Native survey worker: 18/18 actual protocol/guard scenarios, timeout, cache tamper, interactive flush. Explicit default Rust fallback retained.
+- Native port review: 14/14 Rust consent/refusal and projected report comparisons; verified-port 10/10 package/negative proofs, actual data `.hmod` versus incomplete source ZIP. No guessed arbitrary port.
+- General `export-port`: independently verified hash, source identity, selected exact resource bytes, notices, mappings. Complete real MIT Craftable Items 125/125 and mixed synthetic recipe/lang/texture/model 5/5; official Package+Content admission; seven unsupported inputs produced incomplete starters, nine tampered inputs produced no output.
+- Classes: 80/80 compiled execution fixture outputs equal, 34 with official Horizon SDK; 34 shared or stricter refusals; cross-source immutable type identity and nested field proof.
+- Ownership/copies: 17/22 exact native vs original, 11/11 Java-copy fixtures, 12/12 compiled Rust traces, 5/5 text resource contracts. Expressions: 30/46 exact, 39 emitted hook fragments compiled against actual SDK, 26 linked Rust tests passed; deliberate Java semantic corrections documented.
+- Browser code-bearing TODO scaffold: 23/23 exact source ZIP entry/filename comparisons including all 17 pinned builds; prior resource-only 3/3 exact; 8 unsafe cases refused. Actual WASM, Node and local HTTP, not a compiled mod.
+- Function ledger: 264 implemented-tested, 230 partial, 22 reviewed absent, 315 individually unverified.

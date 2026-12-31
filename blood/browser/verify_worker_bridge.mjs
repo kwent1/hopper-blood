@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-const [base,jarPath] = process.argv.slice(2);
+const [base,jarPath,codeJarPath] = process.argv.slice(2);
 const origin=new URL(base).origin;
 assert.equal(new URL(base).hostname,"127.0.0.1");
 globalThis.location={href:origin+"/web/check-worker.js",origin};
@@ -28,5 +28,16 @@ assert.equal(Buffer.from(starter.bytes).subarray(0,4).toString("hex"),"504b0304"
 assert.equal(starter.scope,"resource_only_public_MIT_Fabric_Rust_source");
 assert.equal(starter.port_verified,false);
 starter.free();
+if(codeJarPath){
+  const codeJar=new Uint8Array(fs.readFileSync(codeJarPath));
+  const selected=JSON.parse(versions);
+  selected[0].files[0].size=codeJar.length;
+  selected[0].files[0].hashes.sha512=crypto.createHash("sha512").update(codeJar).digest("hex");
+  const scaffold=checker.port(project,"small",JSON.stringify(selected),undefined,codeJar,"horizon","",false);
+  assert.equal(scaffold.scope,"known_direct_Fabric_hook_Rust_TODO_scaffold");
+  assert.equal(scaffold.port_verified,false);
+  assert.equal(Buffer.from(scaffold.bytes).subarray(0,4).toString("hex"),"504b0304");
+  scaffold.free();
+}
 assert.throws(()=>checker.port(),/needs original project/);
-console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check and strict resource-only starter call shapes");
+console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check, resource-only starter"+(codeJarPath?" and known direct-hook code-bearing starter":"")+" call shapes");

@@ -125,7 +125,7 @@ priv fn record_library_body(mut out:Converted,src:EventFile,shape:Shape,l:Listen
     emit_block(mut out,shape.hook,src.file.path,lines)
     emit_sunrise(mut out,shape.hook,src.file.path,lines)
 }
-priv fn record_resolved(mut out:Converted,sources:Vec<EventFile>,shape:Shape,resolved:EventListener,allow_state:bool,mut seen:Vec<EventSeen>){
+priv fn record_resolved(mut out:Converted,sources:Vec<EventFile>,shape:Shape,resolved:EventListener,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>){
     let src=event_source(sources,resolved.source)
     if src is .None{return}
     let source=match src{.Some(value)=>value,.None=>return}
@@ -136,15 +136,8 @@ priv fn record_resolved(mut out:Converted,sources:Vec<EventFile>,shape:Shape,res
     seen.push(EventSeen{hook:shape.hook.clone(),guard:shape.guard.clone(),source:resolved.source,a:l.a,b:l.b})
     if shape.kept{record_library_body(mut out,source,shape,l);return}
     let sh=shape.clone()
-    if allow_state&&(sh.hook=="client_tick_pre"||sh.hook=="client_tick_post"){
-        let safe=resolved.method_name==""
-        if resolved.private_method{
-            let count:u64=0
-            for token in source.ts{if token.text==resolved.method_name{count+=1}}
-            if count==2{safe=true}
-        }
-        if safe{sh.state_fields=state_candidates(source.ts,l)}
-    }
+    sh.state_fields=own_binding_fields(bindings,resolved.source,l,sh.hook)
+
     record(mut out,source.file,source.ts,sh,l,source.keys,source.toggles)
 }
 priv fn ref_start(ts:Vec<Token>,i:u64)->u64{

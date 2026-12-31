@@ -222,6 +222,22 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let bytes=native_wand_hmod(code.to_str()?,dir)?
         save_new(output,bytes)?
         std.sys.Stdio.write_out("Wrote native Building Wand Rust source .hmod with generated shape geometry and original assets. Not precompiled or gameplay-tested.\n")?
+    } else if command=="export-port" {
+        let analysis=required(1)?
+        let original=required(2)?
+        let digest=required(3)?
+        let source_url=required(4)?
+        let base=required(5)?
+        if base=="" || base.ends_with(".hmod") || base.ends_with(".zip") || std.sys.Env.arg(6) is .Some {fail Usage{reason:"export-port ANALYSIS.zip ORIGINAL.jar TRUSTED_SHA512 SOURCE_MODRINTH_URL OUTPUT_BASE (no extension)"}}
+        let existing_hmod:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.hmod")
+        let existing_starter:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.starter.zip")
+        if existing_hmod is .Some || existing_starter is .Some {fail Invalid{message:"Output base already has a complete or starter artifact; refusal to overwrite or create ambiguous pair"}}
+        let ex=std.sys.Fs.read_regular_bounded_nofollow(analysis,64*1024*1024)?
+        let jar=std.sys.Fs.read_regular_bounded_nofollow(original,64*1024*1024)?
+        let decision=prepare_export_port(ex.view_of(),jar.view_of(),digest,source_url)?
+        let output=if decision.kind==.Content {"$base.hmod"}else{"$base.starter.zip"}
+        save_new(output,decision.bytes)?
+        std.sys.Stdio.write_out("${decision.reason}\nWrote $output; verified ${decision.resource_count} original resource entries. No gameplay or runtime test claimed.\n")?
     } else if command=="native-pulse" {
         let id=required(1)?
         let name=required(2)?
@@ -322,5 +338,5 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, export-port, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
 }

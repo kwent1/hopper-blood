@@ -243,3 +243,83 @@ test "signed integer overflow literals, wrong intrinsic types and arbitrary cast
         "namespace t pub fn f(a:i64)->i64 {std.i64.unknown(a)}"
     ] {assert generator.typed_codegen.emit(src) is .None}
 }
+
+test "explicit resource policy validates isolated PNG, language, model and item-definition mappings" {
+    let paths=Set.new<str>()
+    paths.insert("assets/demo/textures/item/apple.png")
+    paths.insert("assets/demo/models/item/apple.json")
+    let img=std.enc.hex_decode_vec("89504e470d0a1a0a0000000d49484452000000100000001008060000001ff3ff610000001949444154789c63b866acff9f12cc306ac0a801a3060c170300c401371f62700aa10000000049454e44ae426082")?
+    assert supported_resource("demo","assets/demo/textures/item/apple.png",img,paths)
+    assert supported_resource("demo","assets/demo/lang/en_us.json","{\"item.minecraft.apple\":\"Test Apple\"}",paths)
+    assert supported_resource("demo","assets/demo/models/item/apple.json","{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"demo:item/apple\"}}",paths)
+    assert supported_resource("demo","assets/minecraft/items/apple.json","{\"model\":{\"type\":\"minecraft:model\",\"model\":\"demo:item/apple\"}}",paths)
+    assert !supported_resource("demo","assets/demo/lang/en_us.json","{\"x\":1}",paths)
+    assert !supported_resource("demo","assets/demo/lang/en_us.json","{\"x\":\"1\",\"x\":\"2\"}",paths)
+    assert !supported_resource("demo","assets/demo/models/item/apple.json","{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"demo:item/missing\"}}",paths)
+    assert !supported_resource("demo","assets/minecraft/items/not_a_real_item.json","{\"model\":{\"type\":\"minecraft:model\",\"model\":\"demo:item/apple\"}}",paths)
+    assert !supported_resource("demo","assets/demo/textures/item/apple.png","bad PNG",paths)
+    assert !supported_resource("demo","assets/minecraft/textures/item/apple.png",img,paths)
+    img.push(0u8)
+    assert !supported_resource("demo","assets/demo/textures/item/apple.png",img,paths)
+    assert !content_path("assets/demo/lang/CON.json")
+    assert !content_path("assets/demo/lang/con.json")
+    assert !content_path("assets/demo/lang/../en_us.json")
+    assert !content_path("assets/demo/lang/en_us.json.")
+    assert simple_version("1.2.3") && !simple_version("1.02.3") && !simple_version("1.2")
+}
+priv fn export_fixture(kind:str,game:str,tamper:str)->(Vec<u8>,Vec<u8>,str) fails {Invalid} {
+    let path=if kind=="unknown" {"data/export_demo/function/run.mcfunction"}else{"data/export_demo/recipe/apple.json"}
+    let body=if kind=="unknown" {"say unsupported"}else{"{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"minecraft:gold_ingot\"],\"result\":{\"id\":\"minecraft:apple\"}}"}
+    let metadata=if kind=="code" {"{\"id\":\"export_demo\",\"version\":\"1.0.0\",\"name\":\"Fixture\",\"license\":\"MIT\",\"entrypoints\":{\"main\":[\"demo.Main\"]}}"}else{"{\"id\":\"export_demo\",\"version\":\"1.0.0\",\"name\":\"Fixture\",\"authors\":[\"Original Author\"],\"license\":\"MIT\",\"depends\":{\"minecraft\":\">=26.4.1\"}}"}
+    let files:Vec<File>=[text_file("fabric.mod.json",metadata),text_file("LICENSE",HOPPER_NOTICE),text_file("pack.mcmeta","{\"pack\":{\"min_format\":129,\"max_format\":129,\"description\":\"Fixture\"}}"),text_file(path,body)]
+    if kind=="code" {files.push(text_file("demo/Main.class","synthetic code marker"))}
+    let jar=zip_stored(files)?
+    let sha=std.enc.hex_str(std.crypto.sha512(jar))
+    let resource_json=if tamper=="omit" {"[]"}else{"[{\"path\":\"$path\",\"size\":${body.len()}}]"}
+    let state=if kind=="code" {"{\"mod_id\":\"export_demo\",\"version\":\"1.0.0\",\"classes\":1,\"mixins\":0,\"unknown\":[{\"name\":\"MissingSDKMethod\"}]}"}else{"{\"mod_id\":\"export_demo\",\"version\":\"1.0.0\",\"classes\":0,\"mixins\":0,\"only_files\":true,\"unknown\":[]}"}
+    let report="{\"checked\":{\"slug\":\"export-fixture\",\"games\":[\"$game\"],\"report\":{\"license\":{\"id\":\"MIT\"},\"scan\":$state}},\"evidence\":{\"sha512_verified\":true,\"port_verified\":false}}"
+    let index="{\"target\":\"horizon\",\"build_date\":\"2026-12-31\",\"project_license\":\"MIT\",\"source_license_asserted\":null,\"sha512\":\"$sha\",\"resource_selection\":{\"take\":null,\"left\":[]},\"resources\":$resource_json,\"source\":null,\"jar_notices\":[\"LICENSE\"],\"source_notices\":[],\"note\":\"Synthetic consumer test\"}"
+    let entries:Vec<File>=[text_file("index.json",index),text_file("report.json",report),text_file("README.txt","Test only"),text_file("licenses/jar/LICENSE",HOPPER_NOTICE)]
+    if tamper!="omit" {entries.push(text_file("resources/$path",if tamper=="bytes" {"tamper"}else{body}))}
+    if tamper=="extra" {entries.push(text_file("undeclared.txt","unexpected"))}
+    let export=zip_stored(entries)?
+    (export,jar,sha)
+}
+test "verified export exact contents generate complete original resource and attribution" {
+    let (ex,jar,sha)=export_fixture("valid","26.4.1","")?
+    let result=prepare_export_port(ex,jar,sha,"https://modrinth.com/mod/export-fixture")?
+    assert result.kind==.Content && result.resource_count==1
+    let limits=hopper.limits.Limits.default();let arc=hopper.limits.open(result.bytes,mut limits)?
+    assert arc.find("data/export_demo/recipe/apple.json") is .Some
+    assert arc.find("LICENSE.txt") is .Some && arc.find("NOTICE-Port.txt") is .Some
+    assert arc.find("Cargo.toml") is .None
+    let idx=arc.find("horizon-mod.toml")??0u64
+    let m=std.bytes.to_str(hopper.limits.extract(arc,idx,mut limits,65_536)?)?
+    assert m.contains("version = \"1.0.0\"") && m.contains("Original Author")
+}
+test "verified unsupported export generates explicit starter only; wrong game and missing APIs named" {
+    for kind in ["unknown","code","wrong-game"] {
+        let (ex,jar,sha)=export_fixture(kind,if kind=="wrong-game" {"26.3"}else{"26.4.1"},"")?
+        let result=prepare_export_port(ex,jar,sha,"https://modrinth.com/mod/export-fixture")?
+        assert result.kind==.Starter
+        let limits=hopper.limits.Limits.default();let arc=hopper.limits.open(result.bytes,mut limits)?
+        assert arc.find("export_demo/PORTING.md") is .Some
+        assert arc.find("export_demo/data/export_demo/recipe/apple.json") is .None
+        let idx=arc.find("export_demo/PORTING.md")??0u64
+        let report=std.bytes.to_str(hopper.limits.extract(arc,idx,mut limits,65_536)?)?
+        assert report.contains("INCOMPLETE")
+        if kind=="code" {assert report.contains("MissingSDKMethod")}
+        if kind=="wrong-game" {assert report.contains("not listed")}
+    }
+}
+test "export tampering, missing selected resources, extras, wrong URL and wrong trusted hash all refuse" {
+    for variant in ["bytes","omit","extra"] {
+        let (ex,jar,sha)=export_fixture("valid","26.4.1",variant)?
+        let attempt:Option<ExportPort>=try prepare_export_port(ex,jar,sha,"https://modrinth.com/mod/export-fixture")
+        assert attempt is .None
+    }
+    let (ex,jar,sha)=export_fixture("valid","26.4.1","")?
+    let wrong:Option<ExportPort>=try prepare_export_port(ex,jar,"wrong","https://modrinth.com/mod/export-fixture")
+    let wrong_url:Option<ExportPort>=try prepare_export_port(ex,jar,sha,"https://modrinth.com/mod/different-project")
+    assert wrong is .None && wrong_url is .None
+}
