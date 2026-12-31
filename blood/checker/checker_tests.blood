@@ -1,0 +1,216 @@
+namespace hopper.checker
+
+fn entry(id: str, class: str, member: Option<str>, aliases: Vec<str>, status: Status) -> Entry {
+    Entry { id: id.clone(), from: From { loader: "fabric", class: class.clone(), member: member.clone(), aliases: aliases.clone() },
+        to: To { rust: .Some("f32::clamp") },
+        info: Info { status, notes: "Horizon notes", since_api: "0.2" } }
+}
+
+test "точные члены имеют преимущество над классом, alias работает" {
+    let l = Library.new([
+        entry("a", "a.Channel", .None, [], .Partial),
+        entry("b", "a.Channel", .Some("stop"), ["a.Channel#play"], .Direct),
+        entry("c", "a.Sound", .Some("play"), [], .Direct),
+    ])
+    assert l.find("a.Channel", .Some("stop"))[0].id == "b"
+    assert l.find("a.Channel", .Some("play"))[0].id == "b"
+    assert l.find("a.Channel", .Some("pause"))[0].id == "a"
+    assert l.find("a.Channel", .None)[0].id == "a"
+    assert l.find("a.Sound", .Some("stop")).len() == 0u64
+    assert l.find("a.Sound", .None).len() == 0u64
+    assert l.entry("c") is .Some
+    assert l.entry("unknown") is .None
+}
+
+test "класс отвечает за mixin только при отсутствии API" {
+    let e = entry("a", "net.minecraft.X", .None, [], .Direct)
+    e.sunrise = .Some(Sunrise { notes: "нет API", status: .Some(.Missing) })
+    let l = Library.new([e, entry("b", "net.minecraft.X", .Some("tick"), [], .Direct)])
+    assert l.find_mixin("net.minecraft.X", .Some("tick"), .Horizon)[0].id == "b"
+    assert l.find_mixin("net.minecraft.X", .Some("other"), .Horizon).len() == 0u64
+    assert l.find_mixin("net.minecraft.X", .None, .Horizon).len() == 1u64
+    assert l.find_mixin("net.minecraft.X", .Some("other"), .Sunrise)[0].id == "a"
+}
+
+test "индекс классов учитывает вложенность и точную границу имен" {
+    let l = Library.new([entry("n", r#"com.mojang.Products$P2"#, .Some("apply"), [r#"com.mojang.Products$P3#apply"#], .Direct)])
+    let k = l.known_classes()
+    assert k.contains(r#"com.mojang.Products$P2"#)
+    assert k.contains(r#"com.mojang.Products$P3"#)
+    assert k.contains("com.mojang.Products")
+    assert !k.contains(r#"com.mojang.Products$P30"#)
+    assert !k.contains("com.mojang")
+    assert l.find_indices(r#"com.mojang.Products$P3"#, .Some("apply")).len() == 1u64
+    assert ref_name(split_key(r#"A$B#x"#)) == r#"A$B#x"#
+}
+
+test "переопределение Sunrise и текстовые границы" {
+    let e = entry("a", "a.B", .None, [], .Missing)
+    e.to = To { missing: .Some("https://example.org") }
+    assert e.target() == "no Horizon API yet (https://example.org)"
+    assert e.on(.Sunrise).shown == "no Sunrise API yet"
+    e.sunrise = .Some(Sunrise { api: .Some("draw.call"), notes: "new", status: .Some(.Partial) })
+    assert e.on(.Sunrise).shown == "draw.call"
+    assert e.on(.Sunrise).host == .Some("draw.call")
+    assert e.on(.Sunrise).status is .Partial
+    assert e.on(.Horizon).status is .Missing
+    e.to = To { host: .Some("old") }
+    e.info.status = .Partial
+    e.sunrise = .Some(Sunrise { notes: "alternate note", status: .Some(.Direct) })
+    assert e.on(.Sunrise).shown == "old"
+    e.sunrise = .Some(Sunrise { notes: "hook", hook: .Some("event") })
+    assert e.on(.Sunrise).shown == "hook event"
+    e.sunrise = .Some(Sunrise { notes: "rust", rust: .Some("x") })
+    assert e.on(.Sunrise).shown == "plain Rust: x"
+    assert e.on(.Sunrise).host is .None
+    assert target_words(.Sunrise, "Horizon Horizontal aHorizon Horizon_x #[mod_api::horizon_mod]") ==
+        "Sunrise Horizontal aHorizon Horizon_x #[mod_api::sunrise_mod]"
+    assert target_words(.Sunrise, "ЖHorizon Horizoné Horizon") == "ЖHorizon Horizoné Sunrise"
+    assert parse_target(" SUNRISE ") == .Some(Target.Sunrise)
+    assert parse_target("unknown") is .None
+    assert status_text(.Missing) == "missing"
+    assert parse_status("direct")? is .Direct
+    assert target_name(.Horizon) == "Horizon"
+}
+
+fn sample() -> str {
+    r#"[from]
+loader = "fabric"
+class = "net.minecraft.Example"
+member = "call"
+aliases = ["old.Example#m", "whole.Example"]
+
+[to]
+host = "host.x"
+
+[info]
+status = "partial"
+notes = "Horizon x"
+since_api = "0.1"
+seen_in = ["https://example.org"]
+
+[sunrise]
+status = "direct"
+notes = "Sunrise x"
+host = "host.y"
+"#
+}
+
+test "настоящий TOML, обязательные поля и типы" {
+    let e = parse_entry(sample(), "types/sample")?
+    assert e.id == "types/sample"
+    assert e.from.aliases.len() == 2u64
+    assert e.info.seen_in.len() == 1u64
+    assert e.on(.Horizon).status is .Partial
+    assert e.on(.Sunrise).status is .Direct
+    assert e.on(.Sunrise).shown == "host.y"
+    assert (try parse_entry("bad", "bad.toml")) is .Err
+    assert (try parse_entry(sample().replace("class = \"net.minecraft.Example\"", "class = 5"), "invalid")) is .Err
+    assert (try parse_entry(sample().replace("partial", "mystery"), "invalid")) is .Err
+    assert (try parse_entry(sample().replace("seen_in = [\"https://example.org\"]", "seen_in = [1]"), "invalid")) is .Err
+    assert (try parse_entry(sample().replace("notes = \"Horizon x\"", "notes = \"Horizon x\"\nminor = 1"), "invalid")) is .Err
+}
+
+test "полный JSON-список сохраняет id и null как необязательные поля" {
+    let text = r#"[{"id":"types/example","from":{"loader":"fabric","class":"net.minecraft.X","member":null,"aliases":[]},"to":{"rust":"f32::clamp","missing":null},"info":{"status":"direct","notes":"Horizon","since_api":"0.2"},"sunrise":null}]"#
+    let l = Library.from_json(text)?
+    assert l.entries.len() == 1u64
+    assert l.entry("types/example") is .Some
+    assert l.find("net.minecraft.X", .None)[0].target() == "plain Rust: f32::clamp"
+    assert (try Library.from_json("{}")) is .Err
+}
+
+test "картирование строк, неизвестные члены и совместимые mixin" {
+    let one = entry("one", "net.minecraft.Abc", .Some("real"), [], .Direct)
+    let two = entry("two", "net.minecraft.Abc", .None, [], .Partial)
+    two.sunrise = .Some(Sunrise { notes: "none", status: .Some(.Missing) })
+    let l = Library.new([one, two])
+    let i = Input { refs: [
+        Ref { class: "net.minecraft.Abc" },
+        Ref { class: "net.minecraft.Abc", member: .Some("real") },
+        Ref { class: "net.minecraft.New", member: .Some("z") },
+        Ref { class: "net.minecraft.New", member: .Some("a") },
+        Ref { class: "net.minecraft.Own" },
+        Ref { class: "outside.Class" },
+    ], own_classes: ["net.minecraft.Own"], mixin_targets: ["net.minecraft.Abc#fake", "other.Mod#change"] }
+    let c = classify(l, i)
+    assert c.mapped.len() == 1u64 && c.mapped[0].entry == "one"
+    assert c.unknown.len() == 1u64
+    assert c.unknown[0].members == ["a", "z"]
+    assert c.compat_mixins == ["other.Mod#change"]
+    assert c.unknown_mixins == ["net.minecraft.Abc#fake"]
+    assert c.sunrise_unknown_mixins.len() == 0u64
+    assert c.sunrise_mapped.len() == 2u64
+    assert c.sunrise_mapped[1].status is .Missing
+    let j = std.json.Value.parse(classification_json(c))?
+    assert j.get("verdict")?.as_str() == .Some("needs_a_person")
+}
+
+test "вердикты: 90 и 60 процентов, minor и обязательная зависимость" {
+    let i = Input {}
+    let base = entry("one", "net.minecraft.X", .None, [], .Direct)
+    let r = row(base, Ref { class: "net.minecraft.X" }, "call", .Horizon)
+    let rows: Vec<Mapped> = []
+    for _ in 0u64..9u64 { rows.push(r.clone()) }
+    assert judge(i, rows, 1u64, 0u64, 0u64, 0u64, .Horizon).overall is .Easy
+    assert judge(i, rows, 6u64, 0u64, 0u64, 0u64, .Horizon).overall is .Partial
+    assert judge(i, rows, 7u64, 0u64, 0u64, 0u64, .Horizon).overall is .NeedsAPerson
+    assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .NeedsAPerson
+    assert judge(Input { obfuscated: true }, rows, 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .CantPort
+    assert judge(Input { r#requires: [RequiredMod { id: "other", known: false }] }, rows, 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .Partial
+    assert judge(i, rows, 0u64, 1u64, 1u64, 0u64, .Horizon).overall is .Partial
+    let bad = r.clone()
+    bad.status = .Missing
+    rows.push(bad.clone())
+    assert judge(i, rows, 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .NeedsAPerson
+    let _ = rows.pop()?
+    bad.minor = true
+    rows.push(bad)
+    assert judge(i, rows, 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .Partial
+    assert counted(1u64, "class", "classes") == "1 class"
+}
+
+test "пакеты ресурсов и loot_modifiers зависят от целевой игры" {
+    let i = Input { only_files: true, other_files: ["data/test/loot_modifiers"] }
+    assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .Partial
+    assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Sunrise).overall is .FullyPortable
+    i.no_original = true
+    assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Sunrise).overall is .Partial
+}
+
+test "фильтры имен и простых ссылок" {
+    let l = Library.new([])
+    assert known_mod("cloth_config")
+    assert !known_mod("random")
+    assert map_class(l, "net.minecraft.Player")
+    assert !map_class(l, "net.minecraft2.Player")
+    assert compat_target("another.Mod")
+    assert !compat_target("java.lang.String")
+    assert other_code_class("com.example.Some")
+    assert !other_code_class("org.slf4j.Logger")
+    assert !other_code_class("org.apache.maven.artifact.Version", true)
+    assert idle(Ref { class: "java.lang.System", member: .Some("out") })
+    assert !idle(Ref { class: "java.lang.System", member: .Some("exit") })
+    assert old_name("net.minecraft.class_310")
+    assert !old_name("net.minecraft.class_foo")
+    assert short_class("demo.A")
+    assert !short_class("demo.Example")
+    assert neoforge_environment(["CLIENT"]) == "client"
+    assert neoforge_environment(["CLIENT", "DEDICATED_SERVER"]) == "*"
+}
+
+test "файловая загрузка: рекурсивно, без посторонних файлов, в порядке id" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/maps/types")?
+        std.sys.write_text("/maps/types/z.toml", sample())?
+        std.sys.write_text("/maps/a.toml", sample())?
+        std.sys.write_text("/maps/README.md", "# skip")?
+        let l = Library.load("/maps")?
+        assert l.entries.len() == 2u64
+        assert l.entries[0].id == "a"
+        assert l.entries[1].id == "types/z"
+        assert l.find("net.minecraft.Example", .Some("call")).len() == 2u64
+        std.sys.write_text("/maps/bad.toml", "invalid")?
+        assert (try Library.load("/maps")) is .Err
+    }
+}

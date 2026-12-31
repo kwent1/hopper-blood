@@ -1,0 +1,117 @@
+{
+  "exact": 12,
+  "total": 16,
+  "fixtures": {
+    "key_loop_in_a_tick": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 1,
+      "blood_converted": 1
+    },
+    "audit_h11_colliding_source_keys_get_distinct_ids": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 2,
+      "blood_converted": 2
+    },
+    "chat_and_null_checks": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 6,
+      "blood_converted": 6
+    },
+    "hud_drawing_and_messages": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 5,
+      "blood_converted": 5
+    },
+    "hud_elements_by_layer": {
+      "matches": false,
+      "differences": [
+        "hooks",
+        "converted"
+      ],
+      "rust_converted": 2,
+      "blood_converted": 1
+    },
+    "join_and_leave": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 2,
+      "blood_converted": 2
+    },
+    "more_client_rules": {
+      "matches": false,
+      "differences": [
+        "hooks",
+        "statements",
+        "converted"
+      ],
+      "rust_converted": 8,
+      "blood_converted": 0
+    },
+    "neoforge_subscribed_tick": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 5,
+      "blood_converted": 5
+    },
+    "neoforge_add_listener_draws": {
+      "matches": false,
+      "differences": [
+        "hooks",
+        "statements",
+        "converted"
+      ],
+      "rust_converted": 4,
+      "blood_converted": 3
+    },
+    "neoforge_chat_cancel_and_guard": {
+      "matches": false,
+      "differences": [
+        "hooks",
+        "statements",
+        "converted"
+      ],
+      "rust_converted": 6,
+      "blood_converted": 2
+    },
+    "neoforge_hud_layers": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 2,
+      "blood_converted": 2
+    },
+    "an_event_registration_under_a_condition_stays_java": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 1,
+      "blood_converted": 1
+    },
+    "a_command_registration_callback_under_a_condition_stays_java": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 0,
+      "blood_converted": 0
+    },
+    "a_registration_keeps_its_outer_conditions": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 0,
+      "blood_converted": 0
+    },
+    "a_registration_in_a_catch_keeps_the_try": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 0,
+      "blood_converted": 0
+    },
+    "a_shared_registration_guard_is_written_once_per_hook": {
+      "matches": true,
+      "differences": [],
+      "rust_converted": 0,
+      "blood_converted": 0
+    }
+  }
+}

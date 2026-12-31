@@ -1,0 +1,386 @@
+namespace hopper.classfile
+
+@derive(Eq, Ord, Hash, Show)
+pub struct Ref { pub class: str, pub member: Option<str> }
+
+@derive(Eq, Show, Default)
+pub struct MixinInfo { pub targets: Vec<str> = [], pub methods: Vec<str> = [] }
+
+@derive(Eq, Show, Default)
+pub struct ClassInfo {
+    pub name: str = ""
+    pub refs: Vec<Ref> = []
+    pub texts: Vec<str> = []
+    pub annotated: Vec<str> = []
+    pub mixin: Option<MixinInfo> = .None
+    pub neoforge_mod: Option<(str, Vec<str>)> = .None
+    pub started: bool = false
+    pub plugin: bool = false
+}
+
+pub const TOO_DEEP: str = "annotation nested too deep"
+const MAX_NESTING: u64 = 32
+const MIXIN: str = "Lorg/spongepowered/asm/mixin/Mixin;"
+const NEOFORGE_MOD: str = "Lnet/neoforged/fml/common/Mod;"
+
+@derive(Eq, Show)
+pub struct ParseError { pub message: str }
+
+priv enum Const {
+    Utf8(str)
+    Class(u16)
+    Text(u16)
+    MemberRef(u16, u16)
+    NameAndType(u16)
+    Other
+}
+
+/// Только границы курсора. Тело атрибута не копируется; байткод методов не читается как инструкции.
+@derive(Copy)
+priv struct Reader { at: u64, end: u64 }
+
+priv fn Reader.span(mut r: Reader, n: u64) -> (u64, u64) fails { ParseError } {
+    if r.at > r.end || n > r.end - r.at { fail ParseError { message: "class file ends early" } }
+    let at = r.at
+    r.at += n
+    (at, r.at)
+}
+
+priv fn Reader.u1(mut r: Reader, data: [u8]) -> u8 fails { ParseError } {
+    let p = r.span(1)?
+    data[p.0]
+}
+
+priv fn Reader.u2(mut r: Reader, data: [u8]) -> u16 fails { ParseError } {
+    let p = r.span(2)?
+    std.bytes.load_u16_be(data, p.0)
+}
+
+priv fn Reader.u4(mut r: Reader, data: [u8]) -> u32 fails { ParseError } {
+    let p = r.span(4)?
+    std.bytes.load_u32_be(data, p.0)
+}
+
+/// Rust meta.one_line заменяет управляющие символы Unicode (Cc), а не весь пробельный класс.
+pub fn one_line(text: str) -> str {
+    let out = ""
+    for c in text.chars() {
+        if c <= 31 || (c >= 127 && c <= 159) { out.push(" ") }
+        else { out.push_char(c) }
+    }
+    out
+}
+
+priv fn pool_read(mut r: Reader, data: [u8]) -> Vec<Const> fails { ParseError } {
+    let count = r.u2(data)?.to_u64()
+    let pool: Vec<Const> = [.Other]
+    while pool.len() < count {
+        let tag = r.u1(data)?
+        let c: Const = match tag {
+            1 => {
+                let len = r.u2(data)?.to_u64()
+                let p = r.span(len)?
+                .Utf8(one_line(std.text.from_utf8_lossy(data[p.0..p.1])))
+            }
+            3 | 4 => { let _ = r.u4(data)?; .Other }
+            5 | 6 => { let _ = r.span(8)?; pool.push(.Other); .Other }
+            7 => .Class(r.u2(data)?)
+            8 => .Text(r.u2(data)?)
+            9 | 10 | 11 => {
+                let owner = r.u2(data)?
+                .MemberRef(owner, r.u2(data)?)
+            }
+            12 => {
+                let name = r.u2(data)?
+                let _ = r.u2(data)?
+                .NameAndType(name)
+            }
+            15 => { let _ = r.u1(data)?; let _ = r.u2(data)?; .Other }
+            16 | 19 | 20 => { let _ = r.u2(data)?; .Other }
+            17 | 18 => { let _ = r.u2(data)?; let _ = r.u2(data)?; .Other }
+            _ => fail ParseError { message: "unknown constant pool tag" }
+        }
+        pool.push(move c)
+    }
+    move pool
+}
+
+priv fn utf8(pool: Vec<Const>, i: u16, mut l: hopper.limits.Limits) -> Option<str> {
+    if i.to_u64() < pool.len() && pool[i.to_u64()] is .Utf8(text) {
+        if l.name(text) { return .Some(text.clone()) }
+    }
+    .None
+}
+
+priv fn class_name(pool: Vec<Const>, i: u16, mut l: hopper.limits.Limits) -> Option<str> {
+    if i.to_u64() < pool.len() && pool[i.to_u64()] is .Class(n) {
+        if utf8(pool, n, mut l) is .Some(s) { return .Some(s.replace("/", ".")) }
+    }
+    .None
+}
+
+/// Rust String::len — байты UTF-8; char::is_alphanumeric — не только ASCII.
+pub fn name_like(text: str) -> bool {
+    if text.len() < 2 || text.len() > 200 { return false }
+    for c in text.chars() {
+        if !std.text.is_alphanumeric(c) && !(c == 46 || c == 47 || c == 95 || c == 36 || c == 58 || c == 45) {
+            return false
+        }
+    }
+    true
+}
+
+/// Снимает любое количество '[' в начале дескриптора массива.
+priv fn trim_arrays(s: str) -> str {
+    let at = 0u64
+    while at < s.len() && s.byte(at) == '[' { at += 1 }
+    s[at..].clone()
+}
+
+priv fn strip_object(s: str) -> str {
+    if s.starts_with("L") && s.ends_with(";") { return s[1..s.len() - 1].clone() }
+    s.clone()
+}
+
+pub fn neoforge_params(desc: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if !desc.starts_with("(") { return out }
+    let end = desc.find(")") ?? 0
+    if end == 0 { return out }
+    let params: str = desc[1..end].clone()
+    for p in params.split(";") {
+        let at = 0u64
+        while at < p.len() {
+            let c = p.byte(at)
+            if !(c == '[' || c == 'B' || c == 'C' || c == 'D' || c == 'F' || c == 'I' || c == 'J' || c == 'S' || c == 'Z') { break }
+            at += 1
+        }
+        if at < p.len() && p.byte(at) == 'L' {
+            let cls: str = p[at + 1..].clone()
+            if cls.starts_with("net/neoforged/") { out.push(cls.replace("/", ".")) }
+        }
+    }
+    move out
+}
+
+priv fn names_target_method(ty: str) -> bool {
+    let at = (ty.rfind("/") ?? 0u64)
+    let start = if ty.contains("/") { at + 1 } else { 0 }
+    let end = ty.len()
+    while end > start && ty.byte(end - 1) == ';' { end -= 1 }
+    if end < start { return false }
+    let simple: str = ty[start..end]
+    simple == "Inject" || simple == "Redirect" || simple == "ModifyArg" ||
+    simple == "ModifyArgs" || simple == "ModifyVariable" || simple == "ModifyConstant" ||
+    simple == "WrapOperation" || simple == "WrapWithCondition" ||
+    simple == "ModifyExpressionValue" || simple == "ModifyReturnValue" ||
+    simple == "ModifyReceiver" || simple == "WrapMethod"
+}
+
+/// Не нужен рекурсивный AST: плоские значения для конкретных ключей и отдельно класс-литералы.
+/// Вложенная аннотация добавляет классы, но не строки outer-ключа (как Rust flatten/classes).
+priv struct Value { flat: Vec<str> = [], classes: Vec<str> = [] }
+priv struct Pair { key: str, value: Value }
+priv struct Annotation { ty: str, values: Vec<Pair> }
+
+priv fn Annotation.strings(a: Annotation, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for pair in a.values {
+        if pair.key == key {
+            for s in pair.value.flat { out.push(s.clone()) }
+        }
+    }
+    move out
+}
+
+priv fn classes(a: Annotation, mut out: Vec<str>) {
+    for pair in a.values {
+        for s in pair.value.classes { out.push(s.clone()) }
+    }
+}
+
+priv fn element(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits, depth: u64) -> Value fails { ParseError } {
+    if depth == 0 { fail ParseError { message: TOO_DEEP } }
+    let deeper = depth - 1
+    let tag = r.u1(data)?
+    let out = Value {}
+    match tag {
+        's' => out.flat.push(utf8(pool, r.u2(data)?, mut l) ?? "")
+        'c' => {
+            let raw = utf8(pool, r.u2(data)?, mut l) ?? ""
+            let s = trim_arrays(raw)
+            if s.starts_with("L") && s.ends_with(";") {
+                let cls: str = s[1..s.len() - 1].clone()
+                out.classes.push(cls.replace("/", "."))
+            }
+            out.flat.push(move raw)
+        }
+        'B' | 'C' | 'D' | 'F' | 'I' | 'J' | 'S' | 'Z' => { let _ = r.u2(data)? }
+        'e' => {
+            let _ = r.u2(data)?
+            out.flat.push(utf8(pool, r.u2(data)?, mut l) ?? "")
+        }
+        '@' => {
+            let a = annotation(mut r, data, pool, mut l, deeper)?
+            classes(a, mut out.classes)
+        }
+        '[' => {
+            let n = r.u2(data)?
+            for _ in 0..n.to_u64() {
+                let item = element(mut r, data, pool, mut l, deeper)?
+                out.flat.append_move(move item.flat)
+                out.classes.append_move(move item.classes)
+            }
+        }
+        _ => fail ParseError { message: "unknown annotation value" }
+    }
+    move out
+}
+
+priv fn annotation(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits, depth: u64) -> Annotation fails { ParseError } {
+    let ty = utf8(pool, r.u2(data)?, mut l) ?? ""
+    let count = r.u2(data)?
+    let values: Vec<Pair> = []
+    for _ in 0..count.to_u64() {
+        let key = utf8(pool, r.u2(data)?, mut l) ?? ""
+        let v = element(mut r, data, pool, mut l, depth)?
+        values.push(Pair { key, value: v })
+    }
+    Annotation { ty, values }
+}
+
+priv fn attributes(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits) -> Vec<Annotation> fails { ParseError } {
+    let out: Vec<Annotation> = []
+    let n = r.u2(data)?
+    for _ in 0..n.to_u64() {
+        let name = r.u2(data)?
+        let len = r.u4(data)?
+        let body = r.span(len.to_u64())?
+        let ty = utf8(pool, name, mut l) ?? ""
+        if ty == "RuntimeInvisibleAnnotations" || ty == "RuntimeVisibleAnnotations" {
+            let a = Reader { at: body.0, end: body.1 }
+            let count = a.u2(data)?
+            for _ in 0..count.to_u64() { out.push(annotation(mut a, data, pool, mut l, MAX_NESTING)?) }
+        }
+    }
+    move out
+}
+
+priv fn is_started(ty: str) -> bool {
+    ty == NEOFORGE_MOD || ty == "Lnet/neoforged/fml/common/EventBusSubscriber;" ||
+    ty == "Lnet/neoforged/fml/common/Mod$$EventBusSubscriber;" ||
+    ty == "Lnet/minecraftforge/fml/common/Mod;" ||
+    ty == "Lnet/minecraftforge/fml/common/Mod$$EventBusSubscriber;"
+}
+
+priv fn is_plugin(ty: str) -> bool {
+    ty == "Lmezz/jei/api/JeiPlugin;" || ty == "Lme/shedaniel/rei/forge/REIPluginClient;" ||
+    ty == "Lme/shedaniel/rei/forge/REIPluginCommon;" || ty == "Ldev/emi/emi/api/EmiEntrypoint;" ||
+    ty == "Lsnownee/jade/api/WailaPlugin;" || ty == "Lde/maxhenkel/voicechat/api/ForgeVoicechatPlugin;" ||
+    ty == "Ljourneymap/api/v2/common/JourneyMapPlugin;"
+}
+
+priv fn method_name(raw: str) -> str {
+    let end = std.num.min<u64>(raw.find("(") ?? raw.len(), raw.find(":") ?? raw.len())
+    let s: str = raw[..end].clone()
+    if s.starts_with("L") {
+        if (try s.find(";")) is .Ok(at) { return s[at + 1..].clone() }
+    }
+    move s
+}
+
+/// Парсер повторяет порядок чтения и подсчёт использования имён Hopper.
+/// Сырые тела атрибутов пропускаются строго по длине; только два вида annotation разбираются.
+pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { ParseError } {
+    l.class()
+    let r = Reader { at: 0, end: data.len() }
+    if r.u4(data)? != 0xCAFE_BABE { fail ParseError { message: "not a class file" } }
+    let _ = r.u2(data)?
+    let _ = r.u2(data)?
+    let pool = pool_read(mut r, data)?
+    let info = ClassInfo {}
+    for c in pool {
+        match c {
+            .Class(n) => {
+                if utf8(pool, n, mut l) is .Some(s) {
+                    let bare = strip_object(trim_arrays(s))
+                    if bare.len() > 1 { info.refs.push(Ref { class: bare.replace("/", "."), member: .None }) }
+                }
+            }
+            .MemberRef(owner, nat) => {
+                // Сначала class_name вызывается даже если nat недействителен: это также учёт имени.
+                if class_name(pool, owner, mut l) is .Some(cls) {
+                    if nat.to_u64() < pool.len() && pool[nat.to_u64()] is .NameAndType(name) {
+                        if utf8(pool, name, mut l) is .Some(s) {
+                            info.refs.push(Ref { class: cls.clone(), member: .Some(s.clone()) })
+                        }
+                    }
+                }
+            }
+            .Text(n) => {
+                if n.to_u64() < pool.len() && pool[n.to_u64()] is .Utf8(s) {
+                    if name_like(s) && l.name(s) { info.texts.push(s.clone()) }
+                }
+            }
+            _ => ()
+        }
+    }
+    let _ = r.u2(data)?
+    let this = r.u2(data)?
+    info.name = class_name(pool, this, mut l) ?? ""
+    let _ = r.u2(data)?
+    let interfaces = r.u2(data)?
+    let _ = r.span(interfaces.to_u64() * 2)?
+    let injected: Vec<str> = []
+    for pass in 0..2u64 {
+        let count = r.u2(data)?
+        for _ in 0..count.to_u64() {
+            let _ = r.u2(data)?
+            let _ = r.u2(data)?
+            let desc = r.u2(data)?
+            if pass == 1 {
+                let p = neoforge_params(utf8(pool, desc, mut l) ?? "")
+                for cls in p {
+                    if !l.name(cls) { break }
+                    info.refs.push(Ref { class: cls.clone(), member: .None })
+                }
+            }
+            let attrs = attributes(mut r, data, pool, mut l)?
+            for a in attrs {
+                classes(a, mut info.annotated)
+                if names_target_method(a.ty) { injected.append_move(a.strings("method")) }
+            }
+        }
+    }
+    let attrs = attributes(mut r, data, pool, mut l)?
+    for a in attrs {
+        classes(a, mut info.annotated)
+        info.started = info.started || is_started(a.ty)
+        info.plugin = info.plugin || is_plugin(a.ty)
+        if a.ty == MIXIN {
+            let targets: Vec<str> = []
+            for key in ["value", "targets"] {
+                for t in a.strings(key) { targets.push(strip_object(t).replace("/", ".")) }
+            }
+            targets.sort()
+            targets.dedup()
+            info.mixin = .Some(MixinInfo { targets, methods: [] })
+        } else if a.ty == NEOFORGE_MOD {
+            let ids = a.strings("value")
+            if ids.len() > 0 {
+                info.neoforge_mod = .Some((ids[0].clone(), a.strings("dist")))
+            }
+        }
+    }
+    if info.mixin is .Some(m) {
+        let methods: Vec<str> = []
+        for raw in injected {
+            let name = method_name(raw)
+            if name.len() > 0 { methods.push(move name) }
+        }
+        methods.sort()
+        methods.dedup()
+        info.mixin = .Some(MixinInfo { targets: m.targets.clone(), methods })
+    }
+    move info
+}

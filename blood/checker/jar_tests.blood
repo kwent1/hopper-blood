@@ -1,0 +1,85 @@
+namespace hopper.checker
+
+test "папки игры: sounds, старые и новые имена ресурса" {
+    assert folder("assets/demo/sounds.json") == .Some("assets/demo/sounds")
+    assert folder("META-INF/mods.toml") is .None
+    assert folder("assets/UPPER/lang/en_us.json") is .None
+    assert folder("data/ok/recipe/a.json") == .Some("data/ok/recipe")
+    assert for_others(["data/ok/recipes/a.json","data/ok/recipe/b.json","data/ok/addon/x.json"]) == ["data/ok/addon"]
+    assert can_name("abc", "1.0") && !can_name("A", "1.0") && !can_name("a", "1.0")
+    assert !can_name("x-y", "") && !can_name("1-a", "1.0")
+    assert package_name("com.foo.bar.Some") == "com.foo.bar"
+    assert package_name("Upper") == "Upper"
+}
+
+test "Fabric JAR без классов: вердикт fully portable только при известной папке" {
+    let l = Library.new([])
+    let ar = zip.Archive.new()
+    ar.put("fabric.mod.json", r#"{"id":"demo","version":"1.0","license":"MIT"}"#, .Stored)?
+    ar.put("assets/demo/lang/en_us.json", "{}", .Deflated)?
+    let scan = scan_jar(l, ar.to_bytes())?
+    assert scan.info.loader == "fabric"
+    assert scan.info.mod_id == "demo"
+    assert scan.info.classes == 0u64
+    assert scan.info.only_files
+    assert scan.classification.verdict.overall is .FullyPortable
+    assert scan.info.declared_licenses.len() == 1u64
+    let private_scan = scan_jar(l, ar.to_bytes(), true)?
+    assert private_scan.classification.verdict.overall is .Partial
+}
+
+test "NeoForge JAR с loot_modifiers различается по целевой платформе" {
+    let l = Library.new([])
+    let ar = zip.Archive.new()
+    ar.put("META-INF/neoforge.mods.toml", "[[mods]]\nmodId = \"demo\"\nversion = \"1.0\"\n", .Stored)?
+    ar.put("data/demo/loot_modifiers/some.json", "{}", .Stored)?
+    let scan = scan_jar(l, ar.to_bytes())?
+    assert scan.info.loader == "neoforge"
+    assert scan.classification.verdict.overall is .Partial
+    assert scan.classification.sunrise_verdict.overall is .FullyPortable
+}
+test "часть Fabric JAR читается только через объявление jars" {
+    let l = Library.new([])
+    let inner = zip.Archive.new()
+    inner.put("fabric.mod.json", r#"{"id":"demo-core","version":"1.0","depends":{"geckolib":"*"},"license":"MIT"}"#, .Stored)?
+    let outer = zip.Archive.new()
+    outer.put("fabric.mod.json", r#"{"id":"demo","version":"1.0","jars":[{"file":"nested/core.jar"}],"depends":{"demo-core":"*"},"license":"MIT"}"#, .Stored)?
+    outer.put("nested/core.jar", inner.to_bytes(), .Stored)?
+    outer.put("META-INF/jars/unlisted.jar", inner.to_bytes(), .Stored)?
+    let scan = scan_jar(l, outer.to_bytes())?
+    assert scan.info.bundled == ["core.jar"]
+    assert scan.info.bundled_read == ["core.jar"]
+    assert scan.info.r#requires.len() == 1u64
+    assert scan.info.r#requires[0].id == "geckolib"
+    assert scan.info.declared_licenses.len() == 2u64
+}
+
+test "некорректные ZIP/metadata явно отвергаются" {
+    let l = Library.new([])
+    let bad: Option<JarScan> = try scan_jar(l, b"broken")
+    assert bad is .None
+    let ar = zip.Archive.new()
+    ar.put("no-mod", "x", .Stored)?
+    let invalid: Option<JarScan> = try scan_jar(l, ar.to_bytes())
+    assert invalid is .None
+}
+
+test "локальные конфликты лицензии: метаданные и UTF-16 LICENSE" {
+    let l = Library.new([])
+    let ar = zip.Archive.new()
+    ar.put("fabric.mod.json", r#"{"id":"demo","version":"1","license":"All rights reserved"}"#, .Stored)?
+    let scan = scan_jar(l, ar.to_bytes())?
+    assert local_license_conflict(scan.info, "MIT") is .Some
+    let allowed = zip.Archive.new()
+    allowed.put("fabric.mod.json", r#"{"id":"demo","version":"1","license":"MIT"}"#, .Stored)?
+    assert local_license_conflict(scan_jar(l, allowed.to_bytes())?.info, "MIT") is .None
+    let bytes: Vec<u8> = [255u8, 254u8]
+    let text: [u8] = "All rights reserved."
+    for b in text { bytes.push(b); bytes.push(0u8) }
+    allowed.put("LICENSE.txt", bytes, .Stored)?
+    let closed = scan_jar(l, allowed.to_bytes())?
+    assert closed.info.closed_license_file == .Some("LICENSE.txt")
+    assert local_license_conflict(closed.info, "MIT") is .Some
+    assert is_license_file("LiCeNcE.md")
+    assert !is_license_file("META-INF/LICENSE")
+}

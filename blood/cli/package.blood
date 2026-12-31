@@ -1,0 +1,5 @@
+Package {
+    name: "hopper.cli"
+    version: "0.1.0"
+    entry: "hopper.cli.main"
+}

@@ -1,0 +1,160 @@
+namespace hopper.checker
+
+@derive(std.Json)
+pub struct RowJson {
+    entry: str, fabric: str, horizon: str, status: str,
+    @std.Json(omit_empty: true) minor: Option<bool>,
+    notes: str, via: str,
+    @std.Json(omit_empty: true) seen_in: Vec<str>,
+}
+@derive(std.Json)
+pub struct SunriseJson {
+    verdict: str, summary: str, mapped: Vec<RowJson>, unknown_mixins: Vec<str>,
+}
+@derive(std.Json)
+pub struct ClassificationJson {
+    verdict: str, summary: str, basis: str, port_verified: bool, note_ru: str, mapped: Vec<RowJson>, unknown: Vec<Unknown>,
+    unknown_mixins: Vec<str>, compat_mixins: Vec<str>, sunrise: SunriseJson,
+}
+pub fn row_json(row: Mapped) -> RowJson {
+    RowJson { entry: row.entry.clone(), fabric: row.fabric.clone(), horizon: row.horizon.clone(),
+        status: status_text(row.status), minor: if row.minor { .Some(true) } else { .None }, notes: row.notes.clone(),
+        via: row.via.clone(), seen_in: row.seen_in.clone() }
+}
+pub fn classification_wire(c: Classification) -> ClassificationJson {
+    let mapped: Vec<RowJson> = []
+    let sun: Vec<RowJson> = []
+    for r in c.mapped { mapped.push(row_json(r)) }
+    for r in c.sunrise_mapped { sun.push(row_json(r)) }
+    ClassificationJson {
+        verdict: overall_text(c.verdict.overall), summary: c.verdict.summary.clone(),
+        basis: "upstream_hopper_theoretical_mapping", port_verified: false,
+        note_ru: "Вердикт оценивает исходные API и ресурсы по правилам Hopper; реальный порт не сгенерирован и не проверен в игре.",
+        mapped, unknown: c.unknown.clone(), unknown_mixins: c.unknown_mixins.clone(), compat_mixins: c.compat_mixins.clone(),
+        sunrise: SunriseJson { verdict: overall_text(c.sunrise_verdict.overall), summary: c.sunrise_verdict.summary.clone(),
+            mapped: sun, unknown_mixins: c.sunrise_unknown_mixins.clone() },
+    }
+}
+
+pub fn classification_json(c: Classification) -> str { std.json.encode(classification_wire(c)) }
+
+fn usage() needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --classify INPUT.json")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: папка TOML или JSON-список)")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
+}
+fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError } {
+    let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
+    let .Some(class) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
+    if class == "--jar" {
+        let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
+        let .Some(spdx) = std.sys.Env.arg(3u64) else { usage(); return 2u8 }
+        let requested = (std.sys.Env.arg(4u64) ?? "") == "--private"
+        return run_jar(root, path, spdx, requested)?
+    }
+    let l = load_library(root)?
+    if class == "--known-classes" {
+        std.sys.Stdio.write_out("${std.json.encode(l.known_classes())}\n")?
+        return 0u8
+    }
+    if class == "--classify" {
+        let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
+        let input: Input = std.json.decode<Input>(std.sys.Fs.read_text(path)?)?
+        let result = classify(l, input)
+        std.sys.Stdio.write_out("${classification_json(result)}\n")?
+        return 0u8
+    }
+    let member = std.sys.Env.arg(2u64)
+    let target = parse_target(std.sys.Env.arg(3u64) ?? "") ?? .Horizon
+    let rows: Vec<RowJson> = []
+    let r = Ref { class: class.clone(), member }
+    for e in l.find(r.class, r.member) { rows.push(row_json(row(e, r, "call", target))) }
+    std.sys.Stdio.write_out("${std.json.encode(rows)}\n")?
+    0u8
+}
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    try { run()? } catch {
+        LibraryError { path, message } => { std.sys.Stdio.eprintln("$path: $message"); 1u8 },
+        ScanError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
+        hopper.limits.LimitError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
+        _ => { std.sys.Stdio.eprintln("Не удалось прочитать или вывести данные checker"); 1u8 },
+    }
+}
+
+@derive(std.Json)
+pub struct LicenseJson { id: str, verdict: str, reason: str, private: bool }
+@derive(std.Json)
+pub struct JarJson {
+    license: LicenseJson, scan: Option<JarInfo>, classification: Option<ClassificationJson>,
+    verdict: str, summary: str,
+    basis: str, port_verified: bool, note_ru: str,
+    @std.Json(omit_empty: true) private: Option<bool>,
+}
+pub fn license_wire(l: hopper_metadata.license.LicenseCheck) -> LicenseJson {
+    let verdict = match l.verdict { .Ok => "ok", .Careful => "careful", .Stop => "stop" }
+    LicenseJson { id: l.id.clone(), verdict, reason: l.reason.clone(), private: l.private }
+}
+pub fn load_library(root: str) -> Library needs { std.sys.Fs } fails { LibraryError } {
+    if root.ends_with(".json") {
+        let text = try { std.sys.Fs.read_text(root)? } catch { _ => fail LibraryError { path: root.clone(), message: "не удалось прочитать JSON" } }
+        return Library.from_json(text)?
+    }
+    Library.load(root)?
+}
+fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { LibraryError, std.sys.IoError, hopper.limits.LimitError, zip.Error, ScanError } {
+    let license = hopper_metadata.license.check(spdx)
+    let private_port = license.verdict is .Stop && requested && license.private
+    if license.verdict is .Stop && !private_port {
+        let report = JarJson { license: license_wire(license), scan: .None, classification: .None,
+            verdict: "cant_port", summary: license.reason.clone(), basis: "license_gate", port_verified: false,
+            note_ru: "По указанной лицензии Hopper не приступает к анализу JAR. Файл не читался.", private: .None }
+        std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+        return 0u8
+    }
+    let stat = std.sys.Fs.stat(path)?
+    if stat.len > (256u64 << 20) {
+        fail ScanError { message: "this jar is more than Hopper reads: it unpacks to too much" }
+    }
+    let data = std.sys.Fs.read(path)?
+    let l = load_library(root)?
+    let scanned = scan_jar(l, data, private_port)?
+    let contradiction = local_license_conflict(scanned.info, spdx)
+    if contradiction is .Some((actual_license, reason)) {
+        let report = JarJson {
+            license: LicenseJson { id: actual_license.clone(), verdict: "stop", reason: reason.clone(), private: false },
+            scan: .None, classification: .None, verdict: "cant_port", summary: reason.clone(),
+            basis: "embedded_license_conflict", port_verified: false,
+            note_ru: "Лицензия или файл лицензии внутри JAR противоречит указанной. Порт не готовится.", private: .None,
+        }
+        std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+        return 0u8
+    }
+    let v = scanned.classification.verdict
+    let report = JarJson { license: license_wire(license), scan: .Some(scanned.info.clone()),
+        classification: .Some(classification_wire(scanned.classification)),
+        verdict: overall_text(v.overall), summary: v.summary.clone(),
+        basis: "upstream_hopper_theoretical_mapping", port_verified: false,
+        note_ru: "Это только теоретическая оценка переносимости исходного JAR по правилам Hopper. Даже fully_portable не подтверждает генерацию всех файлов, сборку порта или работу в игре.", private: if private_port { .Some(true) } else { .None } }
+    std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+    0u8
+}
+
+pub fn local_license_conflict(info: JarInfo, spdx: str) -> Option<(str,str)> {
+    // В режиме локального JAR не доверяем введённой лицензии против лицензии внутри файла.
+    let contradiction: Option<(str, str)> = .None
+    for stated in info.declared_licenses {
+        if hopper_metadata.license.conflict(stated.license, spdx) is .Some(why) {
+            contradiction = .Some((stated.license.clone(), "In the jar, ${stated.file} says $why. If it is your mod, set its license there and build it again."))
+            break
+        }
+    }
+    if contradiction is .None {
+        if info.closed_license_file is .Some(file) {
+            contradiction = .Some(("All rights reserved", "In the jar, $file says all rights reserved, so Hopper doesn't port it, whatever --license says. If it is your mod, set its license there and build it again."))
+        }
+    }
+    contradiction
+}

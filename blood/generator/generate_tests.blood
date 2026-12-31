@@ -1,0 +1,104 @@
+namespace generator
+test "normalizes Rust generator ids by scalar and preserves fallback/limit" {
+    assert horizon_id(" .Demo-2! ") == "demo_2"
+    assert horizon_id("é😀") == "ported_mod"
+    assert horizon_id("a💡z") == "a_z"
+    assert horizon_id("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ").len() == 64
+    assert key_id("key.demo.main.edit") == "main_edit"
+    assert key_id("key.demo.Café") == "caf_"
+}
+test "assign ids collision suffix never steals another key's base" {
+    let ids = Map.new<str,str>()
+    assign_key_ids(["key.demo.a-b","key.demo.a.b","key.demo.a_b_2"],mut ids)
+    assert ids.get("key.demo.a-b")? == "a_b"
+    assert ids.get("key.demo.a.b")? == "a_b_3"
+    assert ids.get("key.demo.a_b_2")? == "a_b_2"
+}
+test "TOML strings cannot inject extra fields; comments one line" {
+    assert toml_str("a\"b\\c\n\t") == "\"a\\\"b\\\\c\\n\""
+    assert comment_line("hello\n\t  world") == "hello world"
+    assert !valid_id("minecraft")
+    assert !valid_id("Hopper")
+    assert valid_id("demo_99")
+}
+test "validates path components" {
+    assert valid_path("data/demo/recipe/new.json")
+    assert !valid_path("../escape")
+    assert !valid_path("/absolute")
+    assert !valid_path("x\\y")
+    assert !valid_path("x//y")
+    assert !valid_path("x:y")
+    let duplicate: Vec<File> = [text_file("a","x"), text_file("A","y")]
+    assert (try zip_stored(duplicate)) is .Err
+}
+test "ZIP stores bytes with known CRC and directory" {
+    let files: Vec<File> = [text_file("a.txt","123456789")]
+    let z = zip_stored(files)?
+    let r = std.bytes.Reader.new(z)
+    assert r.u32_le() is .Some(0x04034b50u32)
+    assert std.bytes.load_u32_le(z,14) == 0xcbf43926u32
+    assert std.bytes.load_u32_le(z,z.len()-22) == 0x06054b50u32
+    assert std.bytes.load_u32_le(z,z.len()-6) == 44u32
+    let nested = Project {id:"demo",files:move files}
+    let z2 = nested.zip()?
+    assert std.bytes.find(z2,0,z2.len(),b"demo/a.txt") != z2.len()
+}
+test "demo project has ten safe files and references own id" {
+    let p = demo_project("example","Name")?
+    assert p.files.len() == 10
+    assert p.files[0].path == "horizon-mod.toml"
+    let manifest = std.bytes.to_str(p.files[0].bytes)?
+    assert manifest.contains("api = \"0.2\"")
+    assert !manifest.contains("[native]")
+    for i in 1..p.files.len() {
+        if !p.files[i].path.ends_with(".json") {continue}
+        let doc = std.json.Doc.parse_bytes(p.files[i].bytes)?
+        assert doc.root().kind() is .Object
+    }
+    assert (try demo_hmod("minecraft","Bad")) is .Err
+    let bytes = demo_hmod("example","Name")?
+    assert std.bytes.find(bytes,0,bytes.len(),b"data/example/horizon/block/glowing_calcite.json") != bytes.len()
+}
+test "native manifests pin both commits and target-specific API" {
+    let pin = "1234567890abcdef1234567890abcdef12345678"
+    assert commit_valid(pin)
+    assert !commit_valid("123")
+    assert (try native_manifest("demo","Name","MIT","horizon","26.4.1","bad",pin)) is .Err
+    let m = native_manifest("demo","Name","MIT","sunrise","26.4.1",pin,pin)?
+    assert m.contains("[native]\ngame = \"26.4.1\"\nsunrise =")
+    let cargo = cargo_toml("demo_mod","Example","MIT","sunrise",true)?
+    assert cargo.contains("mod-demo-mod")
+    assert cargo.contains(".sunrise/sdk/api/crates/sunrise-mod-api")
+    assert cargo.contains("log = \"0.4\"")
+}
+test "hook table uses exact signatures, distinguishes parts and rejects duplicate/malformed rows" {
+    let rows = parse_hooks("# SDK\nlogin\tfn login(&self)\nblock_entity\tfn block_entity(&self) -> Option<Compound>\tBlockPart\n")?
+    assert rows.len() == 2
+    assert rows[1].part == "BlockPart"
+    assert (try parse_hooks("bad\tfn other(&self)")) is .Err
+    assert (try parse_hooks("login\tfn login(&self)\nlogin\tfn login(&self)")) is .Err
+    let pin = "1234567890abcdef1234567890abcdef12345678"
+    let z = native_starter("demo","Name","MIT","horizon","26.4.1",pin,pin,rows)?
+    assert std.bytes.find(z,0,z.len(),b"INCOMPLETE") != z.len()
+    assert std.bytes.find(z,0,z.len(),b"demo/src/lib.rs") != z.len()
+}
+
+test "lang comments and embedded control newline become JSON" {
+    let input = "{ /* comment */ \"url\":\"http://site\", \"note\":\"a\nb\" # tail\n}"
+    let output = plain_lang(input)
+    let doc = std.json.Doc.parse_bytes(output)?
+    assert doc.root().get("url") is .Some(n) && n.as_str()==.Some("http://site")
+    assert doc.root().get("note") is .Some(n) && n.as_str()==.Some("a\nb")
+    assert std.bytes.to_str(plain_lang("bad json"))?=="bad json"
+}
+test "source classes only match java file suffixes" {
+    assert in_jar(["com/example/Foo"],"src/main/java/com/example/Foo.java")
+    assert !in_jar(["com/example/Foo"],"src/main/java/com/example/Foo.class")
+    assert !in_jar(["com/example/Foo"],"src/main/java/xxcom/example/Foo.java")
+}
+test "recipe strict validation of vanilla allowlist and shaped pattern" {
+    assert valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"LLL\",\"S S\",\"I I\"],\"key\":{\"I\":\"minecraft:iron_ingot\",\"S\":\"minecraft:string\",\"L\":\"minecraft:leather\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":1}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"R\"],\"key\":{\"R\":\"mod:unknown\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":1}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"R\",\"RR\"],\"key\":{\"R\":\"minecraft:iron_ingot\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":1}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"T\"],\"key\":{\"T\":\"minecraft:iron_ingot\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":0}}")
+}

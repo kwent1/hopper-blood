@@ -1,0 +1,343 @@
+namespace hopper.checker
+
+// Типы соответствуют core/src/library.rs; имя поля class сохранено в формате Hopper.
+@derive(Copy, Eq, Ord, Show)
+pub enum Status { Direct, Partial, Missing }
+@derive(Copy, Eq, Show)
+pub enum Target { Horizon, Sunrise }
+@derive(Eq, Ord, Show, std.Json)
+pub struct Ref { class: str, member: Option<str> = .None }
+@derive(Eq, Show)
+pub struct From { loader: str, class: str, member: Option<str> = .None, aliases: Vec<str> = [] }
+@derive(Eq, Show)
+pub struct To {
+    hook: Option<str> = .None,
+    host: Option<str> = .None,
+    api: Option<str> = .None,
+    rust: Option<str> = .None,
+    missing: Option<str> = .None,
+}
+@derive(Eq, Show)
+pub struct Info {
+    status: Status,
+    notes: str,
+    since_api: str,
+    minor: bool = false,
+    seen_in: Vec<str> = [],
+}
+@derive(Eq, Show)
+pub struct Sunrise {
+    hook: Option<str> = .None,
+    host: Option<str> = .None,
+    api: Option<str> = .None,
+    rust: Option<str> = .None,
+    notes: str,
+    status: Option<Status> = .None,
+}
+@derive(Eq, Show)
+pub struct Entry { id: str, from: From, to: To, info: Info, sunrise: Option<Sunrise> = .None }
+@derive(Eq, Show)
+pub struct On { hook: Option<str>, host: Option<str>, shown: str, notes: str, status: Status }
+@derive(Show)
+pub struct LibraryError { path: str, message: str }
+
+// Индекс строится сразу, поскольку Blood не нуждается в OnceLock для этой модели.
+pub struct Library {
+    entries: Vec<Entry>,
+    by_class: Map<str, Vec<u64>>,
+    by_id: Map<str, u64>,
+    known: std.Set<str>,
+}
+
+pub fn status_text(s: Status) -> str {
+    match s { .Direct => "direct", .Partial => "partial", .Missing => "missing" }
+}
+pub fn parse_status(s: str) -> Status fails { LibraryError } {
+    match s {
+        "direct" => .Direct,
+        "partial" => .Partial,
+        "missing" => .Missing,
+        _ => fail LibraryError { path: "", message: "неизвестный статус: $s" },
+    }
+}
+pub fn target_name(t: Target) -> str { if t is .Horizon { "Horizon" } else { "Sunrise" } }
+pub fn parse_target(s: str) -> Option<Target> {
+    match std.text.lower(s.trim()) {
+        "" | "horizon" => .Some(.Horizon),
+        "sunrise" => .Some(.Sunrise),
+        _ => .None,
+    }
+}
+fn word_char(s: str) -> bool {
+    for c in s.chars() { return c == '_' || std.text.is_alphanumeric(c) }
+    false
+}
+pub fn target_words(t: Target, text: str) -> str {
+    if t is .Horizon { return text.clone() }
+    let input = text.replace("#[mod_api::horizon_mod]", "#[mod_api::sunrise_mod]")
+    let out: str = ""
+    let at: u64 = 0
+    let from: u64 = 0
+    while at < input.len {
+        let found = std.text.find_from(input, "Horizon", at) ?? input.len
+        if found == input.len { break }
+        let end = found + 7u64
+        let left = if found > 0u64 {
+            let start = std.text.char_start_before(input, found)
+            word_char(input[start..found])
+        } else { false }
+        let right = word_char(input[end..input.len])
+        if !left && !right {
+            out.push(input[from..found])
+            out.push("Sunrise")
+            from = end
+        }
+        at = end
+    }
+    out.push(input[from..input.len])
+    out
+}
+
+pub fn split_key(s: str) -> Ref {
+    if (try std.text.split_once(s, "#")) is .Ok(pair) {
+        Ref { class: pair.before.clone(), member: .Some(pair.after.clone()) }
+    } else { Ref { class: s.clone() } }
+}
+pub fn ref_name(r: Ref) -> str {
+    match r.member { .Some(m) => "${r.class}#$m", .None => r.class.clone() }
+}
+pub fn Entry.keys(e: Entry) -> Vec<Ref> {
+    let keys = [Ref { class: e.from.class.clone(), member: e.from.member.clone() }]
+    for a in e.from.aliases { keys.push(split_key(a)) }
+    keys
+}
+fn preferred(host: Option<str>, api: Option<str>) -> Option<str> {
+    if host is .Some { host.clone() } else { api.clone() }
+}
+pub fn Entry.target(e: Entry) -> str {
+    if e.to.hook is .Some(h) { return "hook $h" }
+    if preferred(e.to.host, e.to.api) is .Some(h) { return h }
+    if e.to.rust is .Some(r) { return "plain Rust: $r" }
+    match e.to.missing {
+        .Some(url) if url != "unrequested" => "no Horizon API yet ($url)",
+        _ => "no Horizon API yet",
+    }
+}
+pub fn Entry.on(e: Entry, target: Target) -> On {
+    let horizon = On {
+        hook: e.to.hook.clone(), host: preferred(e.to.host, e.to.api),
+        shown: e.target(), notes: e.info.notes.clone(), status: e.info.status,
+    }
+    if target is .Horizon { return horizon }
+    let status = match e.sunrise {
+        .Some(s) => s.status ?? e.info.status,
+        .None => e.info.status,
+    }
+    if status is .Missing {
+        let notes = match e.sunrise { .Some(s) => s.notes.clone(), .None => e.info.notes.clone() }
+        return On { hook: .None, host: .None, shown: "no Sunrise API yet", notes, status }
+    }
+    if e.sunrise is .Some(s) {
+        let notes = s.notes.clone()
+        if s.hook is .Some(h) { return On { hook: .Some(h.clone()), host: .None, shown: "hook $h", notes, status } }
+        if preferred(s.host, s.api) is .Some(h) {
+            return On { hook: .None, host: .Some(h.clone()), shown: h, notes, status }
+        }
+        if s.rust is .Some(r) { return On { hook: .None, host: .None, shown: "plain Rust: $r", notes, status } }
+        horizon.notes = notes
+        horizon.status = status
+    }
+    horizon
+}
+
+fn bad(field: str) -> LibraryError { LibraryError { path: "", message: "отсутствующее или неверное поле $field" } }
+fn need_table(v: toml.Value, key: str) -> toml.Value fails { LibraryError } {
+    if v.get_table(key) is .Some(t) { t } else { fail bad(key) }
+}
+fn need_str(v: toml.Value, key: str) -> str fails { LibraryError } {
+    if v.get_str(key) is .Some(t) { t } else { fail bad(key) }
+}
+fn opt_str(v: toml.Value, key: str) -> Option<str> fails { LibraryError } {
+    if v.get(key) is .None { return .None }
+    .Some(need_str(v, key)?)
+}
+fn vec_str(v: toml.Value, key: str) -> Vec<str> fails { LibraryError } {
+    if v.get(key) is .None { return [] }
+    if v.get_array(key) is .Some(a) {
+        let out: Vec<str> = []
+        for item in a {
+            match item { .Str { v: text } => out.push(text.clone()), _ => fail bad(key) }
+        }
+        return out
+    }
+    fail bad(key)
+}
+fn get_bool(v: toml.Value, key: str) -> bool fails { LibraryError } {
+    if v.get(key) is .None { return false }
+    if v.get_bool(key) is .Some(b) { b } else { fail bad(key) }
+}
+fn parse_entry_table(v: toml.Value, id: str) -> Entry fails { LibraryError } {
+    let f = need_table(v, "from")?
+    let t = need_table(v, "to")?
+    let i = need_table(v, "info")?
+    let sr: Option<Sunrise> = .None
+    if v.get("sunrise") is .Some {
+        let s = need_table(v, "sunrise")?
+        let status: Option<Status> = if opt_str(s, "status")? is .Some(st) { .Some(parse_status(st)?) } else { .None }
+        sr = .Some(Sunrise {
+            hook: opt_str(s, "hook")?, host: opt_str(s, "host")?, api: opt_str(s, "api")?,
+            rust: opt_str(s, "rust")?, notes: need_str(s, "notes")?, status,
+        })
+    }
+    Entry {
+        id: id.clone(),
+        from: From { loader: need_str(f, "loader")?, class: need_str(f, "class")?,
+            member: opt_str(f, "member")?, aliases: vec_str(f, "aliases")? },
+        to: To { hook: opt_str(t, "hook")?, host: opt_str(t, "host")?, api: opt_str(t, "api")?,
+            rust: opt_str(t, "rust")?, missing: opt_str(t, "missing")? },
+        info: Info { status: parse_status(need_str(i, "status")?)?, notes: need_str(i, "notes")?,
+            since_api: need_str(i, "since_api")?, minor: get_bool(i, "minor")?, seen_in: vec_str(i, "seen_in")? },
+        sunrise: sr,
+    }
+}
+pub fn parse_entry(text: str, id: str) -> Entry fails { LibraryError } {
+    try {
+        let parsed = toml.parse(text)?
+        parse_entry_table(parsed, id)?
+    } catch {
+        toml.Error { line, col, msg, .. } => fail LibraryError { path: id.clone(), message: "$line:$col: $msg" },
+        LibraryError { message, .. } => fail LibraryError { path: id.clone(), message: message.clone() },
+    }
+}
+pub fn Library.new(move entries: Vec<Entry>) -> Library {
+    let by_class = Map.new<str, Vec<u64>>()
+    let by_id = Map.new<str, u64>()
+    let known = std.Set.new<str>()
+    for at in 0u64..entries.len() {
+        let e = entries[at]
+        by_id.insert(e.id.clone(), at)
+        for key in e.keys() {
+            let found = by_class.lookup(key.class) ?? []
+            if !found.contains(at) {
+                found.push(at)
+                by_class.insert(key.class.clone(), move found)
+            }
+            let class = key.class.clone()
+            loop {
+                let _ = known.insert(class.clone())
+                if (try std.text.rfind(class, r#"$"#)) is .Ok(n) {
+                    class = class[0u64..n].clone()
+                } else { break }
+            }
+        }
+    }
+    Library { entries, by_class, by_id, known }
+}
+pub fn Library.entry(l: Library, id: str) -> Option<Entry> {
+    if l.by_id.lookup(id) is .Some(at) { .Some(l.entries[at].clone()) } else { .None }
+}
+pub fn Library.known_classes(l: Library) -> Vec<str> {
+    let classes: Vec<str> = []
+    for c in l.known.items_view() { classes.push(c.clone()) }
+    classes.sort()
+    classes
+}
+fn named(l: Library, class: str, member: Option<str>) -> Vec<u64> {
+    let found: Vec<u64> = []
+    if l.by_class.get_view_str(class) is .Some(index) {
+        for at in index {
+            let e = l.entries[at]
+            for key in e.keys() {
+                if key.class == class && key.member == member { found.push(at); break }
+            }
+        }
+    }
+    found
+}
+pub fn Library.find_indices(l: Library, class: str, member: Option<str>) -> Vec<u64> {
+    let out = named(l, class, member)
+    if out.len() == 0u64 && member is .Some { named(l, class, .None) } else { out }
+}
+pub fn Library.find(l: Library, class: str, member: Option<str>) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for at in l.find_indices(class, member) { out.push(l.entries[at].clone()) }
+    out
+}
+pub fn Library.find_mixin(l: Library, class: str, member: Option<str>, target: Target) -> Vec<Entry> {
+    let found = l.find(class, member)
+    if member is .None { return found }
+    let out: Vec<Entry> = []
+    for e in found {
+        if e.on(target).status is .Missing { out.push(e.clone()); continue }
+        for key in e.keys() {
+            if key.class == class && key.member == member { out.push(e.clone()); break }
+        }
+    }
+    out
+}
+pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryError } {
+    let stack: Vec<str> = [dir.clone()]
+    let entries: Vec<Entry> = []
+    while stack.len() > 0u64 {
+        let d = stack.pop() ?? ""
+        let listing = try { std.sys.Fs.list(d)? } catch {
+            std.sys.IoError { kind, path } => fail LibraryError { path: d.clone(), message: "$kind $path" },
+        }
+        for item in listing {
+            let path = std.path.join(d, item.name)
+            if item.kind is .Dir { stack.push(path); continue }
+            if !item.name.ends_with(".toml") { continue }
+            let text = try { std.sys.Fs.read_text(path)? } catch {
+                std.sys.IoError { kind, .. } => fail LibraryError { path: path.clone(), message: "$kind" },
+                std.Malformed {} => fail LibraryError { path: path.clone(), message: "некорректный UTF-8" },
+            }
+            let rel = std.path.relative(dir, path).replace("\\", "/")
+            let id = rel[0u64..rel.len - 5u64].clone()
+            entries.push(parse_entry(text, id)?)
+        }
+    }
+    entries.sort_by_key { e => e.id.clone() }
+    Library.new(move entries)
+}
+
+// JSON списка /api/library/full сохраняет порядок и идентификаторы, в отличие от файловой загрузки.
+fn json_as_toml(v: std.json.Value) -> toml.Value fails { LibraryError } {
+    match v {
+        .Str { value } => .Str { v: value.clone() },
+        .Bool { value } => .Bool { v: value },
+        .List { items } => {
+            let out: Vec<toml.Value> = []
+            for i in 0u64..items.len() { out.push(json_as_toml(items[i])?) }
+            .Array { items: out }
+        },
+        .Object { keys, values } => {
+            let out: Vec<toml.Entry> = []
+            for i in 0u64..keys.len() {
+                if values[i] is .Null { continue }
+                out.push(toml.Entry { key: keys[i].clone(), value: json_as_toml(values[i])? })
+            }
+            .Table { entries: out }
+        },
+        .Number { .. } => if v.as_i64() is .Some(n) { .Int { v: n } }
+            else if v.as_f64() is .Some(n) { .Float { v: n } }
+            else { fail bad("number") },
+        .Null => fail bad("null"),
+    }
+}
+pub fn Library.from_json(text: str) -> Library fails { LibraryError } {
+    let value = try { std.json.Value.parse(text)? } catch { _ => fail bad("JSON") }
+    if value is .List { items } {
+        let entries: Vec<Entry> = []
+        for i in 0u64..items.len() {
+            let v = items[i]
+            let id: str = ""
+            if (try v.get("id")) is .Ok(raw) { id = raw.as_str() ?? "" }
+            let entry = try { parse_entry_table(json_as_toml(v)?, id)? } catch {
+                LibraryError { message, .. } => fail LibraryError { path: id.clone(), message: message.clone() },
+            }
+            entries.push(entry)
+        }
+        return Library.new(move entries)
+    }
+    fail bad("JSON list")
+}

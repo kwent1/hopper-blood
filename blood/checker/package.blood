@@ -1,0 +1,7 @@
+Package {
+    name: "hopper.checker",
+    version: "0.1.0",
+    src: ".",
+    deps: [Dep { name: "toml", source: .Blood }, Dep { name: "hopper.classfile", source: .Path { path: "../classfile" } }, Dep { name: "hopper_metadata", source: .Path { path: "../metadata" } }, Dep { name: "zip", source: .Blood }],
+    entry: "hopper.checker.main",
+}

@@ -1,0 +1,24 @@
+namespace hopper.server
+
+test "локальная проверка HTTP контракта" {
+    provide { std.sys.MemFs, NativeApp("/empty") } {
+        let h = http.call(.Get, "/health")
+        assert h.status == 200u16
+        assert h.header("X-Frame-Options") == .Some("DENY")
+        let b = http.call(.Get, "/api/builds")
+        assert b.status == 200u16
+        let l = http.call(.Get, "/api/library")
+        assert l.status == 200u16
+        let no = http.call(.Get, "/api/check?mod=sodium")
+        assert no.status == 501u16
+        let wrong = http.call(.Post, "/api/builds")
+        assert wrong.status == 405u16
+        let missing = http.call(.Get, "/etc/passwd")
+        assert missing.status == 404u16
+    }
+}
+
+test "снимок статистики и сборок" {
+    assert library_stats_json().contains("\"entries\":5680")
+    assert builds_json().contains("\"commit\":\"b7fad5b4222906033b3a3621924169e9256b1eee\"")
+}

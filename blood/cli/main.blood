@@ -1,0 +1,273 @@
+namespace hopper.cli
+
+pub const USAGE: str = "Использование: hopper check <ссылка Modrinth | slug | file.jar> [параметры]\n       hopper port <ссылка Modrinth | slug | file.jar> --out <папка> [параметры]\n       hopper convert <папка исходников Java> [--json]\n       hopper builds                    сборки Horizon и Sunrise для port --build\n\nПараметры:\n  --out <папка>\n  --license <SPDX>\n  --yes\n  --game <версия>\n  --target <horizon|sunrise>\n  --build <commit>\n  --library <каталог>\n  --json\n  --all\n  --private\n"
+
+@derive(Copy, Eq)
+pub enum Verb { Check, CheckBlood, Port, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo }
+
+pub struct Args {
+    pub verb: Verb
+    pub target: str = ""
+    pub out: Option<str> = .None
+    pub license: Option<str> = .None
+    pub game: Option<str> = .None
+    pub build: Option<str> = .None
+    pub for_game: Game = .Horizon
+    pub library: Option<str> = .None
+    pub json: bool = false
+    pub all: bool = false
+    pub private_port: bool = false
+    pub yes: bool = false
+}
+
+pub enum ParseError { Bad { message: str } }
+
+pub fn parse(argv: [str]) -> Args fails { ParseError } {
+    if argv.len() == 0 { fail .Bad { message: USAGE } }
+    let verb: Verb = match argv[0] {
+        "check" => .Check,
+        "check-blood" => .CheckBlood,
+        "port" => .Port,
+        "convert" => .Convert,
+        "builds" => .Builds,
+        "worker" => .Worker,
+        "server" => .Server,
+        "server-native" => .ServerNative,
+        "api-builds" => .ApiBuilds,
+        "routes" => .Routes,
+        "route-probe" => .RouteProbe,
+        "--help" | "-h" | "help" => .Help,
+        "inspect-mapping" => .InspectMapping,
+        "convert-subset" => .ConvertSubset,
+        "generate-demo" => .GenerateDemo,
+        _ => { fail .Bad { message: USAGE } }
+    }
+    let a = Args { verb }
+    if verb == .Builds || verb == .Server || verb == .ServerNative || verb == .ApiBuilds || verb == .Routes || verb == .RouteProbe || verb == .Help || verb == .InspectMapping || verb == .ConvertSubset || verb == .GenerateDemo {
+        return move a
+    }
+    if verb == .CheckBlood {
+        if argv.len() < 5u64 || argv.len() > 6u64 || argv[2] != "--jar" || (argv.len() == 6u64 && argv[5] != "--private") {
+            fail .Bad { message: "Использование: hopper check-blood LIBRARY --jar MOD.jar SPDX [--private]" }
+        }
+        return move a
+    }
+    if verb == .Worker {
+        if argv.len() < 2 { fail .Bad { message: "worker требует каталог для хранения JAR" } }
+        return move a
+    }
+    let i: u64 = 1
+    while i < argv.len() {
+        let arg = argv[i]
+        if arg == "--license" || arg == "--game" || arg == "--build" || arg == "--target" || arg == "--out" || arg == "--library" {
+            if i + 1u64 >= argv.len() { fail .Bad { message: "для ${arg} нужно указать значение" } }
+            let value = argv[i + 1u64]
+            match arg {
+                "--license" => { a.license = .Some(value.clone()) },
+                "--game" => { a.game = .Some(value.clone()) },
+                "--build" => { a.build = .Some(value.clone()) },
+                "--out" => { a.out = .Some(value.clone()) },
+                "--library" => { a.library = .Some(value.clone()) },
+                "--target" => {
+                    let .Some(g) = parse_game(value) else { fail .Bad { message: "--target: ${value} — не horizon и не sunrise" } }
+                    a.for_game = g
+                },
+                _ => {}
+            }
+            i += 2u64
+            continue
+        }
+        match arg {
+            "--json" => { a.json = true },
+            "--all" => { a.all = true },
+            "--private" => { a.private_port = true },
+            "--yes" => { a.yes = true },
+            _ => {
+                if arg.starts_with("--") { fail .Bad { message: "неизвестный параметр ${arg}\n\n${USAGE}" } }
+                a.target = arg.clone()
+            }
+        }
+        i += 1u64
+    }
+    if a.target == "" { fail .Bad { message: USAGE } }
+    if verb == .Port && a.out is .None { fail .Bad { message: "для port нужен --out <папка>" } }
+    move a
+}
+
+priv fn local_intent(target: str) -> bool {
+    if target.contains("modrinth.com/") { return false }
+    std.text.ascii_lower_str(std.path.extension(target) ?? "") == "jar" || target.contains("/") || target.contains("\\")
+}
+
+pub fn delegation_key(verb: Verb) -> Option<str> {
+    match verb {
+        .Check | .Port | .Convert | .Worker => .Some("HOPPER_RUST_BIN"),
+        .Server => .Some("HOPPER_RUST_SERVER_BIN"),
+        .ServerNative => .Some("HOPPER_BLOOD_SERVER_BIN"),
+        .InspectMapping | .CheckBlood => .Some("HOPPER_BLOOD_CHECKER_BIN"),
+        .ConvertSubset => .Some("HOPPER_BLOOD_CONVERTER_BIN"),
+        .GenerateDemo => .Some("HOPPER_BLOOD_GENERATOR_BIN"),
+        _ => .None
+    }
+}
+
+pub fn exit_code(status: std.sys.Exit) -> u8 {
+    match status {
+        .Code { code } => code,
+        .Signal { number } => if number <= 127u8 { 128u8 + number } else { 1u8 },
+        .Unknown => 1u8
+    }
+}
+
+priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let .Some(path) = std.sys.Env.var(key) else {
+        std.sys.Stdio.eprintln("Для этой команды нужен отдельный исполняемый модуль. Укажите абсолютный путь в ${key}; операция не выполнена.")
+        return 69u8
+    }
+    if !std.path.is_abs(path) {
+        std.sys.Stdio.eprintln("${key}: требуется абсолютный путь к исполняемому модулю")
+        return 69u8
+    }
+    let resolved = std.path.resolve(path) catch {
+        _ => {
+            std.sys.Stdio.eprintln("Не удалось разрешить путь модуля ${path}")
+            return 69u8
+        }
+    }
+    let me = std.sys.Process.self_path() catch {
+        _ => {
+            std.sys.Stdio.eprintln("Не удалось определить путь запускаемого файла")
+            return 69u8
+        }
+    }
+    let own = std.path.resolve(me) catch {
+        _ => {
+            std.sys.Stdio.eprintln("Не удалось разрешить путь запускаемого файла")
+            return 69u8
+        }
+    }
+    if resolved == own {
+        std.sys.Stdio.eprintln("Указанный модуль совпадает с самим лаунчером Blood; рекурсивный запуск отклонён")
+        return 69u8
+    }
+    let dstinfo = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(resolved)) catch {
+        _ => { std.sys.Stdio.eprintln("Не удалось проверить исполняемый модуль ${resolved}"); return 69u8 }
+    }
+    let owninfo = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(own)) catch {
+        _ => { std.sys.Stdio.eprintln("Не удалось проверить собственный исполняемый файл"); return 69u8 }
+    }
+    if dstinfo.kind != .File {
+        std.sys.Stdio.eprintln("Путь модуля не является обычным файлом: ${resolved}")
+        return 69u8
+    }
+    if dstinfo.inode != 0u64 && dstinfo.inode == owninfo.inode && dstinfo.inode_hi == owninfo.inode_hi && dstinfo.dev == owninfo.dev {
+        std.sys.Stdio.eprintln("Исполняемый модуль — жёсткая ссылка на сам лаунчер; запуск отклонён")
+        return 69u8
+    }
+    let args = Vec.new<std.bytes.Bytes>()
+    let first = std.bytes.Bytes.new()
+    first.push_str(resolved)
+    args.push(move first)
+    if prepend_demo {
+        let demo = std.bytes.Bytes.new()
+        demo.push_str("demo")
+        args.push(move demo)
+    }
+    let skip = if strip_verb { 1u64 } else { 0u64 }
+    for i in skip..argv.len() {
+        args.push(argv[i].clone())
+    }
+    std.sys.Stdio.eprintln("hopper-blood: передача управления явно выбранному модулю через ${key}")
+    let raw = std.sys.RawCommand.new(move args)
+    let opts = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    let result = std.sys.run_raw_inherit(raw, opts) catch {
+        e => {
+            std.sys.Stdio.eprintln("Не удалось запустить модуль: ${e}")
+            return 69u8
+        }
+    }
+    exit_code(result)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let raw = std.os.args_bytes()
+    let words = Vec.new<str>()
+    for b in raw {
+        let s = b.to_str() catch {
+            _ => { std.sys.Stdio.eprintln("Аргументы должны быть корректным UTF-8, как и в Rust-версии Hopper"); return 1u8 }
+        }
+        words.push(move s)
+    }
+    let a = parse(words) catch {
+        ParseError.Bad { message } => { std.sys.Stdio.eprintln(message); return 1u8 }
+    }
+    if a.verb == .Help {
+        std.sys.Stdio.eprintln(USAGE)
+        std.sys.Stdio.eprintln("Дополнительные команды Blood: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, server, server-native")
+        return 0u8
+    }
+    if a.verb == .RouteProbe {
+        if words.len() != 3u64 {
+            std.sys.Stdio.eprintln("Использование: hopper route-probe METHOD PATH")
+            return 1u8
+        }
+        let r = route(words[1], words[2])
+        let text = match r {
+            .Page => "upstream-page",
+            .Redirect => "upstream-redirect",
+            .Asset => "upstream-asset",
+            .ApiBuilds => "native-builds-body",
+            .NativePreview => "native-preview",
+            .Backend => "upstream-backend",
+            .NotFound => "not-found",
+            .MethodNotAllowed => "method-not-allowed"
+        }
+        std.sys.Stdio.write_out("${text}\n") catch {
+            e => { std.sys.Stdio.eprintln("Ошибка записи: ${e}"); return 1u8 }
+        }
+        return 0u8
+    }
+    if a.verb == .Builds || a.verb == .ApiBuilds || a.verb == .Routes {
+        let content = if a.verb == .Builds { builds_text() } else if a.verb == .ApiBuilds { "${builds_json()}\n" } else { route_list() }
+        std.sys.Stdio.write_out(content) catch { e => { std.sys.Stdio.eprintln("Ошибка записи: ${e}"); return 1u8 } }
+        return 0u8
+    }
+    if a.verb == .Port {
+        if a.out is .Some(path) {
+            let exists = std.sys.Fs.exists(path) catch {
+                _ => { std.sys.Stdio.eprintln("Не удалось проверить выходной каталог: ${path}"); return 1u8 }
+            }
+            if exists {
+                std.sys.Stdio.eprintln("${path} уже существует")
+                return 1u8
+            }
+        }
+        if a.build is .Some(name) {
+            if find_build(a.for_game, name) is .None {
+                std.sys.Stdio.eprintln("--build: неизвестная сборка ${game_name(a.for_game)} (список: hopper builds)")
+                return 1u8
+            }
+        }
+    }
+    // Проверяем только локальные пути. Slug и сетевые запросы
+    // обслуживает явно указанный модуль; сам CLI не обращается к сети.
+    if (a.verb == .Check || a.verb == .Port) && local_intent(a.target) {
+        let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(a.target)) catch {
+            _ => { std.sys.Stdio.eprintln("${a.target}: файл не найден. Проверьте имя и каталог."); return 1u8 }
+        }
+        if info.kind != .File {
+            std.sys.Stdio.eprintln("${a.target}: файл не найден. Проверьте имя и каталог.")
+            return 1u8
+        }
+        if std.text.ascii_lower_str(std.path.extension(a.target) ?? "") != "jar" {
+            std.sys.Stdio.eprintln("${a.target}: это не файл .jar")
+            return 1u8
+        }
+        if info.len > 209715200u64 {
+            std.sys.Stdio.eprintln("${a.target}: превышен лимит чтения Hopper (200 MiB)")
+            return 1u8
+        }
+    }
+    let .Some(key) = delegation_key(a.verb) else { return 1u8 }
+    launch(key, raw, a.verb == .Server || a.verb == .ServerNative || a.verb == .CheckBlood || a.verb == .InspectMapping || a.verb == .ConvertSubset || a.verb == .GenerateDemo, a.verb == .GenerateDemo)
+}

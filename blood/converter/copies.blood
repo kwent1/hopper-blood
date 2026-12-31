@@ -1,0 +1,154 @@
+namespace converter
+/// Выбор вариантов исходников Minecraft по номеру версии, как copies.rs.
+@derive(Eq)
+pub struct Span { pub from:Vec<u32>, pub to:Vec<u32> }
+@derive(Eq)
+pub struct VersionFolder {pub name:str,pub span:Span}
+priv fn parse_num(s:str)->Option<u32>{
+    if !all_digits(s){return .None}
+    try std.num.parse_u32(s)
+}
+priv fn undotted(s:str)->Option<Vec<u32>>{
+    if s.len()<3||s.len()>5||!all_digits(s){return .None}
+    let first:u32=if s.starts_with("1"){1}else{parse_num(s[..2])?}
+    let minor:u32=if first==1{parse_num(s[1..3])?}else{parse_num(s[2..3])?}
+    let patch=s[3..]
+    if !(if first==1{minor>=14&&minor<=21}else{first>=26&&first<40&&minor>0&&patch.len()<2}){return .None}
+    let out:Vec<u32>=[first,minor]
+    if patch!=""{out.push(parse_num(patch)?)}
+    .Some(out)
+}
+pub fn version(word:str)->Option<Vec<u32>>{
+    let i:u64=0
+    while i<word.len()&&alpha(word.byte(i)){i+=1}
+    let s=word[i..].clone()
+    if undotted(s) is .Some(v){return .Some(v.clone())}
+    let parts=s.replace("_",".").split(".")
+    if parts.len()<2{return .None}
+    if parts[parts.len()-1]=="x"{let _=parts.pop()??""}
+    let nums:Vec<u32>=[]
+    for part in parts{nums.push(parse_num(part)?)}
+    if nums.len()==0||!(nums[0]==1||nums[0]>=26){return .None}
+    .Some(nums)
+}
+priv fn compare_version(a:Vec<u32>,b:Vec<u32>)->i32{
+    for i in 0..std.num.min(a.len(),b.len()){
+        if a[i]<b[i]{return -1};if a[i]>b[i]{return 1}
+    }
+    if a.len()<b.len(){-1}else if a.len()>b.len(){1}else{0}
+}
+priv fn starts_version(a:Vec<u32>,b:Vec<u32>)->bool{
+    if a.len()<b.len(){return false}
+    for i in 0..b.len(){if a[i]!=b[i]{return false}}
+    true
+}
+pub fn holds(s:Span,game:Vec<u32>)->bool{
+    compare_version(game,s.from)>=0&&(compare_version(game,s.to)<=0||starts_version(game,s.to))
+}
+pub fn span(folder:str)->Option<VersionFolder>{
+    let words:Vec<str>=[]
+    let start:u64=0
+    for i in 0..folder.len(){
+        let c=folder.byte(i)
+        if !(alpha(c)||digit(c)||c=='.'||c=='_'){
+            // Для не-ASCII Unicode folder не режем посреди UTF-8.
+            if c>=128{return .None}
+            words.push(folder[start..i].clone());start=i+1
+        }
+    }
+    words.push(folder[start..].clone())
+    let min:Option<Vec<u32>>=.None;let max:Option<Vec<u32>>=.None;let names:Vec<str>=[]
+    for w in words{
+        if version(w) is .Some(v){
+            if min is .Some(old){if compare_version(v,old)<0{min=.Some(v.clone())}}else{min=.Some(v.clone())}
+            if max is .Some(old){if compare_version(v,old)>0{max=.Some(v.clone())}}else{max=.Some(v.clone())}
+        }else{names.push(w.clone())}
+    }
+    .Some(VersionFolder{name:std.text.join(names,"-"),span:Span{from:min?,to:max?}})
+}
+priv struct Place { class:str,root:str,folder:str="",vers:Option<Span>=.None }
+priv fn place(f:JavaFile)->Place{
+    let package:str=""
+    for line in f.text.lines(){
+        let line=line.trim()
+        if line.starts_with("package "){
+            let value=line[8..]
+            let end=value.find(";")??value.len()
+            package=value[..end].trim()
+            break
+        }
+    }
+    let slash:Option<u64>=try f.path.rfind("/")
+    let path=if slash is .Some(n){f.path[..n].clone()}else{""}
+    let name=last_part(f.path,"/")
+    let suffix=package.replace(".","/")
+    let root=if path.ends_with(suffix){
+        let r=path[..path.len()-suffix.len()].clone()
+        if r.ends_with("/"){r[..r.len()-1].clone()}else{r}
+    }else{path}
+    let out=Place{class:"$package/$name",root:root.clone()}
+    let folders=root.split("/")
+    let j=folders.len()
+    while j>0{j-=1
+        if span(folders[j]) is .Some(v){
+            let leading:Vec<str>=[]
+            for k in 0..j{leading.push(folders[k].clone())}
+            out.folder="${std.text.join(leading,"/")}/${v.name}"
+            out.vers=.Some(v.span.clone());break
+        }
+    }
+    out
+}
+priv fn rank(p:Place,game:Vec<u32>,loader:str)->(u8,u64,bool,bool){
+    let kind:u8=2;let wide:u64=0
+    if p.vers is .Some(s){
+        if s.from==game||s.to==game{kind=0}
+        else if holds(s,game){kind=1;wide=1000000-s.from.len()}
+        else{kind=3}
+    }
+    let parts=lower_ascii(p.root).replace("-","/").split("/")
+    (kind,wide,!parts.contains(lower_ascii(loader)),!parts.contains("src"))
+}
+priv fn better(a:(u8,u64,bool,bool),b:(u8,u64,bool,bool))->bool {
+    if a.0!=b.0{return a.0<b.0}
+    if a.1!=b.1{return a.1<b.1}
+    if a.2!=b.2{return !a.2}
+    if a.3!=b.3{return !a.3}
+    false
+}
+priv fn chosen(p:Place,places:Vec<Place>,game:Vec<u32>)->bool{
+    let sp=if p.vers is .Some(s){s.clone()}else{return true}
+    let holding=false
+    let prior:Option<Span>=.None;let first:Option<Span>=.None
+    for other in places{
+        if other.folder!=p.folder{continue}
+        if other.vers is .Some(v){
+            if holds(v,game){holding=true}
+            if compare_version(v.to,game)<0{
+                if prior is .Some(old){if compare_version(v.to,old.to)>0{prior=.Some(v.clone())}}else{prior=.Some(v.clone())}
+            }
+            if first is .Some(old){if compare_version(v.from,old.from)<0||(v.from==old.from&&compare_version(v.to,old.to)<0){first=.Some(v.clone())}}
+            else{first=.Some(v.clone())}
+        }
+    }
+    if holding{return holds(sp,game)}
+    let win=prior??(first??sp.clone())
+    sp==win
+}
+/// Сохраняет относительный порядок победивших файлов. Если game не распознаётся, возвращает вход.
+pub fn one_of_each(files:Vec<JavaFile>,game:str,loader:str)->Vec<JavaFile>{
+    let v=if version(game) is .Some(x){x.clone()}else{return files.clone()}
+    let places:Vec<Place>=[]
+    for f in files{places.push(place(f))}
+    let best=std.BTreeMap.new<str,u64>()
+    for i in 0..places.len(){
+        let p=places[i]
+        if !chosen(p,places,v){continue}
+        if best.get_cloned(p.class) is .Some(old){
+            if better(rank(p,v,loader),rank(places[old],v,loader)){best.insert(p.class.clone(),i)}
+        }else{best.insert(p.class.clone(),i)}
+    }
+    let out:Vec<JavaFile>=[]
+    for i in 0..files.len(){if (best.get_cloned(places[i].class)??files.len())==i{out.push(files[i].clone())}}
+    out
+}

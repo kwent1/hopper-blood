@@ -1,0 +1,6 @@
+.blood/
+bin/
+target/
+.cache/
+*.log
+__pycache__/

@@ -1,0 +1,9 @@
+Package {
+    name: "hopper.server"
+    version: "0.1.0"
+    entry: "hopper.server.main"
+    caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler, .Env, .Stdio]
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

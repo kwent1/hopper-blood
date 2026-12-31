@@ -1,0 +1,4 @@
+// Сгенерированный публичный снимок; это не живые данные.
+namespace hopper.server
+
+pub fn library_stats_json() -> str { "{\"entries\":5680,\"mods_checked\":17404,\"direct\":732,\"partial\":4902,\"missing\":46}" }

@@ -1,0 +1,22 @@
+namespace hopper.cli
+
+// Карта маршрутов без HTTP-листенера. Нативно реализовано только тело ответа build API.
+@derive(Copy, Eq)
+pub enum Route { Page, Redirect, Asset, ApiBuilds, NativePreview, Backend, NotFound, MethodNotAllowed }
+
+pub fn route(method: str, path: str) -> Route {
+    let r: Route = match path {
+        "/" | "/docs" | "/auto-porter" | "/roadmap" | "/library" | "/survey" => .Page,
+        "/ports" => .Redirect,
+        "/site.css" | "/logo.png" | "/favicon.ico" | "/og.png" | "/.well-known/security.txt" | "/sitemap.xml" => .Asset,
+        "/api/builds" => .ApiBuilds,
+        "/health" | "/api/library" => .NativePreview,
+        "/api/check" | "/api/survey" | "/api/survey/find" | "/api/library/entries" | "/api/library/full" | "/web/hopper_web.js" | "/web/hopper_web_bg.wasm" | "/web/check-worker.js" => .Backend,
+        _ => if path.starts_with("/ports/") { .Redirect } else { .NotFound }
+    }
+    if r != .NotFound && method != "GET" && method != "HEAD" { .MethodNotAllowed } else { r }
+}
+
+pub fn route_list() -> str {
+    "Нативное тело ответа: GET /api/builds (hopper api-builds). HTTP-preview: hopper server-native ПУТЬ_К_UPSTREAM [ПОРТ]\nГраница оригинального сервера: / /docs /auto-porter /ports /roadmap /library /survey\nРесурсы: /site.css /logo.png /favicon.ico /og.png /.well-known/security.txt /sitemap.xml\nСнимок preview: /health /api/library. Серверные маршруты: /api/check /api/survey /api/survey/find /api/library/entries /api/library/full /web/hopper_web.js /web/hopper_web_bg.wasm /web/check-worker.js\nHTTP-preview доступен только на 127.0.0.1 через отдельный Blood-модуль; сеть Modrinth и браузерная эквивалентность не реализованы. Для реального оригинального сервера укажите HOPPER_RUST_SERVER_BIN и запустите hopper server.\n"
+}
