@@ -239,7 +239,7 @@ fn starts(files: hopper_metadata.meta.Files, ar: zip.Archive, mut read: Reading,
 }
 pub fn is_license_file(name: str) -> bool {
     if name.contains("/") || name.ends_with(".class") { return false }
-    let upper = name.lower()
+    let upper = name.ascii_lower_str()
     upper.starts_with("license") || upper.starts_with("licence") || upper.starts_with("copying")
 }
 pub fn license_text(bytes: [u8]) -> str {

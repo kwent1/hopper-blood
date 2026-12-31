@@ -6,23 +6,23 @@ cli/src/worker.rs	run	not-ported			blood/cli/README.md	Rust worker/process workf
 cli/src/worker.rs	save	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
 cli/src/worker.rs	wait_for_long_job	not-ported			blood/cli/README.md	Rust worker/process workflow; no native equivalent.
 core/src/branches.rs	fitting	implemented-tested	blood/metadata/branches.blood	fitting	blood/metadata/branches.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/builds.rs	Build::fits	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	Build::has	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	Build::label	partial	blood/cli/catalog.blood	Build.label	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
-core/src/builds.rs	Build::short	implemented-tested	blood/cli/catalog.blood	Build.short	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/builds.rs	Target::client_hook	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	Target::hooks	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Build::fits	implemented-tested	blood/checker/build_catalog.blood	CatalogBuild.fits	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	Build::has	implemented-tested	blood/checker/build_catalog.blood	CatalogBuild.has	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	Build::label	implemented-tested	blood/checker/build_catalog.blood	CatalogBuild.label	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	Build::short	implemented-tested	blood/checker/build_catalog.blood	CatalogBuild.short	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	Target::client_hook	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.client_hook	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	Target::hooks	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.query	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
 core/src/builds.rs	Target::id	implemented-tested	blood/cli/catalog.blood	game_id	blood/cli/cli_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/builds.rs	Target::name	implemented-tested	blood/checker/library.blood	target_name	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/builds.rs	Target::parse	implemented-tested	blood/checker/library.blood	parse_target	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/builds.rs	Target::parts	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	Target::parts	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.query	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
 core/src/builds.rs	Target::words	implemented-tested	blood/checker/library.blood	target_words	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/builds.rs	all	partial	blood/cli/catalog_data.blood	catalog	blood/cli/cli_tests.blood	Snapshot has commits, dates and versions but not lacks, was or mixin revision.
-core/src/builds.rs	find	partial	blood/cli/catalog.blood	find_build	blood/cli/cli_tests.blood	Snapshot CLI has selected fields; tested on checked-in build labels and prefixes.
-core/src/builds.rs	load	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	newest	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	newest_for	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
-core/src/builds.rs	oldest_with	not-ported			blood/cli/README.md	No complete target/build metadata implementation in this baseline.
+core/src/builds.rs	all	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.query	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	find	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.find	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	load	partial	blood/checker/build_catalog.blood	BuildCatalog.new	blood/checker/proof/catalog-differential.json	Pinned TOML fully compared; invalid external catalogs fail explicitly instead of producing an empty list.
+core/src/builds.rs	newest	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.newest	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	newest_for	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.newest_for	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
+core/src/builds.rs	oldest_with	implemented-tested	blood/checker/build_catalog.blood	BuildCatalog.oldest_with	blood/checker/proof/catalog-differential.json	10,811 Rust differential queries across all official catalog builds and hook declarations.
 core/src/classfile.rs	Annotation::strings	implemented-tested	blood/classfile/classfile.blood	Annotation.strings	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
 core/src/classfile.rs	Reader::bytes	implemented-tested	blood/classfile/classfile.blood	Reader.span	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
 core/src/classfile.rs	Reader::u1	implemented-tested	blood/classfile/classfile.blood	Reader.u1	blood/classfile/README.md	Tested at the listed observable boundary; not proof for all inputs.
@@ -116,9 +116,9 @@ core/src/library.rs	Library::index	implemented-tested	blood/checker/library.bloo
 core/src/library.rs	Library::known_classes	implemented-tested	blood/checker/library.blood	Library.known_classes	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/library.rs	Library::load	partial	blood/checker/library.blood	Library.load	blood/checker/README.md	Full production TOML corpus loads. Sequential reader; malformed TOML/JSON equivalence not established.
 core/src/library.rs	Library::new	implemented-tested	blood/checker/library.blood	Library.new	blood/checker/checker_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/license.rs	check	implemented-tested	blood/metadata/license.blood	check	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/license.rs	closed_text	implemented-tested	blood/metadata/license.blood	closed_text	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/license.rs	conflict	implemented-tested	blood/metadata/license.blood	conflict	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/license.rs	check	implemented-tested	blood/metadata/license.blood	check	blood/checker/proof/metadata-differential.json	Checked directly vs original public Rust policy (356 verdicts, 7,921 conflicts, 9 closed-text cases).
+core/src/license.rs	closed_text	implemented-tested	blood/metadata/license.blood	closed_text	blood/checker/proof/metadata-differential.json	Checked directly vs original public Rust policy (356 verdicts, 7,921 conflicts, 9 closed-text cases).
+core/src/license.rs	conflict	implemented-tested	blood/metadata/license.blood	conflict	blood/checker/proof/metadata-differential.json	Checked directly vs original public Rust policy (356 verdicts, 7,921 conflicts, 9 closed-text cases).
 core/src/license.rs	later	implemented-tested	blood/metadata/license.blood	later	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/license.rs	name	implemented-tested	blood/metadata/license.blood	name	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/license.rs	parts	implemented-tested	blood/metadata/license.blood	parts	blood/metadata/license_parity_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
@@ -154,7 +154,7 @@ core/src/limits.rs	toml_nesting	implemented-tested	blood/classfile/limits.blood	
 core/src/meta.rs	BundlePaths::has	implemented-tested	blood/metadata/meta.blood	BundlePaths.has	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	BundlePaths::new	implemented-tested	blood/metadata/meta.blood	BundlePaths.new	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	Files::add	implemented-tested	blood/metadata/meta.blood	Files.add	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	Files::licenses	implemented-tested	blood/metadata/meta.blood	Files.licenses	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	Files::licenses	implemented-tested	blood/metadata/meta.blood	Files.licenses	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/meta.rs	Files::of	implemented-tested	blood/metadata/meta.blood	Files.of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	Files::wants	implemented-tested	blood/metadata/meta.blood	Files.wants	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	Loader::bundles	implemented-tested	blood/metadata/meta.blood	Loader.bundles	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
@@ -170,17 +170,17 @@ core/src/meta.rs	accepts	implemented-tested	blood/metadata/meta.blood	accepts	bl
 core/src/meta.rs	bundled	implemented-tested	blood/metadata/meta.blood	bundled	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	bundled_ids	implemented-tested	blood/metadata/meta.blood	bundled_ids	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	compare	implemented-tested	blood/metadata/meta.blood	compare	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	fabric	partial	blood/metadata/meta.blood	fabric	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	fabric	partial	blood/metadata/meta.blood	fabric	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/meta.rs	fabric_api	implemented-tested	blood/metadata/meta.blood	fabric_api	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	fabric_requires	implemented-tested	blood/metadata/meta.blood	fabric_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	in_range	implemented-tested	blood/metadata/meta.blood	in_range	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	lenient	partial	blood/metadata/meta.blood	lenient	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
-core/src/meta.rs	license_text	implemented-tested	blood/metadata/meta.blood	license_text	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	lenient	partial	blood/metadata/meta.blood	lenient	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
+core/src/meta.rs	license_text	implemented-tested	blood/metadata/meta.blood	license_text	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/meta.rs	loader_in	implemented-tested	blood/metadata/meta.blood	loader_in	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	loader_of	partial	blood/checker/jar.blood	get_files	blood/metadata/README.md	Bounded JAR reader performs equivalent selection; no standalone bytes-to-loader entry point.
+core/src/meta.rs	loader_of	implemented-tested	blood/checker/metadata_policy.blood	loader_of	blood/checker/proof/metadata-differential.json	11 archive fixtures; bounded ZIP reader can still differ on other malformed archives.
 core/src/meta.rs	maybe_part_of	implemented-tested	blood/metadata/meta.blood	maybe_part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	mixin_plugin	implemented-tested	blood/metadata/meta.blood	mixin_plugin	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	neoforge	partial	blood/metadata/meta.blood	neoforge	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	neoforge	partial	blood/metadata/meta.blood	neoforge	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/meta.rs	neoforge_dependencies	implemented-tested	blood/metadata/meta.blood	neoforge_dependencies	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	neoforge_requires	implemented-tested	blood/metadata/meta.blood	neoforge_requires	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	numbers	implemented-tested	blood/metadata/meta.blood	numbers	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
@@ -189,9 +189,9 @@ core/src/meta.rs	other_mods	implemented-tested	blood/metadata/meta.blood	other_m
 core/src/meta.rs	part_of	implemented-tested	blood/metadata/meta.blood	part_of	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	part_of_the_loader	implemented-tested	blood/metadata/meta.blood	part_of_the_loader	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
 core/src/meta.rs	predicate	implemented-tested	blood/metadata/meta.blood	predicate	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	read	partial	blood/metadata/meta.blood	read	blood/metadata/README.md	Supported inputs tested; documented JSON/TOML grammar/diagnostic boundaries.
+core/src/meta.rs	read	partial	blood/metadata/meta.blood	read	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/meta.rs	starts	implemented-tested	blood/metadata/meta.blood	starts	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
-core/src/meta.rs	toml_licenses	implemented-tested	blood/metadata/meta.blood	append_toml	blood/metadata/meta.blood	Tested at the listed observable boundary; not proof for all inputs.
+core/src/meta.rs	toml_licenses	implemented-tested	blood/metadata/meta.blood	append_toml	blood/checker/proof/metadata-differential.json	Direct metadata/observed license output, including TOML dates/non-finite values; three parser wordings differ.
 core/src/mod_page.rs	as_listed	implemented-tested	blood/modrinth/modrinth.blood	as_listed	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
 core/src/mod_page.rs	bundled_mod	partial	blood/source/archive.blood	copy	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
 core/src/mod_page.rs	classes	implemented-tested	blood/source/archive.blood	classes	blood/source/source_tests.blood	Tested at the listed observable boundary; not proof for all inputs.
@@ -213,12 +213,12 @@ core/src/mod_page.rs	pick_for_game	implemented-tested	blood/modrinth/modrinth.bl
 core/src/mod_page.rs	plan	implemented-tested	blood/modrinth/modrinth.blood	plan	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
 core/src/mod_page.rs	project_url	implemented-tested	blood/modrinth/modrinth.blood	project_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
 core/src/mod_page.rs	read_project	implemented-tested	blood/modrinth/modrinth.blood	read_project	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
-core/src/mod_page.rs	report	not-ported			blood/checker/README.md	Raw Rust-format report exists, not an end-to-end Modrinth Checked envelope.
+core/src/mod_page.rs	report	partial	blood/checker/checked.blood	checked_with_version	blood/checker/proof/checked-differential.json	Complete valid envelopes tested; local embedded-license and exact digest gates intentionally stricter than vanilla core report.
 core/src/mod_page.rs	settled	implemented-tested	blood/modrinth/modrinth.blood	settled	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
 core/src/mod_page.rs	slim	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
 core/src/mod_page.rs	slim_within	partial	blood/source/archive.blood	slim_for_analysis	blood/source/README.md	In-memory bounded pipeline; compressed entry payloads retained, not byte-identical archives or streaming.
 core/src/mod_page.rs	slug	implemented-tested	blood/modrinth/modrinth.blood	slug	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
-core/src/mod_page.rs	stopped	partial	blood/modrinth/modrinth.blood	resolve_project	blood/modrinth/modrinth_tests.blood	Typed license policy, not the original Checked envelope.
+core/src/mod_page.rs	stopped	implemented-tested	blood/checker/checked.blood	checked_stopped	blood/checker/proof/checked-differential.json	Offline upstream envelope; closed/private gate tested before opening a JAR.
 core/src/mod_page.rs	versions_url	implemented-tested	blood/modrinth/modrinth.blood	versions_url	blood/modrinth/proof/differential-results.json	Tested at the listed observable boundary; not proof for all inputs.
 core/src/modrinth.rs	found	partial	blood/modrinth/modrinth.blood	found	blood/modrinth/README.md	Pure input/response policy only; the original network call is not implemented here.
 core/src/modrinth.rs	github_repo	implemented-tested	blood/modrinth/git_refs.blood	github_repo	blood/modrinth/git_refs_tests.blood	Tested at the listed observable boundary; not proof for all inputs.

@@ -1,0 +1,16 @@
+namespace zoom_logic
+
+test "pinned Zoom start clamps and sensitivity behavior" {
+    assert starting_zoom(0.0)==1.25f32
+    assert starting_zoom(4.0)==4.0f32
+    assert starting_zoom(99.0)==10.0f32
+    assert turn(4.0,true)==0.25f32
+    assert turn(4.0,false)==1.0f32
+}
+test "pinned Zoom wheel steps, fractional steps and bounds" {
+    assert wheel_zoom(4.0,1.0)==5.0f32
+    assert wheel_zoom(5.0,40.0)==10.0f32
+    assert wheel_zoom(4.0,-40.0)==1.25f32
+    assert std.f32.abs(wheel_zoom(4.0,0.5)-4.0f32*std.f32.sqrt(1.25))<1e-5f32
+    assert std.f32.abs(wheel_zoom(wheel_zoom(4.0,0.5),0.5)-5.0f32)<1e-5f32
+}

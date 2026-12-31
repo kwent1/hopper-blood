@@ -1,1 +1,1 @@
-Package { name: "generator", version: "0.1.0", entry: "generator.main", deps: [Dep { name:"zip", source:.Blood },Dep {name:"hopper.classfile", source:.Path {path:"../classfile"}},Dep {name:"hopper_metadata",source:.Path {path:"../metadata"}}] }
+Package { name: "generator", version: "0.1.0", entry: "generator.main", deps: [Dep { name:"zip", source:.Blood },Dep {name:"image",source:.Blood},Dep {name:"toml",source:.Blood},Dep {name:"hopper.classfile", source:.Path {path:"../classfile"}},Dep {name:"hopper_metadata",source:.Path {path:"../metadata"}}] }

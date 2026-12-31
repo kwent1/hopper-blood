@@ -83,6 +83,11 @@ pub fn probe_batch(input: std.json.Value) -> Vec<ProbeResult> {
     out
 }
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
+    cli_main()
+}
+
+// Independently wireable entry logic for the shared root apps package.
+pub fn cli_main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     let .Some(path) = std.sys.Env.arg(0u64) else {
         std.sys.Stdio.eprintln("Usage: hopper-modrinth-probe CASES.json")
         return 2u8

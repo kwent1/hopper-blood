@@ -256,7 +256,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     }
     out
 }
-priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false}
+priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[]}
 priv fn fabric(full:str,field:str)->Option<Shape>{
     match (full,field){
         ("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","END_CLIENT_TICK")=>.Some(Shape{hook:"client_tick_post",roles:["client"]}),
@@ -305,7 +305,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -377,6 +377,9 @@ priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     if x=="true"||x=="false"{return .Some(x)}
     if ctx.bools.get_cloned(x) is .Some(name){return .Some(name.clone())}
     if x.starts_with("!")&&ctx.bools.get_cloned(x[1..]) is .Some(name){return .Some("!$name")}
+    if state_bool(ts,Range{a,b},ctx) is .Some(value){return .Some(value)}
+    if collection_bool(ts,Range{a,b},ctx) is .Some(value){return .Some(value)}
+    if numeric_condition(ts,a,b,ctx) is .Some(value){return .Some(value)}
     if !read_only(ctx){
         for name in ctx.keys.keys_cloned() {
             let id=ctx.keys.get_cloned(name)??""
@@ -387,14 +390,19 @@ priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
 }
 priv fn display_expr(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     if literal(ts,r) is .Some(q){return .Some(q.clone())}
+    if state_ref(ts,r,ctx) is .Some(f){return .Some(field_read(f))}
     if r.b==r.a+1&&ctx.ints.get_cloned(t(ts,r.a)) is .Some(name){return .Some(name.clone())}
     .None
 }
 priv fn string_arg(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     if literal(ts,r) is .Some(q){return .Some(q.clone())}
+    if state_ref(ts,r,ctx) is .Some(f){if f.constant&&f.kind=="String"{return .Some(f.initial.clone())}}
     if r.b<=r.a+2{return .None}
     // Only concatenation beginning with a Java string (not a numeric sum).
-    let first=literal(ts,Range{a:r.a,b:r.a+1})?
+    let first=match literal(ts,Range{a:r.a,b:r.a+1}){
+        .Some(q)=>q,
+        .None=>{let field=state_ref(ts,Range{a:r.a,b:r.a+1},ctx)?;if !field.constant||field.kind!="String"{return .None};field.initial.clone()}
+    }
     let out=first.clone()
     let i=r.a+1
     while i<r.b{
@@ -566,6 +574,8 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
     out
 }
 priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
+    if state_write(ts,a,end,ctx) is .Some(value){return .Some(value)}
+    if collection_stmt(ts,a,end,ctx) is .Some(value){return .Some(value)}
     if !ctx.sunrise&&!read_only(ctx)&&end>a+2&&t(ts,end-2)=="="&&(t(ts,end-1)=="true"||t(ts,end-1)=="false"){
         let field=compact(ts,a,end-2)
         if ctx.toggles.get_cloned(field) is .Some(opt){return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
@@ -581,9 +591,10 @@ priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
         let muta=if ctx.mutable_ints.contains(java){"mut "}else{""}
         return .Some("let $muta$name = $n;")
     }
-    if end==a+2&&t(ts,a+1)=="++"{
+    if end==a+2&&(t(ts,a+1)=="++"||t(ts,a+1)=="--"){
         let name=ctx.ints.get_cloned(t(ts,a))?
-        return .Some("$name += 1;")
+        let op=if t(ts,a+1)=="++"{"+"}else{"-"}
+        return .Some("$name $op= 1;")
     }
     if end==a+4&&t(ts,a+2)=="="&&(t(ts,a+1)=="%"||t(ts,a+1)=="&"||t(ts,a+1)=="|"||t(ts,a+1)=="^"){
         let name=ctx.ints.get_cloned(t(ts,a))?
@@ -593,6 +604,18 @@ priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
         return .Some("$name $op= $n;")
     }
     .None
+}
+// Only a provably monotone, strict integer comparison and one matching local update.
+// Unknown ordinary while loops never become executable Rust merely because the test parses.
+priv fn finite_counting_loop(ts:Vec<Token>,a:u64,close:u64,start:u64,end:u64,ctx:Context)->bool{
+    if close!=a+3||!(t(ts,a+1)==">"||t(ts,a+1)=="<"){return false}
+    let name=t(ts,a)
+    if !ctx.mutable_ints.contains(name)||ctx.ints.get_cloned(name) is .None{return false}
+    if numeric(ts,Range{a:a+2,b:a+3}) is .None{return false}
+    let from=if t(ts,start)=="{"&&ts[start].pair==end-1{start+1}else{start}
+    let until=if from!=start{end-1}else{end}
+    if until!=from+3||t(ts,from)!=name||t(ts,from+2)!=";"{return false}
+    t(ts,from+1)==(if t(ts,a+1)==">"{"--"}else{"++"})
 }
 priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool)->Output{
     let out=Output{}
@@ -606,7 +629,7 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
             let e=stmt_end(ts,start,b,depth+1)
             if e==b{
                 let inside=statement(s,ts,start,e,ctx,depth+1,tail)
-                if !(first=="while"&&(!c.starts_with("host.consume_click(")||inside.unsafe_flow||(inside.done<inside.seen&&compact(ts,a+2,close).contains("&&")))){
+                if !(first=="while"&&(!(c.starts_with("host.consume_click(")||finite_counting_loop(ts,a+2,close,start,e,ctx))||inside.unsafe_flow||(inside.done<inside.seen&&compact(ts,a+2,close).contains("&&")))){
                     out.lines.push("$first $c {")
                     append_lines(mut out,inside,"    ")
                     out.lines.push("}")
@@ -725,7 +748,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             for j in l.a..l.b{
                 if j==i+1||t(ts,j)!=java{continue}
                 if j<i+1||(j>0&&ident(t(ts,j-1))&&t(ts,j-1)!="return"){other=true;break}
-                if t(ts,j+1)=="++"||(t(ts,j+2)=="="){changed=true}
+                if t(ts,j+1)=="++"||t(ts,j+1)=="--"||t(ts,j+1)=="="||(t(ts,j+2)=="="){changed=true}
             }
             if other{continue}
             if t(ts,i)=="boolean"{
@@ -735,7 +758,19 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             names.push(rust.clone());ctx.ints.insert(java.clone(),rust)
             if changed{ctx.mutable_ints.push(java.clone())}
         }
+        ctx.collections=collection_candidates(ts,l,ctx)
         let b=body(src.text,ts,l.a,l.b,ctx,0,true)
+        ctx.sunrise=true
+        let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
+        ctx.sunrise=false
+        if (ctx.shape.state_fields.len()>0||ctx.collections.len()>0)&&(b.seen!=b.done||sun.seen!=sun.done||b.unsafe_flow||sun.unsafe_flow){
+            ctx.shape.state_fields=[]
+            ctx.collections=[]
+            b=body(src.text,ts,l.a,l.b,ctx,0,true)
+            ctx.sunrise=true
+            sun=body(src.text,ts,l.a,l.b,ctx,0,true)
+            ctx.sunrise=false
+        }
         let invalid=false
         for line in b.lines{
             if !line.trim().starts_with("// TODO"){continue}
@@ -754,10 +789,9 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             emit_sunrise(mut out,shape.hook,src.path,shaped_lines(kept.lines,shape,shape.guard))
             return
         }
+        state_declarations(mut out,ctx.shape.state_fields)
         out.statements+=b.seen;out.converted+=b.done
         emit_block(mut out,shape.hook,src.path,shaped_lines(b.lines,shape,shape.guard))
-        ctx.sunrise=true
-        let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
         let sg=if shape.sun_guard==""{shape.guard.clone()}else{shape.sun_guard.clone()}
         emit_sunrise(mut out,shape.hook,src.path,shaped_lines(sun.lines,shape,sg))
     }else{out.warnings.push("${src.path}: incompatible listener parameter shape")}
@@ -805,7 +839,7 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
     }
     found
 }
-priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
+priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,single_file:bool){
     let imp=imports(ts)
     for i in 1..ts.len(){
         if t(ts,i+1)=="."&&t(ts,i+3)=="."&&t(ts,i+4)=="register"&&t(ts,i+5)=="("{
@@ -824,6 +858,9 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
                     out.warnings.push("${file.path}: conditional/nested registration retained")
                     preserve_registration(mut out,file,ts,i,close,shape)
                 }else if args.len()>0&&as_listener(ts,args[args.len()-1],shape.roles.len()) is .Some(l){
+                    if single_file&&(shape.hook=="client_tick_pre"||shape.hook=="client_tick_post")&&lambda(ts,args[args.len()-1].a,args[args.len()-1].b) is .Some(_){
+                        shape.state_fields=state_candidates(ts,l)
+                    }
                     record(mut out,file,ts,shape,l,keys,toggles)
                 }else{
                     preserve_registration(mut out,file,ts,i,close,shape)
@@ -903,6 +940,7 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
 priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
 pub fn convert(files:Vec<JavaFile>)->Converted{
     let out=Converted{}
+    out.classes=convert_classes(files)
     let parsed:Vec<Parsed>=[]
     let all_toggles:Vec<Toggle>=[]
     let lang:Vec<str>=[]
@@ -950,7 +988,7 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
             for other in p.keys{if other.name==k.name{count+=1}}
             if count==1{let refname=if k.lazy{"${k.name}.get()"}else{k.name.clone()};table.insert(refname,out.key_ids.get_cloned(k.lang)??"")}
         }
-        convert_file(mut out,files[p.index],p.ts,table,visible_toggles(p.ts,toggles))
+        convert_file(mut out,files[p.index],p.ts,table,visible_toggles(p.ts,toggles),files.len()==1&&parsed.len()==1)
     }
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]
@@ -971,6 +1009,11 @@ priv fn request_files(input:[u8])->Option<Vec<JavaFile>>{
     .Some(one_of_each(r.files,r.game,r.loader))
 }
 pub fn main()->u8 needs {std.sys.Stdio}{
+    cli_main()
+}
+
+// Independently wireable entry logic for the shared root apps package.
+pub fn cli_main()->u8 needs {std.sys.Stdio}{
     try{
         let input=std.sys.Stdio.read_all_bytes(33554432)?
         let request=request_files(input.view_of())

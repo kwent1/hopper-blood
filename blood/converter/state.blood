@@ -1,0 +1,275 @@
+namespace converter
+
+// A fail-closed initial state subset. Only one fully lexed source file, one top-level class,
+// and direct tick-lambda use can establish ownership. No cross-file, instance, reflective,
+// nested-class, multi-declarator or unknown-body state migration is implied.
+priv struct StateField { class:str, java:str, rust:str, kind:str, initial:str, constant:bool=false }
+priv struct NumberExpr { text:str, kind:str, atom:bool=true }
+priv struct IntegerValue { value:i64, kind:str, text:str, wrapped:bool=false }
+
+priv fn constant_name(s:str)->str {
+    let out=""
+    let lower=false
+    for c in byte_vec(s){
+        if c>=128{return ""}
+        if c>=65&&c<=90&&lower{out.push("_")}
+        lower=(c>=97&&c<=122)||digit(c)
+        out.push_byte((if c>=97&&c<=122{c-32}else if c==36{'_'}else{c})&127)
+    }
+    out
+}
+priv fn decimal_integer(ts:Vec<Token>,r:Range)->Option<IntegerValue>{
+    let neg=t(ts,r.a)=="-"
+    let start=if neg{r.a+1}else{r.a}
+    if r.b!=start+1{return .None}
+    let original=t(ts,start)
+    let long=original.ends_with("L")||original.ends_with("l")
+    let bare=if long{original[..original.len()-1].clone()}else{original.clone()}
+    if bare.len()==0||!all_digits(bare)||(bare.len()>1&&bare.starts_with("0")){return .None}
+    let signed=if neg{"-$bare"}else{bare.clone()}
+    let parsed:Option<i64>=try std.num.parse_i64(signed)
+    let v=parsed?
+    if !long&&(v < -2147483648i64||v>2147483647i64){return .None}
+    .Some(IntegerValue{value:v,kind:if long{"long"}else{"int"},text:if long{"${v}i64"}else{"$v"}})
+}
+priv fn const_integer(ts:Vec<Token>,r:Range,depth:u64)->Option<IntegerValue>{
+    if r.a>=r.b||depth>16{return .None}
+    if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1{return const_integer(ts,Range{a:r.a+1,b:r.b-1},depth+1)}
+    if decimal_integer(ts,r) is .Some(v){return .Some(v)}
+    // Lowest-precedence operators first; select the rightmost at a given precedence.
+    for style in 0..2u64{
+        let at=r.a
+        let chosen=0u64
+        while at<r.b{
+            let x=t(ts,at)
+            if x=="("||x=="["||x=="{"{at=ts[at].pair+1;continue}
+            if at>r.a&&at+1<r.b&&((style==0&&(x=="+"||x=="-"))||(style==1&&x=="*")){
+                let prior=t(ts,at-1)
+                if prior!="+"&&prior!="-"&&prior!="*"{chosen=at}
+            }
+            at+=1
+        }
+        if chosen==0{continue}
+        let a=const_integer(ts,Range{a:r.a,b:chosen},depth+1)?
+        let b=const_integer(ts,Range{a:chosen+1,b:r.b},depth+1)?
+        let op=t(ts,chosen)
+        let long=a.kind=="long"||b.kind=="long"
+        // For now fold exact int arithmetic, including wrap, and narrow simple long arithmetic.
+        let wrapped=a.wrapped||b.wrapped
+        let value=0i64
+        if long{
+            if a.value < -2147483648i64||a.value>2147483647i64||b.value < -2147483648i64||b.value>2147483647i64{return .None}
+            value=if op=="+"{a.value+b.value}else if op=="-"{a.value-b.value}else{a.value*b.value}
+        }else{
+            let wide=if op=="+"{a.value+b.value}else if op=="-"{a.value-b.value}else{a.value*b.value}
+            value=wide.to_i32().to_i64()
+            wrapped=wrapped||wide!=value
+        }
+        let text=if wrapped||value==-2147483648i64||value>2147483647i64||value < -2147483648i64{
+            if long{"${value}i64"}else{"$value"}
+        }else if long{"${value}i64"}else{"(${a.text} $op ${b.text})"}
+        return .Some(IntegerValue{value,kind:if long{"long"}else{"int"},text,wrapped})
+    }
+    .None
+}
+priv fn state_init(ts:Vec<Token>,kind:str,r:Range,constant:bool)->Option<str>{
+    if r.a==r.b{
+        if constant{return .None}
+        return .Some(if kind=="boolean"{"false"}else{"0"})
+    }
+    if kind=="String"{return literal(ts,r)}
+    if kind=="boolean"&&r.b==r.a+1&&(t(ts,r.a)=="true"||t(ts,r.a)=="false"){return .Some(t(ts,r.a))}
+    if kind=="int"||kind=="long"{
+        let n=const_integer(ts,r,0)?
+        if kind=="int"&&n.kind=="long"{return .None}
+        if constant{return .Some(n.text.clone())}
+        if r.b>r.a+2{return .None}
+        return .Some("${n.value}")
+    }
+    .None
+}
+// Determine a single class's static fields whose complete lexical use is confined to this
+// listener body. A field escaping to another body, class, declaration, or unresolved source
+// is inadmissible. The translation transaction also rejects all fields if any statement is TODO.
+priv fn state_candidates(ts:Vec<Token>,l:Listener)->Vec<StateField>{
+    let result:Vec<StateField>=[]
+    let class=""
+    let body=0u64
+    for i in 0..ts.len(){
+        if t(ts,i)=="class"&&i>0&&t(ts,i-1)!="."{
+            if ts[i].braces!=0||class!=""||!ident(t(ts,i+1)){return []}
+            class=t(ts,i+1)
+            let j=i+2
+            while j<ts.len()&&t(ts,j)!="{"&&t(ts,j)!=";"{j+=1}
+            if t(ts,j)!="{"{return []}
+            body=j
+        }
+        if t(ts,i)=="import"&&t(ts,i+1)=="static"{return []}
+        if t(ts,i)=="getDeclaredField"||t(ts,i)=="getField"||t(ts,i)=="forName"||t(ts,i)=="MethodHandles"{return []}
+        if i>=1&&t(ts,i)=="class"&&t(ts,i-1)=="."{return []}
+    }
+    if class==""||body==0{return []}
+    let i=body+1
+    while i<ts[body].pair{
+        if ts[i].braces!=1||t(ts,i)!="static"{i+=1;continue}
+        let before=t(ts,i-1)
+        let prior=if before=="private"{t(ts,i-2)}else{before}
+        if prior!="{"&&prior!="}"&&prior!=";"{i+=1;continue}
+        let constant=t(ts,i+1)=="final"
+        let type_at=if constant{i+2}else{i+1}
+        let kind=t(ts,type_at)
+        let name=t(ts,type_at+1)
+        if !(kind=="boolean"||kind=="int"||kind=="long"||(constant&&kind=="String"))||!ident(name){i+=1;continue}
+        let end=type_at+2
+        let value_start=end
+        if t(ts,end)=="="{value_start=end+1;end+=1}
+        while end<ts[body].pair&&ts[end].braces==1&&t(ts,end)!=";"&&t(ts,end)!=","&&t(ts,end)!="{"{
+            if t(ts,end)=="("{end=ts[end].pair+1;continue}
+            end+=1
+        }
+        if t(ts,end)!=";"{i+=1;continue}
+        if value_start==type_at+2&&end!=value_start{i+=1;continue}
+        let initial=match state_init(ts,kind,Range{a:value_start,b:end},constant){.Some(v)=>v,.None=>{i=end+1;continue}}
+        let used=false;let writable=false;let safe=true
+        for k in 0..ts.len(){
+            if t(ts,k)!=name||k==type_at+1{continue}
+            if k<l.a||k>=l.b{safe=false;break}
+            let left=if k>0{t(ts,k-1)}else{""}
+            if left=="."{
+                if k<2||(t(ts,k-2)!=class&&t(ts,k-2)!="this"){safe=false;break}
+            }else if ident(left)&&left!="return"&&left!="throw"{safe=false;break}
+            used=true
+            let next=t(ts,k+1)
+            if next=="="||next=="++"||next=="--"||left=="++"||left=="--"||((next=="+"||next=="-"||next=="*"||next=="/"||next=="%")&&t(ts,k+2)=="="){writable=true}
+        }
+        if safe&&used&&(if constant{!writable}else{writable}){
+            let rust=constant_name(name)
+            if rust!=""&&rust!="ID"&&result.len()<64{
+                let f=StateField{class:class.clone(),java:name.clone(),rust,kind,initial,constant}
+                let collision=for prior_field in result{if prior_field.rust==f.rust||prior_field.java==f.java{break true}}else{false}
+                if collision{return []}
+                result.push(f)
+            }
+        }
+        i=end+1
+    }
+    result.sort_by {a,b => a.java.cmp(b.java)}
+    result
+}
+priv fn state_ref(ts:Vec<Token>,r:Range,ctx:Context)->Option<StateField>{
+    let name=compact(ts,r.a,r.b)
+    for field in ctx.shape.state_fields{
+        if name==field.java||name=="${field.class}.${field.java}"||name=="this.${field.java}"{return .Some(field.clone())}
+    }
+    .None
+}
+priv fn field_read(field:StateField)->str{
+    if field.constant{field.initial.clone()}else{"${field.rust}.load(Relaxed)"}
+}
+priv fn state_bool(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
+    let negative=t(ts,r.a)=="!"
+    let field=state_ref(ts,Range{a:if negative{r.a+1}else{r.a},b:r.b},ctx)?
+    if field.kind!="boolean"{return .None}
+    let value=field_read(field)
+    .Some(if negative{"!$value"}else{value})
+}
+priv fn state_num(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
+    if r.a>=r.b{return .None}
+    if state_ref(ts,r,ctx) is .Some(f){
+        if f.kind=="int"||f.kind=="long"{return .Some(NumberExpr{text:field_read(f),kind:f.kind.clone()})}
+        return .None
+    }
+    if r.b==r.a+1{
+        if ctx.ints.get_cloned(t(ts,r.a)) is .Some(name){return .Some(NumberExpr{text:name,kind:"int"})}
+    }
+    if collection_num(ts,r,ctx) is .Some(c){return .Some(c)}
+    if decimal_integer(ts,r) is .Some(v){return .Some(NumberExpr{text:v.text.clone(),kind:v.kind.clone()})}
+    // Java integer remainder by a positive literal cannot divide by zero or overflow at MIN.
+    // No arithmetic promotion guesses for other operators.
+    let i=r.a
+    while i<r.b{
+        if t(ts,i)=="("||t(ts,i)=="[" {i=ts[i].pair+1;continue}
+        if t(ts,i)=="%"&&i>r.a{
+            let a=state_num_atom(ts,Range{a:r.a,b:i},ctx)?
+            let b=decimal_integer(ts,Range{a:i+1,b:r.b})?
+            if b.value<=0||a.kind!=b.kind{return .None}
+            return .Some(NumberExpr{text:"${a.text} % ${b.text}",kind:a.kind.clone(),atom:false})
+        }
+        i+=1
+    }
+    .None
+}
+priv fn state_num_atom(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
+    if state_ref(ts,r,ctx) is .Some(f){
+        if f.kind=="int"||f.kind=="long"{return .Some(NumberExpr{text:field_read(f),kind:f.kind.clone()})}
+        return .None
+    }
+    if r.b==r.a+1{if ctx.ints.get_cloned(t(ts,r.a)) is .Some(name){return .Some(NumberExpr{text:name,kind:"int"})}}
+    let n=decimal_integer(ts,r)?
+    .Some(NumberExpr{text:n.text.clone(),kind:n.kind.clone()})
+}
+priv fn widen_number(n:NumberExpr,kind:str)->str{
+    if n.kind=="int"&&kind=="long"{"(${n.text}) as i64"}else{n.text.clone()}
+}
+priv fn numeric_condition(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
+    if a>=b{return .None}
+    let i=a
+    while i<b{
+        if t(ts,i)=="("||t(ts,i)=="[" {i=ts[i].pair+1;continue}
+        let x=t(ts,i)
+        if i>a&&(x=="=="||x=="!="||x=="<"||x==">"){
+            let equal=(x=="<"||x==">")&&t(ts,i+1)=="="
+            let start=if equal{i+2}else{i+1}
+            let op=if equal{"$x="}else{x.clone()}
+            let left=state_num(ts,Range{a,b:i},ctx)?
+            let right=state_num(ts,Range{a:start,b},ctx)?
+            let kind=if left.kind=="long"||right.kind=="long"{"long"}else{"int"}
+            let lhs=if left.kind!=kind{"(${left.text} as i64)"}else{left.text.clone()}
+            let rhs=if right.kind!=kind{"(${right.text} as i64)"}else{right.text.clone()}
+            return .Some("$lhs $op $rhs")
+        }
+        i+=1
+    }
+    .None
+}
+priv fn state_write(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
+    if read_only(ctx)||a>=b{return .None}
+    let prefix=t(ts,a)=="++"||t(ts,a)=="--"
+    let postfix=t(ts,b-1)=="++"||t(ts,b-1)=="--"
+    if prefix||postfix{
+        let field=state_ref(ts,Range{a:if prefix{a+1}else{a},b:if postfix{b-1}else{b}},ctx)?
+        if field.constant||field.kind=="boolean"{return .None}
+        let op=if prefix{t(ts,a)}else{t(ts,b-1)}
+        return .Some("${field.rust}.fetch_${if op=="++"{"add"}else{"sub"}}(1, Relaxed);")
+    }
+    let i=a
+    while i<b{
+        let op=t(ts,i)
+        if t(ts,i)=="("||t(ts,i)=="["{i=ts[i].pair+1;continue}
+        if i>a&&(op=="="||((op=="+"||op=="-")&&t(ts,i+1)=="=")){
+            let field=state_ref(ts,Range{a,b:i},ctx)?
+            if field.constant{return .None}
+            let rhs=if op=="="{i+1}else{i+2}
+            if field.kind=="boolean"{
+                if op!="="{return .None}
+                let value=if b==rhs+1&&(t(ts,rhs)=="true"||t(ts,rhs)=="false"){t(ts,rhs)}else{state_bool(ts,Range{a:rhs,b},ctx)?}
+                return .Some("${field.rust}.store($value, Relaxed);")
+            }
+            let n=state_num(ts,Range{a:rhs,b},ctx)?
+            if n.kind=="long"&&field.kind=="int"{return .None}
+            let text=if n.kind=="int"&&field.kind=="long"&&!all_digits(n.text)&&!n.text.starts_with("-"){"(${n.text}) as i64"}else{n.text.clone()}
+            if op=="="{return .Some("${field.rust}.store($text, Relaxed);")}
+            return .Some("${field.rust}.fetch_${if op=="+"{"add"}else{"sub"}}($text, Relaxed);")
+        }
+        i+=1
+    }
+    .None
+}
+priv fn state_declarations(mut out:Converted,fields:Vec<StateField>){
+    for f in fields{
+        if f.constant{continue}
+        let ty=match f.kind{"int"=>"AtomicI32","long"=>"AtomicI64","boolean"=>"AtomicBool",_=>""}
+        if ty==""{continue}
+        out.variables.push((f.rust.clone(),"/// `${f.class}.${f.java}` in the original.\nstatic ${f.rust}: $ty = $ty::new(${f.initial});"))
+    }
+}

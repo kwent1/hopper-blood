@@ -18,7 +18,7 @@ The differential script calls the compiled **original Rust Hopper CLI** with the
 blood check
 BLOOD_NO_VERDICT_CACHE=1 blood test --engine vm
 BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release
-blood build converter.main --release -o hopper-converter
+blood build hopper.apps.converter.main --release -o hopper-converter
 python3 mixin_differential.py --rust /path/to/rust/hopper --blood ./hopper-converter --upstream /path/to/original/hopper
 python3 differential.py --rust /path/to/rust/hopper --blood ./hopper-converter --upstream /path/to/original/hopper
 ```

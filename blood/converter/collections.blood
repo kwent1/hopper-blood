@@ -1,0 +1,113 @@
+namespace converter
+
+// Ownership is proved within one listener: fixed-size primitive int arrays, or explicitly
+// imported java.util.List<String>/ArrayList<String>. No argument passing, alias, capture,
+// rebinding, external field, dynamic index, nested write, or unknown method is admitted.
+priv struct CollectionLocal { java:str, rust:str, kind:str, length:u64=0, decl:Range, name_at:u64, mutable_value:bool=false }
+priv fn collection_decl(ts:Vec<Token>,a:u64,b:u64,imp:std.BTreeMap<str,str>)->Option<CollectionLocal>{
+    if b==a+10&&t(ts,a)=="int"&&t(ts,a+1)=="["&&t(ts,a+2)=="]"&&ident(t(ts,a+3))&&t(ts,a+4)=="="&&t(ts,a+5)=="new"&&t(ts,a+6)=="int"&&t(ts,a+7)=="["&&t(ts,a+9)=="]"{
+        let n=decimal_integer(ts,Range{a:a+8,b:a+9})?
+        if n.kind!="int"||n.value<0||n.value>4096{return .None}
+        let name=t(ts,a+3)
+        return .Some(CollectionLocal{java:name.clone(),rust:variable(name),kind:"int_array",length:n.value.to_u64(),decl:Range{a,b},name_at:a+3})
+    }
+    if b==a+12&&compact(ts,a,a+4)=="List<String>"&&ident(t(ts,a+4))&&compact(ts,a+5,b)=="=newArrayList<>()"{
+        if imp.get_cloned("List")!=.Some("java.util.List")||imp.get_cloned("ArrayList")!=.Some("java.util.ArrayList"){return .None}
+        let name=t(ts,a+4)
+        return .Some(CollectionLocal{java:name.clone(),rust:variable(name),kind:"string_list",decl:Range{a,b},name_at:a+4})
+    }
+    .None
+}
+priv fn array_index(ts:Vec<Token>,a:u64,f:CollectionLocal)->Option<str>{
+    if f.kind!="int_array"||t(ts,a+1)!="["||t(ts,a+3)!="]"{return .None}
+    let n=decimal_integer(ts,Range{a:a+2,b:a+3})?
+    if n.kind!="int"||n.value<0||n.value.to_u64()>=f.length{return .None}
+    .Some(n.text.clone())
+}
+priv fn collection_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<CollectionLocal>{
+    let result:Vec<CollectionLocal>=[]
+    let at=l.a
+    let imp=imports(ts)
+    for i in 0..ts.len(){
+        if (t(ts,i)=="class"||t(ts,i)=="interface"||t(ts,i)=="enum"||t(ts,i)=="record")&&(t(ts,i+1)=="List"||t(ts,i+1)=="ArrayList"||t(ts,i+1)=="String"){return []}
+    }
+    let level=if l.a<l.b{ts[l.a].braces}else{0u64}
+    while at<l.b{
+        let end=stmt_end(ts,at,l.b,0)
+        if end<=at{break}
+        if t(ts,end-1)==";"&&collection_decl(ts,at,end-1,imp) is .Some(f){
+            let safe=true;let used=false
+            for i in l.a..l.b{
+                if t(ts,i)!=f.java||i==f.name_at{continue}
+                if i<end||ts[i].braces!=level||t(ts,i-1)=="."||ident(t(ts,i-1)){safe=false;break}
+                used=true
+                if f.kind=="int_array"&&array_index(ts,i,f) is .Some(_){
+                    if t(ts,i+4)=="="{
+                        if t(ts,i-1)!=";"&&t(ts,i-1)!="{"{safe=false;break}
+                        if decimal_integer(ts,Range{a:i+5,b:i+6}) is .None||t(ts,i+6)!=";"{safe=false;break}
+                        f.mutable_value=true
+                    }else if t(ts,i+4)=="++"||t(ts,i+4)=="--"||t(ts,i+5)=="="{safe=false;break}
+                }else if f.kind=="int_array"&&t(ts,i+1)=="."&&t(ts,i+2)=="length"{
+                    if t(ts,i+3)=="="{safe=false;break}
+                }else if f.kind=="string_list"&&compact(ts,i+1,i+4)==".add("&&t(ts,i+5)==")"&&t(ts,i+6)==";"{
+                    if (t(ts,i-1)!=";"&&t(ts,i-1)!="{")||literal(ts,Range{a:i+4,b:i+5}) is .None{safe=false;break}
+                    f.mutable_value=true
+                }else if f.kind=="string_list"&&(compact(ts,i+1,i+5)==".size()"||compact(ts,i+1,i+5)==".isEmpty()"){
+                    // Both operations produce a value and cannot expose the collection.
+                }else{safe=false;break}
+            }
+            let name_collision=ctx.ints.get_cloned(f.java) is .Some(_)||ctx.bools.get_cloned(f.java) is .Some(_)||ctx.client==f.java||ctx.draw==f.java||ctx.event==f.java||ctx.overlay==f.java||ctx.callback==f.java
+            for v in ctx.ints.keys_cloned(){if ctx.ints.get_cloned(v)==.Some(f.rust.clone()){safe=false}}
+            for v in ctx.bools.keys_cloned(){if ctx.bools.get_cloned(v)==.Some(f.rust.clone()){safe=false}}
+            for c in result{if c.rust==f.rust{safe=false}}
+            if safe&&used&&!name_collision&&result.len()<32{result.push(f)}
+        }
+        at=end
+    }
+    result
+}
+priv fn collection_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
+    for f in ctx.collections{
+        if a==f.decl.a&&b==f.decl.b{
+            let mutable=if f.mutable_value{"mut "}else{""}
+            if f.kind=="int_array"{return .Some("let $mutable${f.rust} = vec![0; ${f.length}];")}
+            return .Some("let $mutable${f.rust}: Vec<String> = Vec::new();")
+        }
+        if t(ts,a)!=f.java||!f.mutable_value{continue}
+        if f.kind=="int_array"&&b==a+6&&t(ts,a+4)=="="{
+            let index=array_index(ts,a,f)?
+            let n=decimal_integer(ts,Range{a:a+5,b})?
+            if n.kind!="int"{return .None}
+            return .Some("${f.rust}[$index] = ${n.text};")
+        }
+        if f.kind=="string_list"&&b==a+6&&compact(ts,a+1,a+4)==".add("&&t(ts,a+5)==")"{
+            let value=literal(ts,Range{a:a+4,b:a+5})?
+            return .Some("${f.rust}.push($value.to_string());")
+        }
+    }
+    .None
+}
+priv fn collection_num(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
+    for f in ctx.collections{
+        if t(ts,r.a)!=f.java{continue}
+        if f.kind=="int_array"&&r.b==r.a+4{
+            let n=array_index(ts,r.a,f)?
+            return .Some(NumberExpr{text:"${f.rust}[$n]",kind:"int"})
+        }
+        if f.kind=="int_array"&&compact(ts,r.a+1,r.b)==".length"{
+            return .Some(NumberExpr{text:"(${f.rust}.len() as i32)",kind:"int"})
+        }
+        if f.kind=="string_list"&&compact(ts,r.a+1,r.b)==".size()"{
+            return .Some(NumberExpr{text:"(${f.rust}.len() as i32)",kind:"int"})
+        }
+    }
+    .None
+}
+priv fn collection_bool(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
+    let neg=t(ts,r.a)=="!"
+    let at=if neg{r.a+1}else{r.a}
+    for f in ctx.collections{
+        if f.kind=="string_list"&&compact(ts,at,r.b)=="${f.java}.isEmpty()"{return .Some(if neg{"!${f.rust}.is_empty()"}else{"${f.rust}.is_empty()"})}
+    }
+    .None
+}

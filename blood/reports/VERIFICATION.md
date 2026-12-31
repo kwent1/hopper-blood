@@ -40,3 +40,17 @@ These modules are callable as explicit offline Blood backend commands. The legac
 - New checker upstream JSON report mode: 123 exact report comparisons, 18 matching refusal outcomes with differing details and six deliberately stricter local license gates; native checker tests passed 20/20.
 - New Mixin rules: 14/14 exact Rust CLI projections; 37/37 standalone converter tests on both VM and native. Existing converter projection results remain 19/21.
 - Function inventory: 831 non-test Rust declarations, 176 marked implemented-tested at their stated boundary, 77 partial, 47 reviewed absent, and 531 not individually verified. See [inventory](FUNCTION-INVENTORY.md).
+
+## Third integration pass, second rolling checkpoint
+
+- Combined workspace 265/265 executed and passed, no skipped or refused tests; eight dependencies verified (new first-party image package).
+- Pinned build catalog 10,811/10,811 exact original Rust differential queries; captured check envelopes 31/31 exact, seven invalid captures blocked.
+- Metadata 8,577/8,580 exact, three equivalent parser refusals with different wording; 11/11 loader checks.
+- Typed classes: 28/28 Rust outputs compiled and executed equivalently (including 10 actual SDK-value cases and six constructor/dispatch cases); five shared and three stricter refusals. Bounded state: 19/29 exact, four deliberate Rust mutability corrections, six conservative safety differences, 13/13 generated positive Rust fragments compiled and ran.
+- Server actual TCP differential: 11 JSON responses, five byte-identical assets, seven page layouts with explained preview/token differences, roadmap, fixture rate cap and cache restart/invalidation.
+- HTTPS native workflow: 14 local TLS HTTP requests including six ranges, 3/3 exact original Rust Checked reports; separate six-request TLS/size/digest proof. External official DNS could not be exercised directly in the test cloud.
+- Content .hmod: two complete original MIT recipe sets (125 and 1 recipes, original byte-for-byte), verified official Horizon package/content admission. Native Pulse generated a Rust-only archive passing official native admission, with earlier-proven byte-identical logic. No in-game tests.
+
+- Real MIT Zoom v3.1.0: three generated scalar kernels, 300,009 bit-identical numeric outputs, eight original Rust tests against the pinned Horizon SDK, and official native package admission; remaining hooks/state machine stay original Rust.
+
+- Integrated workspace check and lint passed (zero warnings); nine release backend executables built through independent app entry wrappers.

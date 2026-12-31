@@ -23,7 +23,7 @@ blood check
 blood test --engine vm
 blood test --engine native
 blood lint
-blood build hopper.server_data.main --release -o ./hopper-server-data
+blood build hopper.apps.server_data.main --release -o ./hopper-server-data
 ```
 
 Run these from this directory, or select package targets if building within a larger workspace.

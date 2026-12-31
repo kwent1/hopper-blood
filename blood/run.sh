@@ -11,4 +11,5 @@ export HOPPER_BLOOD_SERVER_BIN="${HOPPER_BLOOD_SERVER_BIN:-$out/hopper-server-bl
 export HOPPER_BLOOD_MODRINTH_BIN="${HOPPER_BLOOD_MODRINTH_BIN:-$out/hopper-modrinth-probe}"
 export HOPPER_BLOOD_SOURCE_BIN="${HOPPER_BLOOD_SOURCE_BIN:-$out/hopper-source}"
 export HOPPER_BLOOD_SERVER_DATA_BIN="${HOPPER_BLOOD_SERVER_DATA_BIN:-$out/hopper-server-data}"
+export HOPPER_BLOOD_NETWORK_BIN="${HOPPER_BLOOD_NETWORK_BIN:-$out/hopper-network}"
 exec "$out/hopper-blood" "$@"

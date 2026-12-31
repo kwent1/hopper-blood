@@ -11,7 +11,7 @@ blood --version
 blood check
 blood test --engine vm
 blood test --engine native --release
-blood build converter.main --release -o hopper-converter
+blood build hopper.apps.converter.main --release -o hopper-converter
 printf '%s\n' '[{"path":"A.java","text":"import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; class A { void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { client.player.sendSystemMessage(Component.literal(\"Hi\")); }); } }"}]' | ./hopper-converter
 ```
 
@@ -47,7 +47,7 @@ Limits: up to 1 MiB per source file, 150,000 tokens and 256 levels of matched de
 
 ## Verification
 
-Linux x86-64, Blood 0.0.29. `blood check`: pass. `blood test --engine vm`: 29 of 29. `blood test --engine native --release`: 29 of 29. `blood build converter.main --release`: pass. The CLI was independently executed and its results compared with the built original Rust CLI on 20 named upstream raw Java fixtures and one two-file reconstruction of the upstream config test.
+Linux x86-64, Blood 0.0.29. `blood check`: pass. `blood test --engine vm`: 29 of 29. `blood test --engine native --release`: 29 of 29. `blood build hopper.apps.converter.main --release`: pass. The CLI was independently executed and its results compared with the built original Rust CLI on 20 named upstream raw Java fixtures and one two-file reconstruction of the upstream config test.
 
 `differential-results.json` contains the saved results. `differential.py` is the reproducible local script (requires the original Hopper source tree, original binary and Blood binary; no network needed):
 

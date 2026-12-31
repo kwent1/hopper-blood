@@ -118,6 +118,11 @@ fn run() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage,hopper.source
 
 /// Render explicit failures without conflating licence refusal with an I/O error.
 pub fn main()->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} {
+    cli_main()
+}
+
+// Independently wireable entry logic for the shared root apps package.
+pub fn cli_main()->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} {
     try {run()?;0u8} catch {
         Usage {message}=>{std.sys.Stdio.eprintln(message);1u8},
         hopper.source.archive.SourceError {message}=>{std.sys.Stdio.eprintln(message);1u8},

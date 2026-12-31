@@ -1,0 +1,221 @@
+namespace generator.typed_codegen
+
+// A deliberately bounded typed source translator. Only parsed syntax is emitted.
+// The scalar language has no external calls, arbitrary Rust tokens or source passthrough.
+@derive(Copy, Eq)
+pub enum Scalar { U32, F32, Bool }
+struct Expr { ty: Scalar, code: str }
+struct Parser { tokens: Vec<str>, at: u64, vars: Map<str,Scalar> }
+
+priv fn name_type(t:Scalar)->str { match t {.U32=>"u32",.F32=>"f32",.Bool=>"bool"} }
+priv fn word(b:u8)->bool {std.text.is_ascii_alnum(b)||b==95}
+priv fn identifier(s:str)->bool {
+    if s.len()==0 || !std.text.is_ascii_alpha(s.byte(0)) {return false}
+    for i in 1..s.len() {if !word(s.byte(i)) {return false}}
+    for reserved in ["fn","pub","let","mut","if","else","self","Self","super","crate","true","false","match","return","while","for","loop","use","mod","static","const","async","await","move","unsafe","impl","trait","struct","enum","type","where","dyn","in","as","ref","break","continue","extern","std","gen","box","yield","macro","try","union"] {
+        if s==reserved {return false}
+    }
+    true
+}
+priv fn lex(s:str)->Option<Vec<str>> {
+    if s.len()==0 || s.len()>8192 {return .None}
+    let tokens:Vec<str>=[]
+    let at:u64=0
+    while at<s.len() {
+        let c=s.byte(at)
+        if std.text.is_ascii_space(c) {at+=1;continue}
+        let start=at
+        if word(c) {
+            at+=1
+            while at<s.len() && (word(s.byte(at))||s.byte(at)==46) {at+=1}
+        } else {
+            if at+1<s.len() {
+                let two=s[at..at+2]
+                if two=="->" || two=="==" || two=="!=" || two=="<=" || two==">=" || two=="&&" || two=="||" {at+=2}
+            }
+            if at==start {
+                if c==40||c==41||c==123||c==125||c==58||c==44||c==43||c==45||c==42||c==47||c==37||c==60||c==62||c==61||c==59||c==33 {at+=1}
+                else {return .None}
+            }
+        }
+        tokens.push(s[start..at].clone())
+        if tokens.len()>1024 {return .None}
+    }
+    .Some(tokens)
+}
+priv fn Parser.peek(p:Parser)->str {if p.at<p.tokens.len(){p.tokens[p.at].clone()}else{""}}
+priv fn Parser.take(mut p:Parser)->Option<str> {if p.at>=p.tokens.len(){return .None};let s=p.tokens[p.at].clone();p.at+=1;.Some(move s)}
+priv fn Parser.eat(mut p:Parser,s:str)->bool {if p.peek()==s {p.at+=1;true}else{false}}
+priv fn Parser.kind(mut p:Parser)->Option<Scalar> {match p.take()? {"u32"=>.Some(.U32),"f32"=>.Some(.F32),"bool"=>.Some(.Bool),_=>.None}}
+priv fn literal(s:str)->Option<Expr> {
+    if s=="true"||s=="false" {return .Some(Expr{ty:.Bool,code:s.clone()})}
+    if s.ends_with("u32") {
+        let q=s[..s.len()-3]
+        if q.len()==0 {return .None}
+        if q.starts_with("0x") {
+            if q.len()<=2 || q.len()>10 {return .None}
+            for i in 2..q.len() {if !std.text.is_ascii_hexdigit(q.byte(i)){return .None}}
+            let x=std.num.parse_u64_radix(q[2..],16)??4294967296u64
+            if x>4294967295u64 {return .None}
+        } else {
+            if q.len()>1 && q.starts_with("0") {return .None}
+            for i in 0..q.len() {if !std.text.is_ascii_digit(q.byte(i)){return .None}}
+            let n:Option<u32>=try std.num.parse_u32(q)
+            if n is .None {return .None}
+        }
+        return .Some(Expr{ty:.U32,code:s.clone()})
+    }
+    if s.ends_with("f32") {
+        let q=s[..s.len()-3]
+        if q.len()==0 || !std.text.is_ascii_digit(q.byte(0)) || !std.text.is_ascii_digit(q.byte(q.len()-1)) {return .None}
+        let dots:u64=0
+        for i in 0..q.len(){let b=q.byte(i);if b==46 {dots+=1; if dots>1{return .None}}else if !std.text.is_ascii_digit(b){return .None}}
+        let n:Option<f32>=try std.num.parse_f32(q)
+        if !(n is .Some(x) && std.f32.is_finite(x)) {return .None}
+        return .Some(Expr{ty:.F32,code:s.clone()})
+    }
+    .None
+}
+priv fn math_call(mut p:Parser, fun:str, depth:u64)->Option<Expr> {
+    if !p.eat("(") {return .None}
+    let args:Vec<Expr>=[]
+    if !p.eat(")") {
+        while true {
+            let e=parse_expr(mut p,1,depth+1)?
+            if e.ty!=.F32 {return .None}
+            args.push(move e)
+            if p.eat(")") {break}
+            if !p.eat(",") {return .None}
+            if args.len()>=3 {return .None}
+        }
+    }
+    let rust_method=match fun {"std.f32.clamp"=>"clamp","std.f32.pow"=>"powf","std.f32.min"=>"min","std.f32.max"=>"max","std.f32.abs"=>"abs","std.f32.sqrt"=>"sqrt",_=>return .None}
+    let arity:u64=if rust_method=="clamp" {3} else if rust_method=="abs"||rust_method=="sqrt" {1}else{2}
+    if args.len()!=arity {return .None}
+    let code="(${args[0].code}).$rust_method("
+    for i in 1..args.len() {if i>1 {code.push(", ")};code.push(args[i].code)}
+    code.push(")")
+    .Some(Expr{ty:.F32,code})
+}
+priv fn Parser.block(mut p:Parser, depth:u64)->Option<Expr> {
+    if depth>64 || !p.eat("{") {return .None}
+    let old=p.vars.clone()
+    let out="{ "
+    while p.eat("let") {
+        let n=p.take()?
+        if !identifier(n) || p.vars.contains(n) || !p.eat(":") {return .None}
+        let t=p.kind()?
+        if !p.eat("=") {return .None}
+        let initializer=parse_expr(mut p,1,depth+1)?
+        if initializer.ty!=t {return .None}
+        let _=p.eat(";")
+        p.vars.insert(n.clone(),t)
+        out.push("let $n: ${name_type(t)} = ${initializer.code}; ")
+    }
+    let e=parse_expr(mut p,1,depth+1)?
+    if !p.eat("}") {return .None}
+    p.vars=move old
+    out.push(e.code);out.push(" }")
+    .Some(Expr{ty:e.ty,code:move out})
+}
+priv fn primary(mut p:Parser, depth:u64)->Option<Expr> {
+    if depth>64 {return .None}
+    let n=p.take()?
+    if n=="(" {
+        let e=parse_expr(mut p,1,depth+1)?
+        if !p.eat(")") {return .None}
+        return .Some(Expr{ty:e.ty,code:"(${e.code})"})
+    }
+    if n=="if" {
+        let cond=parse_expr(mut p,1,depth+1)?
+        if cond.ty!=.Bool {return .None}
+        let yes=p.block(depth+1)?
+        if !p.eat("else") {return .None}
+        let no=if p.peek()=="if" {primary(mut p,depth+1)?}else{p.block(depth+1)?}
+        if yes.ty!=no.ty {return .None}
+        return .Some(Expr{ty:yes.ty,code:"(if ${cond.code} ${yes.code} else { ${no.code} })"})
+    }
+    if n=="-" || n=="!" {
+        let e=primary(mut p,depth+1)?
+        if (n=="-" && e.ty!=.F32) || (n=="!" && e.ty!=.Bool) {return .None}
+        return .Some(Expr{ty:e.ty,code:"($n(${e.code}))"})
+    }
+    if n.starts_with("std.f32.") {return math_call(mut p,n,depth+1)}
+    if literal(n) is .Some(e) {return .Some(e.clone())}
+    if p.vars.lookup_str(n) is .Some(t) {return .Some(Expr{ty:t,code:n.clone()})}
+    .None
+}
+priv fn precedence(s:str)->u64 {
+    match s {"||"=>1,"&&"=>2,"=="|"!="=>3,"<"|"<="|">"|">="=>4,"+"|"-"=>5,"*"|"/"|"%"=>6,_=>0}
+}
+priv fn combine(a:Expr,b:Expr,op:str)->Option<Expr> {
+    if a.ty!=b.ty {return .None}
+    let ty=a.ty
+    if op=="&&"||op=="||" {
+        if ty!=.Bool {return .None}
+        return .Some(Expr{ty:.Bool,code:"(${a.code} $op ${b.code})"})
+    }
+    if op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">=" {
+        if ty==.Bool && op!="==" && op!="!=" {return .None}
+        return .Some(Expr{ty:.Bool,code:"(${a.code} $op ${b.code})"})
+    }
+    if ty==.Bool {return .None}
+    if ty==.F32 {
+        if op=="%" {return .None}
+        return .Some(Expr{ty,code:"(${a.code} $op ${b.code})"})
+    }
+    // Blood traps on unsigned overflow/underflow or zero divisors: do not emit
+    // Rust's build-mode-dependent wrapping arithmetic.
+    let method=match op {"+"=>"checked_add","-"=>"checked_sub","*"=>"checked_mul","/"=>"checked_div","%"=>"checked_rem",_=>return .None}
+    .Some(Expr{ty,code:"(${a.code}).$method(${b.code}).expect(\"Blood checked u32 arithmetic\")"})
+}
+priv fn parse_expr(mut p:Parser,min:u64,depth:u64)->Option<Expr> {
+    if depth>64 {return .None}
+    let left=primary(mut p,depth+1)?
+    while true {
+        let op=p.peek()
+        let prec=precedence(op)
+        if prec<min {break}
+        let _=p.take()
+        let right=parse_expr(mut p,prec+1,depth+1)?
+        left=combine(left,right,op)?
+    }
+    .Some(left)
+}
+pub fn emit(source:str)->Option<str> {
+    let tokens=lex(source)?
+    let p=Parser{tokens,at:0,vars:Map.new()}
+    if !p.eat("namespace") {return .None}
+    let ns=p.take()?
+    if !identifier(ns) {return .None}
+    let out="// Generated by Hopper typed Blood-to-Rust scalar translator. DO NOT EDIT.\n"
+    let seen=Set.new<str>()
+    while p.at<p.tokens.len() {
+        if !p.eat("pub") || !p.eat("fn") {return .None}
+        let fname=p.take()?
+        if !identifier(fname) || !seen.insert(fname.clone()) || !p.eat("(") {return .None}
+        p.vars=Map.new()
+        out.push("pub fn $fname(")
+        if !p.eat(")") {
+            let count:u64=0
+            while true {
+                let n=p.take()?
+                if !identifier(n) || p.vars.contains(n) || !p.eat(":") {return .None}
+                let kind=p.kind()?
+                p.vars.insert(n.clone(),kind)
+                if count>0 {out.push(", ")}
+                out.push("$n: ${name_type(kind)}")
+                count+=1
+                if p.eat(")") {break}
+                if count>=32 || !p.eat(",") {return .None}
+            }
+        }
+        if !p.eat("->") {return .None}
+        let ret=p.kind()?
+        let body=p.block(0)?
+        if body.ty!=ret {return .None}
+        out.push(") -> ${name_type(ret)} ${body.code}\n")
+    }
+    if seen.len()==0 {return .None}
+    .Some(out)
+}

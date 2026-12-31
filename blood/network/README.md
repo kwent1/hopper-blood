@@ -1,0 +1,74 @@
+# Hopper native HTTP transport
+
+This is a separate package, not a dependency of the checker or pure Modrinth policy.
+
+## Explicit native HTTPS transport (Linux)
+
+The policy fixture runner in the separate modrinth package remains offline. Build `hopper.apps.network.main` and select one of these network subcommands explicitly:
+
+```sh
+blood build hopper.apps.network.main -o hopper-network
+./hopper-network --resolve MODRINTH_SLUG [GAME|-] [--private]
+./hopper-network --check-remote LIBRARY MODRINTH_SLUG [GAME|-] [--private]
+./hopper-network --check-remote-compat LIBRARY MODRINTH_SLUG [GAME|-] [--private]
+./hopper-network --check-remote-range LIBRARY MODRINTH_SLUG [GAME|-] [--private]
+./hopper-network --git-refs MODRINTH_SLUG VERIFIED_SOURCE_SPDX
+./hopper-network --source-index MODRINTH_SLUG VERIFIED_SOURCE_SPDX fabric|neoforge [branch|tag REF]
+```
+
+Square brackets describe optional arguments. `--check-remote-compat` returns `{"checked": ..., "evidence": ...}`, separating the original upstream-shaped Checked object from the new evidence. `--check-remote-range` emits the same envelope and prefers verified range reconstruction for large JARs (16 MiB or larger). `--check-remote` returns the project, file, license and static check with both targets' classification. It reports `sha512_verified: true` only after checking the actual downloaded full-file SHA-512 against the Modrinth version manifest. `port_verified: false` remains explicit. No generated mod or downloaded source body is copied to a user output folder. `--source-index` returns Java paths only; trusted library consumers can use `source_files` after independently verifying the linked repository's source license.
+
+### Implementation and security boundaries
+
+- **Blood orchestration, system TLS:** the network adapter explicitly invokes absolute `/usr/bin/curl` (8.4.0 or newer, to enforce transfer-body limits even without Content-Length), and `/usr/bin/sha512sum` for full JAR integrity. It uses the system curl trust store. It is not a pure Blood TLS implementation.
+- **Endpoint allowlist:** only HTTPS `api.modrinth.com/v2/`, `cdn.modrinth.com`, GitHub upload-pack, and codeload GitHub archive endpoints are used. No userinfo, alternate port, host override, redirects to unapproved authorities, bearer credentials, proxy, curlrc, or insecure TLS option is accepted. At most three redirects are followed after *separate* validation. Git POST redirects must preserve the method. TLS 1.2 or newer and normal certificate validation are mandatory.
+- **Bounds:** JSON at most 32 MiB, JAR/source ZIP at most 200 MiB, Git refs at most 8 MiB. Each request has connection and transfer timeouts. Curl's streaming maximum is followed by a bounded, regular-file, nofollow read from a private temporary directory, with deferred cleanup. The process environment is explicitly restricted, and body bytes do not pass through stdout/stderr.
+- **License gates:** project metadata is the only request before deciding the project's license. A denied license prevents both version-list and JAR requests; the private exception is analysis-only. A full JAR requires a usable manifest SHA-512 before its download, exact digest and declared size (when supplied), and no contradictory embedded license/file. For source retrieval, the caller must separately establish the repository/branch license and supply its SPDX; the project license is not proof of repository permission. Private source retrieval and explicitly closed LICENSE files are rejected. The application does not claim to establish unfamiliar repository licenses merely by reading a text file.
+- **Rate limits and partial reads:** explicit 429 is a failure, never a trigger for another full request. The range helper verifies 206, exact Content-Range, and byte count, but partial bytes cannot be reported as full-file digest verification. Current end-to-end remote checking deliberately downloads the whole permitted JAR before static analysis. The optimized Rust sparse/partial ZIP workflow and remote cache integration are not yet replaced by this slice.
+
+### Native network verification
+
+The ordinary network tests include a deterministic mocked transport for blocked license, private exception, primary file, digest mismatch, size limits, malformed responses, redirects, exact ranges and HTTP 429. A separate test-only loopback harness proves the actual system curl subprocess with a disposable certificate and an HTTPS server listening only on 127.0.0.1:
+
+```sh
+cd blood
+python3 network/proof/loopback_tls.py
+```
+
+This harness builds/runs the specific native test, and asserts exactly six local HTTP requests. An untrusted certificate must fail before any second HTTP request; a chunked response exceeding the configured bound fails; redirects are returned without automatically following the Location; 429 is retained; a full body is hashed with the system SHA-512 utility; and the exact range response is read. The test-only connect-to and local CA flags are never accepted by the production command-line route.
+
+The resulting `proof/loopback-tls-results.json` records the observed local request paths and success. No external service was contacted by this proof.
+
+
+
+## Integration and range workflow
+
+The `hopper.network` workspace member depends on pure `hopper.modrinth`, `hopper.checker`, `hopper_metadata`, `hopper.source`, and `hopper.classfile`. The pure Modrinth policy package has no dependency on the network member or checker. The separate executable is built with:
+
+```sh
+blood --all-errors check
+blood test network --engine native
+blood build hopper.apps.network.main -o hopper-network
+```
+
+The separate `hopper.apps.modrinth.main` fixture entry point remains offline.
+
+`RangeReader` feeds real exact half-open CDN byte ranges into the existing `hopper.source.remote.Remote` state machine. It retains a bounded cache, validates offsets and read progress, and limits cumulative transferred bytes and requests. The range-first route downloads the entire JAR through that reader, hashes the reconstructed bytes with system sha512sum, and accepts the result only if the whole digest matches. If the range transport fails in an eligible way, it falls back once to an independently verified whole download. It never retries after HTTP 429, a license refusal, an unapproved redirect/URL, or an integrity mismatch. This is not the original Rust sparse ZIP optimization: the entire file must be obtained to verify its full SHA-512. Range counters in the compatibility evidence count a successful range reconstruction; a failed partial attempt is not reported as successful range traffic.
+
+The compatibility report intentionally exposes the established upstream `Checked`/ `Report` fields inside `checked`, with static classification and explicit stopped-license behavior. Its `evidence` object describes the native path, verified full-file SHA-512 and theoretical (not game-tested) verdict. The `bundled_maybe` heuristic uses parsed outer class count and may differ from the original for malformed class files; this is explicitly listed in evidence rather than asserted as general report parity. No original server endpoint or Rust transport is silently replaced.
+
+### Complete workflow proof
+
+```sh
+# From the Blood workspace. Oracle path assumes the original retained Rust core.
+cargo build --manifest-path network/proof/rust/Cargo.toml --offline
+python3 network/proof/workflow_tls.py network/proof/rust/target/debug/hopper-network-oracle
+```
+
+This test starts a disposable HTTPS server on 127.0.0.1 and generates synthetic small and 16 MiB+ resource JARs with SHA-512 in captured API-shaped metadata. A local TLS certificate is trusted only by the test-only adapter. The suite verifies real native project and version GETs, a small whole download, the large JAR's six exact range requests, both full-file SHA-512 checks, original-shaped static reports, a stopped license (one metadata request only), Git protocol POST, and separately licensed source extraction. It uses the original retained Rust core's public Modrinth `slim`, `report`, and `stopped` functions as the offline oracle.
+
+Observed result in `proof/workflow-tls-results.json`: 14 local HTTP requests, six large-file range requests, one blocked-project metadata request, and **three out of three exact complete Checked JSON comparisons** with Rust. No external request was sent by the harness.
+
+The live native `--resolve craftable-items` attempt against the official Modrinth endpoint failed with curl exit 6 (DNS resolution unavailable on the direct, no-proxy cloud path). No live Modrinth response or download is claimed. The system transport has verified TLS behavior and complete mocked workflow evidence, not a verified successful production Internet transfer from this environment.
+
+Final standalone member validation: full workspace `blood --all-errors check` succeeded; all 13 network tests executed and passed in the ordinary suite (the optional loopback tests execute their external fixture assertions in the separate proof harnesses). Native standalone executable built successfully. The upstream policy member is unchanged; the previously verified 690-case pure policy regression remains separate.

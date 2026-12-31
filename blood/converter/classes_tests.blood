@@ -1,0 +1,158 @@
+namespace converter
+
+priv fn class_fixture(code:str)->Classes{
+    convert([JavaFile{path:"Demo.java",text:code.clone()}]).classes
+}
+priv fn class_code(c:Classes)->str {
+    if c.files.len()==0{return ""}
+    let (_,s)=c.files[0]; s.clone()
+}
+test "typed primitive class arithmetic and counters"{
+    let c=class_fixture("class Demo { static int f(int a) { return a*2+1; } }")
+    assert c.methods==1&&c.statements==1&&c.left==0
+    assert c.files.len()==1
+    assert class_code(c).contains("i32::wrapping_add(i32::wrapping_mul(a, 2), 1)")
+}
+test "Java comparisons bind more tightly than bit operations"{
+    let c=class_fixture("class Demo { static boolean f(int a, int b, boolean yes) { return a==b & yes; } }")
+    assert c.methods==1
+    assert class_code(c).contains("(a == b) & yes")
+}
+test "Java unsigned shift and promoted primitive"{
+    let c=class_fixture("class Demo { static int f(byte a, long b) { return a >>> b; } }")
+    assert c.methods==1
+    assert class_code(c).contains("wrapping_shr")
+    assert class_code(c).contains("as i32")
+}
+test "Float literals have typed Java intermediates"{
+    let c=class_fixture("class Demo { static double f(float a) { return a + 0.1f * 0.2f; } }")
+    assert c.methods==1
+    assert class_code(c).contains("0.1_f32 * 0.2_f32")
+}
+test "String length counts UTF16 not bytes"{
+    let c=class_fixture("class Demo { static int f(String name) { return name.length(); } }")
+    assert c.methods==1
+    assert class_code(c).contains("name.encode_utf16().count() as i32")
+}
+test "Kept state initialized and read or written"{
+    let c=class_fixture("class Demo { private static int ticks; static void tick(int n) {ticks++; ticks += n;} static int size() {return ticks+1;} }")
+    assert c.methods==2&&c.keeps
+    assert class_code(c).contains("super::Kept<i32>")
+    assert class_code(c).contains(".get()")
+    assert class_code(c).contains(".set(")
+}
+test "Field dependency across unsupported method refuses Kept"{
+    let c=class_fixture("class Demo { private static int ticks; static void tick(int n) {ticks+=n;unknown();} static int size() {return ticks+1;} static int ok(int a){return a+1;} }")
+    assert !c.keeps&&c.methods==1&&c.left>=2
+    assert class_code(c).contains("unsupported field")
+    assert !class_code(c).contains("pub fn tick")
+}
+test "External reference refuses Kept"{
+    let c=convert([JavaFile{path:"Demo.java",text:"class Demo { private static int ticks; static int size() {return ticks+1;} static int f(int a){return a+1;} }"}, JavaFile{path:"Other.java",text:"class Other { static void run(){ Demo.size(); } }"}]).classes
+    assert !c.keeps&&c.methods==1
+    assert class_code(c).contains("externally referenced mutable static field")
+}
+test "Only whole supported methods are emitted"{
+    let c=class_fixture("class Demo { static int f(int n) { int x=1; unknown(); return x+n; } static int g(int n){return n*2;} }")
+    assert c.methods==1&&c.left==1
+    let s=class_code(c);assert !s.contains("pub fn f")
+    assert s.contains("TODO (Java): f")
+    assert s.contains("pub fn g")
+}
+test "Deterministic nonrecursive static method calls"{
+    let c=class_fixture("class Demo { static int f(int n) { return g(n)+1; } static int g(int n){return n*2;} }")
+    assert c.methods==2&&c.left==0
+    assert class_code(c).contains("Self::g(n)")
+}
+test "Recursive calls are not compiled as stubs"{
+    let c=class_fixture("class Demo { static int f(int n) { return f(n)+1; } static int g(int n){return n+2;} }")
+    assert c.methods==1&&c.left==1
+    assert !class_code(c).contains("pub fn f")
+}
+test "Simple for while and continue are kept whole"{
+    let c=class_fixture("class Demo { static int f(int n) {int s=0; for(int i=0;i<n;i++){if(i==3) continue; s+=i;} while(s>9) s/=2; return s;} }")
+    assert c.methods==1&&c.left==0&&c.statements>=6
+    let s=class_code(c);assert s.contains("for i in 0..n")
+    assert s.contains("continue;")&&s.contains("while")
+}
+test "Horizon BlockPos offset chain matches original rule"{
+    let c=class_fixture("import net.minecraft.core.BlockPos; class Demo { static BlockPos f(BlockPos p) { return p.above(2).north(); } }")
+    assert c.methods==1
+    assert class_code(c).contains("p.offset(0, 2, 0).offset(0, 0, -1)")
+}
+test "Horizon Vec3 array map matches original rule"{
+    let c=class_fixture("import net.minecraft.world.phys.Vec3; class Demo { static Vec3 f(Vec3 v) { return v.scale(2); } }")
+    assert c.methods==1
+    assert class_code(c).contains("std::array::from_fn::<f64, 3, _>")
+}
+test "Unknown imports refuse guessed game mapping"{
+    let c=class_fixture("import x.BlockPos; class Demo { static BlockPos f(BlockPos p) { return p.above(2); } static int g(int i){return i+1;} }")
+    assert c.methods==1
+    assert !class_code(c).contains("mod_api::BlockPos")
+}
+test "Java UTF16 and long concat explicit Rust type"{
+    let c=class_fixture("class Demo { static String f(String s) { return s+9223372036854775807L; } }")
+    assert c.methods==1
+    assert class_code(c).contains("9223372036854775807_i64")
+}
+test "Instance field defaults and constructor"{
+    let c=class_fixture("class Demo { private int score=7; static int f(int a){return a+1;} int run(int delta){ score+=delta; return score;} }")
+    assert c.methods==2&&c.left==0
+    let s=class_code(c)
+    assert s.contains("pub fn new() -> Self")&&s.contains("Self { score: 7 }")&&s.contains("&mut self")
+}
+
+test "Explicit constructor takes shadowing parameter and real field initialization"{
+    let c=class_fixture("class Demo { private int score=7; Demo(int score){this.score=score;} int add(int delta){score+=delta;return score;} }")
+    let s=class_code(c)
+    assert c.methods==2&&c.left==0
+    assert s.contains("pub fn new(score: i32) -> Self")&&s.contains("Self { score: 7 }")
+    assert s.contains("hopper_this.score = score;")
+    assert !s.contains("let mut score = score;")
+    assert !s.contains("pub fn new()")
+}
+test "Immutable instance dispatch is proven final"{
+    let c=class_fixture("final class Demo {private int v=7; Demo(int v){this.v=v;} int base(){return v;} int add(int a){return this.base()+a;} }")
+    assert c.methods==3&&c.left==0
+    assert class_code(c).contains("self.base()")
+}
+test "Private immutable instance dispatch in nonfinal class"{
+    let c=class_fixture("class Demo {private int v=7; Demo(int v){this.v=v;} private int base(){return v;} int add(int a){return base()+a;} }")
+    assert c.methods==3&&c.left==0
+    assert class_code(c).contains("self.base()")
+}
+test "Potential virtual dispatch remains Java"{
+    let c=class_fixture("class Demo {int base(){return 7;} int add(int a){return base()+a;} static int safe(int a){return a+1;} }")
+    assert c.methods==2&&c.left==1
+    assert !class_code(c).contains("pub fn add")
+}
+test "Static void call retains earlier supported writes"{
+    let c=class_fixture("class Demo {private static int total; static void add(int a){total+=a;} static int run(int a){Demo.add(a);return total;} }")
+    assert c.methods==2&&c.keeps&&c.left==0
+    assert class_code(c).contains("Self::add(a);")
+}
+test "Constructor overloads do not fabricate a default constructor"{
+    let c=class_fixture("class Demo {private int score; Demo(int score){this.score=score;} Demo(){score=1;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&c.left==2
+    assert !class_code(c).contains("pub fn new(")
+}
+test "Unsupported overload is not silently replaced by supported sibling"{
+    let c=class_fixture("class Demo {static int run(int a){return a+1;} static int run(Unknown a){return 2;} static int f(int a){return run(a)+1;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&c.left>=2
+    let s=class_code(c);assert !s.contains("pub fn f")&&!s.contains("pub fn run")
+}
+test "Explicit constructor with return or delegation refuses whole constructor"{
+    let c=class_fixture("class Demo {private int score; Demo(int n){if(n==3)return;score=n;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&c.left>=1
+    assert !class_code(c).contains("pub fn new(")
+}
+test "Static function and field Rust name conflict cannot duplicate definitions"{
+    let c=class_fixture("class Demo {private static int state; static int state(){return 1+2;} static int f(int a){return state+a;} static int safe(int a){return a+1;} }")
+    assert !c.keeps&&c.left>=1
+    let s=class_code(c);assert s.contains("pub fn state(")&&!s.contains("pub fn f(")
+}
+test "Nonconstant Rust math not emitted as a constant initializer"{
+    let c=class_fixture("class Demo {static final int A=Math.max(2,3); static int f(int a){return A+a;} static int safe(int a){return a+1;} }")
+    assert c.methods==1&&c.left>=1
+    assert !class_code(c).contains("pub const A")
+}

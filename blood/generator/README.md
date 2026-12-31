@@ -106,3 +106,21 @@ No original third-party mod source files are copied. The raw upstream hook table
 ```
 
 The first command retains Hopper's identifier normalization algorithm, the second allocates IDs without collisions and prints JSON, the third reports true/false for whether a Java file matches a known class, and the fourth removes comments and permitted Minecraft-specific deviations from language JSON (no output is produced if the result is invalid). All four were verified by executing the binary.
+
+## Phase 3: complete recipe-only and real native source routes
+
+The earlier partial recipe command remains available. The new full route inventories every regular original file, refuses omitted functional payloads, checks Fabric and secondary Forge/NeoForge/Quilt metadata, vanilla version constraints and recognized complete MIT notices, and emits only admitted modern shaped or shapeless vanilla recipes. It uses an identifier-only catalog generated from official vanilla client 26.4.1 (pinned SHA-1 c51ee711a01fe08367403248f57ab6be85b372ac), and the first-party Blood image package for bounded icon resizing. Static item-model and tag presence are evidence, not a claim of runtime registry verification. Oversized icons are resized to fit the actual Horizon 512×512 and 256 KiB requirements. No unrecognized content is silently skipped.
+
+    hopper-generator recipes-all SOURCE.jar TRUSTED_SHA512 "Original author credit" https://modrinth.com/mod/PROJECT output.hmod
+    hopper-generator native-pulse blood_pulse "Blood Pulse" ../../examples/blood-native/logic/pulse.blood ../../LICENSE blood_pulse.hmod
+
+The first command converted all 125 original Craftable Items recipes and Classic Notch Apple's one recipe, with byte-identical data and original MIT notice. Both passed official Package::read and Content::read. The second emitted a conventional native Rust-only .hmod source archive using the previously tested Blood pulse translator and exact pinned SDK adapter; official Package::read and native Bundle::read passed. It is not a precompiled binary or gameplay-tested mod. See [the artifact evidence](../artifacts/phase3-generator/README.md). Generator check, VM and native tests passed (16/16 each). Toolchain and image dependency are pinned in the workspace lockfile.
+
+### Typed Blood logic to conventional Rust native source
+
+The bounded typed translator accepts a namespace and one or more public scalar functions with explicit u32, f32 and bool parameter/result types, explicitly typed immutable local bindings, parentheses, conditionals with same-type branches, comparisons, short-circuit booleans, and limited arithmetic/math intrinsics. Integer arithmetic emits explicit checked operations, independent of Rust debug/release mode. It does not embed raw Rust or arbitrary external calls; rejects unrecognized input before writing anything. This does not implement the full Blood language: no user-function calls, loops, arrays, mutation, methods, ownership/borrowing, effects/failures, imports or SDK hooks. Floating-point special values, signed zero, every intrinsic edge case and cross-architecture bit equality are outside the measured proof. The actual Zoom finite positive game-domain proof is documented below.
+
+    hopper-generator typed-rust SOURCE.blood OUTPUT.rs
+    hopper-generator native-zoom ../../examples/blood-native-zoom/logic/zoom_logic.blood generator/zoom-template zoom_blood_native.hmod
+
+The native Zoom command emits a source-only native archive with the original MIT Horizon Zoom v3.1.0 host adapter, replacing exactly three scalar expressions with generated Rust. Template source/icon/translation/license are SHA-256 pinned. No host API is invented. See the [example and reproducible differential](../../examples/blood-native-zoom/README.md). Native package admission and Rust SDK compilation/tests pass. Generator check and tests 18/18 on both engines. No game launch, publication or compiled .hmod is claimed.

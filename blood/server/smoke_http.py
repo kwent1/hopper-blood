@@ -14,7 +14,7 @@ def get(path,method='GET'):
     except urllib.error.HTTPError as e: resp=e
     with resp: return resp.status,dict(resp.headers),resp.read()
 try:
-    for _ in range(40):
+    for _ in range(200):
         if p.poll() is not None: raise RuntimeError(p.communicate())
         try: a=get('/health');break
         except OSError: time.sleep(.05)

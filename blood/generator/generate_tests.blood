@@ -102,3 +102,93 @@ test "recipe strict validation of vanilla allowlist and shaped pattern" {
     assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"R\",\"RR\"],\"key\":{\"R\":\"minecraft:iron_ingot\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":1}}")
     assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"T\"],\"key\":{\"T\":\"minecraft:iron_ingot\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":0}}")
 }
+
+test "recipe catalog checks tags and accepts supported shapeless recipes" {
+    assert target_vanilla_tag("#minecraft:eggs")
+    assert target_vanilla_tag("#minecraft:chains")
+    assert !target_vanilla_tag("#other:eggs")
+    assert target_vanilla_item("minecraft:allay_spawn_egg")
+    assert !target_vanilla_item("minecraft:not_a_real_item")
+    assert valid_recipe("{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"#minecraft:eggs\",\"minecraft:diamond\"],\"category\":\"misc\",\"result\":{\"id\":\"minecraft:allay_spawn_egg\"}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"A\"],\"key\":{\"A\":\"#minecraft:no_such_tag\"},\"result\":{\"id\":\"minecraft:saddle\"}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shapeless\",\"type\":\"minecraft:crafting_shaped\",\"ingredients\":[\"minecraft:iron_ingot\"],\"result\":{\"id\":\"minecraft:saddle\"}}")
+    assert !valid_recipe("{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"minecraft:iron_ingot\"],\"result\":{\"id\":\"minecraft:saddle\",\"components\":{}}}")
+}
+test "license requires complete MIT language not an abbreviated grant or appended restriction" {
+    assert canonical_mit_notice(HOPPER_NOTICE)
+    assert !canonical_mit_notice("Copyright example. Permission is hereby granted, free of charge. Redistribution prohibited.")
+    assert !canonical_mit_notice("${HOPPER_NOTICE}\nNo redistribution to any third party.")
+}
+priv fn recipe_fixture(extra: [File]) -> Vec<u8> fails {Invalid} {
+    let entries:Vec<File>= [
+        text_file("fabric.mod.json","{\"id\":\"recipe_fixture\",\"version\":\"1.0.0\",\"name\":\"Fixture\",\"authors\":[\"Fixture Author\"],\"license\":\"MIT\",\"depends\":{\"minecraft\":\">=26.4\"}}"),
+        text_file("LICENSE.txt",HOPPER_NOTICE),
+        text_file("pack.mcmeta","{\"pack\":{\"min_format\":129,\"max_format\":130,\"description\":\"Fixture\"}}"),
+        text_file("data/recipe_fixture/recipe/saddle.json","{\"type\":\"minecraft:crafting_shaped\",\"pattern\":[\"G\"],\"key\":{\"G\":\"minecraft:gold_ingot\"},\"result\":{\"id\":\"minecraft:saddle\",\"count\":1}}"),
+        text_file("data/recipe_fixture/recipe/egg.json","{\"type\":\"minecraft:crafting_shapeless\",\"ingredients\":[\"#minecraft:eggs\"],\"result\":{\"id\":\"minecraft:allay_spawn_egg\"}}")
+    ]
+    for f in extra {entries.push(File{path:f.path.clone(),bytes:f.bytes.clone()})}
+    zip_stored(entries)?
+}
+test "complete recipe route includes both recipes and original author, rejects wrong SHA" {
+    let jar=recipe_fixture([])?
+    let sha=std.enc.hex_str(std.crypto.sha512(jar))
+    let bytes=port_recipes_all(jar,sha,"Fixture by Fixture Author","https://modrinth.com/mod/fixture")?
+    let limits=hopper.limits.Limits.default()
+    let arc=hopper.limits.open(bytes,mut limits)?
+    assert arc.find("data/recipe_fixture/recipe/saddle.json") is .Some(_)
+    assert arc.find("data/recipe_fixture/recipe/egg.json") is .Some(_)
+    let i=arc.find("horizon-mod.toml") ?? 0u64
+    let manifest=std.bytes.to_str(hopper.limits.extract(arc,i,mut limits,65536)?)?
+    assert manifest.contains("authors = [\"Fixture Author\"]")
+    let rejected143:Option<Vec<u8>>=try port_recipes_all(jar,"wrong","Fixture","https://modrinth.com/mod/fixture")
+    assert rejected143 is .None
+}
+test "complete recipe route refuses opaque payloads and conflicting secondary licenses" {
+    let jar=recipe_fixture([text_file("data/recipe_fixture/function/secret.mcfunction","say not ported")])?
+    let rejected147:Option<Vec<u8>>=try port_recipes_all(jar,std.enc.hex_str(std.crypto.sha512(jar)),"Fixture","https://modrinth.com/mod/fixture")
+    assert rejected147 is .None
+    let jar2=recipe_fixture([text_file("META-INF/mods.toml","modLoader=\"lowcodefml\"\nlicense=\"All Rights Reserved\"\n[[mods]]\nmodId=\"recipe_fixture\"\nversion=\"1.0.0\"")])?
+    let rejected149:Option<Vec<u8>>=try port_recipes_all(jar2,std.enc.hex_str(std.crypto.sha512(jar2)),"Fixture","https://modrinth.com/mod/fixture")
+    assert rejected149 is .None
+}
+test "native-pulse archive contains generated Rust and no Blood or build script" {
+    let source="namespace pulse_logic pub fn tint(tick:u32)->u32 { if tick%120<40 {0xFF40D060} else if tick%120<80 {0xFFFFC040} else {0xFF5080F0} }"
+    let bytes=native_pulse_hmod("example_pulse","Example Pulse",source,HOPPER_NOTICE)?
+    let limits=hopper.limits.Limits.default()
+    let arc=hopper.limits.open(bytes,mut limits)?
+    assert arc.find("src/pulse.rs") is .Some(_)
+    assert arc.find("src/lib.rs") is .Some(_)
+    assert arc.find("src/pulse.blood") is .None
+    assert arc.find("build.rs") is .None
+    let rejected160:Option<Vec<u8>>=try native_pulse_hmod("example_pulse","Bad",source.replace("tick%120","tick%0"),HOPPER_NOTICE)
+    assert rejected160 is .None
+}
+
+test "typed translator parses local types, control flow, float intrinsics and checked integer operators" {
+    let src="namespace typed_test pub fn score(a:u32,b:u32,flag:bool)->u32 { let sum:u32=a+b if flag && sum>10u32 {sum*2u32}else{sum%b} } pub fn gain(x:f32,b:bool)->f32 { if b {std.f32.pow(x,1.25f32)}else{-x} }"
+    let result=generator.typed_codegen.emit(src) ?? ""
+    assert result.contains("pub fn score(a: u32, b: u32, flag: bool) -> u32")
+    assert result.contains("checked_add")
+    assert result.contains("checked_mul")
+    assert result.contains("checked_rem")
+    assert result.contains(".powf(")
+    assert result.contains("if ")
+}
+test "typed translator rejects incompatible types, malformed arguments, unknown calls and injection" {
+    for src in [
+        "namespace t pub fn f(a:u32)->f32 {a}",
+        "namespace t pub fn f(a:u32)->u32 {if a {1u32}else{2u32}}",
+        "namespace t pub fn f(a:bool)->u32 {if a {1u32}else{false}}",
+        "namespace t pub fn f(a:u32,a:u32)->u32 {a}",
+        "namespace t pub fn f(a:u32)->u32 {let x:u32=true x}",
+        "namespace t pub fn f(a:u32)->u32 {a+4294967296u32}",
+        "namespace t pub fn f(x:f32)->f32 {std.f32.pow(x)}",
+        "namespace t pub fn f(x:f32)->f32 {std.f32.unknown(x)}",
+        "namespace t pub fn f(x:f32)->f32 {danger(x)}",
+        "namespace t pub fn f(x:f32)->f32 {x} use std::process::Command;",
+        "namespace t pub fn f(x:f32)->f32 {x} pub fn f(x:f32)->f32 {x}",
+        "namespace t pub fn f(x:f32)->f32 {x;}",
+        "namespace t pub fn f(x:f32)->f32 {let x:f32=x x}"
+    ] {assert generator.typed_codegen.emit(src) is .None}
+}

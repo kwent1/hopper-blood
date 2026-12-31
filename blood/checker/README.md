@@ -9,7 +9,7 @@ blood check
 blood test checker
 blood test checker --engine native
 blood lint checker
-blood build hopper.checker.main -o hopper-checker
+blood build hopper.apps.checker.main -o hopper-checker
 ```
 
 Independent command examples (`library` is the original TOML mapping directory):
@@ -68,3 +68,47 @@ The [complete-object oracle](proof/report_diff.py) invokes the upstream Rust cor
 cargo build --locked --offline --manifest-path blood/qa/rust/Cargo.toml
 python3 blood/checker/proof/report_diff.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/hopper-qa-oracle
 ```
+
+## Native full build catalog
+
+```sh
+# queries.json is an array, for example:
+# [{"op":"newest-for","target":"horizon","games":["26.3"]},{"op":"oldest-with","target":"horizon","symbols":["map_color"]},{"op":"parts","target":"sunrise"}]
+bash blood/run.sh check-blood core/data --build-policy queries.json
+```
+
+Reads the original `core/data` files, including historical `was` signatures, complete `lacks`, mixin revisions, part ownership and client-only hook lists. Supported operations: `all`, `newest`, `newest-for`, `oldest-with`, `hooks`, `parts`, `client-hook`, `words`, `find`, `label`, `short`, `fits`, `has` and `was`. A missing commit returns JSON null. Unknown or malformed operations fail rather than guessing. Unlike Rust's internal loader for compiled-in constants, invalid or empty external catalog files are an explicit error.
+
+The [build differential](proof/catalog_diff.py) executes unmodified `hopper_core::builds` and compares complete responses. [10,811 queries passed](proof/catalog-differential.json), covering 16 Horizon builds/1,011 hooks and one Sunrise build/777 hooks. It exercises each missing API, historical signature, exact catalog row, full map of part hooks, and both client-hook predicates. This is catalog parity, not in-game verification.
+
+## Offline project + file + report
+
+```sh
+bash blood/run.sh check-blood ./library --checked ./mod.jar ./capture.json
+```
+
+The capture must have `slug`, a Modrinth v2 project object in `project`, a v2 version array under `versions`, and optionally a Minecraft version string in `game`. For example, get the JSON externally through the trusted Rust transport; the native command itself sends no requests. A project license that disallows scanning returns the upstream stopped `Checked` object (no version, file or scan) **before opening the JAR or the library**. Where the license specifically permits a private port, the explicit `--private` flag has the same meaning as in the local checker.
+
+The chosen file must have a SHA-512 matching the exact bytes supplied, an acceptable CDN URL, and a matching size if one was declared. This validates consistency with the supplied capture; it does not authenticate a user-supplied capture as originating at Modrinth. The native memory-bounded checker then builds the upstream envelope, including omitted-empty `games`, project metadata, version/file and the full report. The local embedded-license checks deliberately remain stricter than `mod_page::report`.
+
+[31 full envelopes](proof/checked-differential.json) matched direct upstream calls to `read_project`, `stopped`, `plan` and `report`; seven independent invalid-input or integrity conditions were refused. [The fixture generator](proof/checked_diff.py) requires no network. Reproduce both checks after building the native checker:
+
+```sh
+cargo build --locked --offline --manifest-path blood/qa/rust/Cargo.toml --bins
+python3 blood/checker/proof/catalog_diff.py --rust blood/qa/rust/target/debug/catalog-oracle --blood blood/bin/hopper-checker
+python3 blood/checker/proof/checked_diff.py --rust blood/qa/rust/target/debug/checked-oracle --blood blood/bin/hopper-checker
+```
+
+## Metadata, license and loader records
+
+```sh
+# Only the ZIP directory is inspected; a loader name is not permission to port or a game check.
+bash blood/run.sh check-blood --loader-of ./mod.jar MIT
+# Array of metadata objects to inspect, no JAR download or class parsing:
+# [{"op":"licenses","fabric":"{\"license\":\"MIT\"}"},{"op":"conflict","text":"MIT","typed":"Apache-2.0"}]
+bash blood/run.sh check-blood --metadata-policy inputs.json
+```
+
+Metadata operations are `read`, `licenses`, `check`, `conflict` and `closed-text`. For `read` or `licenses`, supply the literal optional `fabric` JSON, `neoforge` / `forge` TOML, and `manifest` texts. Those strings are data, not filesystem paths. `--loader-of` looks only for root loader metadata by pathname, Fabric first; malformed/unsupported archives or no supported loader produce `null`. It does not unpack class bodies, prove a declared license, or authorize conversion. A stopped supplied license refuses before opening the named JAR.
+
+[8,580 direct Rust policy cases](proof/metadata-differential.json): 8,577 exact outputs including 7,921 license conflict pairs; three malformed documents rejected by both parsers with different error text. Eleven bounded JAR fixtures matched `meta::loader_of`. The tests exposed and fixed five mismatches in how the Blood TOML adapter represented an author's non-textual license. [Reproduce the comparison](proof/metadata_diff.py) after building the `metadata-oracle` binary in the QA Cargo package; it uses the original core as a path dependency. The license decisions are upstream Hopper's heuristics, not legal advice.

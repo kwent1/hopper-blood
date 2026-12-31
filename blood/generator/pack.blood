@@ -183,6 +183,39 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let archive = demo_hmod(id,name)?
         save_new(output,archive)?
         std.sys.Stdio.write_out("Wrote original content-only demonstration .hmod. Check with cargo horizon-mod check; no in-game test performed.\n")?
+    } else if command=="typed-rust" {
+        let source=required(1)?
+        let output=required(2)?
+        if !output.ends_with(".rs") || std.sys.Env.arg(3) is .Some {fail Usage{reason:"typed-rust SOURCE.blood OUTPUT.rs"}}
+        let code=std.sys.Fs.read_regular_bounded_nofollow(source,8192)?
+        let emitted=match generator.typed_codegen.emit(code.to_str()?) {.Some(v)=>v.clone(),.None=>fail Invalid{message:"Unsupported typed Blood program; existing output was not touched"}}
+        save_new(output,emitted)?
+        std.sys.Stdio.write_out("Wrote Rust from the supported typed Blood subset.\n")?
+    } else if command=="native-zoom" {
+        let source=required(1)?
+        let dir=required(2)?
+        let output=required(3)?
+        if !output.ends_with(".hmod") || std.sys.Env.arg(4) is .Some {fail Usage{reason:"native-zoom SOURCE.blood PINNED_ZOOM_TEMPLATE_DIR OUTPUT.hmod"}}
+        let code=std.sys.Fs.read_regular_bounded_nofollow(source,8192)?
+        let adapter=std.sys.Fs.read_regular_bounded_nofollow("${dir}/src/lib.rs",65536)?
+        let license=std.sys.Fs.read_regular_bounded_nofollow("${dir}/LICENSE",65536)?
+        let lang=std.sys.Fs.read_regular_bounded_nofollow("${dir}/assets/zoom/lang/en_us.json",65536)?
+        let icon=std.sys.Fs.read_regular_bounded_nofollow("${dir}/icon.png",262144)?
+        let bytes=native_zoom_hmod(code.to_str()?,adapter.view_of(),license.view_of(),lang.view_of(),icon.view_of())?
+        save_new(output,bytes)?
+        std.sys.Stdio.write_out("Wrote native Zoom Rust source .hmod from the typed Blood scalar logic and pinned MIT SDK adapter. Not precompiled or gameplay-tested.\n")?
+    } else if command=="native-pulse" {
+        let id=required(1)?
+        let name=required(2)?
+        let source=required(3)?
+        let license_path=required(4)?
+        let output=required(5)?
+        if !output.ends_with(".hmod") || std.sys.Env.arg(6) is .Some {fail Usage{reason:"native-pulse ID NAME SOURCE.blood MIT_LICENSE OUTPUT.hmod"}}
+        let code=std.sys.Fs.read_regular_bounded_nofollow(source,4096)?
+        let license=std.sys.Fs.read_regular_bounded_nofollow(license_path,65_536)?
+        let bytes=native_pulse_hmod(id,name,code.to_str()?,license.view_of())?
+        save_new(output,bytes)?
+        std.sys.Stdio.write_out("Wrote native Rust source .hmod generated from supported Blood pulse logic. Not precompiled: official validation and gameplay testing are separate.\n")?
     } else if command == "starter" {
         let id = required(1)?
         let name = required(2)?
@@ -198,6 +231,17 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let bytes = native_starter(id,name,"",target,game,commit,mixins,hooks)?
         save_new(output,bytes)?
         std.sys.Stdio.write_out("Wrote INCOMPLETE Rust starter ZIP, not a playable mod.\n")?
+    } else if command == "recipes-all" {
+        let source=required(1)?
+        let checksum=required(2)?
+        let title=required(3)?
+        let url=required(4)?
+        let output=required(5)?
+        if !output.ends_with(".hmod") || std.sys.Env.arg(6) is .Some {fail Usage{reason:"recipes-all requires SOURCE SHA512 TITLE URL OUTPUT.hmod"}}
+        let jar=std.sys.Fs.read_regular_bounded_nofollow(source,64*1024*1024)?
+        let archive=try {port_recipes_all(jar.view_of(),checksum,title,url)?} catch { Invalid{message}=>{std.sys.Stdio.eprintln(message);fail Invalid{message:message.clone()}},_=>? }
+        save_new(output,archive)?
+        std.sys.Stdio.write_out("Wrote complete supported recipe content .hmod; official package admission and gameplay remain separate.\n")?
     } else if command == "recipes" {
         let source = required(1)?
         let checksum = required(2)?
@@ -260,5 +304,5 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Commands: demo, starter, recipes, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
 }

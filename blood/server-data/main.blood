@@ -7,6 +7,11 @@ pub struct LimitState { allowed: Vec<bool>, count: u64 }
 pub struct LimitEvent { client: str, now_ns: u64 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    cli_main()
+}
+
+// Independently wireable entry logic for the shared root apps package.
+pub fn cli_main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let args = std.os.args()
     if args.len() < 2u64 { std.sys.Stdio.eprintln("Usage: server-data roadmap FILE | roadmap-fill FILE TEMPLATE | survey-find SURVEY QUERY | survey-page SURVEY KNOWN | survey-page-library SURVEY LIBRARY | limit EVENTS | limit-state EVENTS | limiter-client HEADER"); return 1u8 }
     let content = std.sys.Fs.read_text(args[1]) catch { _ => { std.sys.Stdio.eprintln("Read failed for input file"); return 1u8 } }

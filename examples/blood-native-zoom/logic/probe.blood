@@ -1,0 +1,15 @@
+namespace zoom_probe
+pub fn main() needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let buffer=""
+    for i in 0..100_003u64 {
+        let raw=(i*37%4096).to_f32()/64.0f32-20.0f32
+        let factor=zoom_logic.starting_zoom(raw)
+        let steps=(i*17%1024).to_i64().to_f32()/8.0f32-64.0f32
+        let wheel=zoom_logic.wheel_zoom(factor,steps)
+        let turn=zoom_logic.turn(wheel,i%2==0)
+        let a=std.f32.to_bits(factor);let b=std.f32.to_bits(wheel);let c=std.f32.to_bits(turn)
+        buffer.push("$i\t$a\t$b\t$c\n")
+        if buffer.len()>32768 {std.sys.Stdio.write_out(buffer)?;buffer=""}
+    }
+    if buffer!="" {std.sys.Stdio.write_out(buffer)?}
+}

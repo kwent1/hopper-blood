@@ -1,0 +1,171 @@
+namespace hopper.network
+
+@derive(Eq, Show, std.Json)
+pub struct ReadyRemote {
+    project: hopper.modrinth.Project, version: hopper.modrinth.Version,
+    private_port: bool, max_jar: u64,
+}
+@derive(Eq, Show)
+pub enum RemotePlan {
+    Stopped { project: hopper.modrinth.Project, reason: str },
+    Ready(ReadyRemote),
+}
+pub fn license_decision(p: hopper.modrinth.Project) -> hopper.modrinth.LicenseDecision {
+    let checked = hopper_metadata.license.check(p.license)
+    let verdict = match checked.verdict {
+        .Ok => hopper.modrinth.LicenseVerdict.Ok,
+        .Careful => hopper.modrinth.LicenseVerdict.Careful,
+        .Stop => hopper.modrinth.LicenseVerdict.Stop,
+    }
+    hopper.modrinth.LicenseDecision { verdict, private_allowed:checked.private, reason:checked.reason.clone() }
+}
+fn ensure_policy(p: hopper.modrinth.Project, private_port: bool) fails { NetworkError } {
+    let d = license_decision(p)
+    if d.verdict is .Stop && !(private_port && d.private_allowed) {
+        fail net_error(.License,d.reason)
+    }
+}
+fn fetch_json(url: str) -> std.json.Value needs { Transport } fails { NetworkError } {
+    let response = fetch(Request { purpose:.ModrinthApi,url:url.clone(),limit:MAX_JSON })?
+    if response.status != 200u16 {
+        let kind: ErrorKind = if response.status == 429u16 { .RateLimited } else { .BadResponse }
+        fail net_error(kind,hopper.modrinth.get_error(response.status))
+    }
+    let body = try { std.text.from_utf8_slice(response.body)? } catch {
+        _ => fail net_error(.BadResponse,"Modrinth returned invalid UTF-8")
+    }
+    try { hopper.modrinth.parse_response(body)? } catch {
+        hopper.modrinth.Error { message } => fail net_error(.BadResponse,message),
+    }
+}
+pub fn resolve(target: str, game: Option<str>, max_jar: u64, private_requested: bool) -> RemotePlan
+    needs { Transport } fails { NetworkError } {
+    if max_jar == 0u64 || max_jar > MAX_FILE { fail net_error(.InvalidRequest,"The JAR download limit must be between 1 and 200 MiB") }
+    let first = try { hopper.modrinth.request(target,game)? } catch {
+        hopper.modrinth.Error { message } => fail net_error(.InvalidRequest,message),
+    }
+    let p = fetch_json(first.project_url)?
+    let project = try { hopper.modrinth.read_project(p,first.slug)? } catch {
+        hopper.modrinth.Error { message } => fail net_error(.BadResponse,message),
+    }
+    if hopper.modrinth.slug(project.slug) != .Some(project.slug.clone()) {
+        fail net_error(.BadResponse,"Modrinth returned an invalid project slug")
+    }
+    let decision = license_decision(project)
+    let plan = hopper.modrinth.resolve_project(project,game,decision,private_requested)
+    match plan {
+        .Stopped(stopped) => .Stopped {project:stopped.project.clone(),reason:stopped.reason.clone()},
+        .AwaitVersions { project, url, game:requested_game, private } => {
+            // This request is unreachable after a license refusal.
+            let versions = fetch_json(url)?
+            let ready = try { hopper.modrinth.plan(p,project,versions,requested_game,max_jar)? } catch {
+                hopper.modrinth.Error { message } => fail net_error(.BadResponse,message),
+            }
+            .Ready(ReadyRemote {project:ready.project,version:ready.version,private_port:private,max_jar})
+        },
+    }
+}
+pub fn download(ready: ReadyRemote) -> Vec<u8> needs { Transport } fails { NetworkError } {
+    ensure_policy(ready.project,ready.private_port)?
+    if ready.max_jar == 0u64 || ready.max_jar > MAX_FILE || ready.version.size > ready.max_jar {
+        fail net_error(.TooLarge,"The version exceeds the configured JAR limit")
+    }
+    // Demand a usable digest before requesting the JAR. A missing manifest digest is not verified.
+    let .Some(expected) = ready.version.sha512 else { fail net_error(.Integrity,"Modrinth supplied no SHA-512 digest for this file") }
+    if !valid_sha512(expected) { fail net_error(.Integrity,"Modrinth supplied an invalid SHA-512 digest") }
+    let response = fetch(Request { purpose:.ModrinthFile,url:ready.version.file_url.clone(),limit:ready.max_jar })?
+    let bytes = expect_ok(response,"Modrinth")?
+    if ready.version.size > 0u64 && bytes.len() != ready.version.size {
+        fail net_error(.Integrity,"The downloaded file size does not match Modrinth")
+    }
+    verify_digest(ready.version.sha512,response)?
+    bytes
+}
+pub fn read_range(ready: ReadyRemote, start: u64, end: u64) -> Vec<u8>
+    needs { Transport } fails { NetworkError } {
+    ensure_policy(ready.project,ready.private_port)?
+    // The caller may use a range for internal analysis only. A partial byte range is not a
+    // full-file SHA-512 verification and must never be reported as a verified download.
+    if ready.version.size > ready.max_jar || ready.max_jar > MAX_FILE {
+        fail net_error(.TooLarge,"The version exceeds the configured JAR limit")
+    }
+    fetch_range(ready.version,start,end)?
+}
+pub fn scan_remote(library: hopper.checker.Library, ready: ReadyRemote) -> hopper.checker.JarScan
+    needs { Transport } fails { NetworkError } {
+    let bytes = download(ready)?
+    scan_downloaded(library,ready,bytes)?
+}
+priv fn scan_downloaded(library:hopper.checker.Library,ready:ReadyRemote,bytes:Vec<u8>)->hopper.checker.JarScan fails {NetworkError} {
+    ensure_policy(ready.project,ready.private_port)?
+    let scan = try { hopper.checker.scan_jar(library,bytes,ready.private_port)? } catch {
+        hopper.checker.ScanError { message } => fail net_error(.BadResponse,message),
+        hopper.limits.LimitError { message } => fail net_error(.TooLarge,message),
+        _ => fail net_error(.BadResponse,"The downloaded JAR cannot be parsed"),
+    }
+    if hopper.checker.local_license_conflict(scan.info,ready.project.license) is .Some((_,why)) {
+        fail net_error(.License,why)
+    }
+    scan
+}
+fn source_policy(ready: ReadyRemote, source_license: str) fails { NetworkError } {
+    ensure_policy(ready.project,ready.private_port)?
+    if ready.private_port {
+        fail net_error(.License,"A private port cannot read or copy source code")
+    }
+    let supplied = hopper_metadata.license.check(source_license)
+    if supplied.verdict is .Stop {
+        fail net_error(.License,"An independently verified source license permitting a public port is required")
+    }
+}
+pub fn github_refs(ready: ReadyRemote, source_license: str) -> hopper.modrinth.Refs
+    needs { Transport } fails { NetworkError } {
+    source_policy(ready,source_license)?
+    let .Some(url) = ready.project.source_url else { fail net_error(.InvalidRequest,"The project has no source repository URL") }
+    let .Some(repo) = hopper.modrinth.github_repo(url) else { fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now") }
+    let answer = fetch(Request { purpose:.GitRefs,url:hopper.modrinth.git_upload_pack_url(repo),limit:hopper.modrinth.MAX_REFS })?
+    let body = expect_ok(answer,"GitHub")?
+    hopper.modrinth.read_refs(body)
+}
+fn check_source_license(body: Vec<u8>) fails { NetworkError } {
+    let limits = hopper.limits.Limits.default()
+    let ar = try { hopper.limits.open(body,mut limits)? } catch {
+        _ => fail net_error(.BadResponse,"Cannot read the source archive")
+    }
+    for i in 0u64..ar.entries().len() {
+        let name = ar.entries()[i].path
+        let parts = std.text.split(name,"/")
+        if parts.len() != 2u64 || !hopper.checker.is_license_file(parts[1]) { continue }
+        let content = try { hopper.limits.extract(ar,i,mut limits,hopper.limits.MAX_FILE)? } catch {
+            _ => fail net_error(.License,"Cannot inspect the source archive license")
+        }
+        if hopper_metadata.license.closed_text(hopper.checker.license_text(content)) {
+            fail net_error(.License,"The repository archive contains an all-rights-reserved license file")
+        }
+    }
+}
+@derive(Eq, Show)
+pub struct SourceSelection {
+    ref_value: Option<hopper.modrinth.Ref>, loader: hopper_metadata.meta.Loader,
+    verified_source_license: str, max: u64,
+}
+pub fn source_files(ready: ReadyRemote, selection: SourceSelection) -> Vec<hopper.source.archive.JavaFile>
+    needs { Transport } fails { NetworkError } {
+    // Caller must independently verify the repository's license. The Modrinth project license
+    // alone does not establish copyright permission for this GitHub repository or branch.
+    source_policy(ready,selection.verified_source_license)?
+    if selection.max == 0u64 || selection.max > MAX_FILE {
+        fail net_error(.InvalidRequest,"Invalid source archive limit")
+    }
+    let .Some(source) = ready.project.source_url else { fail net_error(.InvalidRequest,"The project has no source repository URL") }
+    let url = try { hopper.modrinth.source_archive_url(source,selection.ref_value)? } catch {
+        hopper.modrinth.Error { message } => fail net_error(.InvalidRequest,message),
+    }
+    let response = fetch(Request { purpose:.SourceArchive,url,limit:selection.max })?
+    let body = expect_ok(response,"GitHub")?
+    check_source_license(body)?
+    try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
+        hopper.source.archive.SourceError { message } => fail net_error(.BadResponse,message),
+        _ => fail net_error(.BadResponse,"Cannot read the source archive"),
+    }
+}

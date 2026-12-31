@@ -1,0 +1,11 @@
+namespace zoom_logic
+pub fn starting_zoom(level: f32) -> f32 {
+    std.f32.clamp(level, 1.25f32, 10.0f32)
+}
+pub fn wheel_zoom(factor: f32, steps: f32) -> f32 {
+    let scaled: f32 = factor * std.f32.pow(1.25f32, steps)
+    std.f32.clamp(scaled, 1.25f32, 10.0f32)
+}
+pub fn turn(factor: f32, sensitivity: bool) -> f32 {
+    if sensitivity { 1.0f32 / factor } else { 1.0f32 }
+}

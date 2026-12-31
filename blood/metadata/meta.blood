@@ -35,8 +35,57 @@ fn strict_json(s:str)->Result<std.json.Value,str> {
     }
 }
 pub fn lenient(s:str)->Result<std.json.Value,str> { strict_json(one_line(bom(s))) }
+// Rust's TOML-to-serde_json conversion deliberately preserves date types as
+// tagged objects and maps non-finite numbers to null. Treating an unusual TOML
+// scalar as plain license text would misdescribe the author's declaration.
+fn serde_datetime(raw: str) -> str {
+    let s = raw.ascii_upper_str().replace(" ", "T")
+    if s.ends_with("-00:00") { s = "${s[0u64..s.len()-6u64]}+00:00" }
+    let found: Option<u64> = try std.text.find(s,".")
+    let .Some(dot) = found else { return s }
+    let bytes: [u8] = s
+    let from=dot+1u64
+    let end=from
+    while end<s.len() && std.text.is_ascii_digit(bytes[end]) { end+=1u64 }
+    let kept=std.num.min<u64>(end,from+9u64)
+    while kept>from && bytes[kept-1u64]==48u8 { kept-=1u64 }
+    let fraction=if kept>from{s[dot..kept].clone()}else{""}
+    "${s[0u64..dot]}$fraction${s[end..s.len()]}"
+}
+fn serde_toml_value(v: toml.Value, mut out: std.bytes.Bytes) {
+    match v {
+        .DateTime { raw, .. } => {
+            out.push_str(r#"{"$__toml_private_datetime":"#)
+            out.push_str(std.json.encode(serde_datetime(raw)))
+            out.push_str("}")
+        },
+        .Float { v: f } if !std.f64.is_finite(f) => out.push_str("null"),
+        .Array { items } => {
+            out.push_str("[")
+            for i in 0u64..items.len() { if i>0u64{out.push_str(",")}; serde_toml_value(items[i],mut out) }
+            out.push_str("]")
+        },
+        .Table { entries } => {
+            out.push_str("{")
+            for i in 0u64..entries.len() {
+                if i>0u64{out.push_str(",")}
+                out.push_str(std.json.encode(entries[i].key));out.push_str(":")
+                serde_toml_value(entries[i].value,mut out)
+            }
+            out.push_str("}")
+        },
+        _ => out.push_str(toml.encode_json(v,false)),
+    }
+}
 fn parse_toml(s:str)->Result<std.json.Value,str> {
-    match try toml.parse(bom(s)) {.Err(e)=>.Err("$e"),.Ok(v)=>match try std.json.Value.parse(toml.encode_json(v,false)) {.Ok(j)=>.Ok(j.clone()),.Err(e)=>.Err(e.format())}}
+    match try toml.parse_with(bom(s), .V1_0) {
+        .Err(e)=>.Err("$e"),
+        .Ok(v)=>{
+            let out=std.bytes.Bytes.new()
+            serde_toml_value(v,mut out)
+            match try std.json.Value.parse(out.to_str() ?? "") {.Ok(j)=>.Ok(j.clone()),.Err(e)=>.Err(e.format())}
+        }
+    }
 }
 fn child(v:std.json.Value,k:str)->std.json.Value {v.get(k) ?? .Null}
 fn txt(v:std.json.Value,k:str)->str {child(v,k).as_str() ?? ""}

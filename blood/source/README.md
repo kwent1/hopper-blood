@@ -31,7 +31,7 @@ blood check source --offline
 blood test source/source_tests.blood --offline --engine vm
 blood test source/source_tests.blood --offline --engine native
 blood lint source
-blood build hopper.source.main -o ./hopper-source --offline
+blood build hopper.apps.source.main -o ./hopper-source --offline
 ```
 
 Verified Linux x86-64, Blood 0.0.29, Clang 19: all 12 tests passed in both VM and native; lint reports zero findings; check and build succeeded. The fixtures cover the original Rust resource test cases, manifest formatting and disabled rows, obsolete names, range growth/EOF/seek overflow/short responses, nested JAR ownership, raw compressed bytes, license gates, source selection, symlinks and traversal.

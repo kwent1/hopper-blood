@@ -40,15 +40,41 @@ pub fn classification_wire(c: Classification) -> ClassificationJson {
 pub fn classification_json(c: Classification) -> str { std.json.encode(classification_wire(c)) }
 
 fn usage() needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("hopper-checker --metadata-policy CASES.json | --loader-of MOD.jar SPDX [--private]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --checked MOD.jar CAPTURE.json [--private]")
+    std.sys.Stdio.eprintln("hopper-checker CORE_DATA --build-policy QUERIES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --classify INPUT.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: TOML directory or JSON list)")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-report MOD.jar SPDX [--private] [--without-original] [--target horizon|sunrise]")
 }
-fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError } {
+fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError, hopper.modrinth.Error } {
     let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
+    if root == "--metadata-policy" {
+        let .Some(spec) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
+        if std.sys.Env.arg(2u64) is .Some { usage(); return 2u8 }
+        return run_metadata_policy(spec)?
+    }
+    if root == "--loader-of" {
+        let .Some(path) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
+        let .Some(spdx) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
+        let private_port = std.sys.Env.arg(3u64)
+        if std.sys.Env.arg(4u64) is .Some || (private_port is .Some(v) && v != "--private") { usage(); return 2u8 }
+        return run_loader(path,spdx,private_port is .Some)?
+    }
     let .Some(class) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
+    if class == "--checked" {
+        let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
+        let .Some(capture) = std.sys.Env.arg(3u64) else { usage(); return 2u8 }
+        let flag = std.sys.Env.arg(4u64)
+        if (flag is .Some(f) && f != "--private") || std.sys.Env.arg(5u64) is .Some { usage(); return 2u8 }
+        return run_captured_check(root,path,capture,flag is .Some)?
+    }
+    if class == "--build-policy" {
+        let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
+        return run_build_queries(root,path)?
+    }
     if class == "--jar" || class == "--jar-report" {
         let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
         let .Some(spdx) = std.sys.Env.arg(3u64) else { usage(); return 2u8 }
@@ -89,7 +115,13 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
     0u8
 }
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+    cli_main()
+}
+
+// Independently wireable entry logic for the shared root apps package.
+pub fn cli_main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
     try { run()? } catch {
+        hopper.modrinth.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 },
         LibraryError { path, message } => { std.sys.Stdio.eprintln("$path: $message"); 1u8 },
         ScanError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
         hopper.limits.LimitError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
@@ -123,19 +155,24 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
     fails { LibraryError, std.sys.IoError, hopper.limits.LimitError, zip.Error, ScanError } {
     let license = hopper_metadata.license.check(spdx)
     let private_port = license.verdict is .Stop && requested && license.private
-    if license.verdict is .Stop && !private_port {
-        let report = JarJson { license: license_wire(license), scan: .None, classification: .None,
-            verdict: "cant_port", summary: license.reason.clone(), basis: "license_gate", port_verified: false,
-            note: "Hopper does not analyze the JAR under the specified license. The file was not read.", note_ru: "Hopper does not analyze the JAR under the specified license. The file was not read.", private: .None }
-        std.sys.Stdio.write_out("${report_text(report, options)}\n")?
-        return 0u8
+    let report = if license.verdict is .Stop && !private_port { refused_report(license) } else {
+        let data = std.sys.Fs.read_regular_bounded(path,256u64 << 20)?
+        report_for_bytes(load_library(root)?,data,spdx,private_port)?
     }
-    let stat = std.sys.Fs.stat(path)?
-    if stat.len > (256u64 << 20) {
-        fail ScanError { message: "this jar is more than Hopper reads: it unpacks to too much" }
-    }
-    let data = std.sys.Fs.read(path)?
-    let l = load_library(root)?
+    std.sys.Stdio.write_out("${report_text(report, options)}\n")?
+    0u8
+}
+
+pub fn refused_report(license: hopper_metadata.license.LicenseCheck) -> JarJson {
+    JarJson { license: license_wire(license), scan: .None, classification: .None,
+        verdict: "cant_port", summary: license.reason.clone(), basis: "license_gate", port_verified: false,
+        note: "Hopper does not analyze the JAR under the specified license. The file was not read.", note_ru: "Hopper does not analyze the JAR under the specified license. The file was not read.", private: .None }
+}
+
+pub fn report_for_bytes(l: Library, data: [u8], spdx: str, private_port: bool) -> JarJson
+    fails { hopper.limits.LimitError,zip.Error,ScanError } {
+    let license = hopper_metadata.license.check(spdx)
+    if license.verdict is .Stop && !(license.private && private_port) { return refused_report(license) }
     let scanned = scan_jar(l, data, private_port)?
     let contradiction = local_license_conflict(scanned.info, spdx)
     if contradiction is .Some((actual_license, reason)) {
@@ -145,8 +182,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
             basis: "embedded_license_conflict", port_verified: false,
             note: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", note_ru: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", private: .None,
         }
-        std.sys.Stdio.write_out("${report_text(report, options)}\n")?
-        return 0u8
+        return move report
     }
     let v = scanned.classification.verdict
     let report = JarJson { license: license_wire(license), scan: .Some(scanned.info.clone()),
@@ -154,8 +190,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
         verdict: overall_text(v.overall), summary: v.summary.clone(),
         basis: "upstream_hopper_theoretical_mapping", port_verified: false,
         note: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", note_ru: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", private: if private_port { .Some(true) } else { .None } }
-    std.sys.Stdio.write_out("${report_text(report, options)}\n")?
-    0u8
+    move report
 }
 
 pub fn local_license_conflict(info: JarInfo, spdx: str) -> Option<(str,str)> {
