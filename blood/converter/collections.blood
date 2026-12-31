@@ -41,6 +41,7 @@ priv fn collection_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<Collect
                 if t(ts,i)!=f.java||i==f.name_at{continue}
                 if i<end||ts[i].braces!=level||t(ts,i-1)=="."||ident(t(ts,i-1)){safe=false;break}
                 used=true
+                if f.kind=="int_array"&&i>=5&&t(ts,i-5)=="for"&&t(ts,i-4)=="("&&t(ts,i-3)=="int"&&ident(t(ts,i-2))&&t(ts,i-1)==":"&&t(ts,i+1)==")"{continue}
                 if f.kind=="int_array"&&array_index(ts,i,f) is .Some(_){
                     if t(ts,i+4)=="="{
                         if t(ts,i-1)!=";"&&t(ts,i-1)!="{"{safe=false;break}

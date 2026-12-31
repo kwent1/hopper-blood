@@ -556,3 +556,110 @@ test "Foreign SDK-valued nested record field remains exact"{
     assert c.methods==3&&c.left==0
     assert class_named(c,"demo").contains(".pos().up().y()")
 }
+
+test "Upstream primitive array allocation indexed assignment and read"{
+    let c=class_fixture("class Demo {static int f(int[] a){ int[] b=new int[a.length]; b[b.length-1]=a[0]; return b[0]; }}")
+    assert c.methods==1&&c.left==0
+    let s=class_code(c)
+    assert s.contains("a: &[i32]")&&s.contains("let mut b: Vec<i32>")
+    assert s.contains("usize::try_from(a.len() as i32)")&&s.contains("b[hopper_array_index] = hopper_array_value")
+}
+test "Primitive array literal compound arithmetic and increment"{
+    let c=class_fixture("class Demo {static int[] f(int a){int[] b={1,2,3}; b[1]+=a;b[0]++;return b;} }")
+    assert c.methods==1&&c.left==0
+    let s=class_code(c);assert s.contains("vec![1, 2, 3]")&&s.contains("i32::wrapping_add(hopper_array_old, a)")
+    assert s.contains("i32::wrapping_add(hopper_array_old, 1)")
+}
+test "Primitive array foreach copied immutable input"{
+    let c=class_fixture("class Demo {static int f(int[] a){int n=0;for(int i:a){n+=i;}return n;} }")
+    assert c.methods==1
+    assert class_code(c).contains("for i in a.iter().copied()")
+}
+test "Private final retained primitive array updates evaluate reads before lock"{
+    let c=class_fixture("class Demo {private static final int[] SLOTS={1,2}; static void f(int a){SLOTS[0]+=a;SLOTS[1]=SLOTS[0]+1;} static int read(){return SLOTS[0]+SLOTS[1];}}")
+    assert c.keeps&&c.methods==2&&c.left==0
+    let s=class_code(c)
+    assert s.contains("super::Kept<Vec<i32>>")&&s.contains("Self::slots().read()[hopper_array_index]")
+    assert s.contains("Self::slots().change(|all| all[hopper_array_index] = hopper_array_value)")
+}
+test "Fresh primitive array return and receiver-first indexing"{
+    let c=class_fixture("class Demo {static int[] make(int n){return new int[n];} static int f(int n){return make(n).length+make(n)[0];}}")
+    assert c.methods==2&&c.left==0
+    let s=class_code(c)
+    assert s.contains("usize::try_from(n).expect(\"negative Java array length\")")
+    assert s.contains("let hopper_array_source = Self::make(n)")
+}
+test "Boolean arrays have Java default false"{
+    let c=class_fixture("class Demo {static boolean[] f(boolean value){boolean[] a=new boolean[2];a[1]=value;return a;}}")
+    assert c.methods==1
+    assert class_code(c).contains("vec![false;")
+}
+test "Borrowed primitive array mutation or alias return is refused"{
+    let c=class_fixture("class Demo {static void f(int[] a){a[0]=1;} static int[] g(int[] a){return a;} static int safe(int a){return a+1;}}")
+    assert c.methods==1&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn f(")&&!s.contains("pub fn g(")
+}
+test "Public mutable array and nullable object array are not translated"{
+    let c=class_fixture(r#"class Demo {public static final int[] S={1}; static int f(){return S[0];} static String[] g(int n){return new String[n];} static int safe(int a){return a+1;}}"#)
+    assert !c.keeps&&c.methods==1&&c.left>=2
+}
+test "Local typed HashMap integer lookup and mutation"{
+    let c=class_fixture(r#"import java.util.Map; import java.util.HashMap; class Demo {static int f(int n){Map<String,Integer> map=new HashMap<>();map.put("a",n);map.put("b",map.get("a")+1);return map.get("b")+map.size();}}"#)
+    assert c.methods==1&&c.left==0
+    let s=class_code(c);assert s.contains("HashMap<String, i32>")&&s.contains(".copied().expect(\"missing Java map value\")")
+    assert s.contains("map.insert(hopper_map_key, hopper_map_value)")
+}
+test "Read-only String map getOrDefault eagerly evaluates owned fallback"{
+    let c=class_fixture(r#"import java.util.*; class Demo {static String f(Map<String,String> m,String key){return m.getOrDefault(key,"none");}}"#)
+    assert c.methods==1
+    let s=class_code(c);assert s.contains("m: &std::collections::HashMap<String, String>")&&s.contains(".cloned().unwrap_or(hopper_map_default)")
+}
+test "Retained map self-lookup finishes before Kept change lock"{
+    let c=class_fixture(r#"import java.util.*; class Demo {private static final Map<String,Integer> S=new HashMap<>();static void f(int n){S.put("a",n);S.put("b",S.get("a")+1);} static int read(){return S.getOrDefault("b",0)+S.size();}}"#)
+    assert c.methods==2&&c.keeps
+    let s=class_code(c);assert s.contains("super::Kept<std::collections::HashMap<String, i32>>")
+    assert s.contains("Self::s().read().get(&hopper_map_key)")&&s.contains("Self::s().change(|all| { all.insert")
+}
+test "Uniquely owned Map return and read-only helper arguments"{
+    let c=class_fixture(r#"import java.util.*; class Demo {static int f(Map<String,Integer> m,int n){return m.getOrDefault("a",n);} static int g(int n){Map<String,Integer> m=new HashMap<>();return f(m,n);} }"#)
+    assert c.methods==2&&c.left==0
+    assert class_code(c).contains("Self::f(&m, n)")
+}
+test "Borrowed map mutation and existing alias return remain refused"{
+    let c=class_fixture(r#"import java.util.*; class Demo {static void f(Map<String,Integer> a){a.put("x",1);} static Map<String,Integer> g(Map<String,Integer> a){return a;} static int safe(int a){return a+1;}}"#)
+    assert c.methods==1&&c.left==2
+}
+test "Map with unsupported null key or value refuses retained mutable state"{
+    let c=class_fixture(r#"import java.util.*; class Demo {private static final Map<String,String> S=new HashMap<>();static void lost(){S.put("a",null);} static int f(){return S.size();} static int safe(int a){return a+1;}}"#)
+    assert !c.keeps&&c.methods==1&&c.left==2
+}
+test "Upstream nullable String return from explicit null ternary"{
+    let c=class_fixture(r#"class Demo {static String f(int a){return a>1?"b":null;} }"#)
+    assert c.methods==1
+    assert class_code(c).contains("-> Option<String>")&&class_code(c).contains("Some(\"b\".to_string()) } else { None }")
+}
+test "Nullable String parameter guard and UTF16 length"{
+    let c=class_fixture("class Demo {static int f(String a){if(a==null)return 0;return a.length();}}")
+    assert c.methods==1
+    let s=class_code(c);assert s.contains("a: &Option<String>")&&s.contains("if a.is_none()")&&s.contains("a.as_deref().unwrap().encode_utf16()")
+}
+test "Nullable String short circuit preserves guard before dereference"{
+    let c=class_fixture("class Demo {static boolean f(String a){return a!=null&&a.isEmpty();}}")
+    assert c.methods==1
+    assert class_code(c).contains("a.is_some() && a.as_deref().unwrap().is_empty()")
+}
+test "String map nullable get represented then narrowed by exact guard ternary"{
+    let c=class_fixture(r#"import java.util.Map; class Demo {static String f(Map<String,String> a){String b=a.get("b");return b!=null?b:"";}}"#)
+    assert c.methods==1
+    let s=class_code(c);assert s.contains("let b: Option<String>")&&s.contains("if b.is_some() { b.as_deref().unwrap().to_string() }")
+}
+test "Nullable local assignment preserves Some/None"{
+    let c=class_fixture(r#"class Demo {static String f(int n){String a=null;if(n>0)a="foo";return a!=null?a:"";}}"#)
+    assert c.methods==1
+    let s=class_code(c);assert s.contains("let mut a: Option<String> = None")&&s.contains("a = Some(\"foo\".to_string())")
+}
+test "Unproven nullable-to-nonnull call and identity stay Java"{
+    let c=class_fixture("class Demo {static int f(String a){if(a==null)return 0;return g(a);} static int g(String a){return a.length();} static boolean same(String a,String b){return a==b;} static int safe(int a){return a+1;}}")
+    assert c.methods==2&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn f(")&&!s.contains("pub fn same(")
+}

@@ -19,7 +19,7 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 | Native HTTPS transport | [network](network/README.md) | Blood-managed bounded system curl/TLS, hash-verified JARs, 3/3 exact loopback report parity; live external DNS blocked in test cloud |
 | Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline source tools plus explicit bounded HTTPS source/resource index; live external DNS blocked in test environment |
 | Server data: roadmap, survey, rate limiter | [server-data](server-data/README.md) | Pure logic with Rust differential tests; not a production HTTP replacement |
-| Browser WASM | [browser](browser/README.md) | Actual Blood wasm32 checker and bounded source starter generation (resource-only and known-hook TODO scaffolds), loaded in Node and served over native HTTP; other starters retain Rust fallback |
+| Browser WASM | [browser](browser/README.md) | Actual Blood wasm32 checker and bounded source starter generation (resource-only, pinned-hook TODO scaffolds, key defaults, API gaps), loaded in Node and served over native HTTP; other starters retain Rust fallback |
 | CLI | [cli](cli/README.md) | Native check/worker/verified port routes opt-in, plus explicit upstream Rust fallback |
 | HTTP preview | [server](server/README.md) | Native HTTP data, cache, rate policy and page routes; explicit opt-in live HTTPS and native browser check, verified local fixtures; external network and browser starter gaps remain |
 | Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
@@ -88,14 +88,16 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 414 tests without skips, refusals or failures. Nine release backends built, including a standalone HTTPS backend. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 80/80 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 473 tests without skips, refusals or failures. Nine release backends built, including a standalone HTTPS backend. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 
-The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates 831 upstream production declarations with reviewed evidence and explicit unknowns. It is not a completion percentage.
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 270 implemented-tested, 486 partial, 75 not ported, no unreviewed declarations. It is not a completion percentage.
 
-For optimized actual Hopper measurements, see [parity-gated benchmark harness and preliminary shared-machine pilot](../benchmarks/hopper/README.md). Results are workload-specific, not a blanket language speedup.
+For optimized actual Hopper measurements, see [parity-gated benchmark harness and pilot](../benchmarks/hopper/README.md) and the [strict final benchmark](../benchmarks/hopper/strict-final/README.md). Results are workload-specific, not a blanket language speedup.
 
 ## Verified automatic data-only port workflow
 
 Use `modrinth-native --export-remote` for an explicit authorized, hash-verified analysis export, then `port-verified ANALYSIS.zip ORIGINAL.jar TRUSTED_SHA512 SOURCE_MODRINTH_URL OUTPUT_BASE --yes` for a supported resource-only `.hmod` or an explicitly incomplete `.starter.zip`. The digest must originate independently of the analysis export. See [port front door](cli/PORT-FRONT.md), [generator](generator/README.md) and [native network](network/README.md). Other arbitrary port routes still fall back to Rust. Native `check` and survey `worker` have opt-in routes documented in [CLI](cli/README.md).
+
+Expanded verified export supports nine bounded recipe forms, a closed resource graph, explicit item/block declarations and selected model/tag/loot resources. The official pinned Rust admission and reference checks accepted a synthetic 24-resource package (one item, one block; no errors or warnings). This is not a claim that every original mod type is portable. The optional `export-port-source` accepts independently trusted source ZIP/URL/SHA-512 and preserves the actual Blood converter result in an inert, explicitly incomplete Rust starter.

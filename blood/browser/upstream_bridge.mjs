@@ -1,6 +1,6 @@
 // Compatibility shim for the unchanged Hopper check-worker. Append to the
 // self-contained hopper_browser.mjs when creating the explicit browser build.
-// It exposes only the strict resource-only MIT Fabric starter subset.
+// It exposes only strict public MIT Fabric source-starter subsets; no translated gameplay or verified port claims.
 let browserBlood;
 export default async function init({module_or_path} = {}) {
   if (browserBlood) return;

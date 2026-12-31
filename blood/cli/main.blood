@@ -71,14 +71,18 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
             if argv.len() != 3u64 { fail .Bad { message:"Usage: hopper check-blood --metadata-policy CASES.json" } }
             return move a
         }
-        if argv.len() >= 2u64 && argv[1] == "--loader-of" {
+        if argv.len() >= 2u64 && (argv[1] == "--loader-of" || argv[1]=="--project-inputs") {
             if argv.len() < 4u64 || argv.len() > 5u64 || (argv.len() == 5u64 && argv[4] != "--private") {
-                fail .Bad { message:"Usage: hopper check-blood --loader-of MOD.jar SPDX [--private]" }
+                fail .Bad { message:"Usage: hopper check-blood --loader-of|--project-inputs MOD.jar SPDX [--private]" }
             }
             return move a
         }
         if argv.len() >= 3u64 && argv[2] == "--jar-batch" {
             if argv.len() != 5u64 { fail .Bad {message:"Usage: hopper check-blood LIBRARY --jar-batch JAR_FOLDER CASES.json"} }
+            return move a
+        }
+        if argv.len()>=3u64 && argv[2]=="--api-gaps" {
+            if argv.len()!=7u64 {fail .Bad{message:"Usage: hopper check-blood LIBRARY --api-gaps CORE_DATA MOD.jar SPDX CONFIG.json"}}
             return move a
         }
         if argv.len() >= 3u64 && argv[2] == "--generation-policy" {

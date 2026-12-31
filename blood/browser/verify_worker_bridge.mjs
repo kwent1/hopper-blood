@@ -40,4 +40,4 @@ if(codeJarPath){
   scaffold.free();
 }
 assert.throws(()=>checker.port(),/needs original project/);
-console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check, resource-only starter"+(codeJarPath?" and known direct-hook code-bearing starter":"")+" call shapes");
+console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check, resource-only starter"+(codeJarPath?" and known direct Flow/key-capable code-bearing starter":"")+" call shapes");

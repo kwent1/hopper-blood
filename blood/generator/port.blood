@@ -297,11 +297,17 @@ priv fn port_recipe_selection(jar: [u8], expected_sha512: str, selected: [str], 
         }
         let inventory=Set.new<str>()
         for path in selected {if !content_path(path) || !inventory.insert(path.clone()) {fail Invalid{message:"Unsafe or duplicate content path: $path"}}}
+        let actual:Vec<File>=[]
         for path in selected {
             let index=match arc.find(path) {.Some(i)=>i,.None=>fail Invalid{message:"Selected resource missing: $path"}}
             let data=hopper.limits.extract(arc,index,mut limits,8*1024*1024)?
-            if !supported_resource(id,path,data,inventory) {fail Invalid{message:"Unsupported or unresolved resource mapping: $path"}}
-            out.push(File{path:path.clone(),bytes:move data})
+            actual.push(File{path:path.clone(),bytes:move data})
+        }
+        let context=context_from_files(id,actual,inventory)?
+        if original.environment=="client" && context.items.len()>0 {fail Invalid{message:"Client-only original cannot declare server registry items or blocks"}}
+        for f in actual {
+            if !supported_resource_with_ctx(id,f.path,f.bytes,context) {fail Invalid{message:"Unsupported or unresolved resource mapping: ${f.path}"}}
+            out.push(File{path:f.path.clone(),bytes:f.bytes.clone()})
         }
         limits.check()?
         return zip_stored(out)?

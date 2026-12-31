@@ -1,5 +1,7 @@
 # Hopper Checker in Blood 0.0.29
 
+See [generator metadata and notice audit](PROJECT-INPUTS.md) for the bounded, non-writing local project input inspector.
+
 ## Build and run
 
 The package `hopper.checker` is part of the shared workspace with `hopper.classfile` and `hopper_metadata`. The workspace pins toolchain 0.0.29 and the first-party `toml` and `zip` dependencies. Run the following from the shared workspace root:

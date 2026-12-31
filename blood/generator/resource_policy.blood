@@ -91,7 +91,7 @@ priv fn item_model_resource(id:str,data:[u8],paths:Set<str>)->bool {
     // Minecraft generated-item layers must be contiguous from zero; no unresolved alias refs.
     for i in 0..textures.len() {
         let reference=node_str(textures,"layer$i")
-        if !own_ref(id,reference,"textures",".png",paths) {return false}
+        if !texture_ref(id,reference,paths) {return false}
     }
     true
 }
@@ -110,14 +110,79 @@ priv fn vanilla_item_definition(id:str,path:str,data:[u8],paths:Set<str>)->bool 
     ref.starts_with("${id}:item/") && own_ref(id,ref,"models",".json",paths)
 }
 
-// Explicit supported resource families; no Java API mapping is inferred here.
-// All other content becomes a starter reason, never a partially playable archive.
-pub fn supported_resource(id:str,path:str,data:[u8],paths:Set<str>)->bool {
+priv fn texture_ref(id:str,reference:str,paths:Set<str>)->bool {
+    own_ref(id,reference,"textures",".png",paths) || target_vanilla_texture(reference)
+}
+priv fn cube_model_resource(id:str,data:[u8],paths:Set<str>)->bool {
+    let .Some(doc)=strict_object(data) else {return false}
+    let root=doc.root()
+    if !fields_ok(root,["parent","textures"]) || node_str(root,"parent")!="minecraft:block/cube_all" {return false}
+    let .Some(t)=root.get("textures") else {return false}
+    fields_ok(t,["all"]) && texture_ref(id,node_str(t,"all"),paths)
+}
+priv fn blockstate_resource(id:str,path:str,data:[u8],ctx:ResourceContext)->bool {
+    let name=flat_stem(path,"assets/$id/blockstates/")??""
+    if name=="" || !ctx.blocks.contains("$id:$name") {return false}
+    let .Some(doc)=strict_object(data) else {return false}
+    let root=doc.root()
+    if !fields_ok(root,["variants"]) {return false}
+    let .Some(variants)=root.get("variants") else {return false}
+    if !fields_ok(variants,[""]) {return false}
+    let .Some(model)=variants.get("") else {return false}
+    if !fields_ok(model,["model"]) {return false}
+    let ref=node_str(model,"model")
+    ref.starts_with("${id}:block/") && own_ref(id,ref,"models",".json",ctx.paths)
+}
+priv fn own_item_definition(id:str,path:str,data:[u8],ctx:ResourceContext)->bool {
+    let name=flat_stem(path,"assets/$id/items/")??""
+    if name=="" || !ctx.items.contains("$id:$name") {return false}
+    let .Some(doc)=strict_object(data) else {return false}
+    let root=doc.root()
+    if !fields_ok(root,["model"]) {return false}
+    let .Some(model)=root.get("model") else {return false}
+    if !fields_ok(model,["type","model"]) || node_str(model,"type")!="minecraft:model" {return false}
+    let ref=node_str(model,"model")
+    if ctx.blocks.contains("$id:$name") {return ref.starts_with("${id}:block/") && own_ref(id,ref,"models",".json",ctx.paths)}
+    ref.starts_with("${id}:item/") && own_ref(id,ref,"models",".json",ctx.paths)
+}
+priv fn block_self_loot(id:str,path:str,data:[u8],ctx:ResourceContext)->bool {
+    let name=flat_stem(path,"data/$id/loot_table/blocks/")??""
+    let block="$id:$name"
+    if name=="" || !ctx.blocks.contains(block) || !ctx.items.contains(block) {return false}
+    let .Some(doc)=strict_object(data) else {return false}
+    let root=doc.root()
+    if !fields_ok(root,["type","pools","random_sequence"]) || node_str(root,"type")!="minecraft:block" {return false}
+    if root.get("random_sequence") is .Some(n) && n.as_str()!=.Some("${id}:blocks/$name") {return false}
+    let .Some(pools)=root.get("pools") else {return false}
+    if !pools.is_array() || pools.len()!=1 {return false}
+    let .Some(pool)=pools.at(0) else {return false}
+    if !fields_ok(pool,["condition","entries","rolls"]) || !(pool.get("rolls") is .Some(n) && n.as_u64()==.Some(1u64)) {return false}
+    if pool.get("condition") is .Some(c) && (!fields_ok(c,["type"]) || node_str(c,"type")!="minecraft:survives_explosion") {return false}
+    let .Some(entries)=pool.get("entries") else {return false}
+    if !entries.is_array() || entries.len()!=1 {return false}
+    let .Some(entry)=entries.at(0) else {return false}
+    fields_ok(entry,["type","name"]) && node_str(entry,"type")=="minecraft:item" && node_str(entry,"name")==block
+}
+
+// Explicit supported resource families. Generic route uses the actual declaration graph,
+// never assumes that an arbitrary Java mod's models declare registry entries.
+priv fn supported_resource_with_ctx(id:str,path:str,data:[u8],ctx:ResourceContext)->bool {
     if !content_path(path) {return false}
-    if path.starts_with("data/$id/recipe/") && path.ends_with(".json") {return data.len()<=65_536 && valid_recipe(data)}
+    if path.starts_with("data/$id/recipe/") && path.ends_with(".json") {return valid_mapped_recipe(data,ctx)}
+    if tag_spec(id,path) is .Some {return tag_edges(id,path,data,ctx) is .Some}
+    if path.starts_with("data/$id/horizon/item/") {return valid_item_declaration(data)}
+    if path.starts_with("data/$id/horizon/block/") {return valid_block_declaration(data)}
+    if path.starts_with("data/$id/loot_table/blocks/") {return block_self_loot(id,path,data,ctx)}
     if path.starts_with("assets/$id/lang/") {return language_resource(path,data)}
     if path.starts_with("assets/$id/textures/") && path.ends_with(".png") {return texture_resource(data)}
-    if path.starts_with("assets/$id/models/item/") && path.ends_with(".json") {return item_model_resource(id,data,paths)}
-    if path.starts_with("assets/minecraft/items/") {return vanilla_item_definition(id,path,data,paths)}
+    if path.starts_with("assets/$id/models/item/") && path.ends_with(".json") {return item_model_resource(id,data,ctx.paths)}
+    if path.starts_with("assets/$id/models/block/") && path.ends_with(".json") {return cube_model_resource(id,data,ctx.paths)}
+    if path.starts_with("assets/$id/blockstates/") {return blockstate_resource(id,path,data,ctx)}
+    if path.starts_with("assets/$id/items/") {return own_item_definition(id,path,data,ctx)}
+    if path.starts_with("assets/minecraft/items/") {return vanilla_item_definition(id,path,data,ctx.paths)}
     false
+}
+priv fn supported_resource(id:str,path:str,data:[u8],paths:Set<str>)->bool {
+    let ctx=new_resource_context(paths)
+    supported_resource_with_ctx(id,path,data,ctx)
 }

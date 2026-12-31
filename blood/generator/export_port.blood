@@ -7,11 +7,14 @@ pub enum ExportPortKind { Content, Starter }
 pub struct ExportPort { kind:ExportPortKind, bytes:Vec<u8>, reason:str, resource_count:u64 }
 
 priv fn portable_member(path:str)->bool {
-    if !valid_path(path) {return false}
+    // Match exporter portable input path semantics. Source and original Java names may
+    // use '$', '+', or interior spaces; none are extracted as filesystem paths.
+    if path=="" || path.len()>512 {return false}
     for p in path.split("/") {
-        if p.len()>240 || p.ends_with(".") {return false}
+        if p=="" || p=="." || p==".." || p.len()>240 || p.ends_with(".") || p.ends_with(" ") {return false}
+        for b in std.bytes.of_str(p) {if b<32u8 || b>=127u8 || b==34u8 || b==42u8 || b==58u8 || b==60u8 || b==62u8 || b==63u8 || b==92u8 || b==124u8 || b==47u8 {return false}}
         let base=p.split(".")[0].lower()
-        if base=="con" || base=="prn" || base=="aux" || base=="nul" || base=="clock$" {return false}
+        if base.ends_with(" ") || base=="con" || base=="prn" || base=="aux" || base=="nul" || base=="clock$" {return false}
         if base.len()==4 && (base.starts_with("com") || base.starts_with("lpt")) && base.byte(3)>=49u8 && base.byte(3)<=57u8 {return false}
     }
     true

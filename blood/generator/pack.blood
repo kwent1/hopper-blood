@@ -238,6 +238,19 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let output=if decision.kind==.Content {"$base.hmod"}else{"$base.starter.zip"}
         save_new(output,decision.bytes)?
         std.sys.Stdio.write_out("${decision.reason}\nWrote $output; verified ${decision.resource_count} original resource entries. No gameplay or runtime test claimed.\n")?
+    } else if command=="export-port-source" {
+        let analysis=required(1)?;let original=required(2)?;let digest=required(3)?;let mod_url=required(4)?
+        let source=required(5)?;let source_digest=required(6)?;let source_url=required(7)?;let base=required(8)?
+        if base=="" || base.ends_with(".hmod") || base.ends_with(".zip") || std.sys.Env.arg(9) is .Some {fail Usage{reason:"export-port-source ANALYSIS.zip ORIGINAL.jar TRUSTED_JAR_SHA512 MOD_URL SOURCE.zip TRUSTED_SOURCE_SHA512 TRUSTED_SOURCE_URL OUTPUT_BASE"}}
+        let hmod:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.hmod")
+        let starter:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.starter.zip")
+        if hmod is .Some || starter is .Some {fail Invalid{message:"Output base already has a complete or starter artifact"}}
+        let ex=std.sys.Fs.read_regular_bounded_nofollow(analysis,64*1024*1024)?
+        let jar=std.sys.Fs.read_regular_bounded_nofollow(original,64*1024*1024)?
+        let src=std.sys.Fs.read_regular_bounded_nofollow(source,64*1024*1024)?
+        let decision=prepare_verified_source_starter(ex.view_of(),jar.view_of(),digest,mod_url,src.view_of(),source_digest,source_url)?
+        save_new("$base.starter.zip",decision.bytes)?
+        std.sys.Stdio.write_out("${decision.reason}\nWrote $base.starter.zip. No runnable or compiled mod.\n")?
     } else if command=="native-pulse" {
         let id=required(1)?
         let name=required(2)?
@@ -338,5 +351,5 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, export-port, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, export-port, export-port-source, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
 }

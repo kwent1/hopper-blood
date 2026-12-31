@@ -323,3 +323,52 @@ test "export tampering, missing selected resources, extras, wrong URL and wrong 
     let wrong_url:Option<ExportPort>=try prepare_export_port(ex,jar,sha,"https://modrinth.com/mod/different-project")
     assert wrong is .None && wrong_url is .None
 }
+
+test "expanded recipe codecs enforce closed-world item tags, cooking fields, numeric and stack limits" {
+    let paths=Set.new<str>();paths.insert("data/demo/tags/item/materials.json")
+    let ctx=new_resource_context(paths);ctx.items.insert("demo:token");ctx.item_limits.insert("demo:token",16u64)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:smelting\",\"ingredient\":\"#demo:materials\",\"result\":{\"id\":\"demo:token\",\"count\":2},\"experience\":0.25,\"cookingtime\":200,\"category\":\"misc\"}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:blasting\",\"ingredient\":\"minecraft:iron_ingot\",\"result\":{\"id\":\"demo:token\"}}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:smoking\",\"ingredient\":\"minecraft:potato\",\"result\":{\"id\":\"minecraft:baked_potato\"}}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:campfire_cooking\",\"ingredient\":\"minecraft:potato\",\"result\":{\"id\":\"minecraft:baked_potato\"}}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:stonecutting\",\"ingredient\":\"minecraft:stone\",\"result\":{\"id\":\"minecraft:stone_slab\",\"count\":2}}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:smithing_transform\",\"template\":\"minecraft:netherite_upgrade_smithing_template\",\"base\":\"minecraft:diamond_axe\",\"addition\":\"minecraft:netherite_ingot\",\"result\":{\"id\":\"minecraft:netherite_axe\"}}",ctx)
+    assert valid_mapped_recipe("{\"type\":\"minecraft:crafting_transmute\",\"input\":\"minecraft:stick\",\"material\":\"minecraft:red_dye\",\"result\":{\"id\":\"demo:token\"}}",ctx)
+    assert !valid_mapped_recipe("{\"type\":\"minecraft:smelting\",\"ingredient\":\"#demo:missing\",\"result\":{\"id\":\"demo:token\"}}",ctx)
+    assert !valid_mapped_recipe("{\"type\":\"minecraft:smelting\",\"ingredient\":\"minecraft:iron_ingot\",\"result\":{\"id\":\"demo:token\",\"count\":17}}",ctx)
+    assert !valid_mapped_recipe("{\"type\":\"minecraft:smelting\",\"ingredient\":\"minecraft:iron_ingot\",\"result\":{\"id\":\"demo:token\"},\"experience\":-1}",ctx)
+    assert !valid_mapped_recipe("{\"type\":\"minecraft:smelting\",\"ingredient\":\"minecraft:iron_ingot\",\"result\":{\"id\":\"demo:token\"},\"cookingtime\":0}",ctx)
+    assert !valid_mapped_recipe("{\"type\":\"minecraft:brewing\",\"ingredient\":\"minecraft:iron_ingot\",\"result\":{\"id\":\"demo:token\"}}",ctx)
+}
+test "tag graph validates nested own and shared refs, rejects cycles, replace and unknown IDs" {
+    let a="data/demo/tags/item/a.json";let b="data/c/tags/item/b.json"
+    let paths=Set.new<str>();paths.insert(a.clone());paths.insert(b.clone())
+    let ok:Vec<File>=[text_file(a,"{\"values\":[\"minecraft:iron_ingot\"]}"),text_file(b,"{\"values\":[\"#demo:a\"]}")]
+    let context=context_from_files("demo",ok,paths)?
+    assert valid_tag_ref(context,"item","#c:b")
+    let cycle:Vec<File>=[text_file(a,"{\"values\":[\"#c:b\"]}"),text_file(b,"{\"values\":[\"#demo:a\"]}")]
+    let refused:Option<ResourceContext>=try context_from_files("demo",cycle,paths)
+    assert refused is .None
+    assert tag_edges("demo",a,"{\"replace\":true,\"values\":[\"minecraft:iron_ingot\"]}",context) is .None
+    assert tag_edges("demo",a,"{\"values\":[{\"id\":\"external:missing\",\"required\":false}]}",context) is .None
+    assert target_vanilla_block("minecraft:calcite") && target_vanilla_block_tag("#minecraft:mineable/pickaxe")
+    assert target_vanilla_texture("minecraft:block/calcite") && !target_vanilla_texture("minecraft:block/not_a_real_texture")
+}
+test "explicit item declaration requires matching definition and English name; missing registry evidence rejects" {
+    let declaration="data/demo/horizon/item/token.json"
+    let paths=Set.new<str>();paths.insert(declaration.clone())
+    let files:Vec<File>=[text_file(declaration,"{\"template\":\"minecraft:stick\",\"max_stack_size\":16}")]
+    let refused:Option<ResourceContext>=try context_from_files("demo",files,paths)
+    assert refused is .None
+    assert !valid_item_declaration("{\"template\":\"minecraft:stick\",\"max_stack_size\":100}")
+    assert !valid_item_declaration("{\"template\":\"minecraft:stick\",\"custom_behavior\":\"unknown\"}")
+    assert valid_block_declaration("{\"template\":\"minecraft:calcite\",\"properties\":{\"hardness\":1.5,\"light\":6}}")
+    assert !valid_block_declaration("{\"template\":\"minecraft:calcite\",\"properties\":{\"light\":16}}")
+    assert !valid_block_declaration("{\"template\":\"minecraft:chest\"}")
+}
+test "portable original Java source identities are allowed without extracting arbitrary archive paths" {
+    assert portable_member("demo/Main$$Inner.class") && portable_member("version 26.4/src/Main.java")
+    assert !portable_member("demo/../Main.class") && !portable_member("demo/CON.java") && !portable_member("demo/Bad:Name.java")
+    assert source_proof_url("https://github.com/demo/fixture")
+    assert !source_proof_url("https://github.com/demo/fixture/tree/main") && !source_proof_url("https://example.org/demo/fixture")
+}

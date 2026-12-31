@@ -3,7 +3,7 @@ namespace converter
 // Bounded value translation for hook bodies, independent of the typed class writer.
 // No arbitrary method/cast, reference equality, boxing, Java text blocks, unresolved
 // names or mutable new locals are inferred. A failed expression leaves the statement Java.
-priv struct HookValue {rust:str,kind:str,owned:bool=false,whole:Option<i64>=.None,level:u64=8u64,repeatable:bool=true}
+priv struct HookValue {rust:str,kind:str,owned:bool=false,whole:Option<i64>=.None,level:u64=8u64,repeatable:bool=true,text_fresh:bool=false}
 priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false}
 priv fn hvalue(rust:str,kind:str)->HookValue{HookValue{rust:rust.clone(),kind:kind.clone()}}
 priv fn hnumeric(v:HookValue)->bool{v.kind=="int"||v.kind=="long"||v.kind=="double"||v.kind=="float"}
@@ -82,7 +82,7 @@ priv fn hlocal(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookLocal>{
     .None
 }
 priv fn howned_transfer(ts:Vec<Token>,r:Range,ctx:Context,v:HookValue)->str {
-    if v.kind!="String"||!v.owned{return v.rust.clone()}
+    if !(v.kind=="String"||v.kind=="Text")||!v.owned{return v.rust.clone()}
     let inner=r;let wraps:u64=0u64
     while inner.b>inner.a+2u64&&t(ts,inner.a)=="("&&ts[inner.a].pair==inner.b-1u64{inner.a+=1u64;inner.b-=1u64;wraps+=1u64}
     if hlocal(ts,inner,ctx) is .Some(l)&&l.owned&&l.read_again{
@@ -125,6 +125,7 @@ priv fn whole_hook_literal(ts:Vec<Token>,r:Range)->Option<HookValue>{
     .Some(HookValue{rust:if long{"${v}i64"}else{"$v"},kind:if long{"long"}else{"int"},whole:.Some(v)})
 }
 priv fn hgame(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookValue>{
+    if rich_getter(ts,r,ctx) is .Some(value){return .Some(value)}
     let x=compact(ts,r.a,r.b)
     let client=ctx.client.clone()
     let client_hook=ctx.shape.hook.starts_with("client_")||ctx.shape.hook.starts_with("render_gui_")||ctx.shape.hook.starts_with("gui_layer_")
@@ -261,6 +262,8 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
     let method=t(ts,open-1)
     let receiver=compact(ts,r.a,open-2)
     let args=split_args(ts,open+1,r.b-1)
+    if rich_factory(ts,receiver,method,args,ctx,depth) is .Some(value){return .Some(value)}
+    if rich_width(ts,receiver,method,args,ctx,depth) is .Some(value){return .Some(value)}
     if (receiver=="Math"&&ctx.hook_math||receiver=="java.lang.Math"&&ctx.hook_java)&&(method=="min"||method=="max")&&args.len()==2u64{
         let a=hook_expression(ts,args[0],ctx,depth+1u64,true)?
         let b=hook_expression(ts,args[1],ctx,depth+1u64,true)?
@@ -302,6 +305,7 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
         return .Some(HookValue{rust:if ctx.sunrise{"host.text_string(&event.message)"}else{"host.text_string(&event.message).unwrap_or_default()"},kind:"String",owned:true})
     }
     let v=hook_expression(ts,rcv,ctx,depth+1u64,true)?
+    if v.kind=="Text"{return rich_text_method(ts,v,method,args,ctx,depth)}
     if v.kind!="String"{return .None}
     let recv=hwrap(v,8u64)
     if args.len()==0u64&&method=="isEmpty"{return .Some(hvalue("$recv.is_empty()","boolean"))}
@@ -421,6 +425,7 @@ priv fn hook_draw_color(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
 }
 priv fn hook_decl_kind(ty:str,v:HookValue)->Option<HookValue>{
     if ty=="var"{return .Some(v.clone())}
+    if ty=="Component"||ty=="MutableComponent"||ty=="Text"||ty=="MutableText"{if v.kind=="Text"{return .Some(v.clone())};return .None}
     hcast(v,ty)
 }
 priv fn hook_local_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
@@ -445,7 +450,7 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         let e=stmt_end(ts,i,l.b,0u64)
         if e<=i{break}
         let ty=t(ts,i);let name=t(ts,i+1)
-        if ts[i].braces!=level||!(ty=="int"||ty=="long"||ty=="double"||ty=="float"||ty=="boolean"||ty=="String"||ty=="var")||e<=i+4u64||t(ts,i+2)!="="||t(ts,e-1)!=";"||!ident(name){i=e;continue}
+        if ts[i].braces!=level||!(ty=="int"||ty=="long"||ty=="double"||ty=="float"||ty=="boolean"||ty=="String"||ty=="var"||text_known_type(ty,ctx))||e<=i+4u64||t(ts,i+2)!="="||t(ts,e-1)!=";"||!ident(name){i=e;continue}
         attempts+=1u64
         let rust=variable(name)
         if name==ctx.client||name==ctx.draw||name==ctx.event||name==ctx.callback||name==ctx.overlay||name==ctx.message||name==ctx.player_alias||name==ctx.level_alias{i=e;continue}

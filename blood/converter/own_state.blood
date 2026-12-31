@@ -7,6 +7,31 @@ priv struct OwnSlot {source:u64,site:ClassSite,decl:u64,field:StateField,private
 priv struct OwnListener {source:u64,shape:Shape,listener:Listener}
 priv struct OwnUse {slot:u64,source:u64,a:u64,b:u64,hook:str,refs:Vec<str>=[]}
 priv struct OwnBinding {source:u64,a:u64,b:u64,hook:str,fields:Vec<StateField>}
+priv fn own_add_listener(mut result:Vec<OwnListener>,sources:Vec<EventFile>,shape:Shape,resolved:EventListener,annotation:bool=false){
+    let safe=resolved.method_name==""
+    if resolved.private_method{
+        if event_source(sources,resolved.source) is .Some(target){
+            let count:u64=0
+            for token in target.ts{if token.text==resolved.method_name{count+=1}}
+            if annotation{if count==1{safe=true}}
+            else if count==2{
+                // A separately annotated method might be registered twice at runtime.
+                let at=resolved.listener.a
+                let j=at
+                while j>0&&t(target.ts,j-1)!=";"&&t(target.ts,j-1)!="}"&&t(target.ts,j-1)!="{"{j-=1}
+                // The brace immediately before the listener body is its own opening brace.
+                if j==at&&j>0{j-=1;while j>0&&t(target.ts,j-1)!=";"&&t(target.ts,j-1)!="}"&&t(target.ts,j-1)!="{"{j-=1}}
+                let annotated=false
+                for i in j..at{if t(target.ts,i)=="SubscribeEvent"{annotated=true}}
+                if !annotated{safe=true}
+            }
+        }
+    }
+    if !safe{return}
+    let l=resolved.listener
+    let duplicate=for prior in result{if prior.source==resolved.source&&prior.shape.hook==shape.hook&&prior.listener.a==l.a&&prior.listener.b==l.b{break true}}else{false}
+    if !duplicate&&result.len()<128{result.push(OwnListener{source:resolved.source,shape:shape.clone(),listener:l.clone()})}
+}
 priv fn own_listeners(sources:Vec<EventFile>)->Vec<OwnListener>{
     let result:Vec<OwnListener>=[]
     for source in sources{
@@ -18,24 +43,59 @@ priv fn own_listeners(sources:Vec<EventFile>)->Vec<OwnListener>{
             }else if t(ts,i-1)!="."&&t(ts,i+1)=="."&&t(ts,i+2)=="register"&&t(ts,i+3)=="("{
                 field=t(ts,i);full=explicit_static_event(ts,field)??"";open=i+3
             }
-            if full!="net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents"||open==0{continue}
-            let shape=fabric(full,field)
-            if shape is .Some(sh){
+            if full!=""&&open>0&&fabric(full,field) is .Some(sh){
                 let close=ts[open].pair;let args=split_args(ts,open+1,close)
-                if args.len()!=1||!plain_registration(ts,start,close){continue}
-                if event_listener(sources,source,args[0],.Some(1u64)) is .Some(resolved){
-                    let safe=resolved.method_name==""
-                    if resolved.private_method{
-                        if event_source(sources,resolved.source) is .Some(target){
-                            let count:u64=0
-                            for token in target.ts{if token.text==resolved.method_name{count+=1}}
-                            if count==2{safe=true}
+                if args.len()==1&&plain_registration(ts,start,close){
+                    if event_listener(sources,source,args[0],.Some(sh.roles.len())) is .Some(l){own_add_listener(mut result,sources,sh,l)}
+                }
+            }
+            if t(ts,i+1)=="."&&t(ts,i+3)=="("{
+                let (start,full)=class_full(ts,i,imp)
+                if full=="net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry"{
+                    let close=ts[i+3].pair;let args=split_args(ts,i+4,close)
+                    if args.len()>0&&plain_registration(ts,start,close)&&event_hud_shape(ts,t(ts,i+2),args,imp) is .Some(sh){
+                        if event_listener(sources,source,args[args.len()-1],.Some(2u64)) is .Some(l){own_add_listener(mut result,sources,sh,l)}
+                    }
+                }
+            }
+            if t(ts,i+1)=="."&&t(ts,i+2)=="EVENT_BUS"&&t(ts,i+3)=="."&&t(ts,i+4)=="addListener"&&t(ts,i+5)=="("{
+                let (start,full)=class_full(ts,i,imp)
+                if full!="net.neoforged.neoforge.common.NeoForge"{continue}
+                let close=ts[i+5].pair;let args=split_args(ts,i+6,close)
+                if args.len()==0||!plain_registration(ts,start,close){continue}
+                if event_listener(sources,source,args[args.len()-1],.Some(1u64)) is .Some(l){
+                    let inferred=resolved_event_type(sources,l)
+                    let ty=inferred.clone()
+                    if args.len()==2&&t(ts,args[0].b-1)=="class"&&t(ts,args[0].b-2)=="."{
+                        ty=resolve_type(imp,compact(ts,args[0].a,args[0].b-2))
+                        if inferred!=""&&inferred!=ty{continue}
+                    }else if args.len()!=1{continue}
+                    if neo_shape(ty) is .Some(sh){own_add_listener(mut result,sources,sh,l)}
+                }
+            }
+            if t(ts,i)=="@"&&ts[i].braces==1{
+                if annotation_at(ts,i) is .Some(ann){
+                    let full=if ann.name=="SubscribeEvent"{imp.get_cloned(ann.name)??""}else{ann.name.clone()}
+                    if full!="net.neoforged.bus.api.SubscribeEvent"||ann.params.a!=ann.params.b{continue}
+                    let j=ann.next
+                    while j<ts.len()&&t(ts,j)!="("&&t(ts,j)!=";"&&t(ts,j)!="{"&&t(ts,j)!="@"{j+=1}
+                    if j==0||t(ts,j)!="("{continue}
+                    let end=ts[j].pair;let args=split_args(ts,j+1,end)
+                    if args.len()!=1||t(ts,end+1)!="{"||args[0].b<=args[0].a+1{continue}
+                    let p=args[0];let begin=if t(ts,p.a)=="final"{p.a+1}else{p.a}
+                    let ty=resolve_type(imp,compact(ts,begin,p.b-1))
+                    if neo_shape(ty) is .Some(sh){
+                        let site=enclosing_class(ts,i)
+                        if site is .Some(owner){
+                            let name=t(ts,j-1)
+                            if method_at(ts,owner,name,.Some(1u64)) is .Some(method){
+                                if method.private_method&&method.listener.a==end+2{
+                                    let l=EventListener{source:source.index,listener:method.listener.clone(),types:method.types.clone(),method_name:name,private_method:true}
+                                    own_add_listener(mut result,sources,sh,l,true)
+                                }
+                            }
                         }
                     }
-                    if !safe{continue}
-                    let l=resolved.listener
-                    let duplicate=for prior in result{if prior.source==resolved.source&&prior.shape.hook==sh.hook&&prior.listener.a==l.a&&prior.listener.b==l.b{break true}}else{false}
-                    if !duplicate&&result.len()<128{result.push(OwnListener{source:resolved.source,shape:sh.clone(),listener:l.clone()})}
                 }
             }
         }

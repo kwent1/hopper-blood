@@ -39,7 +39,7 @@ fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: 
     if current!="not-found" {merged=insert_preview(merged,preview_tags(body,current,web.image_version))}
     if current=="check" {merged=versioned(merged,web.checker_version)}
     let notice = "<body><div style=\"background:#f7e6c8;color:#182126;padding:12px;text-align:center\">Experimental local Blood server: public library, survey and roadmap APIs are native. Server-side Modrinth requires an explicit operator opt-in; offline check fixtures are explicitly labelled. Native reports are not verified ports.</div>"
-    if browser_mode is .BloodStarter{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM supports checks and a strict public MIT Fabric resource-only and known direct hook TODO scaffold subset. Other starter generation requires the original Hopper browser or CLI. No generated port is verified in game.")}
+    if browser_mode is .BloodStarter{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM supports checks and a strict public MIT Fabric resource-only and pinned hook TODO scaffold subset (including safe Flow defaults, key labels, and documented API gaps). Other starter generation requires the original Hopper browser or CLI. No generated port is verified in game.")}
     else if browser_mode is .BloodCheck{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM is enabled for checks only. Browser starter generation is not available; use the original Hopper browser or CLI for that. Native reports are not verified ports.")}
     let rendered = std.text.replace(merged, "<body>", notice)
     http.Response.text(if current=="not-found"{404u16}else{200u16}, rendered).with_content_type("text/html; charset=utf-8")
@@ -192,7 +192,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         _=>{std.sys.Stdio.eprintln("Cannot load the selected browser checker artifacts or fixed public assets");return 1u8}
     }
     if web_dir is .Some {
-        if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT Fabric resource-only and known direct hook TODO scaffold subset")}
+        if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT Fabric resource-only and pinned hook TODO scaffold subset")}
         else if browser_mode is .BloodCheck {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
         else {std.sys.Stdio.eprintln("Serving explicitly supplied upstream Rust browser checker artifacts; not native Blood WASM")}
     }

@@ -88,3 +88,17 @@ These modules are callable as explicit offline Blood backend commands. The legac
 - Ownership/copies: 17/22 exact native vs original, 11/11 Java-copy fixtures, 12/12 compiled Rust traces, 5/5 text resource contracts. Expressions: 30/46 exact, 39 emitted hook fragments compiled against actual SDK, 26 linked Rust tests passed; deliberate Java semantic corrections documented.
 - Browser code-bearing TODO scaffold: 23/23 exact source ZIP entry/filename comparisons including all 17 pinned builds; prior resource-only 3/3 exact; 8 unsafe cases refused. Actual WASM, Node and local HTTP, not a compiled mod.
 - Function ledger: 264 implemented-tested, 230 partial, 22 reviewed absent, 315 individually unverified.
+
+## Sixth/final rolling checkpoint
+
+- Integrated workspace: 473/473 tests, no skipped/refused tests; compiler check, lint (zero warnings), nine native release executables and actual browser WASM release.
+- Class converter: 101/101 compiled execution outputs equal, 36 against actual Horizon SDK; 44 explicit shared/stricter refusal fixtures, array/index and NaN edge checks.
+- Control flow/hardening: 19/46 exact flow comparisons, 22/22 compiled/runtime harnesses, 8/12 exact hardening comparisons and 7/7 state+listener harnesses. Rich values: 25/47 exact Rust comparisons, 37 supported generated hooks compiled and 19 SDK-linked tests passed, 10 deliberate refusals; earlier expression corpus unchanged.
+- Browser: 65/65 code-bearing and 5/5 resource/key exact Rust ZIP names and uncompressed entry bytes over pinned hook/build configurations; nine refusals. Actual import-free WASM and local HTTP Node worker proof. Source TODO scaffolds, not complete native gameplay.
+- Original project input helpers: 5,343 exact private Rust comparisons and four equivalent refusal outcomes with parser-wording differences. API-gap helper: 842 exact requirement sets and 18,919 exact mapped-row descriptions across 5,680 real mapping IDs and 17 pins.
+- Expanded export: actual TLS producer + native generator, 24 byte-identical resources, nine recipe types, one item and one block; official Horizon Package::read, Content::read and reference check returned zero errors/warnings. Ten unsupported cases returned incomplete starters. Independently verified source ZIP path produced an inert converter-report starter; six source tamper cases refused. Prior artifacts byte-identical.
+
+- Final complete declaration audit: 831/831 individually reviewed; 270 implemented-tested at stated boundaries, 486 partial, 75 explicitly not ported, zero individually unreviewed. The source-level port remains partial.
+- Final workspace Blood lines: 32,860 total, including 5,952 test lines and 7,711 generated identifier/build-catalog lines (19,197 other source and manifest lines). The line count is not evidence of full parity.
+
+- Strict final benchmarks: 15 exact runtime workloads, 31 interleaved samples per pair and five startup samples, no changed outputs timed. Native direct converter 1.58–1.73x faster on three exact all-field fixtures; checker slightly slower, browser fresh Node+WASM starter substantially slower. One paired quiet server build diagnostic: 163.934 s Rust vs 32.705 s Blood cold, 9.980 vs 1.114 s edited; differing feature coverage and build-script behavior, not launcher compilation. See [benchmark](../../benchmarks/hopper/strict-final/README.md).

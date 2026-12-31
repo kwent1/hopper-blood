@@ -34,7 +34,7 @@ priv fn method_at(ts:Vec<Token>,site:ClassSite,name:str,arity:Option<u64>)->Opti
         if i==0||ts[i].braces!=1||t(ts,i)!=name||t(ts,i+1)!="("||t(ts,i-1)=="."||t(ts,i-1)=="new"{continue}
         let close=ts[i+1].pair
         if t(ts,close+1)!="{"||close+1>=site.b{continue}
-        if t(ts,i-1)!="void"&&t(ts,i-1)!="boolean"&&t(ts,i-1)!="int"{continue}
+        if t(ts,i-1)!="void"&&t(ts,i-1)!="boolean"&&t(ts,i-1)!="int"&&(arity is .Some(_)||!ident(t(ts,i-1))){continue}
         let ranges=split_args(ts,i+2,close)
         if arity is .Some(n){if ranges.len()!=n{continue}}
         let params:Vec<str>=[];let types:Vec<str>=[]
@@ -147,7 +147,10 @@ priv fn ref_start(ts:Vec<Token>,i:u64)->u64{
 }
 priv fn class_full(ts:Vec<Token>,i:u64,imp:std.BTreeMap<str,str>)->(u64,str){
     let a=ref_start(ts,i)
-    if a<i{(a,compact(ts,a,i+1))}else{(i,imp.get_cloned(t(ts,i))??t(ts,i))}
+    let name=if a<i{compact(ts,a,i+1)}else{t(ts,i)}
+    let full=if a<i{name.clone()}else{imp.get_cloned(name)??name.clone()}
+    if (full.starts_with("net.fabricmc.")||full.starts_with("net.neoforged."))&&receiver_shadowed(ts,name){return (a,"")}
+    (a,full)
 }
 priv fn explicit_static_event(ts:Vec<Token>,field:str)->Option<str>{
     let found:Option<str>=.None
@@ -162,4 +165,16 @@ priv fn explicit_static_event(ts:Vec<Token>,field:str)->Option<str>{
         found=.Some(full)
     }
     found
+}
+
+priv fn event_hud_shape(ts:Vec<Token>,name:str,args:Vec<Range>,imp:std.BTreeMap<str,str>)->Option<Shape>{
+    if name=="addLast"&&args.len()==2{return .Some(Shape{hook:"render_gui_post",roles:["draw","other"]})}
+    if name=="addFirst"&&args.len()==2{return .Some(Shape{hook:"gui_layer_pre",roles:["draw","other"],flow:true,guard:"event.layer.ends_with(\"crosshair\")"})}
+    if (name!="attachElementBefore"&&name!="attachElementAfter")||args.len()!=3{return .None}
+    let layer=compact(ts,args[0].a,args[0].b)
+    let valid=(layer.starts_with("VanillaHudElements.")&&(imp.get_cloned("VanillaHudElements")??"")=="net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements")||layer.starts_with("net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.")
+    if !valid{return .None}
+    let key=last_part(layer,".")
+    let h=hud_layer(key,false)?;let s=hud_layer(key,true)?
+    .Some(Shape{hook:if name=="attachElementBefore"{"gui_layer_pre"}else{"gui_layer_post"},roles:["draw","other"],flow:name=="attachElementBefore",guard:"event.layer.ends_with(\"$h\")",sun_guard:"event.layer.ends_with(\"$s\")"})
 }

@@ -32,13 +32,22 @@ with tempfile.TemporaryDirectory(prefix="hopper-browser-starter-") as td:
       ("horizon_explicit_pin",{"id":"small-demo","name":"Small Mod","version":"1.2","license":"MIT","description":"A test recipe","authors":["Example Author"],"environment":"client"},"horizon","b7fad5b",True),
       ("sunrise_license",{"id":"small","name":"Small Mod","version":"1","license":"MIT","description":"Test data","environment":"server"},"sunrise","",True),
     ]
+    key_lang={"key.small.open":"Open","key.other.open":"Other open","key.small.open_2":"Reserved","key.categories.small":"Category","key.category.small":"Another category","key.small.main.edit":"Nested","key.small.main_edit":"Collision"}
+    for t in ("horizon","sunrise"):
+        cases.append((t+"_keys",{"id":"small","name":"Small Mod","version":"1","license":"MIT","environment":"client"},t,"",False))
     for tag,meta,target,build,lic in cases:
-        j=d/(tag+".jar");jar(j,meta,{"item.small.example":"Example"},lic)
+        j=d/(tag+".jar");jar(j,meta,key_lang if tag.endswith("_keys") else {"item.small.example":"Example"},lic)
         v=capture(j,meta,target,build);cap=d/(tag+".json");cap.write_text(json.dumps(v))
         native=d/(tag+"-blood.zip");rust=d/(tag+"-rust.zip")
         node=subprocess.check_output(["node",here/"verify_starter.mjs",a.wasm.resolve(),a.library_json.resolve(),cap,j,native],text=True).strip()
         original=subprocess.check_output([a.rust_oracle.resolve(),a.library_dir.resolve(),cap,j,rust],text=True).strip()
         n,r=files(native),files(rust);diff=[path for path in sorted(n.keys()|r.keys()) if n.get(path)!=r.get(path)]
+        if tag.endswith("_keys"):
+            code=n["small/src/lib.rs"]
+            assert b"KeyRegistration::new(\"open_3\", \"key.keyboard.unknown\")" in code
+            assert b"key.categories.small" not in code
+            assert b"TODO: pick a default key" in code
+            assert (b"host.consume_click(ID" if target=="horizon" else b"host.mod_key_mapping(ID") in code
         if diff:
             import difflib
             for path in diff:
@@ -47,9 +56,9 @@ with tempfile.TemporaryDirectory(prefix="hopper-browser-starter-") as td:
         results.append({"case":tag,"matched_name":node==original,"same_extracted_files":not diff,"differences":diff,"files":len(n),"native_zip_bytes":native.stat().st_size,"rust_zip_bytes":rust.stat().st_size})
         print("PASS" if node==original and not diff else "FAIL",tag,len(n),"files",flush=True)
     meta={"id":"small","name":"Small Mod","version":"1","license":"MIT"}
-    for tag,lang,code,lic in (("keys",{"key.small.open":"Open"},False,"MIT"),("code",{},True,"MIT"),("closed",{},False,"All-Rights-Reserved"),("wrong_digest",{},False,"MIT"),("invalid_notice",{},False,"MIT")):
-        j=d/f"{tag}.jar";jar(j,meta,lang,"invalid" if tag=="invalid_notice" else False,code)
-        v=capture(j,meta,"horizon","",lic)
+    for tag,lang,code,lic in (("invalid_key",{"key.small.":"Empty ID"},False,"MIT"),("code",{},True,"MIT"),("closed",{},False,"All-Rights-Reserved"),("wrong_digest",{},False,"MIT"),("invalid_notice",{},False,"MIT"),("server_keys",{"key.small.open":"Open"},False,"MIT")):
+        j=d/f"{tag}.jar";chosen_meta={**meta,"environment":"server"} if tag=="server_keys" else meta;jar(j,chosen_meta,lang,"invalid" if tag=="invalid_notice" else False,code)
+        v=capture(j,chosen_meta,"horizon","",lic)
         if tag=="wrong_digest":v["versions"][0]["files"][0]["hashes"]["sha512"]="0"*128
         cap=d/f"{tag}.json";cap.write_text(json.dumps(v))
         subprocess.run(["node",here/"verify_starter.mjs",a.wasm.resolve(),a.library_json.resolve(),cap,j,d/"refused.zip","refusal"],check=True)

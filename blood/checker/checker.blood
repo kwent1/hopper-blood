@@ -40,9 +40,11 @@ pub fn classification_wire(c: Classification) -> ClassificationJson {
 pub fn classification_json(c: Classification) -> str { std.json.encode(classification_wire(c)) }
 
 fn usage() needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("hopper-checker --project-inputs MOD.jar SPDX [--private]")
     std.sys.Stdio.eprintln("hopper-checker --metadata-policy CASES.json | --loader-of MOD.jar SPDX [--private]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-batch JAR_FOLDER CASES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --checked MOD.jar CAPTURE.json [--private]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --api-gaps CORE_DATA MOD.jar SPDX CONFIG.json")
     std.sys.Stdio.eprintln("hopper-checker CORE_DATA --generation-policy CASES.json")
     std.sys.Stdio.eprintln("hopper-checker CORE_DATA --build-policy QUERIES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
@@ -53,6 +55,13 @@ fn usage() needs { std.sys.Stdio } {
 }
 fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError, hopper.modrinth.Error } {
     let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
+    if root=="--project-inputs"{
+        let .Some(path)=std.sys.Env.arg(1u64) else{usage();return 2u8}
+        let .Some(license)=std.sys.Env.arg(2u64) else{usage();return 2u8}
+        let flag=std.sys.Env.arg(3u64)
+        if std.sys.Env.arg(4u64) is .Some || (flag is .Some(f)&&f!="--private"){usage();return 2u8}
+        return run_project_inputs(path,license,flag is .Some)?
+    }
     if root == "--metadata-policy" {
         let .Some(spec) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
         if std.sys.Env.arg(2u64) is .Some { usage(); return 2u8 }
@@ -78,6 +87,14 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
         let flag = std.sys.Env.arg(4u64)
         if (flag is .Some(f) && f != "--private") || std.sys.Env.arg(5u64) is .Some { usage(); return 2u8 }
         return run_captured_check(root,path,capture,flag is .Some)?
+    }
+    if class=="--api-gaps"{
+        let .Some(data)=std.sys.Env.arg(2u64) else{usage();return 2u8}
+        let .Some(jar)=std.sys.Env.arg(3u64) else{usage();return 2u8}
+        let .Some(spdx)=std.sys.Env.arg(4u64) else{usage();return 2u8}
+        let .Some(spec)=std.sys.Env.arg(5u64) else{usage();return 2u8}
+        if std.sys.Env.arg(6u64) is .Some{usage();return 2u8}
+        return run_api_gaps(root,data,jar,spdx,spec)?
     }
     if class == "--generation-policy" {
         let .Some(path)=std.sys.Env.arg(2u64) else {usage();return 2u8}

@@ -101,6 +101,32 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   modification of the active foreach source is refused. Calls may lend owned
   lists to previously proved read-only targets. This does not emulate arbitrary
   custom Java list implementations, external aliases, or nullable elements.
+* One-dimensional primitive arrays (byte, short, int, long, float, double,
+  boolean) support literal/explicit-size initialization, owned local values,
+  read-only borrowed parameters, checked fixed-length indexing, foreach,
+  assignment, compound arithmetic and increments. A private static final
+  primitive array may use Kept when its complete use proof is available;
+  index/old value/RHS are evaluated before the write lock. Negative sizes and
+  indices explicitly panic before allocation or access rather than using an
+  unchecked signed-to-usize cast. Object arrays, null elements,
+  multidimensional arrays, mutable input aliases and retained array
+  reassignment are not modeled.
+* Known Java Map/HashMap imports resolve Map<String,Integer> and
+  Map<String,String>. Empty HashMap construction, owned local maps, read-only
+  parameters, private static final retained maps, put/remove/clear,
+  size/isEmpty/containsKey, integer get/unboxing and getOrDefault are supported.
+  getOrDefault evaluates the fallback eagerly, and map mutations evaluate
+  all arguments before acquiring Kept's lock. Nullable String lookup returns
+  Option<String> rather than inventing a value. Map iteration, arbitrary
+  generic keys/values, null entries and mutable borrowed aliases are refused.
+* Explicit nullable String parameters use the original Rust parameter type
+  &Option<String>; direct null return or null ternary yields Option<String>.
+  The writer supports exact null comparisons, guarded String dereference,
+  short-circuit conditions, nullable local assignment and simple guarded
+  ternaries such as a String-valued map lookup followed by a null fallback.
+  It does not infer arbitrary nullable return flow, nullable fields/boxed
+  primitives, general Java reference identity, nullable concatenation or a
+  nullable-to-nonnull call simply because an unrelated condition was present.
 * Explicit Minecraft imports determine supported SDK value types: BlockPos,
   ChunkPos, Vec3, Direction, Identifier/ResourceLocation, Component. Game methods
   have small, known mappings to the real Horizon SDK, including coordinates,
@@ -123,8 +149,8 @@ file with no meaningful complete method emits no class module. In that case,
 the caller must not treat an empty classes list as successful conversion of
 the Java class. Field dependencies, source collisions, input size, lexer
 limits, expression nesting and output size are bounded. Overloaded/delegating constructors, constructors with unsupported reference defaults,
-nested classes and records, compact/explicit record constructors, enums, arrays,
-general generic collections, arbitrary mutable/recursive user-defined
+nested classes and records, compact/explicit record constructors, enums,
+object/multidimensional arrays, general generic collections, arbitrary mutable/recursive user-defined
 foreign object values or fields, static retained foreign object fields, overload
 resolution, object aliasing, exception handling, synchronized/volatile,
 dynamic dispatch, unsafe code, arbitrary external calls, config graphs,
@@ -162,7 +188,7 @@ expected strings. It uses the original Kept helper and the actual Horizon
 `--sdk` leaves SDK execution explicitly untested.
 
 Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
-* 115 converter unit tests passed, including 86 new class cases; lint found no findings.
+* 135 converter unit tests passed, including 106 new class cases; lint found no findings.
 * 12/12 primitive/string/loop/Kept fixture executions matched.
 * 10/10 SDK-value executions matched when compiled and run against the
   pinned Horizon SDK; 8/10 generated method bodies matched exactly.
@@ -196,10 +222,17 @@ Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
 * 3/3 supplemental official SDK foreign object graph executions matched
   (nested BlockPos records, Identifier and Vec3). Eight additional refusal
   cases passed (five shared upstream, three deliberately stricter Blood).
-* Overall 80/80 executed generated-Rust fixtures matched, of which 34 were
-  compiled and executed with the pinned official Horizon SDK. 34 conservative
-  refusal fixtures passed (20 shared upstream, 14 stricter Blood). One separate
-  numeric edge test passed its expected Java behavior.
+* 19/19 supplemental arrays, maps and explicit nullable String executions
+  matched (including retained self-reads, Unicode and missing map values).
+* 2/2 supplemental real SDK container/value executions matched. Ten new
+  refusal fixtures passed (eight shared upstream, two stricter Blood).
+  An independent negative-length/index execution confirmed checked failure
+  before allocation/access; the upstream unchecked negative length was not run.
+* Overall 101/101 executed generated-Rust fixtures matched, of which 36
+  compiled and executed against the pinned official Horizon SDK. 44
+  conservative refusal fixtures passed (28 shared upstream, 16 stricter Blood).
+  Two independent edge fixtures passed: canonicalized NaN equality and checked
+  negative array size/index.
 
 The supplemental differential is reproducible as follows (same executables):
 
@@ -285,3 +318,21 @@ classes, 16 fixed-point passes and the existing input/output limits. Unresolved
 foreign constructor or field graphs are not completed with dummy values.
 Same simple names with colliding Rust modules are refused as a whole instead
 of resolving by file visitation order. No fixture certifies in-game loading.
+
+For the bounded primitive-array, HashMap and explicit nullable String differential:
+
+```sh
+python3 converter/classes_containers_differential.py \
+  --rust /path/to/upstream/hopper \
+  --blood ./hopper-converter \
+  --upstream /path/to/upstream/hopper-checkout \
+  --rustc /path/to/rustc \
+  --cargo /path/to/cargo \
+  --sdk /path/to/pinned/horizon-checkout
+```
+
+See `classes-containers-differential-results.json` for matched values,
+shared/stricter refusals, and the independently checked negative-size/index
+case. The complete function-level evidence map is described in
+`CLASSES-EVIDENCE.md` and its JSON/TSV companions. No individual
+bounded helper row implies complete upstream function parity.
