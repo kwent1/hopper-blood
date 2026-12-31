@@ -1,0 +1,6 @@
+namespace pulse_logic
+pub fn tint(tick: u32) -> u32 {
+    if tick % 120 < 40 { 0xFF40D060 }
+    else if tick % 120 < 80 { 0xFFFFC040 }
+    else { 0xFF5080F0 }
+}

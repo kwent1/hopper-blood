@@ -1,4 +1,4 @@
-// Сгенерировано из TOML сборок Hopper core/data; сначала самые старые.
+// Generated from Hopper core/data build TOML files; oldest first.
 namespace hopper.cli
 
 pub fn catalog(g: Game) -> Vec<Build> {

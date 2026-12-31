@@ -5,7 +5,7 @@ const ANNOTATIONS: Vec<str> = ["net.neoforged.neoforgespi.language.ModFileScanDa
 const MAX_LINKS: u64 = 1000000
 const MAX_NAMES: u64 = 32 << 20
 
-// Имена классов храним в настоящем BTreeMap, как в исходнике.
+// Store class names in a BTreeMap, as in the original implementation.
 @derive(Default)
 pub struct Links {
     ids: std.BTreeMap<str,u32>,

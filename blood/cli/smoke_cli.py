@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black-box тесты нативного CLI: без реального backend, сети и записи модов."""
+"""Black-box native CLI tests: no real backend, network, or mod writes."""
 import json
 import os
 import pathlib
@@ -20,7 +20,7 @@ def invoke(*argv, extra=None, input="", cwd=None):
     return subprocess.run([exe, *argv], env=env | (extra or {}), cwd=cwd, input=input,
                           text=True, capture_output=True, timeout=10)
 
-# Независимый эталон поведения Rust builds.rs и server build_list.
+# Independent reference for Rust builds.rs and server build_list behavior.
 expected = {}
 lines = []
 months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:
         res = invoke(*args, extra={key: str(backend)}, input="input\n", cwd=d)
         assert res.returncode == 17, res
         assert json.loads(res.stdout) == {"argv": want, "stdin": "input\n"}, res
-        assert "fake stderr" in res.stderr and f"через {key}" in res.stderr, res
+        assert "fake stderr" in res.stderr and f"via {key}" in res.stderr, res
     assert not output.exists()
     assert invoke("port", "slug", "--out", str(d), extra={"HOPPER_RUST_BIN": str(backend)}).returncode == 1
     assert invoke("port", "slug", "--out", str(output), "--build", "invalid", extra={"HOPPER_RUST_BIN": str(backend)}).returncode == 1
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as d:
     try:
         os.link(exe, hardlink)
     except OSError:
-        pass    # разные устройства могут не поддержать жёсткую ссылку
+        pass    # Hard links may not work across filesystems.
     else:
         assert invoke("check", "slug", extra={"HOPPER_RUST_BIN": str(hardlink)}).returncode == 69
-print("Black-box тесты CLI, каталога и делегирования пройдены")
+print("Black-box CLI, catalog and delegation tests passed")

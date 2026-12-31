@@ -6,7 +6,7 @@ fn entry(id: str, class: str, member: Option<str>, aliases: Vec<str>, status: St
         info: Info { status, notes: "Horizon notes", since_api: "0.2" } }
 }
 
-test "точные члены имеют преимущество над классом, alias работает" {
+test "specific members take precedence over class mappings, and aliases work" {
     let l = Library.new([
         entry("a", "a.Channel", .None, [], .Partial),
         entry("b", "a.Channel", .Some("stop"), ["a.Channel#play"], .Direct),
@@ -22,9 +22,9 @@ test "точные члены имеют преимущество над кла�
     assert l.entry("unknown") is .None
 }
 
-test "класс отвечает за mixin только при отсутствии API" {
+test "class mapping answers a method mixin only when its API is missing" {
     let e = entry("a", "net.minecraft.X", .None, [], .Direct)
-    e.sunrise = .Some(Sunrise { notes: "нет API", status: .Some(.Missing) })
+    e.sunrise = .Some(Sunrise { notes: "no API", status: .Some(.Missing) })
     let l = Library.new([e, entry("b", "net.minecraft.X", .Some("tick"), [], .Direct)])
     assert l.find_mixin("net.minecraft.X", .Some("tick"), .Horizon)[0].id == "b"
     assert l.find_mixin("net.minecraft.X", .Some("other"), .Horizon).len() == 0u64
@@ -32,7 +32,7 @@ test "класс отвечает за mixin только при отсутст�
     assert l.find_mixin("net.minecraft.X", .Some("other"), .Sunrise)[0].id == "a"
 }
 
-test "индекс классов учитывает вложенность и точную границу имен" {
+test "class index recognizes nested classes and exact name boundaries" {
     let l = Library.new([entry("n", r#"com.mojang.Products$P2"#, .Some("apply"), [r#"com.mojang.Products$P3#apply"#], .Direct)])
     let k = l.known_classes()
     assert k.contains(r#"com.mojang.Products$P2"#)
@@ -44,7 +44,7 @@ test "индекс классов учитывает вложенность и �
     assert ref_name(split_key(r#"A$B#x"#)) == r#"A$B#x"#
 }
 
-test "переопределение Sunrise и текстовые границы" {
+test "Sunrise overrides and word boundaries" {
     let e = entry("a", "a.B", .None, [], .Missing)
     e.to = To { missing: .Some("https://example.org") }
     assert e.target() == "no Horizon API yet (https://example.org)"
@@ -65,7 +65,7 @@ test "переопределение Sunrise и текстовые границ�
     assert e.on(.Sunrise).host is .None
     assert target_words(.Sunrise, "Horizon Horizontal aHorizon Horizon_x #[mod_api::horizon_mod]") ==
         "Sunrise Horizontal aHorizon Horizon_x #[mod_api::sunrise_mod]"
-    assert target_words(.Sunrise, "ЖHorizon Horizoné Horizon") == "ЖHorizon Horizoné Sunrise"
+    assert target_words(.Sunrise, "éHorizon Horizoné Horizon") == "éHorizon Horizoné Sunrise"
     assert parse_target(" SUNRISE ") == .Some(Target.Sunrise)
     assert parse_target("unknown") is .None
     assert status_text(.Missing) == "missing"
@@ -96,7 +96,7 @@ host = "host.y"
 "#
 }
 
-test "настоящий TOML, обязательные поля и типы" {
+test "real TOML, required fields and types" {
     let e = parse_entry(sample(), "types/sample")?
     assert e.id == "types/sample"
     assert e.from.aliases.len() == 2u64
@@ -111,7 +111,7 @@ test "настоящий TOML, обязательные поля и типы" {
     assert (try parse_entry(sample().replace("notes = \"Horizon x\"", "notes = \"Horizon x\"\nminor = 1"), "invalid")) is .Err
 }
 
-test "полный JSON-список сохраняет id и null как необязательные поля" {
+test "full JSON list preserves IDs and treats null as an optional field" {
     let text = r#"[{"id":"types/example","from":{"loader":"fabric","class":"net.minecraft.X","member":null,"aliases":[]},"to":{"rust":"f32::clamp","missing":null},"info":{"status":"direct","notes":"Horizon","since_api":"0.2"},"sunrise":null}]"#
     let l = Library.from_json(text)?
     assert l.entries.len() == 1u64
@@ -120,7 +120,7 @@ test "полный JSON-список сохраняет id и null как нео
     assert (try Library.from_json("{}")) is .Err
 }
 
-test "картирование строк, неизвестные члены и совместимые mixin" {
+test "mapping rows, unknown members, and compatibility mixins" {
     let one = entry("one", "net.minecraft.Abc", .Some("real"), [], .Direct)
     let two = entry("two", "net.minecraft.Abc", .None, [], .Partial)
     two.sunrise = .Some(Sunrise { notes: "none", status: .Some(.Missing) })
@@ -144,9 +144,11 @@ test "картирование строк, неизвестные члены и 
     assert c.sunrise_mapped[1].status is .Missing
     let j = std.json.Value.parse(classification_json(c))?
     assert j.get("verdict")?.as_str() == .Some("needs_a_person")
+    assert j.get("note")?.as_str() == j.get("note_ru")?.as_str()
+    assert (j.get("note")?.as_str() ?? "").contains("no actual port")
 }
 
-test "вердикты: 90 и 60 процентов, minor и обязательная зависимость" {
+test "verdicts: 90 and 60 percent, minor mappings, and required dependencies" {
     let i = Input {}
     let base = entry("one", "net.minecraft.X", .None, [], .Direct)
     let r = row(base, Ref { class: "net.minecraft.X" }, "call", .Horizon)
@@ -170,7 +172,7 @@ test "вердикты: 90 и 60 процентов, minor и обязатель
     assert counted(1u64, "class", "classes") == "1 class"
 }
 
-test "пакеты ресурсов и loot_modifiers зависят от целевой игры" {
+test "resource folders and loot_modifiers depend on the target game" {
     let i = Input { only_files: true, other_files: ["data/test/loot_modifiers"] }
     assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Horizon).overall is .Partial
     assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Sunrise).overall is .FullyPortable
@@ -178,7 +180,7 @@ test "пакеты ресурсов и loot_modifiers зависят от цел
     assert judge(i, [], 0u64, 0u64, 0u64, 0u64, .Sunrise).overall is .Partial
 }
 
-test "фильтры имен и простых ссылок" {
+test "name and simple reference filters" {
     let l = Library.new([])
     assert known_mod("cloth_config")
     assert !known_mod("random")
@@ -199,7 +201,7 @@ test "фильтры имен и простых ссылок" {
     assert neoforge_environment(["CLIENT", "DEDICATED_SERVER"]) == "*"
 }
 
-test "файловая загрузка: рекурсивно, без посторонних файлов, в порядке id" {
+test "file loading is recursive, excludes unrelated files, and sorts by ID" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/maps/types")?
         std.sys.write_text("/maps/types/z.toml", sample())?

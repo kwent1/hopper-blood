@@ -1,5 +1,5 @@
-// Скопировано из ../cli посредством generate_snapshot.py
-// Сгенерировано из TOML сборок Hopper core/data; сначала самые старые.
+// Copied from ../cli by generate_snapshot.py
+// Generated from Hopper core/data build TOML files; oldest first.
 namespace hopper.server
 
 pub fn catalog(g: Game) -> Vec<Build> {

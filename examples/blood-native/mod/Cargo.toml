@@ -1,0 +1,8 @@
+[package]
+name = "mod-blood_pulse"
+version = "0.1.0"
+edition = "2024"
+build = false
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

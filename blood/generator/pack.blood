@@ -2,7 +2,7 @@ namespace generator
 
 // Small in-memory ZIP32 Store writer. No filesystem extraction; bounded known-safe input.
 pub fn zip_stored(files: [File]) -> Vec<u8> fails { Invalid } {
-    if files.len() == 0 || files.len() > 4096 { fail Invalid { message: "Пустой ZIP или превышено число записей" } }
+    if files.len() == 0 || files.len() > 4096 { fail Invalid { message: "Empty or excessive ZIP entry count" } }
     let names = Set.new<str>()
     let folded = Set.new<str>()
     let out = std.bytes.Bytes.new()
@@ -10,14 +10,14 @@ pub fn zip_stored(files: [File]) -> Vec<u8> fails { Invalid } {
     let total: u64 = 0
     for f in files {
         if !valid_path(f.path) || names.contains(f.path) || folded.contains(f.path.lower()) {
-            fail Invalid { message: "Опасный или конфликтующий ZIP-путь: ${f.path}" }
+            fail Invalid { message: "Unsafe or colliding ZIP path: ${f.path}" }
         }
         names.insert(f.path.clone())
         folded.insert(f.path.lower())
         let n: [u8] = std.bytes.of_str(f.path)
         let d = f.bytes.view_of()
         if d.len() > 16_777_216 || total + d.len() > 67_108_864 {
-            fail Invalid { message: "Превышен лимит ресурсов ZIP" }
+            fail Invalid { message: "ZIP resource budget exceeded" }
         }
         total += d.len()
         let crc = std.hash.crc32(d)
@@ -72,7 +72,7 @@ pub fn zip_stored(files: [File]) -> Vec<u8> fails { Invalid } {
 }
 
 pub fn Project.zip(p: Project) -> Vec<u8> fails {Invalid} {
-    if !valid_id(p.id) { fail Invalid {message:"Недопустимый id starter-проекта"} }
+    if !valid_id(p.id) { fail Invalid {message:"Invalid starter project id"} }
     let prefixed: Vec<File> = []
     for f in p.files {
         prefixed.push(File {path: "${p.id}/${f.path}", bytes:f.bytes.clone()})
@@ -83,7 +83,7 @@ pub fn Project.zip(p: Project) -> Vec<u8> fails {Invalid} {
 // A complete, deliberately small data-only example following the pinned Horizon
 // content template shape. No native code or placeholders. No game assets copied.
 pub fn demo_project(id: str, name: str) -> Project fails { Invalid } {
-    let manifest = make_manifest(id,name,"Демонстрационный контентный блок: светящийся кальцит.","MIT","Пример генератора Hopper на Blood; исходный мод не импортировался.","both")?
+    let manifest = make_manifest(id,name,"Demonstration content block: luminous calcite.","MIT","Hopper Blood generator demonstration; no original mod was imported.","both")?
     let p = "glowing_calcite"
     let demo_license = "MIT License\n\nCopyright (c) 2026 selfmonoraque5 and the Hopper contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
     let files: Vec<File> = [
@@ -117,12 +117,12 @@ pub fn parse_hooks(table: str) -> Vec<Hook> fails { Invalid } {
         let line = raw.trim_end()
         if line == "" || line.starts_with("#") { continue }
         let cols = line.split("\t")
-        if cols.len() < 2 || cols.len() > 3 { fail Invalid {message:"Некорректная строка таблицы hooks"} }
+        if cols.len() < 2 || cols.len() > 3 { fail Invalid {message:"Malformed hook table row"} }
         let name = cols[0].clone()
         let signature = cols[1].clone()
         let part = if cols.len() == 3 { cols[2].clone() } else { "" }
         if !valid_id(name) || seen.contains(name) || !signature.starts_with("fn ${name}(") {
-            fail Invalid {message:"Некорректный или повторный hook: ${name}"}
+            fail Invalid {message:"Malformed or repeated hook: ${name}"}
         }
         seen.insert(name.clone())
         rows.push(Hook {name,signature,part})
@@ -133,16 +133,16 @@ pub fn parse_hooks(table: str) -> Vec<Hook> fails { Invalid } {
 pub fn native_starter(id: str, name: str, license: str, target: str, game: str, commit: str, mixins: str, notes: [Hook]) -> Vec<u8> fails { Invalid } {
     let native = native_manifest(id,name,license,target,game,commit,mixins)?
     let cargo = cargo_toml(id,name,license,target,false)?
-    let src = "// НЕПОЛНЫЙ STARTER (INCOMPLETE): игровая логика не перенесена.\n// Реализуйте и проверьте hooks из PORTING.md перед запуском SDK.\nuse mod_api::Hooks;\n#[derive(Default)]\nstruct HopperPort;\n#[mod_api::${target}_mod]\nimpl Hooks for HopperPort {}\n"
-    let report = "# НЕПОЛНЫЙ Rust starter (INCOMPLETE)\n\nЭто не игровой мод и не .hmod/.smod. Исходный код оригинала не копировался.\nПеречисленные hooks взяты из переданной таблицы закреплённого SDK. Они не реализованы.\nПеред реализацией проверьте сигнатуры, сторону и сборку.\n"
+    let src = "// INCOMPLETE STARTER: no gameplay logic has been ported.\n// Complete and validate the hooks in PORTING.md before running the SDK.\nuse mod_api::Hooks;\n#[derive(Default)]\nstruct HopperPort;\n#[mod_api::${target}_mod]\nimpl Hooks for HopperPort {}\n"
+    let report = "# INCOMPLETE Rust starter\n\nThis is not a playable mod or a .hmod/.smod. No source from the original mod was copied.\nThe listed hooks were read from the supplied pinned SDK hook table. They are not implemented.\nCheck signatures, side and build before implementing.\n"
     for hook in notes { report.push("\n- ${comment_line(hook.name)}: ${comment_line(hook.signature)} [${comment_line(hook.part)}]") }
-    report.push("\n\nПосле реализации логики запустите cargo ${target}-mod check и build, затем проверьте мод в игре.\n")
+    report.push("\n\nAfter implementing the logic, run cargo ${target}-mod check and build, then test the mod in game.\n")
     let files: Vec<File> = [
         text_file("${target}-mod.toml",native),
         text_file("Cargo.toml",cargo),
         text_file("src/lib.rs",src),
         text_file("PORTING.md",report),
-        text_file("README.md","# НЕПОЛНЫЙ (INCOMPLETE), не устанавливать.\nСм. PORTING.md.\n"),
+        text_file("README.md","# INCOMPLETE, not installable.\nSee PORTING.md.\n"),
         text_file(".gitignore","/target\n/.${target}\n")
     ]
     let project = Project { id:id.clone(), files:move files }
@@ -169,7 +169,7 @@ pub struct Usage { reason: str }
 priv fn required(i: u64) -> str needs {std.sys.Env} fails {Usage} {
     match std.sys.Env.arg(i) {
         .Some(s) => s,
-        .None => fail Usage {reason:"Использование: demo ID NAME OUTPUT.hmod | starter ID NAME TARGET GAME COMMIT MIXINS HOOKS_FILE OUTPUT.zip"}
+        .None => fail Usage {reason:"Usage: demo ID NAME OUTPUT.hmod | starter ID NAME TARGET GAME COMMIT MIXINS HOOKS_FILE OUTPUT.zip"}
     }
 }
 
@@ -179,10 +179,10 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let id = required(1)?
         let name = required(2)?
         let output = required(3)?
-        if !output.ends_with(".hmod") || std.sys.Env.arg(4) is .Some { fail Usage {reason:"demo требует OUTPUT.hmod; лишние аргументы запрещены"} }
+        if !output.ends_with(".hmod") || std.sys.Env.arg(4) is .Some { fail Usage {reason:"demo requires OUTPUT.hmod; no extra arguments"} }
         let archive = demo_hmod(id,name)?
         save_new(output,archive)?
-        std.sys.Stdio.write_out("Создан оригинальный демонстрационный content-only .hmod. Проверьте cargo horizon-mod check; запуск игры не проверен.\n")?
+        std.sys.Stdio.write_out("Wrote original content-only demonstration .hmod. Check with cargo horizon-mod check; no in-game test performed.\n")?
     } else if command == "starter" {
         let id = required(1)?
         let name = required(2)?
@@ -192,44 +192,44 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let mixins = required(6)?
         let input = required(7)?
         let output = required(8)?
-        if !output.ends_with(".zip") || std.sys.Env.arg(9) is .Some { fail Usage {reason:"starter требует OUTPUT.zip; лишние аргументы запрещены"} }
+        if !output.ends_with(".zip") || std.sys.Env.arg(9) is .Some { fail Usage {reason:"starter requires OUTPUT.zip; no extra arguments"} }
         let table = std.sys.Fs.read_regular_bounded_nofollow(input,1_048_576)?
         let hooks = parse_hooks(table.to_str()?)?
         let bytes = native_starter(id,name,"",target,game,commit,mixins,hooks)?
         save_new(output,bytes)?
-        std.sys.Stdio.write_out("Создан НЕПОЛНЫЙ Rust starter ZIP (INCOMPLETE), не игровой мод.\n")?
+        std.sys.Stdio.write_out("Wrote INCOMPLETE Rust starter ZIP, not a playable mod.\n")?
     } else if command == "recipes" {
         let source = required(1)?
         let checksum = required(2)?
         let title = required(3)?
         let url = required(4)?
         let output = required(5)?
-        if !output.ends_with(".hmod") {fail Usage {reason:"recipes требует OUTPUT.hmod"}}
+        if !output.ends_with(".hmod") {fail Usage {reason:"recipes requires OUTPUT.hmod"}}
         let paths: Vec<str> = []
         let i:u64 = 6
         while std.sys.Env.arg(i) is .Some(path) {
-            if paths.len()>=128 {fail Usage {reason:"Выбрано слишком много рецептов"}}
+            if paths.len()>=128 {fail Usage {reason:"Too many selected recipes"}}
             paths.push(path)
             i+=1
         }
-        if paths.len()==0 {fail Usage {reason:"Явно укажите пути рецептов"}}
+        if paths.len()==0 {fail Usage {reason:"Select explicit recipe paths"}}
         let jar = std.sys.Fs.read_regular_bounded_nofollow(source,64*1024*1024)?
         let archive = port_recipe_subset(jar.view_of(),checksum,paths,title,url)?
         save_new(output,archive)?
-        std.sys.Stdio.write_out("Создан MIT content-only .hmod с рецептами. В manifest указано, выбран полный набор данных или его часть. Перед игрой проверьте официальным инструментом Horizon.\n")?
+        std.sys.Stdio.write_out("Wrote MIT recipe content .hmod. The manifest indicates whether all original data or a subset was selected. Check with the official Horizon tool before game use.\n")?
     } else if command=="normalize-id" {
         let raw=required(1)?
-        if std.sys.Env.arg(2) is .Some {fail Usage {reason:"normalize-id требует одно имя"}}
+        if std.sys.Env.arg(2) is .Some {fail Usage {reason:"normalize-id requires one name"}}
         std.sys.Stdio.write_out("${horizon_id(raw)}\n")?
     } else if command=="key-ids" {
         let values:Vec<str>=[]
         let i:u64=1
         while std.sys.Env.arg(i) is .Some(v) {
-            if values.len()>=4096 {fail Usage {reason:"Слишком много ключей"}}
+            if values.len()>=4096 {fail Usage {reason:"Too many keys"}}
             values.push(v)
             i+=1
         }
-        if values.len()==0 {fail Usage {reason:"key-ids требует lang keys"}}
+        if values.len()==0 {fail Usage {reason:"key-ids requires language keys"}}
         let assigned=Map.new<str,str>()
         assign_key_ids(values,mut assigned)
         let json=std.json.encode(assigned)
@@ -238,27 +238,27 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let input=required(1)?
         let output=required(2)?
         if std.sys.Env.arg(3) is .Some || !output.ends_with(".json") {
-            fail Usage {reason:"normalize-lang требует входной файл и OUTPUT.json"}
+            fail Usage {reason:"normalize-lang requires an input file and OUTPUT.json"}
         }
         let raw=std.sys.Fs.read_regular_bounded_nofollow(input,8_388_608)?
         let normalized=plain_lang(raw.view_of())
         let valid=try std.json.Doc.parse_bytes(normalized)
         if !(valid is .Ok {value} && value.root().is_object()) {
-            fail Invalid {message:"Входной lang не удалось сделать корректным JSON-объектом"}
+            fail Invalid {message:"The input language file could not be normalized into a valid JSON object"}
         }
         save_new(output,normalized)?
-        std.sys.Stdio.write_out("Нормализован lang JSON.\n")?
+        std.sys.Stdio.write_out("Normalized language JSON.\n")?
     } else if command=="source-match" {
         let path=required(1)?
         let names:Vec<str>=[]
         let i:u64=2
         while std.sys.Env.arg(i) is .Some(v) {
-            if names.len()>=4096 {fail Usage {reason:"Слишком много имён классов"}}
+            if names.len()>=4096 {fail Usage {reason:"Too many class names"}}
             names.push(v)
             i+=1
         }
-        if names.len()==0 {fail Usage {reason:"source-match требует Java путь и список классов без .class"}}
+        if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Команды: demo, starter, recipes, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, recipes, normalize-id, key-ids, normalize-lang, source-match"} }
 }

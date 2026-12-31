@@ -62,8 +62,8 @@ pub fn builds_text() -> str {
     out.to_str() ?? ""
 }
 
-// Поля снимка — контролируемые ASCII-метаданные (коммиты, даты, версии Minecraft).
-// Генератор отклоняет символы, требующие экранирования в JSON.
+// Snapshot fields are controlled ASCII metadata (commits, dates, Minecraft versions).
+// The generator rejects characters that would require JSON escaping.
 pub fn builds_json() -> str {
     let out = std.bytes.Bytes.new()
     out.push_str("{")

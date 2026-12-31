@@ -1,0 +1,97 @@
+{
+  "samples": 5,
+  "units": "milliseconds, process wall clock",
+  "note": "Fresh build/store directory per cold run; paired repeated command for warm run. OS page cache remains warm; compiler startup included. All test runs execute 3 tests, Blood verdict caching disabled. Blood VM is not a native compiler comparison. Pure micro-project only, no dependency download, source translation, SDK/game build, or game launch.",
+  "results": {
+    "blood_check": {
+      "cold_ms": [
+        85.854,
+        98.485,
+        104.999,
+        78.483,
+        44.084
+      ],
+      "warm_ms": [
+        4.938,
+        5.062,
+        4.115,
+        5.486,
+        6.497
+      ],
+      "cold_median_ms": 85.854,
+      "warm_median_ms": 5.062
+    },
+    "rust_check": {
+      "cold_ms": [
+        132.389,
+        85.041,
+        77.568,
+        59.129,
+        46.412
+      ],
+      "warm_ms": [
+        28.005,
+        10.504,
+        6.867,
+        6.543,
+        7.626
+      ],
+      "cold_median_ms": 77.568,
+      "warm_median_ms": 7.626
+    },
+    "blood_vm_test": {
+      "cold_ms": [
+        852.721,
+        626.495,
+        620.041,
+        538.88,
+        474.636
+      ],
+      "warm_ms": [
+        297.482,
+        338.142,
+        344.975,
+        339.193,
+        300.246
+      ],
+      "cold_median_ms": 620.041,
+      "warm_median_ms": 338.142
+    },
+    "blood_native_release_test": {
+      "cold_ms": [
+        612.235,
+        713.995,
+        582.29,
+        588.272,
+        951.281
+      ],
+      "warm_ms": [
+        89.284,
+        93.643,
+        81.508,
+        100.433,
+        138.137
+      ],
+      "cold_median_ms": 612.235,
+      "warm_median_ms": 93.643
+    },
+    "rust_native_release_test": {
+      "cold_ms": [
+        128.373,
+        133.781,
+        168.446,
+        177.403,
+        140.277
+      ],
+      "warm_ms": [
+        11.204,
+        40.52,
+        12.184,
+        11.596,
+        10.788
+      ],
+      "cold_median_ms": 140.277,
+      "warm_median_ms": 11.596
+    }
+  }
+}

@@ -18,7 +18,7 @@ try:
         if p.poll() is not None: raise RuntimeError(p.communicate())
         try: a=get('/health');break
         except OSError: time.sleep(.05)
-    else: raise RuntimeError('Сервер не запустился')
+    else: raise RuntimeError('Server did not start')
     print('health',a)
     assert a[0]==200 and json.loads(a[2])=={'status':'ok','mode':'blood-preview'}
     assert get('/api/builds')[0]==200
@@ -35,7 +35,7 @@ try:
     assert get('/%2e%2e/%2e%2e/etc/passwd')[0] in (400,404)
     assert get('/health','HEAD')[2]==b''
     assert get('/api/builds')[1].get('X-Frame-Options')=='DENY' or get('/api/builds')[1].get('x-frame-options')=='DENY'
-    print('Локальные HTTP-проверки прошли')
+    print('Local HTTP checks passed')
 finally:
     if p.poll() is None:
         os.killpg(p.pid, signal.SIGTERM)

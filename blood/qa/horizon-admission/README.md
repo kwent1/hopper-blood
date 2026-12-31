@@ -1,12 +1,12 @@
-# Воспроизводимая проверка архивов официальным валидатором Horizon
+# Reproducible archive verification using Horizon's official validator
 
-Скачайте официальный snapshot `https://codeload.github.com/horizon-rust/horizon/tar.gz/b7fad5b4222906033b3a3621924169e9256b1eee`, извлеките его в соседний каталог `blood/qa/source/` (`--strip-components=1`). Он не включён в наш форк. Использовали Rust 1.101.0.
+Download the official snapshot `https://codeload.github.com/horizon-rust/horizon/tar.gz/b7fad5b4222906033b3a3621924169e9256b1eee` and extract it into the neighboring `blood/qa/source/` directory (`--strip-components=1`). It is not included in our fork. Rust 1.101.0 was used.
 
-Из корня checkout:
+From the checkout root:
 
 ```sh
 cd blood/qa/horizon-admission
 cargo run --locked -- ../../artifacts/*.hmod
 ```
 
-Rust wrapper вызывает неизменённые `horizon_mod_package::Package::read` и `Content::read` для каждого файла. Он не запускает игру, не компилирует нативные расширения и не регистрирует моды. Ожидаемый результат — три успешных приёма. Контент-пакеты не содержат нативного кода.
+The Rust wrapper calls the unmodified `horizon_mod_package::Package::read` and `Content::read` for each file. It does not launch the game, compile native extensions, or register mods. The expected result is three successful admissions. Content packages do not contain native code.

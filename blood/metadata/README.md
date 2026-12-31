@@ -1,27 +1,27 @@
-# Метаданные Hopper на Blood 0.0.29
+# Hopper metadata in Blood 0.0.29
 
-Четыре нативных модуля; порт чистой логики из `core/src/license.rs`, `reach.rs`, `branches.rs`, `meta.rs` и нужной части `convert/copies.rs`. Исходная программа не изменена. Модуль не вызывает внешних сервисов, компилятор установлен отдельно; `caps: []`.
+Four native modules port the pure logic from `core/src/license.rs`, `reach.rs`, `branches.rs`, `meta.rs`, and the relevant part of `convert/copies.rs`. The original program has not been modified. The package calls no external services, the compiler is installed separately, and the manifest declares `caps: []`.
 
-## Границы API
+## API boundaries
 
-| Namespace | Содержимое |
+| Namespace | Contents |
 |---|---|
 | `hopper_metadata.license` | `check(spdx)`, `closed_text(text)`, `conflict(stated,typed)`; `LicenseCheck`, `Verdict` |
-| `hopper_metadata.reach` | `Links.new/class/start/plugin/service/entry_point/give_up/only_optional`, `reads_annotations(refs)`, `started_by_mixin(refs,mixin)`. На входе имена классов, а не Rust `ClassInfo`; адаптация производится при чтении classfile. |
-| `hopper_metadata.branches` | `fitting(refs,version_of_mod,game,loader)`, `Ref`, `Refs`; `version`, `Span.holds`, `span`, `wanted`. Возвращаемая `Option<Ref>` владеет отдельной записью; оригинальный Rust возвращает ссылку. Набор версий и ранжирование тегов и веток сохранены. |
+| `hopper_metadata.reach` | `Links.new/class/start/plugin/service/entry_point/give_up/only_optional`, `reads_annotations(refs)`, `started_by_mixin(refs,mixin)`. Takes class names, not the Rust `ClassInfo`; the classfile reader adapts the input. |
+| `hopper_metadata.branches` | `fitting(refs,version_of_mod,game,loader)`, `Ref`, `Refs`; `version`, `Span.holds`, `span`, `wanted`. The returned `Option<Ref>` owns its record; the original Rust returns a reference. Version selection and tag/branch ranking are preserved. |
 | `hopper_metadata.meta` | `Loader`, `Files.add/of/wants/licenses`, `read(files)`, `fabric_requires`, `lenient`, `one_line`, `Starts`, `starts`, `mixin_plugin`, `fabric_api`, `BundlePaths`, `bundled_ids`, `Bundled`, `Minecraft.holds/versions/named`, `Parts.of/of_for/read`, `maybe_part_of`, `accepts`, `in_range`, `loader_in(names)`. |
 
-Имя поля Rust `requires` в Blood записывается `r#requires`, это ключевое слово. `Parts.of` использует Horizon 26.4.1 и Sunrise 26.3 из закреплённого каталога. Для актуального каталога сборок передавать упорядоченные newest game versions через `Parts.of_for`. `loader_in(names)` не открывает неограниченный ZIP. Его должен вызывать JAR-ридер, который проверил лимиты, прочитал список имён и передал здесь; функция Rust `loader_of(bytes)` на границе ZIP/limits остаётся обязанностью checker, не имитируется.
+Rust's field name `requires` is spelled `r#requires` in Blood because it is a keyword. `Parts.of` uses Horizon 26.4.1 and Sunrise 26.3 from the pinned catalog. To use the current build catalog, pass its ordered newest game versions to `Parts.of_for`. `loader_in(names)` does not open an unbounded ZIP archive. The JAR reader must enforce the limits, read the entry names, and pass them to this function. The Rust `loader_of(bytes)` responsibility remains with the checker at the ZIP/limits boundary; it is not emulated here.
 
-Лицензии: сохранены точные списки SPDX, тексты причин, консервативные правила conflict/private. Поиск фрагментов разрешительных формулировок теперь KMP по словам без копирования всего файла. Это эвристика исходного Hopper, не правовая консультация.
+License handling preserves the exact SPDX lists, reason strings and conservative conflict/private rules. Finding permission clauses now uses a word-based KMP search without copying the whole file. These are the original Hopper heuristics, not legal advice.
 
-JSON: перед парсингом Fabric заменяются управляющие C0/C1 и убирается BOM. Строгий JSON Pull с `.Reject` выбран после проверки, что `Value.parse` по умолчанию принимает изолированный Unicode-суррогат; это поведение отличалось от serde_json. При повторном ключе значение последнее, как в исходнике. TOML: настоящий first-party `toml` с фиксированным tag v0.0.29, commit e81cbcb1b714fe58b5f7105029795fb684385674 (см. lock). Для унификации используется TOML->JSON encoding. Не претендуем на побайтовое совпадение сообщений парсеров Rust для любого некорректного ввода; крайние TOML-типы даты/NaN/Inf и версия грамматики 1.0 vs 1.1 отдельно не сверялись.
+JSON: Fabric parsing replaces C0/C1 control characters and strips the BOM. Strict JSON Pull with `.Reject` was selected after verification showed that `Value.parse` accepts an isolated Unicode surrogate by default, unlike serde_json. Duplicate keys use their last value, as in the original. TOML uses the first-party `toml` package pinned to tag v0.0.29, commit e81cbcb1b714fe58b5f7105029795fb684385674 (see the lockfile). A common representation is obtained through TOML-to-JSON encoding. Parser error messages are not claimed to match Rust byte for byte on every malformed input; unusual TOML date, NaN and Inf types and the grammar differences between 1.0 and 1.1 were not separately compared.
 
-В Reach сохранены пороги MAX_LINKS и MAX_NAMES, 75% / 50%, при недостатке сведений результат false; имена в BTreeMap (не hash untrusted text); связи и множества номеров используют Map/Set с числовыми ключами.
+Reachability retains the MAX_LINKS and MAX_NAMES limits and the 75% / 50% thresholds. Insufficient evidence yields false. Class names use BTreeMap rather than hashing untrusted text; edges and numeric ID sets use Map/Set with numeric keys.
 
-## Проверка
+## Verification
 
-В каталоге пакета с установленным Blood 0.0.29:
+In the package directory, with Blood 0.0.29 installed:
 
 ```sh
 blood pkg fetch
@@ -31,6 +31,6 @@ blood test --engine native
 blood lint
 ```
 
-Нативный backend требует совместимый LLVM/Clang. `license_parity_tests.blood` — проверенные ожидаемые результаты из оригинального Rust oracle: 43 случая точного совпадения id/verdict/private/reason и 559 точных conflict (включая Unicode, составные выражения, права и противоречия). Они генерировались исполнением исходного license.rs (для standalone запуска убраны только serde-атрибуты/Serialize); проверка не требует Rust во время исполнения Blood.
+The native backend requires compatible LLVM/Clang tooling. `license_parity_tests.blood` contains verified expected results from the original Rust oracle: 43 exact matches of id/verdict/private/reason and 559 exact conflicts (including Unicode, compound expressions, rights and disagreements). They were generated by executing the original license.rs with only its serde attributes and Serialize removed for standalone execution. The Blood runtime tests do not require Rust.
 
-Дополнительно перенесены оригинальные fixture-кейсы веток, диапазонов Maven, Fabric predicates, метаданных обоих загрузчиков, work of bundle paths, подстановка из manifest, версии без точек, Unicode и контрольные символы; написаны тесты достижимости. Проверены точные диагностические результаты лицензий, но не байт-в-байт все сообщения и все поля сериализации исходного общего отчёта. Нативные генерируемые моды Horizon и Sunrise остаются Rust.
+Additional original fixtures cover branches, Maven version ranges, Fabric predicates, metadata for both loaders, bundle path handling, manifest substitution, undotted versions, Unicode and control characters. New reachability tests were also written. Exact license diagnostic results were checked, not every message or serialized field of the original overall report. Generated native mods for Horizon and Sunrise remain Rust.

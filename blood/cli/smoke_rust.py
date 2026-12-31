@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Контроль реального upstream Rust через Blood CLI: без внешней сети."""
+"""Verify the real upstream Rust backend through the Blood CLI without external network access."""
 import json, pathlib, os, socket, subprocess, sys, tempfile, time, urllib.request, signal
 blood,rust,server,upstream=map(lambda p:pathlib.Path(p).resolve(),sys.argv[1:5])
 def run(cmd,env=None):
@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as folder:
     b=run([blood,*args],os.environ|{"HOPPER_RUST_BIN":str(rust)})
     assert a.returncode==b.returncode==0,(a,b)
     assert json.loads(a.stdout)==json.loads(b.stdout),(a,b)
-    print("Реальный Rust convert и Blood launcher: одинаковый JSON")
+    print("Real Rust convert and Blood launcher: identical JSON")
 with socket.socket() as s:
     s.bind(("127.0.0.1",0));port=s.getsockname()[1]
 cmd=[blood,"server","--listen",f"127.0.0.1:{port}","--library",str(upstream/"library"),"--no-cache"]
@@ -28,9 +28,9 @@ try:
                 result=json.load(response)
             break
         except OSError: time.sleep(.1)
-    else: raise RuntimeError("Rust сервер не запустился")
+    else: raise RuntimeError("Rust server did not start")
     assert result==json.loads(run([blood,"api-builds"]).stdout)
-    print("Реальный Rust server через Blood launcher: JSON builds равны")
+    print("Real Rust server through Blood launcher: builds JSON matches")
 finally:
     if p.poll() is None: os.killpg(p.pid,signal.SIGTERM)
     try:p.communicate(timeout=3)

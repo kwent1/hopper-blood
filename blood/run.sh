@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Для экспериментальных Blood команд связываем только явно проверенные backend.
+# Connect only explicitly selected backends for the experimental Blood commands.
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 out="${HOPPER_BLOOD_OUT:-$root/bin}"

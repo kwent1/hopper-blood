@@ -95,15 +95,15 @@ pub fn Limits.report(mut l: Limits, length: u64) -> bool {
     l.passed is .None
 }
 
-/// Порог фактической распаковки с дополнительным байтом для обнаружения превышения.
-/// Вызывать до декодирования и до выделения выходного буфера.
+/// Decompression ceiling with one additional byte to detect a limit violation.
+/// Call before decoding and before allocating the output buffer.
 pub fn Limits.unpack_ceiling(l: Limits, max: u64) -> u64 {
     let n = std.num.min<u64>(max, l.unpacked)
     if n == std.u64.MAX { n } else { n + 1 }
 }
 
-/// packed уже учтено вызовами read; data — наблюдаемый вывод ограниченного декодера.
-/// Учитываем только разность, как Rust unpack, а не оба размера полностью.
+/// packed has already been accounted for by read; data is the observed output of the bounded decoder.
+/// Account only for the difference, as Rust unpack does, rather than charging both sizes in full.
 priv fn account_unpacked(mut l: Limits, len: u64, packed: u64, max: u64) fails { LimitError } {
     l.check()?
     let extra = if len > packed { len - packed } else { 0 }
@@ -198,6 +198,6 @@ priv fn string_end(data: [u8], start: u64, quote: u8) -> u64 {
     data.len()
 }
 
-/// Ersatz entry_name для читающего сырые имена адаптера: валидный UTF-8 не меняется,
-/// иначе метка замены вместо каждого повреждённого фрагмента.
+/// entry_name equivalent for adapters that read raw names: valid UTF-8 is preserved,
+/// otherwise malformed sequences receive replacement characters.
 pub fn entry_name(raw: [u8]) -> str { std.text.from_utf8_lossy(raw) }

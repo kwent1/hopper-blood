@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Сборка всех проверенных Blood backend (Rust source mods остаются Rust).
+# Build the validated Blood backends (native source mods remain Rust).
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 BLOOD="${BLOOD:-blood}"
 "$BLOOD" --version | grep -Eq '^blood 0\.0\.29([[:space:]]|$)' || {
-  printf >&2 'Требуется Blood 0.0.29\n'; exit 1;
+  printf >&2 'Blood 0.0.29 is required\n'; exit 1;
 }
 out="${HOPPER_BLOOD_OUT:-$PWD/bin}"
 mkdir -p -- "$out"
@@ -16,4 +16,4 @@ out="$(cd -- "$out" && pwd)"
 "$BLOOD" --frozen build converter.main --release -o "$out/hopper-converter"
 "$BLOOD" --frozen build generator.main --release -o "$out/hopper-generator"
 "$BLOOD" --frozen build hopper.server.main --release -o "$out/hopper-server-blood"
-printf 'Собраны Blood backend в %s\n' "$out"
+printf 'Built Blood backends in %s\n' "$out"

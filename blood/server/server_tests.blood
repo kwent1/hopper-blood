@@ -1,6 +1,6 @@
 namespace hopper.server
 
-test "локальная проверка HTTP контракта" {
+test "local HTTP contract" {
     provide { std.sys.MemFs, NativeApp("/empty") } {
         let h = http.call(.Get, "/health")
         assert h.status == 200u16
@@ -18,7 +18,7 @@ test "локальная проверка HTTP контракта" {
     }
 }
 
-test "снимок статистики и сборок" {
+test "statistics and builds snapshot" {
     assert library_stats_json().contains("\"entries\":5680")
     assert builds_json().contains("\"commit\":\"b7fad5b4222906033b3a3621924169e9256b1eee\"")
 }

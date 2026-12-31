@@ -1,8 +1,8 @@
 namespace hopper.limits
 
-/// Проверяем структуру каталога до того, как zip.Archive выделит память для отдельных записей.
-/// Один однозначный EOCD/ZIP64, найденный у конца файла или перед нулевым дополнением.
-/// Сложные конкурирующие кандидаты Rust ZIP намеренно не эмулируются.
+/// Check the directory structure before zip.Archive allocates memory for individual entries.
+/// Require one unambiguous EOCD/ZIP64 record at the file end or before zero padding.
+/// Complex competing candidates handled by Rust ZIP are intentionally not emulated.
 priv fn malformed() -> zip.Error { .Malformed }
 
 priv fn signature(data: [u8], at: u64, sig: u32) -> bool {
@@ -13,8 +13,8 @@ priv fn preflight(data: [u8], mut l: Limits) fails { LimitError, zip.Error } {
     l.check()?
     if data.len() < 22 { fail zip.Error.Truncated }
     let tail = data.len()
-    // Требуем точный EOCD на конце архива, включая его комментарий.
-    // Число кандидатов не может превышать длину файла; сам архив уже имеет жёсткий предел.
+    // Require an exact EOCD at the archive end, including its comment.
+    // The number of candidates cannot exceed the file length; the archive already has a hard size limit.
     let pos = tail - 22
     let earliest = if tail > 65557 { tail - 65557 } else { 0 }
     let found = false
@@ -27,7 +27,7 @@ priv fn preflight(data: [u8], mut l: Limits) fails { LimitError, zip.Error } {
         pos -= 1
     }
     if !found {
-        // ZIP допускает хвост нулей после EOCD. Ограничиваем его поиск общим бюджетом списка.
+        // ZIP allows trailing zeros after the EOCD. Bound the search by the shared directory budget.
         let zero_start = tail
         while zero_start > 0 && data[zero_start - 1] == 0 {
             zero_start -= 1
@@ -98,8 +98,8 @@ priv fn preflight(data: [u8], mut l: Limits) fails { LimitError, zip.Error } {
     if at != end { fail malformed() }
 }
 
-/// Сначала ограничиваем размер и центральный каталог, затем проверяем ZIP штатной библиотекой.
-/// У zip.Archive каталог и сжатые записи уже в памяти, это не Read+Seek адаптер Rust.
+/// Bound the size and central directory first, then validate the ZIP using the standard library package.
+/// zip.Archive holds the directory and compressed entries in memory; it is not Rust's Read+Seek adapter.
 pub fn open(data: [u8], mut l: Limits) -> zip.Archive fails { LimitError, zip.Error } {
     l.check()?
     if data.len() > (256u64 << 20) {
@@ -125,9 +125,9 @@ pub fn open(data: [u8], mut l: Limits) -> zip.Archive fails { LimitError, zip.Er
     move ar
 }
 
-/// Декодер отказывается до выделения памяти при превышении лимита заявленного размера.
-/// Rust-адаптер читал максимум +1 байт, даже если запись повреждена. Эта обёртка строже:
-/// при ошибке CRC/длины считаются только уже наблюдаемые упакованные байты.
+/// The decoder rejects a declared size over the limit before allocating memory.
+/// The Rust adapter read up to the limit plus one byte, even for a malformed entry. This wrapper is stricter:
+/// on a CRC or length error, only the compressed bytes already observed are counted.
 pub fn extract(archive: zip.Archive, index: u64, mut l: Limits, max: u64) -> Vec<u8> fails { LimitError, zip.Error } {
     l.check()?
     if index >= archive.entries().len() { fail zip.Error.Missing }
@@ -151,9 +151,9 @@ pub fn extract(archive: zip.Archive, index: u64, mut l: Limits, max: u64) -> Vec
     move bytes
 }
 
-/// Ограниченное чтение префикса большого MANIFEST.MF: только начало важно для версии.
-/// Для DEFLATE штатный prefix decoder возвращает фактическое потребление сжатых байтов.
-/// Полная CRC подпечатанного хвоста не проверяется, как и при Read::take в Rust.
+/// Read a bounded prefix of a large MANIFEST.MF: only the beginning is relevant to the version.
+/// For DEFLATE, the built-in prefix decoder reports the compressed bytes actually consumed.
+/// The full CRC of the unread signed tail is not checked, as with Read::take in Rust.
 priv fn manifest_prefix(archive: zip.Archive, index: u64, mut l: Limits) -> Vec<u8> fails { LimitError, zip.Error } {
     let entries = archive.entries()
     let entry = entries[index]
@@ -208,7 +208,7 @@ priv fn manifest_prefix(archive: zip.Archive, index: u64, mut l: Limits) -> Vec<
     move out
 }
 
-/// Прочитать метаданные: для манифеста берётся лишь ограниченный префикс.
+/// Read metadata: take only a bounded prefix for the manifest.
 pub fn extract_metadata(archive: zip.Archive, index: u64, mut l: Limits) -> Vec<u8> fails { LimitError, zip.Error } {
     l.check()?
     if index >= archive.entries().len() { fail zip.Error.Missing }
@@ -227,7 +227,7 @@ pub fn extract_metadata(archive: zip.Archive, index: u64, mut l: Limits) -> Vec<
     let data = if is_manifest && (declared > MAX_METADATA || declared > l.metadata_left) {
         manifest_prefix(archive, index, mut l)?
     } else { extract(archive, index, mut l, MAX_METADATA)? }
-    // extract уже вычел max(packed, plain); не списываем эти байты снова.
+    // extract has already charged max(packed, plain); do not count those bytes again.
     if !count(mut l.metadata_left, data.len()) {
         l.stop("its metadata and that of the jars in it are too long together")
         l.check()?

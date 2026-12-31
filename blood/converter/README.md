@@ -1,10 +1,10 @@
-# Converter — экспериментальный переводчик Java → Rust на Blood 0.0.29
+# Converter — experimental Java → Rust translator in Blood 0.0.29
 
-Этот пакет переносит часть **реальной** логики `core/src/convert/` Hopper в Blood. Результат — **Rust-код для Horizon/Sunrise**, а не самостоятельная Blood-модификация. Пакет не заменяет полный штатный Rust-конвертер: каждое JSON-значение содержит `complete: false`; использование должно быть явным, полноценный `hopper port` пока оставляет старый конвертер fallback. Не выдавать частичный результат за готовый мод.
+This package ports part of Hopper's **real** `core/src/convert/` logic to Blood. It produces **Rust source for Horizon/Sunrise**, not stand-alone Blood mods. The package does not replace the full Rust converter: every JSON result contains `complete: false`. Explicitly opt in to the Blood path; the full `hopper port` currently retains the original Rust converter as a fallback. Never present partial conversion as a completed mod.
 
-## Запуск
+## Run
 
-Зависимость только от стандартной библиотеки Blood. Компилятор закреплён на 0.0.29. Из каталога пакета:
+The only dependency is the Blood standard library. The compiler is pinned to 0.0.29. From the package directory:
 
 ```sh
 blood --version
@@ -15,39 +15,39 @@ blood build converter.main --release -o hopper-converter
 printf '%s\n' '[{"path":"A.java","text":"import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; class A { void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { client.player.sendSystemMessage(Component.literal(\"Hi\")); }); } }"}]' | ./hopper-converter
 ```
 
-Программа читает массив JSON объектов со строковыми полями `path`, `text` из stdin. Выдаёт один JSON-объект в stdout; malformed request, превышение 32 MiB stdin или ошибка I/O → stderr и код 1. Внутренняя структура соответствует исходному Converted (hooks, sunrise, key_defaults, key_ids, keys, variables, settings, classes, statements, converted, kept), дополнены warnings и complete. Rust CLI печатает только шесть полей (classes как список файлов, hooks, key_defaults, statements, converted, kept). Для сравнения и адаптера необходима соответствующая проекция; не удаляйте предупреждения без отдельной сигнализации.
+The program reads an array of JSON objects with string fields `path` and `text` from stdin. It writes one JSON object to stdout. Malformed requests, input above 32 MiB or I/O failures produce a diagnostic on stderr and exit code 1. The internal structure corresponds to the original Converted (hooks, sunrise, key_defaults, key_ids, keys, variables, settings, classes, statements, converted, kept), with additional warnings and complete fields. The Rust CLI prints only six fields (classes as a list of files, hooks, key_defaults, statements, converted, kept). Comparisons and adapters need the appropriate projection; do not drop warnings without separately signaling them.
 
-Публичные API `converter.convert(files: Vec<converter.JavaFile>) -> converter.Converted`, `converter.snake`, `converter.variable`, `converter.key_id`, `converter.glfw_key_name`, `converter.version`, `converter.span`, `converter.holds`, `converter.one_of_each(files, game, loader)`; последняя функция выбирает версии исходников по образцу copies.rs, если номер Minecraft известен вызывающему. CLI по-прежнему принимает массив уже выбранных файлов. Дополнительно можно передать объект {"files":[...],"game":"26.4","loader":"fabric"}: для максимум 4096 файлов выполняется one_of_each до конвертации; остальные поля прежнего формата не меняются.
+Public APIs: `converter.convert(files: Vec<converter.JavaFile>) -> converter.Converted`, `converter.snake`, `converter.variable`, `converter.key_id`, `converter.glfw_key_name`, `converter.version`, `converter.span`, `converter.holds`, and `converter.one_of_each(files, game, loader)`. The latter selects source variants as copies.rs does when the caller knows the Minecraft version. The CLI still accepts an array of preselected files. Alternatively, send an object `{"files":[...],"game":"26.4","loader":"fabric"}`: for up to 4096 files, one_of_each runs before conversion, and the output format remains unchanged.
 
-## Матрица фактического покрытия
+## Actual coverage
 
-| Компонент исходного Hopper | В Blood |
+| Original Hopper component | Blood implementation |
 |---|---|
-| Java lexer, tree-sitter-java заменён | Ограниченный токенизатор: строки, char literals, комментарии, парные скобки и byte offsets; неоднозначные Unicode escapes, Java text blocks, незакрытые конструкции и превышение лимитов отклоняются. Это не полная грамматика Java. |
-| Fabric event listeners | 9 известных событий (tick pre/post, HUD render, chat GAME/ALLOW_GAME, join/disconnect, setup/stopping), import-based discovery; lambda expression/block, уникальный this::method, простые параметры. |
-| HudElementRegistry | addFirst/Last и attachElementBefore/After у известных слоёв; guard для привязки к слою, Horizon и Sunrise раздельно. |
-| NeoForge listeners | @SubscribeEvent с импортом/явным типом; addListener с class argument или типизированной lambda; tick, render, gui layers, chat, login/logout. Подписки через неразрешённые method references не переводятся. |
-| Механика key mappings | Прямое поле KeyMapping/KeyBinding; GLFW/InputConstants имена; базовые id с коллизиями, сортировка lang keys; while consumeClick/wasPressed; сторонние разновидности регистраций не покрыты. |
-| Java statements | Простые if/else, null checks ролей, return, Flow::Cancel для allow_game и конечной NeoForge cancellation; key-click while; узкий int/++/compound-assignment subset; изменённые параметры, неразрешимые условия, неизвестные выходы и неоднозначные ссылки остаются TODO. |
-| Known game calls | Базовые host.chat_line/show_action_bar, send_chat/command, close_screen, is_paused, local_player guard; literal/translatable/empty Text/Component; простая строка + известный int; draw.fill/text c ограниченными literal args/цветом; прямые Minecraft.getInstance/getGuiGraphics aliases с проверкой изменения имени; эффекты unknown не исполняются. |
-| Версии исходников | Версия/span/holds/one_of_each, учитываются диапазоны, ближайшая предыдущая версия, loader/source-folder rank, класс+package. |
-| commands.rs | Регистрации Brigadier распознаны, сохраняются как TODO с guard; полноценная компиляция Brigadier command tree **не реализована**. |
-| classes.rs / writer / kept / game | Произвольные собственные классы, методы, граф владения, полевая семантика, lifetime и auto-generated class modules **не перенесены**. classes пустой, не означает отсутствие Java-классов. |
-| config.rs, state.rs, mixin.rs, own.rs, Library matching | Полный анализ конфигураций/settings, полей состояния, mixin injection, cross-file method resolution, symbol table, Library-only events и сопоставление не реализованы. variables/settings остаются пустыми; неизвестные mixins дают предупреждение. |
-| Сложные expressions | Не поддерживаются произвольные parser AST, casts, числовая Java promotion/overflow полностью, Java escape strings, generic types, arbitrary loops, style formatting, unsafe/static imports, aliasing, interprocedural mutation, dataflow. |
+| Java lexer replacing tree-sitter-java | Bounded tokenizer for strings, character literals, comments, matched brackets and byte offsets. Ambiguous Unicode escapes, Java text blocks, unclosed constructs and exceeded limits are refused. This is not a complete Java grammar. |
+| Fabric event listeners | Nine known events (tick pre/post, HUD render, chat GAME/ALLOW_GAME, join/disconnect, setup/stopping); import-based discovery, lambda expression/block, unique this::method, simple parameters. |
+| HudElementRegistry | addFirst/Last and attachElementBefore/After on known layers, layer guard, separate Horizon/Sunrise mappings. |
+| NeoForge listeners | @SubscribeEvent with import/explicit type; addListener with a class argument or typed lambda; tick, render, GUI layers, chat, login/logout. Unresolved method-reference subscriptions are not translated. |
+| Key mappings | Direct KeyMapping/KeyBinding field, GLFW/InputConstants names, base IDs with collision handling, sorted language keys, while consumeClick/wasPressed. Other registration mechanisms are not covered. |
+| Java statements | Simple if/else, role null checks, return, Flow::Cancel for allow_game and terminal NeoForge cancellation; key-click while; narrow int/++/compound-assignment subset. Mutated parameters, unresolved conditions, unknown exits, and ambiguous references remain TODOs. |
+| Known game calls | Basic host.chat_line/show_action_bar, send_chat/command, close_screen, is_paused, local_player guard; literal/translatable/empty Text/Component; simple string + known int; draw.fill/text with restricted literal arguments/colour; direct Minecraft.getInstance/getGuiGraphics aliases with mutation checks. Unknown effects do not execute. |
+| Source variants | version/span/holds/one_of_each; version ranges, nearest previous version, loader/source-folder rank, class+package. |
+| commands.rs | Brigadier registrations are recognized and preserved as TODOs with their guards; full Brigadier command tree compilation is **not implemented**. |
+| classes.rs / writer / kept / game | Arbitrary own classes/methods, ownership graph, field semantics, lifetimes and auto-generated class modules **are not ported**. Empty classes does not establish an absence of Java classes. |
+| config.rs, state.rs, mixin.rs, own.rs, Library matching | Full config/settings analysis, state fields, mixin injection, cross-file method resolution, symbol table, Library-only events and matching are not implemented. variables/settings remain empty; unknown mixins produce a warning. |
+| Complex expressions | Arbitrary parser AST, casts, complete Java numeric promotion/overflow semantics, Java escape strings, generic types, arbitrary loops, style formatting, unsafe/static imports, aliasing, interprocedural mutation and dataflow are not supported. |
 
-Ограничения: до 1 MiB на source-файл, 150000 токенов и 256 уровней парных delimiters, 64 уровня преобразования конструкций, 16 MiB суммарного Java source. Подлинная Java семантика разрешения имени не доказана. Строки ограничены литералами без Java escape sequences; невыведенный Unicode и сложные символы остаются в оригинале. Не использовать на произвольном недоверенном крупном corpus без внешнего CPU/timeout и memory ограничений; процедура выбора файлов и поиска регистраций имеет квадратичные худшие случаи. Исходники никогда не изменяются. Только известные операции генерируют Rust; остальные в распознанных listener-блоках остаются `// TODO (Java):`, в т.ч. внешние conditional guards. При неизвестном выходе последующие операции также могут остаться TODO (это намеренно консервативнее Rust upstream).
+Limits: up to 1 MiB per source file, 150,000 tokens and 256 levels of matched delimiters, 64 transformation levels, and 16 MiB total Java source. True Java name-resolution semantics are not established. Strings are restricted to literals without Java escape sequences; untranslated Unicode or complex symbols remain in the original. Do not use on arbitrary large untrusted corpora without external CPU/time and memory limits: file selection and registration discovery have quadratic worst cases. The source files are never changed. Only known operations generate Rust; the rest within recognized listener blocks remain `// TODO (Java):`, including outer conditional guards. After an unknown exit, subsequent operations may also remain TODOs (deliberately more conservative than upstream Rust).
 
-## Проверка
+## Verification
 
-Linux x86-64; Blood 0.0.29. `blood check`: OK. `blood test --engine vm`: 19 из 19. `blood test --engine native --release`: 19 из 19. `blood build converter.main --release`: OK. Дополнительно CLI реально запущен, а результаты сравнены с собранным оригинальным Rust CLI на 16 именованных исходных fixtures.
+Linux x86-64, Blood 0.0.29. `blood check`: pass. `blood test --engine vm`: 19 of 19. `blood test --engine native --release`: 19 of 19. `blood build converter.main --release`: pass. The CLI was independently executed and its results compared with the built original Rust CLI on 16 named upstream fixtures.
 
-Файл `differential-results.json` — сохранённый фактический результат, а `differential.py` — повторяемый локальный скрипт (требуется исходное дерево Hopper, оригинальный бинарник и бинарник Blood, сеть не нужна). Запуск:
+`differential-results.json` contains the saved results. `differential.py` is the reproducible local script (requires the original Hopper source tree, original binary and Blood binary; no network needed):
 
 ```sh
 python3 differential.py --rust /path/to/rust/hopper --blood ./hopper-converter --upstream /path/to/original/hopper
 ```
 
-**12/16** фактических полных совпадений по шести полям вывода Rust CLI: classes, hooks, key_defaults, statements, converted, kept. Четыре отличия перечислены в JSON: hud_elements_by_layer (TODO после неизвестного выхода вместо активного вызова), more_client_rules (сложные bool/alias/styles/time), neoforge_add_listener_draws (method-reference resolution), neoforge_chat_cancel_and_guard (локальный boolean и сложная cancellation). Сравнение намеренно не считает частичную конверсию совпадением. Sunrise-specific HUD checks отдельно входят в 19 Blood-тестов. Не проверялись рабочие Java моды целиком, запускаемость результирующих Rust модов, сеть, macOS и Windows. Сгенерированные Rust фрагменты проверены против вывода существующего конвертера, а не скомпилированы на реальные игровые SDK.
+**12/16** exact matches across six Rust CLI output fields: classes, hooks, key_defaults, statements, converted and kept. Four discrepancies are recorded in the JSON: hud_elements_by_layer (TODO after an unknown exit instead of an active call), more_client_rules (complex bool/alias/styles/time), neoforge_add_listener_draws (method-reference resolution), and neoforge_chat_cancel_and_guard (local boolean and complex cancellation). Partial results intentionally do not count as matches. Sunrise-specific HUD checks are separately included in the 19 Blood tests. Whole real Java mods, runtime behaviour of resulting Rust mods, networking, macOS and Windows were not tested. Generated Rust fragments were checked against the existing converter's output, not compiled against real game SDKs.
 
-Вместо рискованной замены исходного Hopper оставляйте оригинальные Java исходники и Rust converter для неподдержанных сценариев. Именно это требуется до полноценного паритета.
+Keep original Java source and the original Rust converter for unsupported input rather than attempting a risky replacement of Hopper. Full parity is a prerequisite.

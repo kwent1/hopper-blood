@@ -317,7 +317,7 @@ pub fn Parts.of_for(loader:Loader,own_code:bool,text:str,newest:[str])->Parts {
     Parts{loader,own,game}
 }
 pub fn Parts.of(loader:Loader,own_code:bool,text:str)->Parts {
-    // Версии newest в закрепленном снимке builds.toml (Horizon, Sunrise).
+    // Newest versions in the pinned builds.toml snapshot (Horizon, Sunrise).
     Parts.of_for(loader,own_code,text,["26.4.1","26.3"])
 }
 pub fn Parts.read(p:Parts,jar:str,text:str)->Option<Bundled> {

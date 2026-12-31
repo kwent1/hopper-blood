@@ -1,6 +1,6 @@
 namespace hopper.cli
 
-pub const USAGE: str = "Использование: hopper check <ссылка Modrinth | slug | file.jar> [параметры]\n       hopper port <ссылка Modrinth | slug | file.jar> --out <папка> [параметры]\n       hopper convert <папка исходников Java> [--json]\n       hopper builds                    сборки Horizon и Sunrise для port --build\n\nПараметры:\n  --out <папка>\n  --license <SPDX>\n  --yes\n  --game <версия>\n  --target <horizon|sunrise>\n  --build <commit>\n  --library <каталог>\n  --json\n  --all\n  --private\n"
+pub const USAGE: str = "Usage: hopper check <Modrinth link | slug | file.jar> [options]\n       hopper port <Modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <Java source folder> [--json]\n       hopper builds                    Horizon builds and Sunrise SDKs for port --build\n\nOptions:\n  --out <folder>\n  --license <SPDX>\n  --yes\n  --game <version>\n  --target <horizon|sunrise>\n  --build <commit>\n  --library <directory>\n  --json\n  --all\n  --private\n"
 
 @derive(Copy, Eq)
 pub enum Verb { Check, CheckBlood, Port, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo }
@@ -48,19 +48,19 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
     }
     if verb == .CheckBlood {
         if argv.len() < 5u64 || argv.len() > 6u64 || argv[2] != "--jar" || (argv.len() == 6u64 && argv[5] != "--private") {
-            fail .Bad { message: "Использование: hopper check-blood LIBRARY --jar MOD.jar SPDX [--private]" }
+            fail .Bad { message: "Usage: hopper check-blood LIBRARY --jar MOD.jar SPDX [--private]" }
         }
         return move a
     }
     if verb == .Worker {
-        if argv.len() < 2 { fail .Bad { message: "worker требует каталог для хранения JAR" } }
+        if argv.len() < 2 { fail .Bad { message: "worker needs a folder to store JARs" } }
         return move a
     }
     let i: u64 = 1
     while i < argv.len() {
         let arg = argv[i]
         if arg == "--license" || arg == "--game" || arg == "--build" || arg == "--target" || arg == "--out" || arg == "--library" {
-            if i + 1u64 >= argv.len() { fail .Bad { message: "для ${arg} нужно указать значение" } }
+            if i + 1u64 >= argv.len() { fail .Bad { message: "${arg} needs a value" } }
             let value = argv[i + 1u64]
             match arg {
                 "--license" => { a.license = .Some(value.clone()) },
@@ -69,7 +69,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
                 "--out" => { a.out = .Some(value.clone()) },
                 "--library" => { a.library = .Some(value.clone()) },
                 "--target" => {
-                    let .Some(g) = parse_game(value) else { fail .Bad { message: "--target: ${value} — не horizon и не sunrise" } }
+                    let .Some(g) = parse_game(value) else { fail .Bad { message: "--target: ${value} is neither horizon nor sunrise" } }
                     a.for_game = g
                 },
                 _ => {}
@@ -83,14 +83,14 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
             "--private" => { a.private_port = true },
             "--yes" => { a.yes = true },
             _ => {
-                if arg.starts_with("--") { fail .Bad { message: "неизвестный параметр ${arg}\n\n${USAGE}" } }
+                if arg.starts_with("--") { fail .Bad { message: "unknown option ${arg}\n\n${USAGE}" } }
                 a.target = arg.clone()
             }
         }
         i += 1u64
     }
     if a.target == "" { fail .Bad { message: USAGE } }
-    if verb == .Port && a.out is .None { fail .Bad { message: "для port нужен --out <папка>" } }
+    if verb == .Port && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
     move a
 }
 
@@ -121,47 +121,47 @@ pub fn exit_code(status: std.sys.Exit) -> u8 {
 
 priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let .Some(path) = std.sys.Env.var(key) else {
-        std.sys.Stdio.eprintln("Для этой команды нужен отдельный исполняемый модуль. Укажите абсолютный путь в ${key}; операция не выполнена.")
+        std.sys.Stdio.eprintln("This command requires a separate backend executable. Set ${key} to its absolute path; no operation was performed.")
         return 69u8
     }
     if !std.path.is_abs(path) {
-        std.sys.Stdio.eprintln("${key}: требуется абсолютный путь к исполняемому модулю")
+        std.sys.Stdio.eprintln("${key}: an absolute executable path is required")
         return 69u8
     }
     let resolved = std.path.resolve(path) catch {
         _ => {
-            std.sys.Stdio.eprintln("Не удалось разрешить путь модуля ${path}")
+            std.sys.Stdio.eprintln("Could not resolve backend path ${path}")
             return 69u8
         }
     }
     let me = std.sys.Process.self_path() catch {
         _ => {
-            std.sys.Stdio.eprintln("Не удалось определить путь запускаемого файла")
+            std.sys.Stdio.eprintln("Could not identify the launcher executable")
             return 69u8
         }
     }
     let own = std.path.resolve(me) catch {
         _ => {
-            std.sys.Stdio.eprintln("Не удалось разрешить путь запускаемого файла")
+            std.sys.Stdio.eprintln("Could not resolve the launcher executable path")
             return 69u8
         }
     }
     if resolved == own {
-        std.sys.Stdio.eprintln("Указанный модуль совпадает с самим лаунчером Blood; рекурсивный запуск отклонён")
+        std.sys.Stdio.eprintln("The configured backend is the Blood launcher itself; recursive launch refused")
         return 69u8
     }
     let dstinfo = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(resolved)) catch {
-        _ => { std.sys.Stdio.eprintln("Не удалось проверить исполняемый модуль ${resolved}"); return 69u8 }
+        _ => { std.sys.Stdio.eprintln("Could not inspect executable backend ${resolved}"); return 69u8 }
     }
     let owninfo = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(own)) catch {
-        _ => { std.sys.Stdio.eprintln("Не удалось проверить собственный исполняемый файл"); return 69u8 }
+        _ => { std.sys.Stdio.eprintln("Could not inspect the launcher executable"); return 69u8 }
     }
     if dstinfo.kind != .File {
-        std.sys.Stdio.eprintln("Путь модуля не является обычным файлом: ${resolved}")
+        std.sys.Stdio.eprintln("The backend is not a regular file: ${resolved}")
         return 69u8
     }
     if dstinfo.inode != 0u64 && dstinfo.inode == owninfo.inode && dstinfo.inode_hi == owninfo.inode_hi && dstinfo.dev == owninfo.dev {
-        std.sys.Stdio.eprintln("Исполняемый модуль — жёсткая ссылка на сам лаунчер; запуск отклонён")
+        std.sys.Stdio.eprintln("The backend is a hard link to the launcher itself; launch refused")
         return 69u8
     }
     let args = Vec.new<std.bytes.Bytes>()
@@ -177,12 +177,12 @@ priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo
     for i in skip..argv.len() {
         args.push(argv[i].clone())
     }
-    std.sys.Stdio.eprintln("hopper-blood: передача управления явно выбранному модулю через ${key}")
+    std.sys.Stdio.eprintln("hopper-blood: explicitly delegating via ${key}")
     let raw = std.sys.RawCommand.new(move args)
     let opts = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
     let result = std.sys.run_raw_inherit(raw, opts) catch {
         e => {
-            std.sys.Stdio.eprintln("Не удалось запустить модуль: ${e}")
+            std.sys.Stdio.eprintln("Could not launch backend: ${e}")
             return 69u8
         }
     }
@@ -194,7 +194,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     let words = Vec.new<str>()
     for b in raw {
         let s = b.to_str() catch {
-            _ => { std.sys.Stdio.eprintln("Аргументы должны быть корректным UTF-8, как и в Rust-версии Hopper"); return 1u8 }
+            _ => { std.sys.Stdio.eprintln("Arguments must be valid UTF-8, as in upstream Rust Hopper"); return 1u8 }
         }
         words.push(move s)
     }
@@ -203,12 +203,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     }
     if a.verb == .Help {
         std.sys.Stdio.eprintln(USAGE)
-        std.sys.Stdio.eprintln("Дополнительные команды Blood: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, server, server-native")
+        std.sys.Stdio.eprintln("Additional Blood commands: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, server, server-native")
         return 0u8
     }
     if a.verb == .RouteProbe {
         if words.len() != 3u64 {
-            std.sys.Stdio.eprintln("Использование: hopper route-probe METHOD PATH")
+            std.sys.Stdio.eprintln("Usage: hopper route-probe METHOD PATH")
             return 1u8
         }
         let r = route(words[1], words[2])
@@ -223,48 +223,48 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
             .MethodNotAllowed => "method-not-allowed"
         }
         std.sys.Stdio.write_out("${text}\n") catch {
-            e => { std.sys.Stdio.eprintln("Ошибка записи: ${e}"); return 1u8 }
+            e => { std.sys.Stdio.eprintln("Write failed: ${e}"); return 1u8 }
         }
         return 0u8
     }
     if a.verb == .Builds || a.verb == .ApiBuilds || a.verb == .Routes {
         let content = if a.verb == .Builds { builds_text() } else if a.verb == .ApiBuilds { "${builds_json()}\n" } else { route_list() }
-        std.sys.Stdio.write_out(content) catch { e => { std.sys.Stdio.eprintln("Ошибка записи: ${e}"); return 1u8 } }
+        std.sys.Stdio.write_out(content) catch { e => { std.sys.Stdio.eprintln("Write failed: ${e}"); return 1u8 } }
         return 0u8
     }
     if a.verb == .Port {
         if a.out is .Some(path) {
             let exists = std.sys.Fs.exists(path) catch {
-                _ => { std.sys.Stdio.eprintln("Не удалось проверить выходной каталог: ${path}"); return 1u8 }
+                _ => { std.sys.Stdio.eprintln("Could not inspect output directory: ${path}"); return 1u8 }
             }
             if exists {
-                std.sys.Stdio.eprintln("${path} уже существует")
+                std.sys.Stdio.eprintln("${path} already exists")
                 return 1u8
             }
         }
         if a.build is .Some(name) {
             if find_build(a.for_game, name) is .None {
-                std.sys.Stdio.eprintln("--build: неизвестная сборка ${game_name(a.for_game)} (список: hopper builds)")
+                std.sys.Stdio.eprintln("--build: unknown ${game_name(a.for_game)} build (run hopper builds)")
                 return 1u8
             }
         }
     }
-    // Проверяем только локальные пути. Slug и сетевые запросы
-    // обслуживает явно указанный модуль; сам CLI не обращается к сети.
+    // Only inspect local paths. Slugs and network requests
+    // are handled by the explicitly configured backend; the CLI does not use the network.
     if (a.verb == .Check || a.verb == .Port) && local_intent(a.target) {
         let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(a.target)) catch {
-            _ => { std.sys.Stdio.eprintln("${a.target}: файл не найден. Проверьте имя и каталог."); return 1u8 }
+            _ => { std.sys.Stdio.eprintln("${a.target}: file not found. Check its name and directory."); return 1u8 }
         }
         if info.kind != .File {
-            std.sys.Stdio.eprintln("${a.target}: файл не найден. Проверьте имя и каталог.")
+            std.sys.Stdio.eprintln("${a.target}: file not found. Check its name and directory.")
             return 1u8
         }
         if std.text.ascii_lower_str(std.path.extension(a.target) ?? "") != "jar" {
-            std.sys.Stdio.eprintln("${a.target}: это не файл .jar")
+            std.sys.Stdio.eprintln("${a.target}: not a .jar file")
             return 1u8
         }
         if info.len > 209715200u64 {
-            std.sys.Stdio.eprintln("${a.target}: превышен лимит чтения Hopper (200 MiB)")
+            std.sys.Stdio.eprintln("${a.target}: exceeds Hopper's 200 MiB read limit")
             return 1u8
         }
     }

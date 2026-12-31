@@ -118,7 +118,7 @@ pub fn valid_path(path: str) -> bool {
 
 pub fn make_manifest(id: str, name: str, description: str, license: str, credits: str, side: str) -> str fails { Invalid } {
     if !valid_id(id) || name.trim() == "" || name.len() > 256 || !(side == "client" || side == "server" || side == "both") {
-        fail Invalid { message: "Недопустимый id, имя или сторона установки" }
+        fail Invalid { message: "Invalid id, name or installation side" }
     }
     let out = "id = ${toml_str(id)}\nname = ${toml_str(name)}\nversion = \"0.1.0\"\ndescription = ${toml_str(description)}\nauthors = []\n"
     out.push("license = ${toml_str(license)}\ncredits = ${toml_str(credits)}\napi = \"0.2\"\nside = ${toml_str(side)}\ncapabilities = [\"registries\"]\n")
@@ -126,7 +126,7 @@ pub fn make_manifest(id: str, name: str, description: str, license: str, credits
 }
 
 pub fn cargo_toml(id: str, name: str, license: str, target: str, logs: bool) -> str fails { Invalid } {
-    if !valid_id(id) || !(target == "horizon" || target == "sunrise") { fail Invalid { message: "Недопустимая цель или id" } }
+    if !valid_id(id) || !(target == "horizon" || target == "sunrise") { fail Invalid { message: "Invalid target or id" } }
     let pkg = ""
     for i in 0..id.len() {
         let b = id.byte(i)
@@ -148,8 +148,8 @@ pub fn commit_valid(commit: str) -> bool {
 
 pub fn native_manifest(id: str,name: str,license: str,target: str,game: str,commit: str,mixins: str) -> str fails {Invalid} {
     if !(target == "horizon" || target == "sunrise") || game == "" || !commit_valid(commit) || !commit_valid(mixins) {
-        fail Invalid { message: "Недопустимая фиксация версии игры, сборки или mixins" }
+        fail Invalid { message: "Invalid exact game/build/mixins pin" }
     }
-    let head = make_manifest(id,name,"Неполный нативный starter: логика не перенесена.",license,"Создано с Hopper; не готово к установке.","both")?
+    let head = make_manifest(id,name,"Incomplete native starter; logic has not been ported.",license,"Started with Hopper; not ready to install.","both")?
     "${head}\n[native]\ngame = ${toml_str(game)}\n${target} = ${toml_str(commit)}\nmixins = ${toml_str(mixins)}\n"
 }

@@ -1,11 +1,13 @@
 # Hopper Blood
 
-Русскоязычный экспериментальный форк [Hopper](https://github.com/hopper-rust/hopper): перенос автопортера Java-модов Fabric/NeoForge на Blood **0.0.29**. Horizon и Sunrise SDK и компиляция нативных Rust-модов продолжают использовать Rust.
+An experimental fork of [Hopper](https://github.com/hopper-rust/hopper) that ports the rule-based Fabric/NeoForge Java mod porter to Blood **0.0.29**. The Horizon and Sunrise SDKs and end-user native Rust mod compilation remain Rust.
 
-**Начать:** [документация Blood-порта, возможности, команды запуска и ограничения](blood/README.md).
+**Start here:** [Blood port documentation, features, commands and limitations](blood/README.md).
 
-**Отчёт об отсутствующих API:** [Horizon и Sunrise](blood/reports/MISSING-API-RU.md).
+**Blood-first native mod development:** [Blood Pulse example](examples/blood-native/README.md) — test canonical Blood logic, generate Rust and ship a standard native .hmod.
 
-Это не полная замена оригинала. Работающие части на Blood проверены компилятором и тестами; неподдержанные операции явно остаются за Rust, пока паритет не подтверждён. Неисполняемый data-only контент может быть упакован в настоящий `.hmod`, а неполные native starter проекты никогда не выдаются за готовые моды.
+**Missing API report:** [Horizon and Sunrise](blood/reports/MISSING-API.md).
 
-Оригинальная документация, исходный Rust и условия MIT сохранены: [README оригинала](README.upstream.md) · [LICENSE](LICENSE). Проект не является официальным продуктом Horizon или Sunrise.
+This isn't a complete replacement for the original. Working Blood components have been compiled and tested; unsupported operations explicitly delegate to Rust until parity is demonstrated. Non-executable data-only content can be packaged into a real `.hmod`; incomplete native starters are never presented as finished mods.
+
+The original documentation, Rust implementation and MIT license are preserved: [upstream README](README.upstream.md) · [LICENSE](LICENSE). This is not an official Horizon or Sunrise project.

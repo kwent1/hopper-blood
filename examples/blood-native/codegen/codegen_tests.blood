@@ -1,0 +1,32 @@
+namespace pulse_codegen
+priv fn fixture()->str{
+    "namespace pulse_logic pub fn tint(tick: u32) -> u32 { if tick % 120 < 40 { 0xFF40D060 } else if tick % 120 < 80 { 0xFFFFC040 } else { 0xFF5080F0 } }"
+}
+test "actual supported grammar parsed exactly"{
+    let p=parse(fixture())
+    assert p is .Some(_)
+    if p is .Some(v){
+        assert v.period==120 && v.first_cut==40 && v.second_cut==80
+        assert v.first==0xFF40D060 && v.second==0xFFFFC040 && v.third==0xFF5080F0
+    }
+    let source=emit(fixture())??""
+    assert source.contains("tick % 120u32 < 40u32")
+    assert source.contains("tick % 120u32 < 80u32")
+}
+test "different valid source actually changes emitted computation"{
+    let alternate=fixture().replace("120","90").replace("40 {","30 {").replace("80 {","60 {")
+    let p=parse(alternate)
+    assert p is .Some(_)
+    if p is .Some(v){assert v.period==90 && v.first_cut==30 && v.second_cut==60}
+    let result=emit(alternate)??""
+    assert result.contains("tick % 90u32 < 30u32")
+}
+test "refuses unknown syntax, mismatched divisors and zero, unordered or unsafe boundaries"{
+    let source=fixture()
+    for x in [source.replace("tick %","tick +"),source.replace("120","0"),source.replace("< 80","< 130"),source.replace("< 40","< 81"),source.replace("0xFF5080F0","4294967296"),source.replace("0xFF5080F0","0xFF5080F00"),source.replace("u32","u64"),source.replace("namespace","unsafe namespace"),source.replace("namespace","namespace other namespace")]{
+        assert parse(x)==.None
+        assert emit(x)==.None
+    }
+    let mismatched="namespace pulse_logic pub fn tint(tick: u32) -> u32 { if tick % 120 < 40 { 0xFF40D060 } else if tick % 121 < 80 { 0xFFFFC040 } else { 0xFF5080F0 } }"
+    assert emit(mismatched)==.None
+}

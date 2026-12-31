@@ -104,10 +104,10 @@ pub fn valid_recipe(data: [u8]) -> bool {
 
 pub fn port_recipe_subset(jar: [u8], expected_sha512: str, selected: [str], source_title: str, source_url: str) -> Vec<u8> fails {Invalid, hopper.limits.LimitError, zip.Error,std.Malformed} {
     if expected_sha512.len()!=128 || std.enc.hex_str(std.crypto.sha512(jar))!=expected_sha512 {
-        fail Invalid {message:"SHA-512 JAR не совпадает с доверенной публикацией"}
+        fail Invalid {message:"JAR SHA-512 does not match the trusted publication"}
     }
     if source_title.trim()=="" || !source_url.starts_with("https://modrinth.com/mod/") || selected.len()==0 || selected.len()>128 {
-        fail Invalid {message:"Укажите подтверждённые credits, URL источника и список рецептов"}
+        fail Invalid {message:"Specify verified source credits, URL and explicit recipe selection"}
     }
     let limits = hopper.limits.Limits.default()
     let arc = hopper.limits.open(jar,mut limits)?
@@ -115,40 +115,40 @@ pub fn port_recipe_subset(jar: [u8], expected_sha512: str, selected: [str], sour
     for e in arc.entries() {
         let p = e.path
         let l = p.lower()
-        if seen.contains(l) {fail Invalid {message:"Повторный или регистронезависимо конфликтующий JAR-путь"}}
+        if seen.contains(l) {fail Invalid {message:"Duplicate or case-colliding JAR path"}}
         seen.insert(l.clone())
         if l.ends_with(".class") || l.ends_with(".jar") || l.ends_with(".so") || l.ends_with(".dll") || l.ends_with(".dylib") || l.ends_with(".wasm") || l.contains("mixins.json") {
-            fail Invalid {message:"Обнаружен код или mixins; режим только рецептов отказывается"}
+            fail Invalid {message:"Code or mixins found; the recipe-only route refuses it"}
         }
         if e.version_made_by >> 8 == 3 {
             let mode=(e.external_attrs>>16)&0xf000
-            if mode!=0 && mode!=0x8000 && !(mode==0x4000 && p.ends_with("/")) {fail Invalid {message:"JAR-запись не является обычным файлом/каталогом"}}
+            if mode!=0 && mode!=0x8000 && !(mode==0x4000 && p.ends_with("/")) {fail Invalid {message:"JAR entry is not a regular file or directory"}}
         }
     }
-    let meta_index=match arc.find("fabric.mod.json") {.Some(i)=>i,.None=>fail Invalid {message:"Нет метаданных Fabric"}}
+    let meta_index=match arc.find("fabric.mod.json") {.Some(i)=>i,.None=>fail Invalid {message:"No Fabric metadata"}}
     let meta_bytes=hopper.limits.extract_metadata(arc,meta_index,mut limits)?
     let parsed=try std.json.Doc.parse_bytes(meta_bytes)
-    let doc=match parsed {.Ok {value}=>value,.Err {..}=>fail Invalid {message:"Некорректные метаданные Fabric"}}
+    let doc=match parsed {.Ok {value}=>value,.Err {..}=>fail Invalid {message:"Invalid Fabric metadata"}}
     let root=doc.root()
     let idnode=root.get("id")
     let vernode=root.get("version")
     let licnode=root.get("license")
     let id = match idnode {.Some(v)=>v.as_str() ?? "",.None=>""}
-    if !valid_id(id) {fail Invalid {message:"Недопустимый Fabric id"}}
+    if !valid_id(id) {fail Invalid {message:"Invalid Fabric id"}}
     let version = match vernode {.Some(v)=>v.as_str() ?? "",.None=>""}
-    if version.trim()=="" {fail Invalid {message:"Нет версии оригинала"}}
+    if version.trim()=="" {fail Invalid {message:"Missing original version"}}
     let license = match licnode {.Some(v)=>v.as_str() ?? "",.None=>""}
-    if license!="MIT" {fail Invalid {message:"Сейчас режим рецептов требует MIT в метаданных"}}
-    if root.get("entrypoints") is .Some || root.get("mixins") is .Some || root.get("jars") is .Some {fail Invalid {message:"Неожиданные метаданные кода"}}
+    if license!="MIT" {fail Invalid {message:"The recipe route currently requires MIT metadata"}}
+    if root.get("entrypoints") is .Some || root.get("mixins") is .Some || root.get("jars") is .Some {fail Invalid {message:"Unexpected code metadata"}}
     let verdict=hopper_metadata.license.check(license)
-    if verdict.verdict != .Ok {fail Invalid {message:"Проверка лицензии отказала"}}
+    if verdict.verdict != .Ok {fail Invalid {message:"License check refused"}}
     let license_index=match arc.find("LICENSE.txt") {
         .Some(i)=>i,
-        .None=>match arc.find("LICENSE") {.Some(i)=>i,.None=>fail Invalid {message:"Необходим исходный MIT LICENSE"}}
+        .None=>match arc.find("LICENSE") {.Some(i)=>i,.None=>fail Invalid {message:"Original MIT LICENSE file required"}}
     }
     let license_bytes=hopper.limits.extract(arc,license_index,mut limits,65_536)?
     let license_text=std.bytes.to_str(license_bytes)?
-    if hopper_metadata.license.closed_text(license_text) || !license_text.contains("Permission is hereby granted, free of charge") || !license_text.contains("Copyright") {fail Invalid {message:"Исходное уведомление MIT отсутствует или противоречит лицензии"}}
+    if hopper_metadata.license.closed_text(license_text) || !license_text.contains("Permission is hereby granted, free of charge") || !license_text.contains("Copyright") {fail Invalid {message:"Original MIT notice missing or conflicting"}}
     let all_content = true
     let selected_set=Set.new<str>()
     for name in selected {selected_set.insert(name.clone())}
@@ -158,26 +158,26 @@ pub fn port_recipe_subset(jar: [u8], expected_sha512: str, selected: [str], sour
         }
     }
     if root.get("depends") is .Some(deps) {
-        if !deps.is_object() {fail Invalid {message:"Некорректная карта зависимостей"}}
+        if !deps.is_object() {fail Invalid {message:"Invalid dependency map"}}
         let fields=deps.fields()
         while fields.next(deps) is .Some(field) {
             let name=field.key_str()
             if !(name=="fabricloader" || name=="minecraft" || name=="fabric-api" || name=="fabric-resource-loader-v0") {
-                fail Invalid {message:"Внешняя зависимость мода не поддержана: ${name}"}
+                fail Invalid {message:"External mod dependency is not supported: ${name}"}
             }
         }
     }
-    let scope = if all_content {"Выбраны все исходные файлы assets/data; метаданные Java loader заменены. Проверка запуска ещё не выполнена."} else {"Частичный порт: все невыбранные рецепты и ресурсы исключены."}
-    let credits="Порт рецептов ${source_title} ${version} (MIT), ${source_url}. Исходное уведомление MIT сохранено. ${scope}"
+    let scope = if all_content {"All original assets/data entries are selected; Java loader metadata replaced. Runtime test pending."} else {"Partial port; excludes every unselected recipe or resource."}
+    let credits="Recipe port of ${source_title} ${version} (MIT), ${source_url}. Original MIT notice retained. ${scope}"
     let manifest=make_manifest(id,source_title,scope,license,credits,"both")?
     let out:Vec<File>=[text_file("horizon-mod.toml",manifest),File {path:"LICENSE.txt",bytes:move license_bytes}]
     if all_content {
         if arc.find("icon.png") is .Some(icon_index) {
             let icon=hopper.limits.extract(arc,icon_index,mut limits,262_144)?
-            if icon.len()<24 || icon[..8] != [137u8,80u8,78u8,71u8,13u8,10u8,26u8,10u8] {fail Invalid {message:"Некорректная PNG-иконка"}}
+            if icon.len()<24 || icon[..8] != [137u8,80u8,78u8,71u8,13u8,10u8,26u8,10u8] {fail Invalid {message:"Invalid icon PNG"}}
             let w=std.bytes.load_u32_be(icon,16)
             let h=std.bytes.load_u32_be(icon,20)
-            if w==0 || w!=h || w>512 {fail Invalid {message:"Недопустимые размеры иконки"}}
+            if w==0 || w!=h || w>512 {fail Invalid {message:"Invalid icon dimensions"}}
             out.push(File {path:"icon.png",bytes:move icon})
         }
     }
@@ -185,12 +185,12 @@ pub fn port_recipe_subset(jar: [u8], expected_sha512: str, selected: [str], sour
     let prefix="data/${id}/recipe/"
     for path in selected {
         if !valid_path(path) || !path.starts_with(prefix) || !path.ends_with(".json") || picked.contains(path) {
-            fail Invalid {message:"Недопустимый путь выбранного рецепта: ${path}"}
+            fail Invalid {message:"Invalid selected recipe path: ${path}"}
         }
         picked.insert(path.clone())
-        let index=match arc.find(path) {.Some(i)=>i,.None=>fail Invalid {message:"Выбранный рецепт отсутствует: ${path}"}}
+        let index=match arc.find(path) {.Some(i)=>i,.None=>fail Invalid {message:"Selected recipe missing: ${path}"}}
         let data=hopper.limits.extract(arc,index,mut limits,65_536)?
-        if !valid_recipe(data) {fail Invalid {message:"Неподдерживаемая структура рецепта или ссылка: ${path}"}}
+        if !valid_recipe(data) {fail Invalid {message:"Unsupported recipe shape or reference: ${path}"}}
         out.push(File {path:path.clone(),bytes:move data})
     }
     limits.check()?

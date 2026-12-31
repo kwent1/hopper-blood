@@ -1,27 +1,29 @@
-# Hopper Blood — экспериментальная миграция
+# Hopper Blood — experimental migration
 
-Это отдельная реализация в форке Hopper. Исходный Rust сохранён как работающий эталон и явный backend. Порт не называется 100%-ным: оригинал содержит существенно больше правил Java/Kotlin, сетевых и игровых интеграций, чем сейчас реализовано на Blood. **Мы не считаем сгенерированный starter с TODO готовым модом.**
+This implementation lives separately in the Hopper fork. The original Rust remains a working reference and explicit backend. The port is not described as 100% complete: the upstream project contains considerably more Java/Kotlin conversion rules, networking and game integration than the Blood implementation currently covers. **A starter with TODOs is not a finished mod.**
 
-- База: [hopper-rust/hopper, 188929e](https://github.com/hopper-rust/hopper/tree/188929e16228e38e2281a41d85bcfc52fd59d6f8).
-- Blood: [0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29), commit `e81cbcb1b714fe58b5f7105029795fb684385674`. Ранняя pre-alpha; закреплённые зависимости в workspace.
-- Все оригинальные лицензионные материалы сохраняются. Никакой декомпиляции, отправки исходников модели при исполнении Hopper или выдуманных SDK API.
+- Upstream baseline: [hopper-rust/hopper, 188929e](https://github.com/hopper-rust/hopper/tree/188929e16228e38e2281a41d85bcfc52fd59d6f8).
+- Blood: [0.0.29](https://github.com/anomalyco/blood/releases/tag/v0.0.29), commit `e81cbcb1b714fe58b5f7105029795fb684385674`. Early pre-alpha; dependencies are pinned in the workspace.
+- Original license materials remain intact. No decompilation, AI calls at Hopper runtime, or fabricated SDK APIs.
 
-## Что уже реализовано
+## Implemented components
 
-| Компонент | Путь | Статус |
+| Component | Path | Status |
 |---|---|---|
-| JVM classfile и ограниченное чтение ZIP/JAR | [classfile](classfile/README.md) | Нативный Blood, проверка границ и Rust-оракул |
-| Лицензии, metadata, branches, reach | [metadata](metadata/) | Нативный Blood; явно описанные расхождения парсеров |
-| Библиотека TOML, lookup, классификация и локальный JAR | [checker](checker/) | Нативный Blood, теоретический verdict, не результат готового порта |
-| Конверсия Java в Rust | [converter](converter/README.md) | Детерминированный поднабор, `complete:false`; unsupported остаётся TODO |
-| Генерация content-only и Rust starter | [generator](generator/) | Реальное создание ZIP-совместимых .hmod для поддержанного контента; неполный native starter только ZIP |
-| CLI | [cli](cli/README.ru.md) | Нативные команды + явный fallback исходного Rust |
-| HTTP preview | [server](server/README.ru.md) | Реальный локальный HTTP, ограниченные endpoint; production и браузерный WASM не перенесены |
-| Отсутствующий/неизвестный API | [reports](reports/MISSING-API-RU.md) | 46 записей Horizon и 91 Sunrise из оригинальной базы, отдельный список неизвестных символов |
+| JVM classfile parsing and bounded ZIP/JAR reading | [classfile](classfile/README.md) | Native Blood, boundary tests and Rust oracle |
+| Licenses, metadata, branches, reachability | [metadata](metadata/README.md) | Native Blood; parser differences documented |
+| TOML mappings, lookup, classification and local JAR | [checker](checker/README.md) | Native Blood; theoretical verdict, not confirmation of a finished port |
+| Java to Rust conversion | [converter](converter/README.md) | Deterministic subset; `complete:false`; unsupported constructs stay TODO |
+| Content-only and Rust starter generator | [generator](generator/README.md) | Real ZIP-compatible .hmod for supported content; incomplete native starter remains a ZIP |
+| CLI | [cli](cli/README.md) | Native commands plus explicit upstream Rust fallback |
+| HTTP preview | [server](server/README.md) | Real loopback HTTP, limited endpoints; production server and browser WASM are not ported |
+| Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
 
-## Установка и сборка
+## Installation and build
 
-Установите официальный Blood **0.0.29** и совместимый Clang/LLD по официальной инструкции. Проверенные команды выполнялись в Linux x86_64. Windows и macOS требуют самостоятельной проверки. Из корня форка:
+Install official Blood **0.0.29** and a compatible Clang/LLD using the official instructions. These commands have been tested on Linux x86_64. Windows and macOS require independent verification.
+
+From the fork root:
 
 ```sh
 blood --version
@@ -30,27 +32,31 @@ bash blood/build.sh
 bash blood/run.sh builds
 ```
 
-Скрипты не меняют исходники и не публикуют моды. Первый запуск `blood pkg fetch` получает только закреплённые first-party зависимости. Бинарники по умолчанию в `blood/bin/` (игнорируются git). Для другого пути задайте абсолютный `HOPPER_BLOOD_OUT`. При конфликтах кэша задайте `BLOOD_CACHE_DIR` вне checkout.
+Scripts do not modify source or publish mods. The initial `blood pkg fetch` retrieves pinned first-party dependencies. Executables are placed in `blood/bin/` by default (gitignored). Set an absolute `HOPPER_BLOOD_OUT` to choose another destination. If the cache conflicts with the checkout, point `BLOOD_CACHE_DIR` outside it.
 
-## Локальный checker и преобразование
+## Local checker and conversion
 
 ```sh
 bash blood/run.sh check-blood ./library --jar /path/to/mod.jar MIT
 bash blood/run.sh inspect-mapping ./library net.minecraft.world.entity.player.Player getUUID horizon
 bash blood/run.sh convert-subset < java-files.json
-bash blood/run.sh generate-demo hopper_demo "Демонстрация" ./hopper_demo.hmod
+bash blood/run.sh generate-demo hopper_demo "Demonstration" ./hopper_demo.hmod
 bash blood/run.sh server-native "$PWD" 8080
 ```
 
-JSON-вход конвертера — массив объектов `{"path":"Example.java","text":"..."}` с легально доступным исходным кодом. `check-blood` использует локальный JAR, не ищет по Modrinth и останавливается при запрещённой/конфликтующей лицензии. Выход — экспериментальная схема Blood и теоретическая классификация, не готовый мод. Для `server-native` открыт только loopback.
+The converter accepts JSON containing a list of `{"path":"Example.java","text":"..."}` objects with legally available source. `check-blood` uses a local JAR without Modrinth lookup and stops on a prohibited or conflicting license. Its output is an experimental Blood report schema and a theoretical classification, not a finished mod. `server-native` listens only on loopback.
 
-## Генерация настоящего .hmod
+## Blood-first native mod development
 
-Для поддерживаемого data-only мода генератор формирует архив с `horizon-mod.toml`, допустимыми файлами ресурсов и исходными правами/атрибуцией. Не копирует исполняемый Java-код. Ограниченный режим recipes требует явный SHA-512 исходного JAR, MIT и перечисление реальных поддержанных файлов; неизвестные или несовместимые рецепты не объявляются портированными. Документация и готовые проверочные архивы находятся в [artifacts/](artifacts/).
+See the separate [Blood Pulse example](../examples/blood-native/README.md). A strict code generator implemented in Blood converts a narrow, tested Blood source function to ordinary Rust source. Native Blood and generated Rust produced identical results for 100,003 inputs. The real Horizon SDK adapter passed source-level Cargo check and build, and the resulting Rust-source-only native .hmod passed the pinned Horizon package and native-bundle admission. The player still compiles Rust, with no Blood installation required. This does not establish an overall compilation speedup; the tiny Blood test fixture was slower than Rust, while its warm check was slightly faster.
 
-Для нативного мода Horizon/Sunrise Rust остаётся языком SDK. Blood может генерировать Rust starter, но в нём необходимо заполнить реально переносимые hooks и проверить целевой SDK. Неполный starter — это `.zip`, а не `.hmod`. Компиляцию выполняет официальный Rust toolchain/лаунчер после проверки и явного доверия пользователя к исходникам. Не подменяем Rust ABI нативным Blood без подтверждённой интеграции.
+## Generating real .hmod files
 
-## Полная функциональность оригинала (в том числе сеть и неперенесённые правила)
+For a supported data-only mod the generator produces an archive with `horizon-mod.toml`, allowed resource files and the original rights/attribution. It does not copy executable Java code. Limited recipe mode requires the exact SHA-512 of the input JAR, MIT licensing and an explicit list of supported files; unknown or incompatible recipes are not reported as ported. See [artifacts/](artifacts/) for documentation and validated example archives.
+
+For a native Horizon/Sunrise mod Rust remains the SDK language. Blood can generate a Rust starter, but its actual supported hooks must be implemented and validated against the target SDK. Incomplete starters are `.zip`, not `.hmod`. The official Rust toolchain/launcher compiles the finished Rust source after the user explicitly trusts the mod. Native Blood must not be substituted for Rust ABI without verified compatibility.
+
+## Full upstream functionality (network operations and unported rules)
 
 ```sh
 cargo build --locked -p hopper-cli -p hopper-server
@@ -61,10 +67,11 @@ bash blood/run.sh convert /path/to/public/java --json
 bash blood/run.sh port modrinth-slug --out /path/to/starter
 ```
 
-Эти команды **явно** делегируют исходной Rust-реализации, а не имитируют полноценный Blood-порт. Без настроенного backend CLI откажется, а не фальсифицирует отчёт или готовый мод.
+These commands **explicitly** delegate to the original Rust implementation; they do not pretend to be a complete Blood port. Without a configured backend, the CLI refuses rather than fabricating a report or a finished mod.
 
-## Контроль качества и границы
+## Quality checks and remaining boundaries
 
-- Rust исходник не удалён, эталонный `cargo test --locked --workspace` прошёл 338 тестов.
-- Общая проверка workspace и воспроизводимые нативные/VM тесты. Отдельные проверки сравнивают результаты с Rust, а не только проверяют успешную компиляцию.
-- Нет заявления, что каждая функция, все платформы, все сторонние API и все моды эквивалентны. Оставшиеся расхождения и неиспользуемые API описаны в отдельных README и отчётах. Результаты компиляции и проверка admission не заменяют запуск Horizon/Sunrise и функциональное игровое тестирование.
+- The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
+- The combined workspace passed 139 tests without skips, refusals or failures. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
+- We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.

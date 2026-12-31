@@ -20,7 +20,7 @@ pub struct Converted {
     pub converted: u64 = 0
     pub kept: u64 = 0
     pub warnings: Vec<str> = []
-    // Эта реализация ещё не покрывает всю семантику исходного Rust-конвертера.
+    // This implementation does not yet cover all semantics of the original Rust converter.
     pub complete: bool = false
 }
 priv fn alpha(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
@@ -106,7 +106,7 @@ pub fn key_id(s:str) -> str {
 }
 priv struct Token { text: str, start: u64, end: u64, pair: u64 = 0, braces: u64 = 0 }
 priv fn lex(s: str) -> Option<Vec<Token>> {
-    // В Java Unicode escapes меняют даже разделители. Не угадываем эту грамматику.
+    // Java Unicode escapes may alter even delimiters. Do not guess this grammar.
     if s.len()>1048576 || s.contains("\\u") {return .None}
     let out:Vec<Token>=[]
     let stack:Vec<u64>=[]
@@ -376,7 +376,7 @@ priv fn display_expr(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
 priv fn string_arg(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     if literal(ts,r) is .Some(q){return .Some(q.clone())}
     if r.b<=r.a+2{return .None}
-    // Только конкатенация, начатая Java-строкой (не числовая сумма).
+    // Only concatenation beginning with a Java string (not a numeric sum).
     let first=literal(ts,Range{a:r.a,b:r.a+1})?
     let out=first.clone()
     let i=r.a+1
@@ -490,7 +490,7 @@ priv fn may_leave(ts:Vec<Token>,a:u64,b:u64)->bool{
     }
     false
 }
-// Alias host клиента допускается только когда имя не меняется.
+// A client-host alias is admissible only when its binding is not changed.
 priv fn alias_name(ts:Vec<Token>,a:u64,b:u64)->Option<str>{
     if b!=a+9||!(t(ts,a)=="Minecraft"||t(ts,a)=="MinecraftClient")||!ident(t(ts,a+1))||t(ts,a+2)!="="||t(ts,a+3)!=t(ts,a)||t(ts,a+4)!="."||t(ts,a+5)!="getInstance"||t(ts,a+6)!="("||t(ts,a+7)!=")"||t(ts,a+8)!=";"{return .None}
     .Some(t(ts,a+1))
@@ -705,7 +705,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
     }else{out.warnings.push("${src.path}: incompatible listener parameter shape")}
 }
 priv fn registration_outer(ts:Vec<Token>,i:u64,end:u64)->Range {
-    // Найдём внешний control statement, а не только вложенный вызов.
+    // Locate the outer control statement rather than just the nested call.
     for j in 0..i{
         if ts[j].braces!=2{continue}
         let value=t(ts,j)

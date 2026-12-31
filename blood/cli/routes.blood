@@ -1,6 +1,6 @@
 namespace hopper.cli
 
-// Карта маршрутов без HTTP-листенера. Нативно реализовано только тело ответа build API.
+// Route inventory, not an HTTP listener. This CLI implements the build API response body.
 @derive(Copy, Eq)
 pub enum Route { Page, Redirect, Asset, ApiBuilds, NativePreview, Backend, NotFound, MethodNotAllowed }
 
@@ -18,5 +18,5 @@ pub fn route(method: str, path: str) -> Route {
 }
 
 pub fn route_list() -> str {
-    "Нативное тело ответа: GET /api/builds (hopper api-builds). HTTP-preview: hopper server-native ПУТЬ_К_UPSTREAM [ПОРТ]\nГраница оригинального сервера: / /docs /auto-porter /ports /roadmap /library /survey\nРесурсы: /site.css /logo.png /favicon.ico /og.png /.well-known/security.txt /sitemap.xml\nСнимок preview: /health /api/library. Серверные маршруты: /api/check /api/survey /api/survey/find /api/library/entries /api/library/full /web/hopper_web.js /web/hopper_web_bg.wasm /web/check-worker.js\nHTTP-preview доступен только на 127.0.0.1 через отдельный Blood-модуль; сеть Modrinth и браузерная эквивалентность не реализованы. Для реального оригинального сервера укажите HOPPER_RUST_SERVER_BIN и запустите hopper server.\n"
+    "Native response body: GET /api/builds (hopper api-builds). HTTP-preview: hopper server-native UPSTREAM_PATH [PORT]\nUpstream server boundary: / /docs /auto-porter /ports /roadmap /library /survey\nAssets: /site.css /logo.png /favicon.ico /og.png /.well-known/security.txt /sitemap.xml\nPreview snapshot: /health /api/library. Backend routes: /api/check /api/survey /api/survey/find /api/library/entries /api/library/full /web/hopper_web.js /web/hopper_web_bg.wasm /web/check-worker.js\nThe HTTP preview is available only on 127.0.0.1 via a separate Blood module; Modrinth networking and browser parity are not implemented. Set HOPPER_RUST_SERVER_BIN and run hopper server for the original server.\n"
 }

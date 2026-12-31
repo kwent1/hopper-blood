@@ -1,4 +1,4 @@
-// Сгенерировано из Rust-эталона license.rs (тот же snapshot, 43x13 случаев).
+// Generated from the Rust reference license.rs (same snapshot, 43 x 13 cases).
 namespace hopper_metadata.license
 test "Rust oracle: exact verdict id privacy reason matrix" {
     let c=check(""); assert c.id=="" && c.verdict==.Stop && c.private==false && c.reason=="This mod has no license, so it can't be ported. You can still write your own mod with the same idea from scratch, without its code or assets, and credit it as \"inspired by\"."

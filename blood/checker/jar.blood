@@ -1,6 +1,6 @@
 namespace hopper.checker
 
-// Без выполнения Java-кода: ограниченный ZIP-парсер, затем JVM constant pool и аннотации.
+// No Java code is executed: bounded ZIP parsing, followed by the JVM constant pool and annotations.
 @derive(Show)
 pub struct ScanError { message: str }
 @derive(Eq, Show, std.Json)
@@ -411,7 +411,7 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> Jar
     let extra = if only_files { for_others(names) } else { [] }
     let obfuscated = read.classes >= 10u64 && read.short_names * 2u64 > read.classes
     let notes: Vec<str> = []
-    if read.unread { notes.push("Вложенные JAR не прочитаны: результат классификации неполный.") }
+    if read.unread { notes.push("Some bundled JARs were not read; the classification is incomplete.") }
 
     let env = if meta.loader is .NeoForge { read.forge_dist.lookup(meta.id) ?? "*" } else { meta.environment.clone() }
     let input = Input {

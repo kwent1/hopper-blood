@@ -1,6 +1,6 @@
 namespace hopper.checker
 
-// Типы соответствуют core/src/library.rs; имя поля class сохранено в формате Hopper.
+// Types follow core/src/library.rs; the class field preserves Hopper’s format.
 @derive(Copy, Eq, Ord, Show)
 pub enum Status { Direct, Partial, Missing }
 @derive(Copy, Eq, Show)
@@ -41,7 +41,7 @@ pub struct On { hook: Option<str>, host: Option<str>, shown: str, notes: str, st
 @derive(Show)
 pub struct LibraryError { path: str, message: str }
 
-// Индекс строится сразу, поскольку Blood не нуждается в OnceLock для этой модели.
+// The index is built eagerly; this model does not require a OnceLock in Blood.
 pub struct Library {
     entries: Vec<Entry>,
     by_class: Map<str, Vec<u64>>,
@@ -57,7 +57,7 @@ pub fn parse_status(s: str) -> Status fails { LibraryError } {
         "direct" => .Direct,
         "partial" => .Partial,
         "missing" => .Missing,
-        _ => fail LibraryError { path: "", message: "неизвестный статус: $s" },
+        _ => fail LibraryError { path: "", message: "unknown status: $s" },
     }
 }
 pub fn target_name(t: Target) -> str { if t is .Horizon { "Horizon" } else { "Sunrise" } }
@@ -150,7 +150,7 @@ pub fn Entry.on(e: Entry, target: Target) -> On {
     horizon
 }
 
-fn bad(field: str) -> LibraryError { LibraryError { path: "", message: "отсутствующее или неверное поле $field" } }
+fn bad(field: str) -> LibraryError { LibraryError { path: "", message: "missing or invalid field $field" } }
 fn need_table(v: toml.Value, key: str) -> toml.Value fails { LibraryError } {
     if v.get_table(key) is .Some(t) { t } else { fail bad(key) }
 }
@@ -289,7 +289,7 @@ pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryErr
             if !item.name.ends_with(".toml") { continue }
             let text = try { std.sys.Fs.read_text(path)? } catch {
                 std.sys.IoError { kind, .. } => fail LibraryError { path: path.clone(), message: "$kind" },
-                std.Malformed {} => fail LibraryError { path: path.clone(), message: "некорректный UTF-8" },
+                std.Malformed {} => fail LibraryError { path: path.clone(), message: "invalid UTF-8" },
             }
             let rel = std.path.relative(dir, path).replace("\\", "/")
             let id = rel[0u64..rel.len - 5u64].clone()
@@ -300,7 +300,7 @@ pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryErr
     Library.new(move entries)
 }
 
-// JSON списка /api/library/full сохраняет порядок и идентификаторы, в отличие от файловой загрузки.
+// The /api/library/full JSON list preserves order and identifiers, unlike file-based loading.
 fn json_as_toml(v: std.json.Value) -> toml.Value fails { LibraryError } {
     match v {
         .Str { value } => .Str { v: value.clone() },

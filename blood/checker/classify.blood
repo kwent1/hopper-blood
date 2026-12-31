@@ -1,7 +1,7 @@
 namespace hopper.checker
 
-// Входом служат уже извлеченные имена классов, метаданные и признаки.
-// Это преднамеренная граница с ZIP/JVM и проверкой лицензии.
+// The inputs are already extracted class names, metadata, and flags.
+// This deliberately separates classification from ZIP/JVM parsing and license validation.
 @derive(Eq, Show, std.Json)
 pub struct RequiredMod { id: str, known: bool }
 @derive(Eq, Show, std.Json)

@@ -1,0 +1,23 @@
+# Final integration verification
+
+Verified on December 31, 2026, on Linux x86_64, Blood 0.0.29, Clang/LLD 19, and Rust 1.101.0. Original Hopper baseline: 188929e16228e38e2281a41d85bcfc52fd59d6f8.
+
+| Check | Result |
+|---|---|
+| Rust `cargo test --locked --workspace` | 338 passed, 0 failures |
+| Blood `blood --frozen --all-errors check` | Passed |
+| Blood `blood --frozen test`, verdict cache disabled | 139/139 executed, 0 failures, skipped or refused |
+| Blood `blood --frozen lint` | Exit code 0, 0 warnings; style advice remains |
+| Blood `blood/build.sh` | Five release backends successfully built |
+| JVM / ZIP | 41/41 VM/native; 22 differential classes |
+| Metadata / licenses | 43/43 VM/native; 602 results in the Rust license matrix |
+| Checker | 17/17; independent comparison of 39 synthetic JARs: 39/39 identical exit codes, 27 matching full reports, 4 exact refusals, 6 error-text differences, and 2 deliberately stricter local license checks |
+| Java converter | 19/19 VM and native; 12/16 original fixtures exactly match the selected shared Rust output fields |
+| Generator | 11/11 VM/native; three `.hmod` archives accepted by Horizon's official `Package::read` and `Content::read` |
+| CLI | 6/6 VM/native; native `builds` matches Rust byte for byte; real child-process backend and synthetic JAR |
+| HTTP preview | 2/2 native; 1/1 VM for the pure component; live loopback smoke test passed |
+| Final workspace smoke test | Real Classic Notch Apple Recipe JAR yields theoretical fully_portable, converter JSON has complete=false, and HTTP and CLI smoke tests passed |
+
+The full differential checker procedure and reproducible scripts are in [qa/](../qa/README.md). Java converter differences are documented in [converter/](../converter/README.md). Available archives and their limitations are in [artifacts/](../artifacts/README.md).
+
+These checks do not establish full functional equivalence of all 26,738 lines of the original Rust code, cover every public function, or prove that the .hmod archives run in the game. Unported routes retain explicit Rust fallback, while unknown mod APIs and functional differences are reported separately. Windows/macOS and external production HTTP were not tested.

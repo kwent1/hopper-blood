@@ -35,7 +35,7 @@ priv enum Const {
     Other
 }
 
-/// Только границы курсора. Тело атрибута не копируется; байткод методов не читается как инструкции.
+/// Cursor bounds only. Attribute bodies are not copied; method bytecode is not interpreted as instructions.
 @derive(Copy)
 priv struct Reader { at: u64, end: u64 }
 
@@ -61,7 +61,7 @@ priv fn Reader.u4(mut r: Reader, data: [u8]) -> u32 fails { ParseError } {
     std.bytes.load_u32_be(data, p.0)
 }
 
-/// Rust meta.one_line заменяет управляющие символы Unicode (Cc), а не весь пробельный класс.
+/// Rust meta.one_line replaces Unicode control characters (Cc), not every whitespace character.
 pub fn one_line(text: str) -> str {
     let out = ""
     for c in text.chars() {
@@ -119,7 +119,7 @@ priv fn class_name(pool: Vec<Const>, i: u16, mut l: hopper.limits.Limits) -> Opt
     .None
 }
 
-/// Rust String::len — байты UTF-8; char::is_alphanumeric — не только ASCII.
+/// Rust String::len counts UTF-8 bytes; char::is_alphanumeric is not limited to ASCII.
 pub fn name_like(text: str) -> bool {
     if text.len() < 2 || text.len() > 200 { return false }
     for c in text.chars() {
@@ -130,7 +130,7 @@ pub fn name_like(text: str) -> bool {
     true
 }
 
-/// Снимает любое количество '[' в начале дескриптора массива.
+/// Strip any number of leading '[' characters from an array descriptor.
 priv fn trim_arrays(s: str) -> str {
     let at = 0u64
     while at < s.len() && s.byte(at) == '[' { at += 1 }
@@ -177,8 +177,8 @@ priv fn names_target_method(ty: str) -> bool {
     simple == "ModifyReceiver" || simple == "WrapMethod"
 }
 
-/// Не нужен рекурсивный AST: плоские значения для конкретных ключей и отдельно класс-литералы.
-/// Вложенная аннотация добавляет классы, но не строки outer-ключа (как Rust flatten/classes).
+/// No recursive AST is needed: keep flattened values for individual keys and class literals separately.
+/// A nested annotation contributes classes, but not strings for the outer key (as in Rust flatten/classes).
 priv struct Value { flat: Vec<str> = [], classes: Vec<str> = [] }
 priv struct Pair { key: str, value: Value }
 priv struct Annotation { ty: str, values: Vec<Pair> }
@@ -289,8 +289,8 @@ priv fn method_name(raw: str) -> str {
     move s
 }
 
-/// Парсер повторяет порядок чтения и подсчёт использования имён Hopper.
-/// Сырые тела атрибутов пропускаются строго по длине; только два вида annotation разбираются.
+/// The parser follows Hopper's read order and name-use accounting.
+/// Raw attribute bodies are skipped by their exact lengths; only two annotation attributes are parsed.
 pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { ParseError } {
     l.class()
     let r = Reader { at: 0, end: data.len() }
@@ -308,7 +308,7 @@ pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { Parse
                 }
             }
             .MemberRef(owner, nat) => {
-                // Сначала class_name вызывается даже если nat недействителен: это также учёт имени.
+                // Call class_name first, even when nat is invalid, because this also accounts for the name.
                 if class_name(pool, owner, mut l) is .Some(cls) {
                     if nat.to_u64() < pool.len() && pool[nat.to_u64()] is .NameAndType(name) {
                         if utf8(pool, name, mut l) is .Some(s) {

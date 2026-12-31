@@ -1,0 +1,11 @@
+namespace pulse_logic
+
+pub fn main() -> u8 needs {std.sys.Stdio}{
+    try {
+        let output: str = ""
+        for i in 0u32..100000u32 { output.push("$i ${tint(i)}\n") }
+        for i in [4294967293u32,4294967294u32,4294967295u32] {output.push("$i ${tint(i)}\n")}
+        std.sys.Stdio.write_out(output)?
+        0u8
+    }catch{_=>{std.sys.Stdio.eprintln("pulse corpus: I/O failed");1u8}}
+}

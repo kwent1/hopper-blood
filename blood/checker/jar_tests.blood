@@ -1,6 +1,6 @@
 namespace hopper.checker
 
-test "папки игры: sounds, старые и новые имена ресурса" {
+test "game folders: sounds, old and new resource names" {
     assert folder("assets/demo/sounds.json") == .Some("assets/demo/sounds")
     assert folder("META-INF/mods.toml") is .None
     assert folder("assets/UPPER/lang/en_us.json") is .None
@@ -12,7 +12,7 @@ test "папки игры: sounds, старые и новые имена рес�
     assert package_name("Upper") == "Upper"
 }
 
-test "Fabric JAR без классов: вердикт fully portable только при известной папке" {
+test "Fabric JAR without classes: fully portable verdict only for known folders" {
     let l = Library.new([])
     let ar = zip.Archive.new()
     ar.put("fabric.mod.json", r#"{"id":"demo","version":"1.0","license":"MIT"}"#, .Stored)?
@@ -28,7 +28,7 @@ test "Fabric JAR без классов: вердикт fully portable тольк
     assert private_scan.classification.verdict.overall is .Partial
 }
 
-test "NeoForge JAR с loot_modifiers различается по целевой платформе" {
+test "NeoForge JAR with loot_modifiers differs by target platform" {
     let l = Library.new([])
     let ar = zip.Archive.new()
     ar.put("META-INF/neoforge.mods.toml", "[[mods]]\nmodId = \"demo\"\nversion = \"1.0\"\n", .Stored)?
@@ -38,7 +38,7 @@ test "NeoForge JAR с loot_modifiers различается по целевой 
     assert scan.classification.verdict.overall is .Partial
     assert scan.classification.sunrise_verdict.overall is .FullyPortable
 }
-test "часть Fabric JAR читается только через объявление jars" {
+test "Fabric JAR part is read only when declared in jars" {
     let l = Library.new([])
     let inner = zip.Archive.new()
     inner.put("fabric.mod.json", r#"{"id":"demo-core","version":"1.0","depends":{"geckolib":"*"},"license":"MIT"}"#, .Stored)?
@@ -54,7 +54,7 @@ test "часть Fabric JAR читается только через объяв�
     assert scan.info.declared_licenses.len() == 2u64
 }
 
-test "некорректные ZIP/metadata явно отвергаются" {
+test "invalid ZIP and metadata are explicitly rejected" {
     let l = Library.new([])
     let bad: Option<JarScan> = try scan_jar(l, b"broken")
     assert bad is .None
@@ -64,7 +64,7 @@ test "некорректные ZIP/metadata явно отвергаются" {
     assert invalid is .None
 }
 
-test "локальные конфликты лицензии: метаданные и UTF-16 LICENSE" {
+test "local license conflicts: metadata and UTF-16 LICENSE" {
     let l = Library.new([])
     let ar = zip.Archive.new()
     ar.put("fabric.mod.json", r#"{"id":"demo","version":"1","license":"All rights reserved"}"#, .Stored)?

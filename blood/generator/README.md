@@ -1,0 +1,108 @@
+# Hopper generator in Blood 0.0.29
+
+## Scope of the port
+
+This package partially ports Hopper's `core/src/generate.rs` and `core/src/port.rs`. Blood generates files; Rust and the Horizon/Sunrise tooling **are retained for native mods**. Empty handlers are not represented as working mods.
+
+- `generate.blood`: identifiers (horizon_id, key_id, assign_key_ids), TOML escaping, content/native manifests and Cargo.toml, build pins, path and collision checks.
+- `pack.blood`: bounded deterministic ZIP32 Store (CRC-32, ASCII paths, ordinary files with 0644 permissions; 4096 files, 16 MiB per file, 64 MiB of content), a demonstration block, Rust starter ZIPs, and non-overwriting publication by hard-linking a fully written staging file. Verified on Linux; other operating systems need separate testing.
+- `port.blood`: normalization of commented language JSON, Java source filename to JAR class matching, and limited migration of explicitly selected shaped recipes. It compares the JAR SHA-512 against a trusted published hash supplied by the caller; checks Fabric metadata; rejects class files, nested JARs, native binaries, mixins and unexpected dependencies; and requires MIT with the original license notice. Original JSON and licenses are preserved byte for byte. SHA-512 is used to verify a public artifact, not as a production security claim. Only explicitly allowlisted known vanilla IDs are supported, without tags, custom serializers, arbitrary components or foreign namespaces.
+- `starter` creates only a .zip containing a clearly labeled INCOMPLETE Rust project and signatures from a hook table. It is not a .hmod/.smod, has not been compiled against the native SDK, does not implement the original mod's behavior and is not ready to install.
+
+Not fully ported: Modrinth discovery and retrieval, Java source/branch selection and provenance resolution from port.rs; full resource collection and [[jar]] modes, adaptation of every hook/part, registrations, settings, variables, converted blocks and Java source from generate.rs. This does not support every Java mod or game version. No .smod is produced because Sunrise admission and gameplay have not been tested.
+
+## Package format
+
+Pinned Horizon SDK, Minecraft 26.4.1, commit b7fad5b4222906033b3a3621924169e9256b1eee:
+- [Content starter](https://github.com/horizon-rust/horizon/blob/b7fad5b4222906033b3a3621924169e9256b1eee/docs/modding/src/start/first-content-mod.md)
+- [Manifest/package](https://github.com/horizon-rust/horizon/blob/b7fad5b4222906033b3a3621924169e9256b1eee/docs/modding/src/reference/manifest.md)
+- [Content rules](https://github.com/horizon-rust/horizon/blob/b7fad5b4222906033b3a3621924169e9256b1eee/docs/modding/src/how-to/content-mods.md)
+- [Package admission source](https://github.com/horizon-rust/horizon/blob/b7fad5b4222906033b3a3621924169e9256b1eee/crates/horizon-mod-package/src/manifest.rs), [Content](https://github.com/horizon-rust/horizon/blob/b7fad5b4222906033b3a3621924169e9256b1eee/crates/horizon-mod-package/src/content.rs).
+
+A content-only .hmod is a ZIP with horizon-mod.toml **at the root** and files under assets/... and data/.... There is no [native], Cargo.toml, mod.wasm or source code. By contrast, a Hopper source-project ZIP wraps the project in its ID directory.
+
+## Build
+
+Use the shared Blood workspace with neighboring classfile (hopper.limits) and metadata (hopper_metadata.license) packages and compiler 0.0.29. The root workspace.blood declares members and the toolchain. The generator/package.blood local dependencies are ../classfile and ../metadata; the first-party zip package is pinned via .Blood. The binary entry point is generator.main.
+
+```sh
+blood pkg lock
+blood check generator --offline
+blood test generator/generate_tests.blood --offline --engine vm
+blood test generator/generate_tests.blood --offline --engine native
+blood build generator.main -o ./hopper-generator --offline
+```
+
+Verified on Linux x86-64 with Clang 19 and Blood 0.0.29: 11/11 VM tests, 11/11 native tests, build and binary execution.
+
+### 1. Original demonstration
+
+```sh
+./hopper-generator demo hopper_calcite "Hopper Glowing Calcite" hopper_calcite.hmod
+```
+
+This example adds hopper_calcite:glowing_calcite, a block declaration, blockstates/model/item, language data, loot, a shapeless recipe (calcite + glowstone dust) and a pickaxe tag. It is an original demonstration, not a converted third-party mod. Its structure follows the documented content API and uses references to vanilla textures. Includes the Hopper MIT notice.
+
+SHA-256: b915de10f14b812745ca7d3e7cfdc146e20d1560861d6b133826279825164a43.
+
+### 2. Real MIT mod, partial port
+
+Craftable Items, BadutZY, 1.9.0 (Modrinth lists 26.3–26.4.1), [project page](https://modrinth.com/mod/craftable-items-mod), [official JAR](https://cdn.modrinth.com/data/5UBsskoI/versions/iiOKh7b4/craftable-items-1.9.0.jar). Verified the MIT project license, original LICENSE.txt (Copyright 2026 BadutZY), SHA-512 and absence of Java classes. The original contains 125 functional recipes. **4/125** were ported byte for byte: saddle, enchanted_golden_apple, totem_of_undying and trident; the remaining 121 were deliberately excluded.
+
+```sh
+./hopper-generator recipes craftable-items-1.9.0.jar \
+  1c42ff7e69cfa7b589b0a5bb6a0591cb2e94929fb40d6bc5b250b23bb03a73a3b12a2161b88e06102cb671359a739a5b4b5e54953fe7c78a497904896e68e2f3 \
+  "Craftable Items by BadutZY" \
+  https://modrinth.com/mod/craftable-items-mod \
+  craftable_items_recipe_subset.hmod \
+  data/craftable_items/recipe/saddle.json \
+  data/craftable_items/recipe/enchanted_golden_apple.json \
+  data/craftable_items/recipe/totem_of_undying.json \
+  data/craftable_items/recipe/trident.json
+```
+
+SHA-256: c0d5ae7fe4907312d57f3004af099ba8f09df5ff115ed4922786ec5d8bbd0c01.
+
+### 3. Real MIT mod, complete functional data payload
+
+Classic Notch Apple Recipe, levls, MIT, publication 1.0.0+26.2 (fabric.mod.json version 1.0.0), [project page](https://modrinth.com/mod/classic-notch-apple-recipe), [official JAR](https://cdn.modrinth.com/data/htlRe60h/versions/K4FTGkda/classic-notch-apple-recipe-1.0.0%2Bmc26.2-26.3.jar). Modrinth lists 26.2 and 26.3; metadata specifies Minecraft >=26.2. Running it on Horizon 26.4.1 has not been tested.
+
+The original has nine regular files: the single data/classic_notch_apple_recipe/recipe/enchanted_golden_apple.json recipe (eight gold blocks + an apple), icon.png, pack.png (identical bytes), LICENSE (Copyright 2024–2026 levls), and five Java/pack metadata files. The port preserves the **complete original data/asset payload (1/1 recipe)**, identical icon and LICENSE; the loader metadata is replaced with a Horizon manifest. No Java code exists and no custom logic is simulated. This is not a claim of in-game testing.
+
+```sh
+./hopper-generator recipes classic-notch-apple.jar \
+  e5b510b56664e461a11e14f306e829089448846e0e388767c996276426208d46954420dfee885720719aa68f2923bb60c9bc1ab681c6a178b8b4351e0fe54b23 \
+  "Classic Notch Apple Recipe by levls" \
+  https://modrinth.com/mod/classic-notch-apple-recipe \
+  classic_notch_apple_recipe.hmod \
+  data/classic_notch_apple_recipe/recipe/enchanted_golden_apple.json
+```
+
+SHA-256: 244b574eb01abf3939584d0cf610824de2877e45fdd102eeb2811d71af9dbe0d.
+
+### 4. Native starter — not an installable mod
+
+```sh
+./hopper-generator starter hopper_stub "Starter demo" horizon 26.4.1 b7fad5b4222906033b3a3621924169e9256b1eee 4b21053b491513f3991272cca1898e39889de06c ../core/data/hooks.txt starter.zip
+```
+
+No original third-party mod source files are copied. The raw upstream hook table is processed and included as a reference list in PORTING.md, without mapping hooks to a specific mod. The project is marked INCOMPLETE. Implement the actual Rust logic, obtain necessary rights and the exact SDK, then run cargo horizon-mod check/build or cargo sunrise-mod check/build and test in game.
+
+## Verification
+
+1. All three final .hmod files were validated using the unmodified official Horizon API: Rust 1.101.0, horizon-mod-package crate at pinned Horizon b7fad5b..., calling Package::read and Content::read. PASS: classic_notch_apple_recipe 1 resource/0 blocks; craftable_items 4/0; hopper_calcite 8/1.
+2. Python's standard library verified CRC, no duplicate or case-colliding entries, no unsafe file modes, a parseable root TOML manifest and JSON files, no native/Wasm/Cargo payload, byte-identical MIT notices, four selected and one complete recipe byte-identical to the source JARs, and an identical levls icon. Repeated output to an existing path was refused without altering the original SHA; an incorrect JAR SHA-512 did not produce a .hmod. The English localization was generated again and checked through admission, CRC and byte-for-byte comparison of all files except manifest.
+3. These checks are not gameplay tests, registry/publishing checks or complete Hopper parity. No mod was published; original JARs and remote repositories were not changed. Installation and gameplay testing on a suitable build remain to be done.
+
+`blood lint generator` exits 0 after wiring four helper functions to CLI commands, with advice only (adjacent string arguments and best-effort cleanup of the owned temporary file on failure). Check, VM/native 11/11, build and binary execution were repeated.
+
+### Helper CLI commands
+
+```sh
+./hopper-generator normalize-id 'Hopper-TEST ✨'  # hopper_test
+./hopper-generator key-ids key.demo.a-b key.demo.a.b key.demo.a_b_2
+./hopper-generator source-match src/main/java/pkg/Demo.java pkg/Demo pkg/Another
+./hopper-generator normalize-lang input.txt output.json
+```
+
+The first command retains Hopper's identifier normalization algorithm, the second allocates IDs without collisions and prints JSON, the third reports true/false for whether a Java file matches a known class, and the fourth removes comments and permitted Minecraft-specific deviations from language JSON (no output is produced if the result is invalid). All four were verified by executing the binary.

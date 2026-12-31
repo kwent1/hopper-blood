@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверяет реальные fixtures tests.rs двумя исполняемыми файлами (не требует сети)."""
+"""Compare the actual tests.rs fixtures using two executables (no network required)."""
 import argparse, json, pathlib, re, subprocess, tempfile
 p=argparse.ArgumentParser()
 p.add_argument("--rust", required=True, type=pathlib.Path)

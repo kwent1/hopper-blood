@@ -1,0 +1,68 @@
+# Blood CLI and Hopper server boundary
+
+Package `hopper.cli`, targeting Blood 0.0.29. Native commands:
+
+- `builds` lists Horizon/Sunrise builds from the original TOML files at the pinned upstream commit. Tests compare exact text, order, newest marks and JSON semantics.
+- `api-builds` returns the native JSON body matching upstream `GET /api/builds`, without HTTP.
+- `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Full original HTTP handling, the cache, rate limiter, Modrinth lookup and browser WASM remain behind the Rust backend.
+- The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. Full upstream scanning and project writing remain with the original Rust backend until functional parity is demonstrated.
+
+## Build and test
+
+From the package directory or the workspace pinned to Blood 0.0.29:
+
+```sh
+blood check
+blood test --engine vm
+blood test --engine native
+blood lint
+blood build hopper.cli.main --release -o ./hopper-blood
+./hopper-blood builds
+./hopper-blood api-builds
+python3 cli/smoke_cli.py ./hopper-blood /path/to/pinned/hopper
+```
+
+When running within the package directory, use `./smoke_cli.py` instead. Keep Blood's cache outside the checkout. Refresh the build catalog separately with `python3 generate_catalog.py /path/to/pinned/hopper`; regenerating from a changed upstream requires updating the catalog tests.
+
+## Full commands through an explicit backend
+
+```sh
+# No shell interpolation: each argument is transmitted as its own raw argv element.
+export HOPPER_RUST_BIN=/absolute/path/to/upstream/target/release/hopper
+export HOPPER_RUST_SERVER_BIN=/absolute/path/to/upstream/target/release/hopper-server
+./hopper-blood check sodium --json
+./hopper-blood port modrinth-slug --out ./new-port --target sunrise
+./hopper-blood convert ./java-source --json
+./hopper-blood server --listen 127.0.0.1:8080 --library ./library
+```
+
+The backend inherits stdin, stdout, and stderr rather than capturing them, preserving interactive license questions, JSON output, NDJSON worker communication and long-lived servers. Delegation diagnostics go only to stderr. The launcher propagates child exit status; a signal is conventionally reported as 128 + signal. A backend path must be absolute; symbolic and hard links back to the launcher are refused. A missing or inaccessible backend returns status 69 and an error. Nothing is downloaded, no report is fabricated and no port files are written by the launcher on refusal.
+
+## Explicit experimental Blood modes
+
+These require the corresponding compiled native packages and **do not replace full upstream semantics**:
+
+```sh
+export HOPPER_BLOOD_CHECKER_BIN=/absolute/path/to/hopper-checker
+export HOPPER_BLOOD_CONVERTER_BIN=/absolute/path/to/hopper-converter
+export HOPPER_BLOOD_GENERATOR_BIN=/absolute/path/to/hopper-generator
+export HOPPER_BLOOD_SERVER_BIN=/absolute/path/to/hopper-server-blood
+./hopper-blood inspect-mapping LIBRARY_PATH CLASS [MEMBER] [TARGET]
+./hopper-blood check-blood LIBRARY_PATH --jar MOD.jar SPDX [--private]
+# JSON list of {path,text} on stdin
+./hopper-blood convert-subset < java-files.json
+./hopper-blood generate-demo ID NAME OUTPUT.hmod
+./hopper-blood server-native /path/to/pinned/hopper 8080
+```
+
+The `check-blood` command reads a local JAR in the native checker without network access. Its analysis and JSON structure are not yet fully equivalent to the original `check`; the SPDX license is supplied by the user and is not verified on Modrinth. CLI tests use controlled fake backends to assert argv, stdin, stdout, stderr and exit code. These prove the transport contract, not full feature parity of those modules. The project does not claim complete end-to-end Blood replacement of check, port, convert or HTTP. Native mod Rust source and the Rust launcher intentionally remain Rust.
+
+## Upstream parity smoke
+
+An additional real integration check passed with upstream Rust binaries compiled using Rust 1.101.0:
+
+```sh
+python3 smoke_rust.py ./hopper-blood /path/to/rust/hopper /path/to/rust/hopper-server /path/to/pinned/hopper
+```
+
+It verifies exact native `builds` text equality with Rust, semantic JSON equality for upstream and delegated `convert` on a tiny Java file, and JSON equality between native Blood and the real Rust server's loopback `GET /api/builds`. No Modrinth calls are made.

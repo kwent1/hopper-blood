@@ -67,7 +67,7 @@ fn next_match(query: [str], lps: [u64], state: u64, token: str) -> u64 {
     j
 }
 fn says(text:str,sentence:str)->bool {
-    // Сканируем исходник без копирования всего файла. KMP по словам с тем же ASCII fold.
+    // Scan the source without copying the whole file. Word-based KMP uses the same ASCII case folding.
     let query=words_ascii(sentence)
     if query.len()==0 {return true}
     let lps:Vec<u64>=[]
@@ -162,7 +162,7 @@ fn without_pointer(stated: str) -> str {
     stated.clone()
 }
 fn parts(input: str) -> Vec<str> {
-    // Разделители точные, а не общий SPDX-парсер.
+    // Use the exact delimiters rather than a general SPDX parser.
     let raw = input.replace("/", ",").replace("(", ",").replace(")", ",")
     let out: Vec<str> = []
     for item in raw.split(",") {

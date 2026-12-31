@@ -1,8 +1,8 @@
-# Правила переноса Hopper на Blood
+# Hopper Blood development rules
 
-- Работать с зафиксированным Blood 0.0.29. Перед использованием нового API проверить `blood guide`, официальные сигнатуры и реальные примеры или тесты. Не выдумывать синтаксис.
-- Сохранять исходные лицензии и credit. Не копировать закрытый код и не декомпилировать JAR.
-- Не менять автоматически mappings в оригинальном `library/generated/`. Проверять точное наличие API по `core/data/hooks.txt`, Sunrise analog, выбранному SDK и сборке игры. Неизвестное и missing — разные статусы.
-- Новый код и документация на русском; имена SDK/CLI/JSON полей/лицензий и данные оригинала не переводить механически.
-- Нативный Blood-порт и явный Rust fallback должны различаться. Функции с частичной поддержкой возвращают явную диагностику; неполные хуки не публикуются как готовый .hmod.
-- Работать только в форке; не открывать PR в исходный репозиторий. Выполнять проверки `blood check`, `blood test`, `blood lint`, `blood build`, затем реальные интеграционные проверки. Не утверждать игровой parity без запуска реальной игры.
+- Use pinned Blood 0.0.29. Check `blood guide`, official signatures and real examples/tests before using a new API. Do not invent syntax.
+- Preserve licenses and credit. Do not copy closed-license code or decompile JARs.
+- Do not mechanically edit original generated mappings in `library/generated/`. Verify SDK availability against `core/data/hooks.txt`, its Sunrise counterpart, the chosen SDK and the game build. Unknown and missing are different statuses.
+- Write new code comments, documentation and user-facing messages in English. Preserve SDK identifiers, CLI flags, JSON protocol fields, license text and original data.
+- Native Blood functions and explicit Rust fallback must remain distinct. Partial support needs an explicit diagnostic; incomplete hooks must never be published as a finished .hmod.
+- Work only in the fork. Do not open upstream PRs. Run `blood check`, `blood test`, `blood lint`, `blood build`, and real integration checks. Do not claim in-game parity without actually running the game.

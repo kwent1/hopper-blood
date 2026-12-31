@@ -1,5 +1,5 @@
 namespace converter
-/// Выбор вариантов исходников Minecraft по номеру версии, как copies.rs.
+/// Select Minecraft source variants by version, as copies.rs does.
 @derive(Eq)
 pub struct Span { pub from:Vec<u32>, pub to:Vec<u32> }
 @derive(Eq)
@@ -51,7 +51,7 @@ pub fn span(folder:str)->Option<VersionFolder>{
     for i in 0..folder.len(){
         let c=folder.byte(i)
         if !(alpha(c)||digit(c)||c=='.'||c=='_'){
-            // Для не-ASCII Unicode folder не режем посреди UTF-8.
+            // Do not slice a non-ASCII directory name in the middle of a UTF-8 code point.
             if c>=128{return .None}
             words.push(folder[start..i].clone());start=i+1
         }
@@ -135,7 +135,7 @@ priv fn chosen(p:Place,places:Vec<Place>,game:Vec<u32>)->bool{
     let win=prior??(first??sp.clone())
     sp==win
 }
-/// Сохраняет относительный порядок победивших файлов. Если game не распознаётся, возвращает вход.
+/// Retain the relative order of selected files. Return the input when game is unrecognized.
 pub fn one_of_each(files:Vec<JavaFile>,game:str,loader:str)->Vec<JavaFile>{
     let v=if version(game) is .Some(x){x.clone()}else{return files.clone()}
     let places:Vec<Place>=[]

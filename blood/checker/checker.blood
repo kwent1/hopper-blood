@@ -11,9 +11,10 @@ pub struct RowJson {
 pub struct SunriseJson {
     verdict: str, summary: str, mapped: Vec<RowJson>, unknown_mixins: Vec<str>,
 }
+// note is the English advisory. note_ru is retained as a deprecated wire alias.
 @derive(std.Json)
 pub struct ClassificationJson {
-    verdict: str, summary: str, basis: str, port_verified: bool, note_ru: str, mapped: Vec<RowJson>, unknown: Vec<Unknown>,
+    verdict: str, summary: str, basis: str, port_verified: bool, note: str, note_ru: str, mapped: Vec<RowJson>, unknown: Vec<Unknown>,
     unknown_mixins: Vec<str>, compat_mixins: Vec<str>, sunrise: SunriseJson,
 }
 pub fn row_json(row: Mapped) -> RowJson {
@@ -29,7 +30,7 @@ pub fn classification_wire(c: Classification) -> ClassificationJson {
     ClassificationJson {
         verdict: overall_text(c.verdict.overall), summary: c.verdict.summary.clone(),
         basis: "upstream_hopper_theoretical_mapping", port_verified: false,
-        note_ru: "Вердикт оценивает исходные API и ресурсы по правилам Hopper; реальный порт не сгенерирован и не проверен в игре.",
+        note: "The verdict evaluates the original APIs and resources using Hopper’s rules; no actual port has been generated or tested in the game.", note_ru: "The verdict evaluates the original APIs and resources using Hopper’s rules; no actual port has been generated or tested in the game.",
         mapped, unknown: c.unknown.clone(), unknown_mixins: c.unknown_mixins.clone(), compat_mixins: c.compat_mixins.clone(),
         sunrise: SunriseJson { verdict: overall_text(c.sunrise_verdict.overall), summary: c.sunrise_verdict.summary.clone(),
             mapped: sun, unknown_mixins: c.sunrise_unknown_mixins.clone() },
@@ -41,7 +42,7 @@ pub fn classification_json(c: Classification) -> str { std.json.encode(classific
 fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --classify INPUT.json")
-    std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: папка TOML или JSON-список)")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: TOML directory or JSON list)")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
 }
 fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError } {
@@ -78,17 +79,18 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
         LibraryError { path, message } => { std.sys.Stdio.eprintln("$path: $message"); 1u8 },
         ScanError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
         hopper.limits.LimitError { message } => { std.sys.Stdio.eprintln(message); 1u8 },
-        _ => { std.sys.Stdio.eprintln("Не удалось прочитать или вывести данные checker"); 1u8 },
+        _ => { std.sys.Stdio.eprintln("Could not read or write checker data"); 1u8 },
     }
 }
 
 @derive(std.Json)
 pub struct LicenseJson { id: str, verdict: str, reason: str, private: bool }
+// Preserve the legacy note_ru alias for existing JSON consumers; both values are English.
 @derive(std.Json)
 pub struct JarJson {
     license: LicenseJson, scan: Option<JarInfo>, classification: Option<ClassificationJson>,
     verdict: str, summary: str,
-    basis: str, port_verified: bool, note_ru: str,
+    basis: str, port_verified: bool, note: str, note_ru: str,
     @std.Json(omit_empty: true) private: Option<bool>,
 }
 pub fn license_wire(l: hopper_metadata.license.LicenseCheck) -> LicenseJson {
@@ -97,7 +99,7 @@ pub fn license_wire(l: hopper_metadata.license.LicenseCheck) -> LicenseJson {
 }
 pub fn load_library(root: str) -> Library needs { std.sys.Fs } fails { LibraryError } {
     if root.ends_with(".json") {
-        let text = try { std.sys.Fs.read_text(root)? } catch { _ => fail LibraryError { path: root.clone(), message: "не удалось прочитать JSON" } }
+        let text = try { std.sys.Fs.read_text(root)? } catch { _ => fail LibraryError { path: root.clone(), message: "could not read JSON" } }
         return Library.from_json(text)?
     }
     Library.load(root)?
@@ -110,7 +112,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
     if license.verdict is .Stop && !private_port {
         let report = JarJson { license: license_wire(license), scan: .None, classification: .None,
             verdict: "cant_port", summary: license.reason.clone(), basis: "license_gate", port_verified: false,
-            note_ru: "По указанной лицензии Hopper не приступает к анализу JAR. Файл не читался.", private: .None }
+            note: "Hopper does not analyze the JAR under the specified license. The file was not read.", note_ru: "Hopper does not analyze the JAR under the specified license. The file was not read.", private: .None }
         std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
         return 0u8
     }
@@ -127,7 +129,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
             license: LicenseJson { id: actual_license.clone(), verdict: "stop", reason: reason.clone(), private: false },
             scan: .None, classification: .None, verdict: "cant_port", summary: reason.clone(),
             basis: "embedded_license_conflict", port_verified: false,
-            note_ru: "Лицензия или файл лицензии внутри JAR противоречит указанной. Порт не готовится.", private: .None,
+            note: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", note_ru: "The embedded license or license file in the JAR conflicts with the supplied license. No port is prepared.", private: .None,
         }
         std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
         return 0u8
@@ -137,13 +139,13 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool) -> u8
         classification: .Some(classification_wire(scanned.classification)),
         verdict: overall_text(v.overall), summary: v.summary.clone(),
         basis: "upstream_hopper_theoretical_mapping", port_verified: false,
-        note_ru: "Это только теоретическая оценка переносимости исходного JAR по правилам Hopper. Даже fully_portable не подтверждает генерацию всех файлов, сборку порта или работу в игре.", private: if private_port { .Some(true) } else { .None } }
+        note: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", note_ru: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", private: if private_port { .Some(true) } else { .None } }
     std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
     0u8
 }
 
 pub fn local_license_conflict(info: JarInfo, spdx: str) -> Option<(str,str)> {
-    // В режиме локального JAR не доверяем введённой лицензии против лицензии внутри файла.
+    // For local JARs, do not trust a supplied license that conflicts with the embedded license.
     let contradiction: Option<(str, str)> = .None
     for stated in info.declared_licenses {
         if hopper_metadata.license.conflict(stated.license, spdx) is .Some(why) {

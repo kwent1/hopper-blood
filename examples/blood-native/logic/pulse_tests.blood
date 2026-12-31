@@ -1,0 +1,16 @@
+namespace pulse_logic
+test "phase boundaries" {
+    assert tint(0u32)==0xFF40D060
+    assert tint(39u32)==0xFF40D060
+    assert tint(40u32)==0xFFFFC040
+    assert tint(79u32)==0xFFFFC040
+    assert tint(80u32)==0xFF5080F0
+    assert tint(119u32)==0xFF5080F0
+    assert tint(120u32)==0xFF40D060
+}
+test "periodicity" {
+    for i in 0u32..100000u32 {assert tint(i)==tint(i+120)}
+}
+test "wrap edge" {
+    assert tint(4294967295u32)==tint(4294967295u32 % 120)
+}
