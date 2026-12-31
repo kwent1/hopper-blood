@@ -123,3 +123,18 @@ test "scanner: batch manifest accepts only a single file and shares exact per-ga
     let s=batch_project(BatchCase {file:"a.jar",spdx:"MIT",target:.Some("sunrise")},move r)
     assert s.scan is .Some && s.sunrise is .None
 }
+
+test "scanner: empty published directories and prepared resource markers mean different things" {
+    let l=Library.new([])
+    let ar=zip.Archive.new()
+    ar.put("fabric.mod.json",r#"{"id":"demo","name":"Demo","version":"1","license":"MIT"}"#,.Stored)?
+    ar.put("assets/demo/textures/","",.Stored)?
+    assert !scan_jar(l,ar.to_bytes())?.info.only_files
+    assert scan_jar(l,ar.to_bytes(),false,.AlreadySlimmed)?.info.only_files
+    ar.put("assets/demo/textures/pixel.png",b"x",.Stored)?
+    let real=scan_jar(l,ar.to_bytes())?
+    assert real.info.only_files
+    ar.put("data/demo/empty_custom/","",.Stored)?
+    let mixed=scan_jar(l,ar.to_bytes())?
+    assert mixed.info.only_files && mixed.info.other_files.len()==0u64
+}

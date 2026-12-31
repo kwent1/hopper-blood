@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "external_network_requests": 0,
+  "semantic_zip_comparison": "exact archive entry names and extracted bytes, compression container bytes may differ",
+  "cases": [
+    {
+      "case": "horizon_no_license",
+      "matched_name": true,
+      "same_extracted_files": true,
+      "differences": [],
+      "files": 9,
+      "native_zip_bytes": 4665,
+      "rust_zip_bytes": 4671
+    },
+    {
+      "case": "horizon_explicit_pin",
+      "matched_name": true,
+      "same_extracted_files": true,
+      "differences": [],
+      "files": 10,
+      "native_zip_bytes": 5632,
+      "rust_zip_bytes": 5642
+    },
+    {
+      "case": "sunrise_license",
+      "matched_name": true,
+      "same_extracted_files": true,
+      "differences": [],
+      "files": 10,
+      "native_zip_bytes": 5625,
+      "rust_zip_bytes": 5632
+    },
+    {
+      "case": "keys",
+      "refused": true
+    },
+    {
+      "case": "code",
+      "refused": true
+    },
+    {
+      "case": "closed",
+      "refused": true
+    },
+    {
+      "case": "wrong_digest",
+      "refused": true
+    },
+    {
+      "case": "invalid_notice",
+      "refused": true
+    }
+  ]
+}

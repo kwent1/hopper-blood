@@ -14,6 +14,7 @@ pub struct ResourceBundle {
     manifest:Option<str>,
     entries:Vec<ResourceEntry>,
     byte_count:u64,
+    readme:Option<str>,
 }
 fn valid_date(s:str)->bool {
     if s.len!=10u64{return false}
@@ -50,7 +51,7 @@ fn selected(name:str,original:hopper.source.original.Original)->bool {
 /// Internal bounded resource extraction from authenticated JAR bytes after public-license
 /// validation, using the upstream original-resource selection rules. Never writes archive
 /// entries to a filesystem; generated projects can still prefer the external JAR manifest.
-priv fn collect_original(bytes:Vec<u8>,scan:hopper.checker.JarScan,ready:ReadyRemote,policy:ResourcePolicy)->Option<ResourceBundle> fails {NetworkError} {
+priv fn collect_original(bytes:Vec<u8>,scan:hopper.checker.JarScan,ready:ReadyRemote,policy:ResourcePolicy,classes:Vec<str>)->Option<ResourceBundle> fails {NetworkError} {
     if ready.private_port || hopper_metadata.license.check(ready.project.license).verdict is .Stop {
         fail net_error(.License,"A private or restricted mod cannot export original resource bytes")
     }
@@ -61,8 +62,8 @@ priv fn collect_original(bytes:Vec<u8>,scan:hopper.checker.JarScan,ready:ReadyRe
     let limits=hopper.limits.Limits.default()
     let ar=try {hopper.limits.open(bytes,mut limits)?} catch {_=>fail net_error(.BadResponse,"Cannot read verified original JAR resources")}
     let names:Vec<str>=[]
-    for item in ar.entries(){names.push(item.path.clone())}
-    let .Some(original)=hopper.source.original.original(names,!scan.info.only_files,policy.target,policy.build_date) else {return .None}
+    for item in ar.entries(){if !item.path.ends_with("/"){names.push(item.path.clone())}}
+    let .Some(original)=hopper.source.original.original(names,!scan.info.only_files && classes.len()>0u64,policy.target,policy.build_date) else {return .None}
     let entries:Vec<ResourceEntry>=[]
     let seen=std.Set.new<str>()
     let used:u64=0
@@ -84,7 +85,8 @@ priv fn collect_original(bytes:Vec<u8>,scan:hopper.checker.JarScan,ready:ReadyRe
     try {limits.check()?} catch {_=>fail net_error(.TooLarge,"Original resource extraction exceeded archive limits")}
     let sha=std.text.ascii_lower_str(ready.version.sha512??"")
     let manifest=original.manifest(scan.info.mod_id,scan.info.version,sha)
-    .Some(ResourceBundle{selection:original,manifest,entries,byte_count:used})
+    let readme:Option<str>=if manifest is .Some {original.readme(policy.target)}else{.None}
+    .Some(ResourceBundle{selection:original,manifest,entries,byte_count:used,readme})
 }
 pub fn original_bundle(library:hopper.checker.Library,ready:ReadyRemote,policy:ResourcePolicy)->Option<ResourceBundle>
     needs {Transport,ByteDigest} fails {NetworkError} {
@@ -93,7 +95,8 @@ pub fn original_bundle(library:hopper.checker.Library,ready:ReadyRemote,policy:R
     }
     let downloaded=download_prefer_ranges(ready)?
     let parsed=scan_downloaded(library,ready,downloaded.body)?
-    collect_original(downloaded.body,parsed,ready,policy)?
+    let classes=if parsed.info.only_files {[]}else{jar_classes(downloaded.body,ready)?}
+    collect_original(downloaded.body,parsed,ready,policy,classes)?
 }
 
 /// Local resource extraction never claims that a computed digest identifies an official
@@ -111,9 +114,11 @@ pub fn local_original_bundle(library:hopper.checker.Library,path:str,spdx:str,po
     let ready=ReadyRemote{project:hopper.modrinth.Project{slug:"",title:"Local JAR",icon_url:.None,license:spdx.clone(),source_url:.None},
         version:hopper.modrinth.Version{id:"",number:"",file_name:path.clone(),file_url:"",size:bytes.len(),sha512:.Some(hash),games:[]},private_port:false,max_jar:MAX_FILE}
     let scan=scan_downloaded(library,ready,bytes)?
-    if collect_original(bytes,scan,ready,policy)? is .Some(bundle){
+    let classes=if scan.info.only_files {[]}else{jar_classes(bytes,ready)?}
+    if collect_original(bytes,scan,ready,policy,classes)? is .Some(bundle){
         let local=bundle.clone()
         local.manifest=.None
+        local.readme=.None
         .Some(local)
     }else{.None}
 }

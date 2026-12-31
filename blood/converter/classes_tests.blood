@@ -241,3 +241,110 @@ test "Unverified ChatFormatting name stays Java"{
     assert c.methods==1&&c.left==1
     assert !class_code(c).contains("pub fn f")
 }
+
+priv fn class_named(c:Classes,n:str)->str{
+    for (name,code) in c.files{if name==n{return code.clone()}}
+    ""
+}
+test "Actual upstream cross-class helper fixed point retains compatible sibling"{
+    let c=convert([
+        JavaFile{path:"demo/Demo.java",text:"package demo; class Demo {static int f(int a){return Helper.twice(a)+Helper.lost(a);} static int g(int a){return Helper.twice(a)+1;}}"},
+        JavaFile{path:"demo/Helper.java",text:"package demo; class Helper {static int twice(int a){return a*2;} static int lost(int a){return Thing.of(a);}}"}
+    ]).classes
+    assert c.files.len()==2&&c.methods==2&&c.left==2
+    let demo=class_named(c,"demo")
+    assert demo.contains("super::helper::Helper::twice(a)")&&!demo.contains("pub fn f")
+}
+test "Cross-class fixed-point chain emits referenced simple helper"{
+    let c=convert([
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return Middle.go(a)+2;}}"},
+        JavaFile{path:"Middle.java",text:"class Middle {static int go(int a){return Leaf.seed()+a;}}"},
+        JavaFile{path:"Leaf.java",text:"class Leaf {static int seed(){return 7;}}"}
+    ]).classes
+    assert c.files.len()==3&&c.methods==3&&c.left==0
+    assert class_named(c,"middle").contains("super::leaf::Leaf::seed()")
+}
+test "Public cross-package helper explicitly imported"{
+    let c=convert([
+        JavaFile{path:"demo/Demo.java",text:"package demo; import other.Helper; class Demo {static int f(int a){return Helper.twice(a)+1;}}"},
+        JavaFile{path:"other/Helper.java",text:"package other; public class Helper {public static int twice(int a){return a*2;}}"}
+    ]).classes
+    assert c.methods==2&&c.files.len()==2
+    assert class_named(c,"demo").contains("super::helper::Helper::twice(a)")
+}
+test "Private cross-class target is refused"{
+    let c=convert([
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return Helper.twice(a)+1;} static int safe(int a){return a+1;}}"},
+        JavaFile{path:"Helper.java",text:"class Helper {private static int twice(int a){return a*2;}}"}
+    ]).classes
+    assert !class_named(c,"demo").contains("pub fn f")
+}
+test "Cross-class recursive cycle is not seeded with stubs"{
+    let c=convert([
+        JavaFile{path:"Demo.java",text:"class Demo {static int f(int a){return Helper.g(a)+1;} static int safe(int a){return a+1;}}"},
+        JavaFile{path:"Helper.java",text:"class Helper {static int g(int a){return Demo.f(a)+1;}}"}
+    ]).classes
+    assert c.methods==1&&c.files.len()==1
+    assert !class_named(c,"demo").contains("pub fn f")
+}
+test "Source qualification with whitespace still refuses private held state"{
+    let c=convert([
+        JavaFile{path:"Demo.java",text:"class Demo {private static int n; static int f(int a){return n+a;} static int safe(int a){return a+1;}}"},
+        JavaFile{path:"Other.java",text:"class Other {static int go(int a){return Demo /* separator */ . f(a);} }"}
+    ]).classes
+    assert !c.keeps
+    assert !class_named(c,"demo").contains("pub fn f")
+}
+test "Duplicate class modules have no guessed first candidate"{
+    let c=convert([
+        JavaFile{path:"one/Demo.java",text:"package one; class Demo {static int f(int a){return a+1;}}"},
+        JavaFile{path:"two/Demo.java",text:"package two; class Demo {static int f(int a){return a+2;}}"}
+    ]).classes
+    assert c.files.len()==0
+}
+test "Known owned local list and borrowed read-only list supports upstream foreach dedup"{
+    let c=class_fixture("import java.util.List; import java.util.ArrayList; class Demo {static List<String> f(List<String> in){List<String> out=new ArrayList<>(); for(String s:in){if(!out.contains(s))out.add(s);} return out;} }")
+    assert c.methods==1&&c.left==0
+    let s=class_code(c);assert s.contains("in_: &[String]) -> Vec<String>")&&s.contains("let mut out: Vec<String> = Vec::new();")
+    assert s.contains("for s in in_.iter().cloned()")&&s.contains("out.push(hopper_value)")
+}
+test "Owned integer list with borrowed foreach supports primitive promotion"{
+    let c=class_fixture("import java.util.*; class Demo {static List<Integer> f(List<Integer> in){List<Integer> out=new ArrayList<>(); for(int n:in){out.add(n*2);} return out;} }")
+    assert c.methods==1&&c.left==0
+    assert class_code(c).contains("for n in in_.iter().copied()")
+}
+test "Owned list may pass to a proved read-only static helper"{
+    let c=class_fixture("import java.util.*; class Demo {static int f(List<Integer> a){return a.size()+a.get(0);} static int g(int n){List<Integer> out=new ArrayList<>();out.add(n);return f(out);} }")
+    assert c.methods==2&&c.left==0
+    assert class_code(c).contains("Self::f(&out)")
+}
+test "Borrowed list mutation and return alias are refused"{
+    let c=class_fixture("import java.util.*; class Demo {static void f(List<Integer> a){a.add(1);} static List<Integer> g(List<Integer> a){return a;} static int safe(int a){return a+1;}}")
+    assert c.methods==1&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn f")&&!s.contains("pub fn g")
+}
+test "List alias and concurrent foreach modification stay Java"{
+    let c=class_fixture("import java.util.*; class Demo {static List<Integer> f(List<Integer> a){List<Integer> y=a;return y;} static int g(int n){List<Integer> a=new ArrayList<>();a.add(n);for(int v:a){a.add(v);}return a.size();} static int safe(int a){return a+1;}}")
+    assert c.methods==1&&c.left==2
+    let s=class_code(c);assert !s.contains("pub fn f")&&!s.contains("pub fn g")
+}
+test "String reuse after list addition preserves immutable value"{
+    let c=class_fixture(r#"import java.util.*; class Demo {static List<String> f(List<String> in){List<String> out=new ArrayList<>();for(String s:in){out.add(s);out.add(s+"!");}return out;}}"#)
+    assert c.methods==1
+    assert class_code(c).contains("let hopper_value = s.clone();")
+}
+test "Position radius and chunk fields follow actual SDK values"{
+    let c=class_fixture("import net.minecraft.core.BlockPos; import net.minecraft.world.level.ChunkPos; class Demo {static boolean f(BlockPos p,BlockPos q,double d){return p.closerThan(q,d);} static int g(ChunkPos p){return p.x+p.z;} }")
+    assert c.methods==2
+    assert class_code(c).contains("< far * far")&&class_code(c).contains("i32::wrapping_add(p.x, p.z)")
+}
+test "Identifier path replacement and equality use SDK borrowed values"{
+    let c=class_fixture("import net.minecraft.resources.Identifier; class Demo {static boolean f(Identifier id,String path,Identifier other){return id.withPath(path).equals(other);} }")
+    assert c.methods==1
+    let s=class_code(c);assert s.contains("mod_api::Identifier::from_parts(id.namespace(), path).unwrap()")&&s.contains("== other")
+}
+test "Vector equality preserves signed zero and canonical NaN"{
+    let c=class_fixture("import net.minecraft.world.phys.Vec3; class Demo {static boolean f(Vec3 a,Vec3 b){return a.equals(b);} }")
+    assert c.methods==1
+    assert class_code(c).contains("0x7ff8000000000000_u64")
+}

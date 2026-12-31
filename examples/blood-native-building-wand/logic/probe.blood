@@ -1,0 +1,53 @@
+namespace building_wand_probe
+@derive(Copy)
+struct Fixture {a:[i64;3],b:[i64;3],m:u64,p:u64}
+fn fixture(i:u64)->Fixture {
+    match i {
+        0=>Fixture{a:[0,0,0],b:[0,0,0],m:0,p:1},
+        1=>Fixture{a:[-2147483648,-2147483648,-2147483648],b:[2147483647,2147483647,2147483647],m:3,p:1},
+        2=>Fixture{a:[-2147483648,-2147483648,-2147483648],b:[2147483647,2147483647,2147483647],m:2,p:1},
+        3=>Fixture{a:[-2147483648,-2,-3],b:[2147483647,2,1],m:1,p:0},
+        4=>Fixture{a:[0,0,0],b:[49,19,49],m:3,p:1},
+        5=>Fixture{a:[0,0,0],b:[49,19,50],m:3,p:1},
+        6=>Fixture{a:[2147483647,2147483647,2147483647],b:[-2147483648,-2147483648,-2147483648],m:0,p:1},
+        7=>Fixture{a:[2147483645,0,0],b:[2147483647,2,-2],m:0,p:1},
+        8=>Fixture{a:[-2147483646,0,0],b:[-2147483648,-2,2],m:0,p:0},
+        11=>Fixture{a:[2147483646,0,0],b:[2147483647,0,0],m:0,p:1},
+        12=>Fixture{a:[-2147483647,0,0],b:[-2147483648,0,0],m:0,p:1},
+        _=>{
+            let a:[i64;3]=[(i*17%601).to_i64()-300,(i*31%201).to_i64()-100,(i*47%601).to_i64()-300]
+            let b:[i64;3]=[a[0]+(i*7%9).to_i64()-4,a[1]+(i*11%9).to_i64()-4,a[2]+(i*13%9).to_i64()-4]
+            Fixture{a,b,m:i%4,p:(i/4)%2}
+        }
+    }
+}
+pub fn main() needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let buffer=""
+    for i in 0..10_003u64 {
+        let f=fixture(i);let a=f.a;let b=f.b;let m=f.m;let p=f.p
+        let len=building_wand_logic.shape_len(a,b,m,p)
+        let axes=building_wand_logic.axes(a,b,m,p)
+        let count=axes[0]
+        buffer.push("H\t$i\t$len\t$count")
+        for k in 1..count+1 {let ax=axes[k];buffer.push("\t$ax")}
+        for k in 1..count+1 {let ax=axes[k];let dim=std.num.min(building_wand_logic.span(a[ax],b[ax]),4294967295u64);buffer.push("\t$dim")}
+        let delta=(i*3%21).to_i64()-10;let max=i*7%32
+        for axis in 0..4u64 {
+            let r=building_wand_logic.resized_b(a,b,m,p,axis,delta,max)
+            for v in r {let out=v.to_i32();buffer.push("\t$out")}
+        }
+        buffer.push("\n")
+        if len<=50000 {
+            let eye:[f64;3]=[a[0].to_f64()+0.25,a[1].to_f64()-0.5,a[2].to_f64()+1.75]
+            let dist=i*3%12
+            for j in 0..len {
+                let pos=building_wand_logic.point_at(a,b,m,p,j)
+                let range:u64=if building_wand_logic.in_range(eye,pos,dist) {1}else{0}
+                buffer.push("P\t$i\t$j\t${pos[0]}\t${pos[1]}\t${pos[2]}\t$range\n")
+                if buffer.len()>32768 {std.sys.Stdio.write_out(buffer)?;buffer=""}
+            }
+        }
+        if buffer.len()>32768 {std.sys.Stdio.write_out(buffer)?;buffer=""}
+    }
+    if buffer!="" {std.sys.Stdio.write_out(buffer)?}
+}

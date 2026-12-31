@@ -1,5 +1,8 @@
 namespace hopper.server
 
+@derive(Copy, Eq)
+enum BrowserMode { Stock, BloodCheck, BloodStarter }
+
 pub const SNAPSHOT: str = "188929e16228e38e2281a41d85bcfc52fd59d6f8"
 
 fn secure(move r: http.Response) -> http.Response {
@@ -24,7 +27,7 @@ fn read_page(root: str, name: str) -> str needs { std.sys.Fs } fails { std.sys.I
     f.to_str()?
 }
 
-fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: WebAssets, blood_web:bool=false) -> http.Response needs { std.sys.Fs } {
+fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: WebAssets, browser_mode:BrowserMode=.Stock) -> http.Response needs { std.sys.Fs } {
     let dir = std.path.join(root, "server/static")
     let body = read_page(dir, file) catch { std.sys.IoError { .. } | std.Malformed { .. } => { return http.Response.text(404u16, "Page unavailable") } }
     let nav = read_page(dir, "nav.html") catch { std.sys.IoError { .. } | std.Malformed { .. } => { return http.Response.text(404u16, "Navigation unavailable") } }
@@ -36,7 +39,8 @@ fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: 
     if current!="not-found" {merged=insert_preview(merged,preview_tags(body,current,web.image_version))}
     if current=="check" {merged=versioned(merged,web.checker_version)}
     let notice = "<body><div style=\"background:#f7e6c8;color:#182126;padding:12px;text-align:center\">Experimental local Blood server: public library, survey and roadmap APIs are native. Server-side Modrinth requires an explicit operator opt-in; offline check fixtures are explicitly labelled. Native reports are not verified ports.</div>"
-    if blood_web{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM is enabled for checks only. Browser starter generation is not available; use the original Hopper browser or CLI for that. Native reports are not verified ports.")}
+    if browser_mode is .BloodStarter{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM supports checks and a strict public MIT resource-only Fabric starter subset. Other starter generation requires the original Hopper browser or CLI. No generated port is verified in game.")}
+    else if browser_mode is .BloodCheck{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM is enabled for checks only. Browser starter generation is not available; use the original Hopper browser or CLI for that. Native reports are not verified ports.")}
     let rendered = std.text.replace(merged, "<body>", notice)
     http.Response.text(if current=="not-found"{404u16}else{200u16}, rendered).with_content_type("text/html; charset=utf-8")
 }
@@ -59,7 +63,7 @@ fn decode_path(raw:[u8])->str{
     b.push_bytes(raw)
     b.to_str()??""
 }
-layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Runtime>, move web: WebAssets, blood_web: bool): http.App needs { std.sys.Fs, std.sys.Clock, hopper.network.Transport } {
+layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Runtime>, move web: WebAssets, browser_mode: BrowserMode): http.App needs { std.sys.Fs, std.sys.Clock, hopper.network.Transport } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/health", 1u32)?
         b.add(.Get, "/api/builds", 2u32)?
@@ -96,7 +100,7 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
                     return secure(http.Response.status(308u16).with_header("Location","/auto-porter"))
                 }
                 if path.starts_with("/api/"){return secure(api_error(404u16,"there is nothing at this address"))}
-                if req.method()==.Get||req.method()==.Head{return secure(page(root,"not-found.html","not-found",data.roadmap,web,blood_web))}
+                if req.method()==.Get||req.method()==.Head{return secure(page(root,"not-found.html","not-found",data.roadmap,web,browser_mode))}
             }
             return secure(move answer)
         }
@@ -104,12 +108,12 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
             1u32 => http.Response.text(200u16, "{\"status\":\"ok\",\"mode\":\"blood-preview\"}").with_content_type("application/json; charset=utf-8"),
             2u32 => http.Response.text(200u16, builds_json()).with_content_type("application/json; charset=utf-8"),
             3u32 => json_body(data.stats,false),
-            4u32 => page(root, "index.html", "check",data.roadmap,web,blood_web),
-            5u32 => page(root, "docs.html", "docs",data.roadmap,web,blood_web),
-            6u32 => page(root, "auto-porter.html", "auto-porter",data.roadmap,web,blood_web),
-            7u32 => page(root, "library.html", "library",data.roadmap,web,blood_web),
-            8u32 => page(root, "survey.html", "survey",data.roadmap,web,blood_web),
-            9u32 => page(root, "roadmap.html", "roadmap",data.roadmap,web,blood_web),
+            4u32 => page(root, "index.html", "check",data.roadmap,web,browser_mode),
+            5u32 => page(root, "docs.html", "docs",data.roadmap,web,browser_mode),
+            6u32 => page(root, "auto-porter.html", "auto-porter",data.roadmap,web,browser_mode),
+            7u32 => page(root, "library.html", "library",data.roadmap,web,browser_mode),
+            8u32 => page(root, "survey.html", "survey",data.roadmap,web,browser_mode),
+            9u32 => page(root, "roadmap.html", "roadmap",data.roadmap,web,browser_mode),
             10u32 => http.Response.status(308u16).with_header("Location", "/auto-porter"),
             11u32 => public_asset(root, "server/static/site.css", "text/css; charset=utf-8").with_header("Cache-Control","public, max-age=3600"),
             12u32 | 17u32 => public_asset(root, "assets/logo.png", "image/png").with_header("Cache-Control","public, max-age=86400"),
@@ -146,7 +150,7 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } {
     let args=std.os.args()
     if args.len()==0u64 {
-        std.sys.Stdio.eprintln("Usage: hopper-server-blood UPSTREAM_PATH [PORT] [--cache ABSOLUTE_DIR] [--fixtures FILE] [--web-dir ABSOLUTE_DIR | --blood-web-dir ABSOLUTE_DIR] [--live-modrinth] (127.0.0.1 only)")
+        std.sys.Stdio.eprintln("Usage: hopper-server-blood UPSTREAM_PATH [PORT] [--cache ABSOLUTE_DIR] [--fixtures FILE] [--web-dir ABSOLUTE_DIR | --blood-web-dir ABSOLUTE_DIR | --blood-web-starter-dir ABSOLUTE_DIR] [--live-modrinth] (127.0.0.1 only)")
         return 1u8
     }
     let root=args[0]
@@ -157,7 +161,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     let cache_root:Option<str>=.None
     let web_dir:Option<str>=.None
     let live=false
-    let blood_web=false
+    let browser_mode=BrowserMode.Stock
     let fixtures:Option<Vec<FixtureRow>>=.None
     let fixture_hash:u64=14695981039346656037u64
     while i<args.len(){
@@ -165,7 +169,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         if i+1u64>=args.len(){std.sys.Stdio.eprintln("Missing option value");return 1u8}
         match args[i]{
             "--web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone())},
-            "--blood-web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());blood_web=true},
+            "--blood-web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodCheck},
+            "--blood-web-starter-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodStarter},
             "--cache"=>{cache_root=.Some(args[i+1u64].clone())},
             "--fixtures"=>{
                 let raw=std.sys.Fs.read_regular_bounded_nofollow(args[i+1u64],67108864u64) catch {std.sys.IoError{..}=>{std.sys.Stdio.eprintln("Cannot read explicit fixture file");return 1u8}}
@@ -187,7 +192,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         _=>{std.sys.Stdio.eprintln("Cannot load the selected browser checker artifacts or fixed public assets");return 1u8}
     }
     if web_dir is .Some {
-        if blood_web {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
+        if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT resource-only Fabric starter subset")}
+        else if browser_mode is .BloodCheck {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
         else {std.sys.Stdio.eprintln("Serving explicitly supplied upstream Rust browser checker artifacts; not native Blood WASM")}
     }
     let exe=std.sys.Process.self_path()??""
@@ -198,7 +204,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     let rt=Runtime.new(fixtures,cache,live)
     let state=std.sync.Mutex.new(move rt)
     std.sys.Stdio.eprintln("Local Blood server: http://127.0.0.1:${port}; Ctrl-C to stop")
-    provide {hopper.network.SystemCurl,NativeApp(root.clone(),move data,move state,move web,blood_web)}{
+    provide {hopper.network.SystemCurl,NativeApp(root.clone(),move data,move state,move web,browser_mode)}{
         http.serve(port.to_u16()) catch {_=>{std.sys.Stdio.eprintln("HTTP server startup or serving failed");return 1u8}}
     }
     0u8

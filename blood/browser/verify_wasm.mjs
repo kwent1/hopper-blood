@@ -34,7 +34,7 @@ const stopped=ck.start(denied,"small",undefined).report;
 assert.equal(stopped.checked.report.verdict,"cant_port");
 assert.equal(stopped.evidence.sha512_verified,false);
 assert.throws(()=>ck.pick(denied,"small",versions,undefined),/license stops/);
-assert.throws(()=>ck.port(),/does not generate/);
+assert.throws(()=>ck.port(),/needs original project/);
 assert.equal(b.slug("sodium"),"sodium");
 let rustMatches=0;
 if (rustOracle) {

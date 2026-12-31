@@ -1,0 +1,9 @@
+{
+  "shapes": 10003,
+  "position_and_range_rows": 210790,
+  "ordered_rows": 220793,
+  "exact_bytes": 5383457,
+  "sha256_of_exact_tsv": "928ead958612142156c94cd3bbe19895f841f41ac9d0c6b9c2936e8c41dc70b3",
+  "comparison": "original Rust vs generated Rust direct assertions; native Blood vs generated Rust full TSV byte-for-byte",
+  "boundary_cases": "four modes, both wall planes, backward and tied line axes, i32 coordinate extremes and resize wrapping, saturating u64 counts, exact 50000 and over-cap shape refusal, original order and per-point range"
+}

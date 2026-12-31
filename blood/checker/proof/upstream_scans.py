@@ -63,18 +63,18 @@ with tempfile.TemporaryDirectory() as t:
     batches=collections.defaultdict(list)
     for lib,name,test in rows:batches[lib].append((name,test))
     result={'collected_tests':int((where/'complete').read_text()),'tests_emitting_inputs':len({n for _,_,n in rows}),
-            'unique_jar_library_inputs':len(rows),'mapping_sets':len(batches),'exact_reports':0,'exact_refusals':0,'different_diagnostics':0,
+            'unique_jar_library_inputs':len(rows),'mapping_sets':len(batches),'input_contract':'captured argument to upstream scan(): Rust analysis-directory placeholders are meaningful','exact_reports':0,'exact_refusals':0,'different_diagnostics':0,
             'unexpected':0,'per_test':{},'label':'unmodified Rust check_for vs native Blood '+('--jar-report' if a.single else '--jar-batch')+', same upstream JAR and real mapping set'}
     unexpected=[];diagnostics=[]
     for lib,ns in batches.items():
         mapping=where/'libraries'/f'{lib}.json';folder=where/'jars';spec=tmp/'batch.json'
-        spec.write_text(json.dumps([{'file':name,'spdx':'MIT'} for name,test in ns]))
+        spec.write_text(json.dumps([{'file':name,'spdx':'MIT','already_slimmed':True} for name,test in ns]))
         ref=run([rb,mapping,folder,spec]);assert ref.returncode==0,ref.stderr
         expected=json.loads(ref.stdout)
         if a.single:
             actual=[]
             for name,test in ns:
-                one=run([bb,mapping,'--jar-report',folder/name,'MIT'])
+                one=run([bb,mapping,'--jar-report',folder/name,'MIT','--already-slimmed'])
                 actual.append({'file':name,'report':json.loads(one.stdout) if not one.returncode else None,'error':one.stderr.strip() if one.returncode else None})
         else:
             got=run([bb,mapping,'--jar-batch',folder,spec]);assert got.returncode==0,got.stderr

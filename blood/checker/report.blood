@@ -86,7 +86,7 @@ pub fn UpstreamReport.for_game(move r: UpstreamReport, target: Target) -> Upstre
 }
 
 @derive(Copy)
-pub struct ReportOptions { upstream: bool = false, target: Option<Target> = .None, without_original: bool = false }
+pub struct ReportOptions { upstream: bool = false, target: Option<Target> = .None, without_original: bool = false, input:JarInput=.PublishedArchive }
 pub fn report_text(report: JarJson, options: ReportOptions) -> str {
     if !options.upstream { return std.json.encode(report) }
     let out = as_upstream_report(report)

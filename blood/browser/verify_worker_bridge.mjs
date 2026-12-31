@@ -22,5 +22,11 @@ assert(JSON.parse(checker.start(project,"small",undefined,false)).versions_url.s
 assert.equal(JSON.parse(checker.pick(project,"small",versions,undefined)).file_name,"small.jar");
 const checked=JSON.parse(checker.check(project,"small",versions,undefined,jar,false));
 assert.equal(checked.report.verdict,"fully_portable");
-assert.throws(()=>checker.port(),/does not generate/);
-console.log("PASS actual HTTP-served WASM, 5,680 library entries and unchanged worker call shape; browser port explicitly unavailable");
+const starter=checker.port(project,"small",versions,undefined,jar,"horizon","",false);
+assert.equal(starter.name,"small-horizon.zip");
+assert.equal(Buffer.from(starter.bytes).subarray(0,4).toString("hex"),"504b0304");
+assert.equal(starter.scope,"resource_only_public_MIT_Fabric_Rust_source");
+assert.equal(starter.port_verified,false);
+starter.free();
+assert.throws(()=>checker.port(),/needs original project/);
+console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check and strict resource-only starter call shapes");

@@ -220,3 +220,26 @@ test "extended translator rejects dynamic or over-limit loops, recursion, parame
         "namespace t pub fn f(a:u64)->u64 {while true {a} a}"
     ] {assert generator.typed_codegen.emit(src) is .None}
 }
+
+test "typed signed integers emit checked arithmetic, sign negation, exact casts and saturation" {
+    let src="namespace t pub fn pos(x:i64,y:i64)->u64 {std.i64.unsigned_abs(x-y)+1u64} pub fn scale(a:u64,b:u64)->u64 {std.u64.saturating_mul(a,b)} pub fn neg(x:i64)->i64 {-x} pub fn cast(x:u64)->i64 {std.u64.to_i64(x)} pub fn minmax(x:i64,y:i64)->i64 {std.num.max(std.num.min(x,y),0i64)}"
+    let result=generator.typed_codegen.emit(src) ?? ""
+    assert result.contains(".unsigned_abs()")
+    assert result.contains(".checked_sub(")
+    assert result.contains(".checked_neg()")
+    assert result.contains(".saturating_mul(")
+    assert result.contains("as i64")
+    assert result.contains(".min(") && result.contains(".max(")
+}
+test "signed integer overflow literals, wrong intrinsic types and arbitrary casts rejected" {
+    for src in [
+        "namespace t pub fn f()->i64 {9223372036854775808i64}",
+        "namespace t pub fn f()->i64 {0x8000000000000000i64}",
+        "namespace t pub fn f(a:i64)->u64 {std.i64.unsigned_abs(1u64)}",
+        "namespace t pub fn f(a:i64)->i64 {std.u64.saturating_mul(a,a)}",
+        "namespace t pub fn f(a:i64)->i64 {std.u64.to_i64(a)}",
+        "namespace t pub fn f(a:f64)->i64 {std.f64.to_i64(a)}",
+        "namespace t pub fn f(a:i64)->i64 {std.num.max(a,0u64)}",
+        "namespace t pub fn f(a:i64)->i64 {std.i64.unknown(a)}"
+    ] {assert generator.typed_codegen.emit(src) is .None}
+}

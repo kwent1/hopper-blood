@@ -79,6 +79,10 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
             if argv.len() != 5u64 { fail .Bad {message:"Usage: hopper check-blood LIBRARY --jar-batch JAR_FOLDER CASES.json"} }
             return move a
         }
+        if argv.len() >= 3u64 && argv[2] == "--generation-policy" {
+            if argv.len()!=4u64{fail .Bad{message:"Usage: hopper check-blood CORE_DATA --generation-policy CASES.json"}}
+            return move a
+        }
         if argv.len() >= 3u64 && argv[2] == "--build-policy" {
             if argv.len() != 4u64 { fail .Bad { message: "Usage: hopper check-blood CORE_DATA --build-policy QUERIES.json" } }
             return move a

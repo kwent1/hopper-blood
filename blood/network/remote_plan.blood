@@ -127,29 +127,43 @@ pub fn github_refs(ready: ReadyRemote, source_license: str) -> hopper.modrinth.R
     let body = expect_ok(answer,"GitHub")?
     hopper.modrinth.read_refs(body)
 }
-fn check_source_license(body: Vec<u8>) fails { NetworkError } {
-    let limits = hopper.limits.Limits.default()
-    let ar = try { hopper.limits.open(body,mut limits)? } catch {
-        _ => fail net_error(.BadResponse,"Cannot read the source archive")
-    }
-    for i in 0u64..ar.entries().len() {
-        let name = ar.entries()[i].path
-        let parts = std.text.split(name,"/")
-        if parts.len() != 2u64 || !hopper.checker.is_license_file(parts[1]) { continue }
-        let content = try { hopper.limits.extract(ar,i,mut limits,hopper.limits.MAX_FILE)? } catch {
-            _ => fail net_error(.License,"Cannot inspect the source archive license")
+/// Keep bounded root license and NOTICE files alongside selected sources for review.
+/// No root notice is inferred when absent. Explicitly closed license text is a hard refusal.
+fn license_notices(body:Vec<u8>,source:bool)->Vec<ResourceEntry> fails {NetworkError} {
+    let limits=hopper.limits.Limits.default()
+    let ar=try {hopper.limits.open(body,mut limits)?} catch {_=>fail net_error(.BadResponse,"Cannot read archive license notices")}
+    let out:Vec<ResourceEntry>=[]
+    let total:u64=0
+    for i in 0u64..ar.entries().len(){
+        let entry=ar.entries()[i]
+        let name=entry.path.clone()
+        let parts=std.text.split(name,"/")
+        let leaf=if source && parts.len()==2u64 {parts[1].clone()}else if !source && parts.len()==1u64{name.clone()}else{continue}
+        let upper=leaf.ascii_upper_str()
+        let license=hopper.checker.is_license_file(leaf)
+        if !license && !(upper=="NOTICE" || upper.starts_with("NOTICE.")){continue}
+        if !safe_resource_entry(entry)||entry.uncompressed_size>(512u64<<10)||entry.uncompressed_size>(2u64<<20)-total{
+            fail net_error(.License,"An archive license or notice file is unsafe or oversized")
         }
-        if hopper_metadata.license.closed_text(hopper.checker.license_text(content)) {
-            fail net_error(.License,"The repository archive contains an all-rights-reserved license file")
+        let content=try {hopper.limits.extract(ar,i,mut limits,512u64<<10)?} catch {_=>fail net_error(.License,"Cannot inspect archive license notices")}
+        if license && hopper_metadata.license.closed_text(hopper.checker.license_text(content)){
+            fail net_error(.License,"The archive contains an all-rights-reserved license file")
         }
+        total+=content.len()
+        out.push(ResourceEntry{path:leaf,bytes:content})
     }
+    try {limits.check()?} catch {_=>fail net_error(.License,"Archive license notice limits exceeded")}
+    out
 }
 @derive(Eq, Show)
 pub struct SourceSelection {
     ref_value: Option<hopper.modrinth.Ref>, loader: hopper_metadata.meta.Loader,
     verified_source_license: str, max: u64,
 }
-pub fn source_files(ready: ReadyRemote, selection: SourceSelection) -> Vec<hopper.source.archive.JavaFile>
+struct SourceContents {files:Vec<hopper.source.archive.JavaFile>,notices:Vec<ResourceEntry>}
+pub fn source_files(ready:ReadyRemote,selection:SourceSelection)->Vec<hopper.source.archive.JavaFile>
+    needs {Transport} fails {NetworkError} {source_contents(ready,selection)?.files}
+priv fn source_contents(ready: ReadyRemote, selection: SourceSelection) -> SourceContents
     needs { Transport } fails { NetworkError } {
     // Caller must independently verify the repository's license. The Modrinth project license
     // alone does not establish copyright permission for this GitHub repository or branch.
@@ -163,9 +177,10 @@ pub fn source_files(ready: ReadyRemote, selection: SourceSelection) -> Vec<hoppe
     }
     let response = fetch(Request { purpose:.SourceArchive,url,limit:selection.max })?
     let body = expect_ok(response,"GitHub")?
-    check_source_license(body)?
-    try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
+    let notices=license_notices(body,true)?
+    let files=try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
         hopper.source.archive.SourceError { message } => fail net_error(.BadResponse,message),
         _ => fail net_error(.BadResponse,"Cannot read the source archive"),
     }
+    SourceContents{files,notices}
 }

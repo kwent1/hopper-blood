@@ -43,12 +43,13 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-checker --metadata-policy CASES.json | --loader-of MOD.jar SPDX [--private]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-batch JAR_FOLDER CASES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --checked MOD.jar CAPTURE.json [--private]")
+    std.sys.Stdio.eprintln("hopper-checker CORE_DATA --generation-policy CASES.json")
     std.sys.Stdio.eprintln("hopper-checker CORE_DATA --build-policy QUERIES.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY CLASS [MEMBER] [horizon|sunrise]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --classify INPUT.json")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --known-classes (LIBRARY: TOML directory or JSON list)")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
-    std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-report MOD.jar SPDX [--private] [--without-original] [--target horizon|sunrise]")
+    std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-report MOD.jar SPDX [--private] [--without-original] [--already-slimmed] [--target horizon|sunrise]")
 }
 fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError, hopper.modrinth.Error } {
     let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
@@ -78,6 +79,11 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
         if (flag is .Some(f) && f != "--private") || std.sys.Env.arg(5u64) is .Some { usage(); return 2u8 }
         return run_captured_check(root,path,capture,flag is .Some)?
     }
+    if class == "--generation-policy" {
+        let .Some(path)=std.sys.Env.arg(2u64) else {usage();return 2u8}
+        if std.sys.Env.arg(3u64) is .Some{usage();return 2u8}
+        return run_generation_policy(root,path)?
+    }
     if class == "--build-policy" {
         let .Some(path) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
         return run_build_queries(root,path)?
@@ -90,6 +96,7 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
         let i = 4u64
         while std.sys.Env.arg(i) is .Some(flag) {
             if flag == "--private" { requested = true }
+            else if opts.upstream && flag == "--already-slimmed" { opts.input = .AlreadySlimmed }
             else if opts.upstream && flag == "--without-original" { opts.without_original = true }
             else if opts.upstream && flag == "--target" {
                 i += 1u64
@@ -164,7 +171,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
     let private_port = license.verdict is .Stop && requested && license.private
     let report = if license.verdict is .Stop && !private_port { refused_report(license) } else {
         let data = std.sys.Fs.read_regular_bounded(path,256u64 << 20)?
-        report_for_bytes(load_library(root)?,data,spdx,private_port)?
+        report_for_bytes(load_library(root)?,data,spdx,private_port,options.input)?
     }
     std.sys.Stdio.write_out("${report_text(report, options)}\n")?
     0u8
@@ -176,11 +183,11 @@ pub fn refused_report(license: hopper_metadata.license.LicenseCheck) -> JarJson 
         note: "Hopper does not analyze the JAR under the specified license. The file was not read.", note_ru: "Hopper does not analyze the JAR under the specified license. The file was not read.", private: .None }
 }
 
-pub fn report_for_bytes(l: Library, data: [u8], spdx: str, private_port: bool) -> JarJson
+pub fn report_for_bytes(l: Library, data: [u8], spdx: str, private_port: bool, input:JarInput=.PublishedArchive) -> JarJson
     fails { hopper.limits.LimitError,zip.Error,ScanError } {
     let license = hopper_metadata.license.check(spdx)
     if license.verdict is .Stop && !(license.private && private_port) { return refused_report(license) }
-    let scanned = scan_jar(l, data, private_port)?
+    let scanned = scan_jar(l, data, private_port, input)?
     let contradiction = local_license_conflict(scanned.info, spdx)
     if contradiction is .Some((actual_license, reason)) {
         let report = JarJson {

@@ -1,0 +1,51 @@
+namespace converter
+
+// Only single, immutable, direct local aliases of the client's player/level. No object
+// arguments, dynamic properties, unknown calls, reassignments or aliases of aliases.
+priv fn role_alias_decl(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
+    if ctx.client==""||b!=a+7||!ident(t(ts,a+1))||t(ts,a+2)!="="||t(ts,a+3)!=ctx.client||t(ts,a+4)!="."||t(ts,a+6)!=";"{return .None}
+    let ty=t(ts,a)
+    let part=t(ts,a+5)
+    if (ty=="LocalPlayer"||ty=="ClientPlayerEntity")&&part=="player"{return .Some(t(ts,a+1))}
+    if (ty=="ClientLevel"||ty=="ClientWorld")&&(part=="level"||part=="world"){return .Some(t(ts,a+1))}
+    .None
+}
+priv fn role_aliases(ts:Vec<Token>,l:Listener,ctx:Context)->(str,str){
+    let player="";let level=""
+    if ctx.client==""||read_only(ctx){return (player,level)}
+    let i=l.a
+    while i<l.b{
+        let end=stmt_end(ts,i,l.b,0)
+        if end<=i{break}
+        if role_alias_decl(ts,i,end,ctx) is .Some(name){
+            let safe=true;let used=false
+            if name==ctx.client||name==ctx.event||name==ctx.callback||name==ctx.message||name==ctx.draw||name==ctx.overlay{safe=false}
+            let is_player=t(ts,i+5)=="player"
+            if name_changed(ts,end,l.b,name){safe=false}
+            for j in l.a..l.b{
+                if (j>=i&&j<end)||t(ts,j)!=name{continue}
+                if j<end||t(ts,j-1)=="."{safe=false;break}
+                used=true
+                let next=t(ts,j+1)
+                let prev=t(ts,j-1)
+                if (next=="=="||next=="!=")&&t(ts,j+2)=="null"{continue}
+                if (prev=="=="||prev=="!=")&&j>=2&&t(ts,j-2)=="null"{continue}
+                if is_player&&next=="."{
+                    let member=t(ts,j+2)
+                    if (member=="sendSystemMessage"||member=="sendOverlayMessage"||member=="sendMessage"||member=="displayClientMessage")&&t(ts,j+3)=="("{continue}
+                    if (member=="connection"||member=="networkHandler")&&t(ts,j+3)=="."{
+                        let method=t(ts,j+4)
+                        if (method=="sendChatCommand"||method=="sendCommand"||method=="sendChatMessage"||method=="sendChat")&&t(ts,j+5)=="("{continue}
+                    }
+                }
+                safe=false;break
+            }
+            if safe&&used{
+                if is_player&&player==""{player=name.clone()}
+                if !is_player&&level==""{level=name.clone()}
+            }
+        }
+        i=end
+    }
+    (player,level)
+}

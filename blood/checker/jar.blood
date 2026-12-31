@@ -354,7 +354,11 @@ fn leave_out_old_names(mut read: Reading) -> Option<str> {
     .None
 }
 
-pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> JarScan
+// A published ZIP's empty directory carries no original game resource. The upstream
+// slim operation instead emits directory placeholders to represent real resources.
+@derive(Copy,Eq)
+pub enum JarInput { PublishedArchive, AlreadySlimmed }
+pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:JarInput=.PublishedArchive) -> JarScan
     fails { hopper.limits.LimitError, zip.Error, ScanError } {
     let limits = hopper.limits.Limits.default()
     // A record is at least 22 bytes. Do not assign this message to larger
@@ -377,7 +381,7 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false) -> Jar
     for i in 0u64..ar.entries().len() {
         let entry=ar.entries()[i]
         let name=entry.path
-        names.push(name.clone())
+        if input is .AlreadySlimmed || !name.ends_with("/") {names.push(name.clone())}
         if name==primary && files.of(loader) is .Some {continue}
         if hopper_metadata.meta.Files.wants(name) {
             let bytes=named_bytes(ar,i,name,true,hopper.limits.MAX_METADATA,mut limits)?

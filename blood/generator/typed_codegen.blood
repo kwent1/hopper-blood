@@ -3,7 +3,7 @@ namespace generator.typed_codegen
 // A deliberately bounded typed source translator. Only parsed syntax is emitted.
 // The scalar language has no external calls, arbitrary Rust tokens or source passthrough.
 @derive(Copy, Eq)
-pub enum Scalar { U32, U64, F32, F64, Bool }
+pub enum Scalar { U32, U64, I64, F32, F64, Bool }
 @derive(Copy, Eq) struct Type { scalar:Scalar, count:u64 }
 struct Expr { ty: Type, code: str }
 struct Signature { args:Vec<Type>, ret:Type }
@@ -13,7 +13,7 @@ priv fn is_float(t:Type)->bool {t.count==0 && (t.scalar==.F32 || t.scalar==.F64)
 priv fn is_uint(t:Type)->bool {t.count==0 && (t.scalar==.U32 || t.scalar==.U64)}
 
 priv fn name_type(t:Type)->str {
-    let name=match t.scalar {.U32=>"u32",.U64=>"u64",.F32=>"f32",.F64=>"f64",.Bool=>"bool"}
+    let name=match t.scalar {.U32=>"u32",.U64=>"u64",.I64=>"i64",.F32=>"f32",.F64=>"f64",.Bool=>"bool"}
     if t.count==0 {name}else{"[$name; ${t.count}]"}
 }
 priv fn word(b:u8)->bool {std.text.is_ascii_alnum(b)||b==95}
@@ -47,14 +47,14 @@ priv fn lex(s:str)->Option<Vec<str>> {
             }
         }
         tokens.push(s[start..at].clone())
-        if tokens.len()>1024 {return .None}
+        if tokens.len()>2048 {return .None}
     }
     .Some(tokens)
 }
 priv fn Parser.peek(p:Parser)->str {if p.at<p.tokens.len(){p.tokens[p.at].clone()}else{""}}
 priv fn Parser.take(mut p:Parser)->Option<str> {if p.at>=p.tokens.len(){return .None};let s=p.tokens[p.at].clone();p.at+=1;.Some(move s)}
 priv fn Parser.eat(mut p:Parser,s:str)->bool {if p.peek()==s {p.at+=1;true}else{false}}
-priv fn scalar_kind(n:str)->Option<Scalar> {match n {"u32"=>.Some(.U32),"u64"=>.Some(.U64),"f32"=>.Some(.F32),"f64"=>.Some(.F64),"bool"=>.Some(.Bool),_=>.None}}
+priv fn scalar_kind(n:str)->Option<Scalar> {match n {"u32"=>.Some(.U32),"u64"=>.Some(.U64),"i64"=>.Some(.I64),"f32"=>.Some(.F32),"f64"=>.Some(.F64),"bool"=>.Some(.Bool),_=>.None}}
 priv fn Parser.kind(mut p:Parser)->Option<Type> {
     let n=p.take()?
     if n=="[" {
@@ -70,20 +70,20 @@ priv fn Parser.kind(mut p:Parser)->Option<Type> {
 }
 priv fn literal(s:str)->Option<Expr> {
     if s=="true"||s=="false" {return .Some(Expr{ty:atom(.Bool),code:s.clone()})}
-    if s.ends_with("u32") || s.ends_with("u64") {
-        let base:Scalar=if s.ends_with("u32") {.U32}else{.U64}
+    if s.ends_with("u32") || s.ends_with("u64") || s.ends_with("i64") {
+        let base:Scalar=if s.ends_with("u32") {.U32}else if s.ends_with("u64") {.U64}else{.I64}
         let q=s[..s.len()-3]
         if q.len()==0 {return .None}
         if q.starts_with("0x") {
             if q.len()<=2 || q.len()>(if base==.U32 {10u64}else{18u64}) {return .None}
             for i in 2..q.len() {if !std.text.is_ascii_hexdigit(q.byte(i)){return .None}}
             let x:Option<u64>=try std.num.parse_u64_radix(q[2..],16)
-            if !(x is .Some(v) && (base==.U64 || v<=4294967295u64)) {return .None}
+            if !(x is .Some(v) && (base==.U64 || (base==.I64 && v<=9223372036854775807u64) || (base==.U32 && v<=4294967295u64))) {return .None}
         } else {
             if q.len()>1 && q.starts_with("0") {return .None}
             for i in 0..q.len() {if !std.text.is_ascii_digit(q.byte(i)){return .None}}
             let n:Option<u64>=try std.num.parse_u64(q)
-            if !(n is .Some(v) && (base==.U64 || v<=4294967295u64)) {return .None}
+            if !(n is .Some(v) && (base==.U64 || (base==.I64 && v<=9223372036854775807u64) || (base==.U32 && v<=4294967295u64))) {return .None}
         }
         return .Some(Expr{ty:atom(base),code:s.clone()})
     }
@@ -124,6 +124,32 @@ priv fn math_call(mut p:Parser, fun:str, depth:u64)->Option<Expr> {
     for i in 1..args.len() {if i>1 {code.push(", ")};code.push(args[i].code)}
     code.push(")")
     .Some(Expr{ty:args[0].ty,code})
+}
+// Deliberately whitelisted exact stdlib calls. Explicit integer casts are bit-preserving
+// Rust-style numeric casts, which the Blood 0.0.29 VM/native tests verify across sign bits.
+priv fn integer_call(mut p:Parser,fun:str,depth:u64)->Option<Expr> {
+    if !p.eat("(") {return .None}
+    let x=parse_expr(mut p,1,depth+1)?
+    if x.ty!=atom(.I64) && x.ty!=atom(.U64) {return .None}
+    if fun=="std.i64.unsigned_abs" {
+        if x.ty!=atom(.I64) || !p.eat(")") {return .None}
+        return .Some(Expr{ty:atom(.U64),code:"(${x.code}).unsigned_abs()"})
+    }
+    if fun=="std.i64.to_u64" || fun=="std.u64.to_i64" || fun=="std.i64.to_f64" || fun=="std.u64.to_f64" {
+        if x.ty!=atom(if fun.starts_with("std.i64.") {.I64}else{.U64}) || !p.eat(")") {return .None}
+        let t=atom(if fun.ends_with("to_u64") {.U64}else if fun.ends_with("to_i64") {.I64}else{.F64})
+        return .Some(Expr{ty:t,code:"((${x.code}) as ${name_type(t)})"})
+    }
+    if !p.eat(",") {return .None}
+    let y=parse_expr(mut p,1,depth+1)?
+    if y.ty!=x.ty || !p.eat(")") {return .None}
+    let method=match fun {
+        "std.num.min"=>"min","std.num.max"=>"max",
+        "std.u64.saturating_mul"=>if x.ty==atom(.U64) {"saturating_mul"}else{return .None},
+        "std.i64.saturating_mul"=>if x.ty==atom(.I64) {"saturating_mul"}else{return .None},
+        _=>return .None
+    }
+    .Some(Expr{ty:x.ty,code:"(${x.code}).$method(${y.code})"})
 }
 priv fn assigned_later(p:Parser,n:str)->bool {
     for i in p.at..p.tokens.len() {
@@ -257,10 +283,12 @@ priv fn primary(mut p:Parser, depth:u64)->Option<Expr> {
     }
     if n=="-" || n=="!" {
         let e=primary(mut p,depth+1)?
+        if n=="-" && e.ty==atom(.I64) {return .Some(Expr{ty:e.ty,code:"(${e.code}).checked_neg().expect(\"Blood checked signed negation\")"})}
         if (n=="-" && !is_float(e.ty)) || (n=="!" && e.ty!=atom(.Bool)) {return .None}
         return .Some(Expr{ty:e.ty,code:"($n(${e.code}))"})
     }
     if n.starts_with("std.f32.") || n.starts_with("std.f64.") {return math_call(mut p,n,depth+1)}
+    if n.starts_with("std.i64.") || n.starts_with("std.u64.") || n.starts_with("std.num.") {return integer_call(mut p,n,depth+1)}
     if literal(n) is .Some(e) {return .Some(e.clone())}
     if p.vars.lookup_str(n) is .Some(t) {
         let e=Expr{ty:t,code:n.clone()}
@@ -292,7 +320,8 @@ priv fn combine(a:Expr,b:Expr,op:str)->Option<Expr> {
     // Blood traps on unsigned overflow/underflow or zero divisors: do not emit
     // Rust's build-mode-dependent wrapping arithmetic.
     let method=match op {"+"=>"checked_add","-"=>"checked_sub","*"=>"checked_mul","/"=>"checked_div","%"=>"checked_rem",_=>return .None}
-    .Some(Expr{ty,code:"(${a.code}).$method(${b.code}).expect(\"Blood checked unsigned arithmetic\")"})
+    let kind=if ty==atom(.I64) {"signed"}else{"unsigned"}
+    .Some(Expr{ty,code:"(${a.code}).$method(${b.code}).expect(\"Blood checked $kind arithmetic\")"})
 }
 priv fn parse_expr(mut p:Parser,min:u64,depth:u64)->Option<Expr> {
     if depth>64 {return .None}

@@ -4,7 +4,9 @@ An experimental fork of [Hopper](https://github.com/hopper-rust/hopper) that por
 
 **Start here:** [Blood port documentation, features, commands and limitations](blood/README.md).
 
-**Blood-first native mod development:** [Blood Pulse example](examples/blood-native/README.md) — test canonical Blood logic, generate Rust and ship a standard native .hmod.
+**Blood-first native mod development:** [Blood Pulse](examples/blood-native/README.md), [Zoom](examples/blood-native-zoom/README.md), [Replay Studio](examples/blood-native-replay/README.md) and [Building Wand](examples/blood-native-building-wand/README.md) — canonical Blood logic, generated Rust and standard native .hmod source bundles.
+
+**Hopper benchmark harness and preliminary pilot:** [matched native Blood and Rust workloads](benchmarks/hopper/README.md).
 
 **Real-mod performance benchmarks:** [Anti-Bot](benchmarks/anti-bot/README.md) and [Replay Studio](benchmarks/replay-studio/README.md).
 

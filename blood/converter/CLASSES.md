@@ -30,9 +30,15 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
 * Fixed-point conversion of unambiguous, already-emitted static calls within
   the same class, including void call statements. Immutable instance calls are
   accepted only when the receiver dispatch is provably private or final, or
-  the class is final. Unknown overloads make a call target ambiguous. Recursion,
-  mutable instance receiver calls, overloads, virtual dispatch and cross-class
-  calls remain Java.
+  the class is final. Unknown overloads make a call target ambiguous. A
+  bounded cross-class fixed point accepts qualified static calls in the same
+  package or through explicit public imports, only when the target method's
+  output was actually emitted. Recursive or cyclic graphs are never seeded,
+  class/module collisions are refused, private targets are blocked, and no
+  wildcard cross-package resolution is guessed. Foreign qualifications are
+  detected lexically (including whitespace/comments), so kept state is blocked
+  rather than silently detached from external source references. Recursion,
+  mutable instance receiver calls, overloads and virtual dispatch remain Java.
 * Bounded private primitive and proven non-null String mutable static values,
   plus private static final lists of boxed integers or strings, using the upstream
   `super::Kept<T>` helper. The writer removes state whose field declaration,
@@ -47,15 +53,26 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   elements are not modeled; unsupported field references remove dependent methods.
   Public mutable collections, arbitrary constructors, boxed object removal, and
   imported lookalike types are refused.
+* The same known list types may be read-only method parameters, uniquely owned
+  local empty ArrayLists, or independent returned Vec values. Foreach over
+  a read-only or owned list emits copied integers or cloned immutable strings.
+  Local list methods use the same argument-before-mutation rules, including
+  repeated String use after list insertion. A borrowed list cannot be
+  mutated or returned as an owned value, alias assignment is rejected, and
+  modification of the active foreach source is refused. Calls may lend owned
+  lists to previously proved read-only targets. This does not emulate arbitrary
+  custom Java list implementations, external aliases, or nullable elements.
 * Explicit Minecraft imports determine supported SDK value types: BlockPos,
   ChunkPos, Vec3, Direction, Identifier/ResourceLocation, Component. Game methods
   have small, known mappings to the real Horizon SDK, including coordinates,
   offset/subtraction/relative positioning, coordinate and squared/manhattan
-  distance, chunk positioning, vector arithmetic/dot/distance/length/centers,
-  direction normal/opposite/ordinal, identifier parsing/parts, text literal/
+  distance/radius, chunk positioning and fields, vector arithmetic/dot/distance/
+  length/centers/value equality, direction normal/opposite/ordinal/equality,
+  identifier parsing/parts/path replacement/equality, text literal/
   translation and styling/appending a newly constructed, unshared component.
   Unsupported imports, unknown coloring constants and shared Text mutation are
-  left unconverted. These mappings use the
+  left unconverted. Vec3 equality follows Java's canonicalized NaN and
+  signed-zero comparison behavior. These mappings use the
   native SDK and assume valid identifiers, non-null strings/references and
   applicable non-null value inputs; they are not a replacement for game tests.
 
@@ -104,7 +121,7 @@ expected strings. It uses the original Kept helper and the actual Horizon
 `--sdk` leaves SDK execution explicitly untested.
 
 Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
-* 71 converter unit tests passed, including 42 new class cases; lint found no findings.
+* 87 converter unit tests passed, including 58 new class cases; lint found no findings.
 * 12/12 primitive/string/loop/Kept fixture executions matched.
 * 10/10 SDK-value executions matched when compiled and run against the
   pinned Horizon SDK; 8/10 generated method bodies matched exactly.
@@ -118,8 +135,15 @@ Observed result (Rust 1.101.0 / Blood 0.0.29, offline):
   pinned official Horizon Rust SDK.
 * 5/5 additional collection/text refusal cases were refused by Blood; two
   were also refused upstream, and three were deliberate stricter limits.
-* Overall 44/44 executed generated-Rust fixtures matched; 13 conservative
-  refusal fixtures passed (7 shared upstream, 6 stricter Blood).
+* 8/8 supplemental cross-class and owned-list executions matched.
+* 5/5 supplemental official SDK executions matched, including signed-zero
+  vector equality; seven new refusal fixtures passed (four shared, three
+  deliberately stricter Blood). One independent distinct-NaN-payload fixture
+  compiled and matched Java's canonicalized equality expectation, not
+  upstream's raw-bit result.
+* Overall 57/57 executed generated-Rust fixtures matched; 20 conservative
+  refusal fixtures passed (11 shared upstream, 9 stricter Blood). One separate
+  numeric edge test passed its expected Java behavior.
 
 The supplemental differential is reproducible as follows (same executables):
 
@@ -152,3 +176,20 @@ The state differential result file is `classes-state-differential-results.json`.
 The two executables emitted the compared code. The retained values were
 executed with the original Hopper Kept helper and the game values were
 compiled against and executed with the real pinned SDK, not substitutes.
+
+For the cross-class, owned-list and remaining SDK differential:
+
+```sh
+python3 converter/classes_cross_differential.py \
+  --rust /path/to/upstream/hopper \
+  --blood ./hopper-converter \
+  --upstream /path/to/upstream/hopper-checkout \
+  --rustc /path/to/rustc \
+  --cargo /path/to/cargo \
+  --sdk /path/to/pinned/horizon-checkout
+```
+
+The result file is `classes-cross-differential-results.json`.
+It verifies the native generated class graph by compilation and execution,
+including all referenced modules. The Java numeric edge check is independently
+asserted and does not inflate the matched upstream count.

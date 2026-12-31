@@ -33,6 +33,7 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-network --check-remote-compat LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-range LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-cache CACHE_DIR LIBRARY TARGET [GAME|-] [--private]")
+    std.sys.Stdio.eprintln("hopper-network --export-remote PRIVATE_DIR FILE.zip LIBRARY TARGET horizon|sunrise BUILD_DATE GAME|- [VERIFIED_SOURCE_SPDX TARGET_GAME]")
     std.sys.Stdio.eprintln("hopper-network --source-fit-index LIBRARY TARGET VERIFIED_SOURCE_SPDX TARGET_GAME")
     std.sys.Stdio.eprintln("hopper-network --resource-local-index LIBRARY JAR SPDX horizon|sunrise BUILD_DATE")
     std.sys.Stdio.eprintln("hopper-network --resource-index LIBRARY TARGET horizon|sunrise BUILD_DATE [GAME]")
@@ -55,7 +56,7 @@ fn args_game(start:u64) -> (Option<str>,bool) needs { std.sys.Env } fails { Netw
     (game,private)
 }
 pub fn is_network_command(arg:str)->bool {
-    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--check-remote-cache" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
+    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
 }
 pub fn run_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,std.sys.Process } {
     try {
@@ -98,6 +99,32 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
         let .Some(target) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
         let (game,private) = args_game(2u64)?
         out(plan_json(resolve(target,game,MAX_FILE,private)?))?
+        return 0u8
+    }
+    if mode == "--export-remote" {
+        let .Some(dir)=std.sys.Env.arg(1u64) else {usage();return 2u8}
+        let .Some(filename)=std.sys.Env.arg(2u64) else {usage();return 2u8}
+        let .Some(root)=std.sys.Env.arg(3u64) else {usage();return 2u8}
+        let .Some(target)=std.sys.Env.arg(4u64) else {usage();return 2u8}
+        let .Some(target_name)=std.sys.Env.arg(5u64) else {usage();return 2u8}
+        let .Some(date)=std.sys.Env.arg(6u64) else {usage();return 2u8}
+        let .Some(game)=std.sys.Env.arg(7u64) else {usage();return 2u8}
+        let target_game=match target_name {"horizon"=>hopper.source.original.Target.Horizon,"sunrise"=>hopper.source.original.Target.Sunrise,_=>fail net_error(.InvalidRequest,"Expected horizon or sunrise")}
+        if !valid_date(date){fail net_error(.InvalidRequest,"Expected a YYYY-MM-DD build date")}
+        let source:Option<SourceFitRequest>=.None
+        if std.sys.Env.arg(8u64) is .Some(spdx){
+            if hopper_metadata.license.check(spdx).verdict is .Stop{fail net_error(.License,"An independently verified source license permitting a public port is required")}
+            let .Some(source_game)=std.sys.Env.arg(9u64) else {usage();return 2u8}
+            source=.Some(SourceFitRequest{verified_source_license:spdx.clone(),target_game:source_game.clone(),max:MAX_FILE})
+        }
+        if std.sys.Env.arg(10u64) is .Some {fail net_error(.InvalidRequest,"Unexpected extra analysis export argument")}
+        let _=export_destination(dir,filename)?
+        let p=resolve(target,if game=="-"{.None}else{.Some(game.clone())},MAX_FILE,false)?
+        let .Ready(ready)=p else {fail net_error(.License,"The mod's license does not allow an analysis export")}
+        let library=try {hopper.checker.load_library(root)?} catch {
+            hopper.checker.LibraryError{path,message}=>fail net_error(.InvalidRequest,"$path: $message"),
+        }
+        out(export_remote(library,ready,ExportRequest{resources:ResourcePolicy{target:target_game,build_date:date},source},dir,filename)?)?
         return 0u8
     }
     if mode == "--resource-local-index" {

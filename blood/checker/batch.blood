@@ -4,7 +4,7 @@ namespace hopper.checker
 // the chosen input directory. Never execute a class or fetch an absent file.
 @derive(std.Json)
 struct BatchCase {
-    file:str, spdx:str, private:bool=false, target:Option<str>=.None,
+    file:str, spdx:str, private:bool=false, target:Option<str>=.None, already_slimmed:bool=false,
 }
 @derive(std.Json)
 struct BatchRow { file:str, report:Option<UpstreamReport>, error:Option<str> }
@@ -32,7 +32,7 @@ fn batch_row(q:BatchCase,folder:str,mapping:Option<Library>) -> BatchRow needs {
             let bytes=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(folder,q.file),256u64<<20) catch {
                 _ => fail ScanError {message:"could not read a regular JAR within the size limit"},
             }
-            report_for_bytes(lib,bytes,q.spdx,private_port)?
+            report_for_bytes(lib,bytes,q.spdx,private_port,if q.already_slimmed{.AlreadySlimmed}else{.PublishedArchive})?
         }
         BatchRow {file:q.file.clone(),report:.Some(batch_project(q,move r)),error:.None}
     } catch {

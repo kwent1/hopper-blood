@@ -3,6 +3,7 @@
   "tests_emitting_inputs": 34,
   "unique_jar_library_inputs": 209,
   "mapping_sets": 2,
+  "input_contract": "captured argument to upstream scan(): Rust analysis-directory placeholders are meaningful",
   "exact_reports": 207,
   "exact_refusals": 2,
   "different_diagnostics": 0,

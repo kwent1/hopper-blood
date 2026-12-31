@@ -101,6 +101,15 @@ fn check_jar(input:[u8],jar:[u8])->str{
         zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing=>{return failure("The downloaded JAR cannot be parsed")}
     }
     if hopper.checker.local_license_conflict(scan.info,plan.project.license) is .Some((_,why)){return failure(why)}
+    if text(v,"op")=="port"{
+        let starter=content_starter(v,plan,scan,jar) catch {
+            StarterError{message}=>{return failure(message)},
+            hopper.limits.LimitError{message}=>{return failure(message)},
+            std.Malformed{..}=>{return failure("Invalid starter metadata encoding")},
+            zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing=>{return failure("Cannot create bounded starter ZIP")}
+        }
+        return success(std.json.Value.parse(std.json.encode(starter))??.Null)
+    }
     let verdict=scan.classification.verdict
     let report=hopper.network.CheckJson{project:plan.project.clone(),version:.Some(plan.version.clone()),
         license:hopper.checker.license_wire(hopper_metadata.license.check(plan.project.license)),scan:.Some(scan.info.clone()),

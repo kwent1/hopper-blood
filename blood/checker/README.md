@@ -133,3 +133,5 @@ python3 blood/checker/proof/upstream_scans.py --blood blood/bin/hopper-checker -
 python3 blood/checker/proof/edge_scans.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/scanner-oracle
 python3 blood/checker/proof/batch_diff.py --blood blood/bin/hopper-checker --rust blood/qa/rust/target/debug/scanner-oracle
 ```
+
+See [generation policies and English AGENTS.md rendering](GENERATION-POLICY.md) for the native dry-run documentation, SDK-signature and missing-API query interface.

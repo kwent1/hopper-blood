@@ -20,7 +20,7 @@ priv fn Cache.memory_count(c:Cache)->u64{c.memory.len()}
 test "local HTTP contract" {
     provide { std.sys.MemFs, std.sys.Clock.Fixed } {
         let state=std.sync.Mutex.new(Runtime.empty())
-        provide {RefuseTransport,NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),false)} {
+        provide {RefuseTransport,NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),.Stock)} {
             let h = http.call(.Get, "/health")
             assert h.status == 200u16
             assert h.header("X-Frame-Options") == .Some("DENY")
@@ -211,7 +211,7 @@ priv layer LiveTestTransport:hopper.network.Transport {
 test "live check compatibility and evidence with bounded injected transport" {
     provide {std.sys.MemFs,std.sys.Clock.Fixed,LiveTestTransport}{
         let state=std.sync.Mutex.new(Runtime.new(.None,Cache.open(.None,"",0i64),true))
-        provide {NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),false)}{
+        provide {NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),.Stock)}{
             let first=http.call(.Get,"/api/check?mod=small")
             assert first.status==200u16
             assert first.header("X-Hopper-Cache")==.Some("miss")

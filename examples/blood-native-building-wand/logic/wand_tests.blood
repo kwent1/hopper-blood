@@ -1,0 +1,25 @@
+namespace building_wand_logic
+test "original signed division and conversion semantics" {
+    assert floor_div_positive(-5i64,2i64)==-3i64
+    assert floor_div_positive(5i64,2i64)==2i64
+    assert std.u64.to_i64(18446744073709551615u64)==-1i64
+    assert std.i64.to_u64(-1i64)==18446744073709551615u64
+    assert std.i64.to_f64(-2147483648i64)==-2147483648.0f64
+}
+test "original shape count saturation and bounding cap" {
+    assert shape_len([-2147483648i64,-2147483648i64,-2147483648i64],[2147483647i64,2147483647i64,2147483647i64],3u64,1u64)==18446744073709551615u64
+    assert shape_len([0i64,0i64,0i64],[49i64,19i64,49i64],3u64,1u64)==50000u64
+    assert shape_len([0i64,0i64,0i64],[49i64,19i64,50i64],3u64,1u64)==51000u64
+}
+test "original geometry order and reversed rounding" {
+    assert point_at([4i64,70i64,-3i64],[-2i64,64i64,-3i64],0u64,1u64,6u64)==[-2i64,64i64,-3i64]
+    assert point_at([1i64,1i64,1i64],[-1i64,2i64,0i64],3u64,1u64,0u64)==[-1i64,1i64,0i64]
+    assert point_at([1i64,1i64,1i64],[-1i64,2i64,0i64],3u64,1u64,11u64)==[1i64,2i64,1i64]
+    assert axes([0i64,0i64,0i64],[3i64,3i64,3i64],0u64,1u64)==[1u64,0u64,0u64,0u64]
+}
+test "original resize and range calculations" {
+    assert resized_b([10i64,5i64,10i64],[7i64,8i64,10i64],3u64,1u64,0u64,2i64,64u64)==[5i64,8i64,10i64]
+    assert resized_b([0i64,0i64,0i64],[1i64,1i64,1i64],2u64,1u64,2u64,1i64,64u64)==[1i64,1i64,1i64]
+    assert in_range([0.5f64,0.5f64,0.5f64],[3i64,4i64,0i64],5u64)
+    assert !in_range([0.5f64,0.5f64,0.5f64],[3i64,4i64,0i64],4u64)
+}

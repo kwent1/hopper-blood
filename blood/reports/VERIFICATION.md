@@ -64,3 +64,16 @@ These modules are callable as explicit offline Blood backend commands. The legac
 - Network verified-cache, source fitting, bounded resource extraction; real MIT Craftable Items local index 125 paths/39,540 bytes, no external provenance claim.
 - Replay Studio native-source archive passed official admissions and 37/37 original SDK tests; 700,021 bit-identical camera interpolation outputs, with the pinned upstream Rust adapter retained.
 - Reviewed function ledger: 240 implemented-tested at stated boundaries, 220 partial, 31 reviewed absent, 340 individually unverified. Not a percent complete.
+
+## Fourth rolling checkpoint
+
+- Integrated workspace: 351/351 tests, zero lint warnings.
+- Generation policy: 31,919/31,919 exact results for 19 original helper behaviors including hook/ABI data, build instructions and AGENTS docs. No mod generation claim from the dry policy.
+- Resource input contract: 9/9 raw published, 9/9 upstream-slimmed and 18/18 mixed batch exact; original 209 upstream-generated cases preserved.
+- Atomic native analysis export: 9/9 exact Checked, original manifest/README fragments, source/resource bytes and notice selection; 35 trusted local TLS requests including six ranges; no external traffic. Analysis ZIP is not a .hmod.
+- Class generation: 57/57 compiled execution fixtures equal, 26 against actual SDK, plus 20 conservative refusal fixtures. Events: 20/27 exact upstream comparisons, 16/16 positive emitted Rust harnesses compiled and ran; prior regressions preserved.
+- Building Wand: 220,793 ordered rows / 5,383,457 bytes identical across original Rust/generated Rust/native Blood; 46/46 original SDK tests and official package, native bundle and content admission. Original host adapter retained; no gameplay.
+- Function ledger: 259 implemented-tested, 219 partial, 26 reviewed absent, 327 individually unverified.
+- Published reproducible optimized benchmark harness plus preliminary shared-machine pilot, no general performance claim.
+
+- Experimental browser starter: actual import-free Blood WASM; three exact original Rust decompressed source ZIP entry/filename comparisons, five explicit refusals, and real HTTP/Node worker check+port shape. Explicit opt-in, public MIT resource-only Fabric subset, source starter ZIP not a finished .hmod.

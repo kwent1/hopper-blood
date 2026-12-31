@@ -264,7 +264,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     }
     out
 }
-priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[]}
+priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false}
 priv fn fabric(full:str,field:str)->Option<Shape>{
     match (full,field){
         ("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","END_CLIENT_TICK")=>.Some(Shape{hook:"client_tick_post",roles:["client"]}),
@@ -313,7 +313,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -323,6 +323,7 @@ priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<C
             "client"=>{ctx.client=names[i].clone()},
             "draw"=>{ctx.draw=names[i].clone()},
             "overlay"=>{ctx.overlay=names[i].clone()},
+            "message"=>{ctx.message=names[i].clone()},
             "event"=>{ctx.event=names[i].clone()},
             "callback"=>{ctx.callback=names[i].clone()},
             _=>{}
@@ -375,7 +376,17 @@ priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>
         if x=="Minecraft.getInstance().isPaused()"{return .Some("host.is_paused()")}
         if x=="!Minecraft.getInstance().isPaused()"{return .Some("!host.is_paused()")}
     }
+    for alias in [ctx.player_alias.clone(),ctx.level_alias.clone()]{
+        if alias!=""{
+            if x=="$alias==null"||x=="null==$alias"{return .Some("host.local_player().is_none()")}
+            if x=="$alias!=null"||x=="null!=$alias"{return .Some("host.local_player().is_some()")}
+        }
+    }
     if ctx.client!=""{
+        if x=="${ctx.client}==null"||x=="null==${ctx.client}"{return .Some("false")}
+        if x=="${ctx.client}!=null"||x=="null!=${ctx.client}"{return .Some("true")}
+        if x=="${ctx.client}.getConnection()==null"||x=="null==${ctx.client}.getConnection()"||x=="${ctx.client}.getNetworkHandler()==null"||x=="null==${ctx.client}.getNetworkHandler()"{return .Some("host.local_player().is_none()")}
+        if x=="${ctx.client}.getConnection()!=null"||x=="null!=${ctx.client}.getConnection()"||x=="${ctx.client}.getNetworkHandler()!=null"||x=="null!=${ctx.client}.getNetworkHandler()"{return .Some("host.local_player().is_some()")}
         if x=="${ctx.client}.gui.screen()==null" || x=="${ctx.client}.screen==null" {return .Some("host.playing()")}
         for part in ["player","level","world"]{
             let value="${ctx.client}.$part"
@@ -410,6 +421,13 @@ priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>
             if t(ts,i)==op&&i>a&&i+1<b{
                 let lhs=cond_depth(ts,a,i,ctx,depth+1)?
                 let rhs=cond_depth(ts,i+1,b,ctx,depth+1)?
+                if op=="&&"&&lhs=="true"||op=="||"&&lhs=="false"{return .Some(rhs)}
+                if op=="&&"&&rhs=="true"||op=="||"&&rhs=="false"{return .Some(lhs)}
+                if op=="&&"&&lhs=="false"{return .Some("false")}
+                if op=="||"&&lhs=="true"{return .Some("true")}
+                if lhs=="host.local_player().is_none()"||lhs=="host.local_player().is_some()"{
+                    if lhs==rhs||rhs.starts_with("$lhs $op "){return .Some(rhs)}
+                }
                 return .Some("$lhs $op $rhs")
             }
             i+=1
@@ -443,6 +461,10 @@ priv fn string_arg(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     .Some(out)
 }
 priv fn text_expr(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
+    if ctx.shape.hook=="client_chat_received"{
+        let x=compact(ts,r.a,r.b)
+        if (ctx.message!=""&&x==ctx.message)||(ctx.shape.neo&&ctx.event!=""&&x=="${ctx.event}.getMessage()"){return .Some("event.message.clone()")}
+    }
     if r.b<r.a+5{return .None}
     if (t(ts,r.a)!="Text"&&t(ts,r.a)!="Component")||t(ts,r.a+1)!="."||t(ts,r.a+3)!="("{return .None}
     let close=ts[r.a+3].pair
@@ -472,22 +494,24 @@ priv fn call_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     let name=t(ts,open-1)
     let receiver=compact(ts,a,open-2)
     let args=split_args(ts,open+1,b-1)
-    if !read_only(ctx)&&(ctx.client!=""||ctx.shape.mixin_player){
+    if !read_only(ctx)&&(ctx.client!=""||ctx.shape.mixin_player||ctx.player_alias!=""||ctx.shape.hook=="client_chat_received"){
         let player="${ctx.client}.player"
+        let alias=ctx.player_alias!=""&&receiver==ctx.player_alias
+        let received=ctx.minecraft_known&&ctx.shape.hook=="client_chat_received"&&(receiver=="Minecraft.getInstance().player"||receiver=="MinecraftClient.getInstance().player")
         if receiver==ctx.client&&name=="setScreen"&&args.len()==1&&compact(ts,args[0].a,args[0].b)=="null"{return .Some("host.close_screen();")}
-        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player")))&&(name=="sendSystemMessage"||name=="sendOverlayMessage")&&args.len()==1{
+        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player"))||alias||received)&&(name=="sendSystemMessage"||name=="sendOverlayMessage")&&args.len()==1{
             let value=text_expr(ts,args[0],ctx)?
             let method=if name=="sendSystemMessage"{"chat_line"}else{"show_action_bar"}
             return .Some("let _ = host.$method($value);")
         }
-        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player")))&&(name=="sendMessage"||name=="displayClientMessage")&&args.len()==2{
+        if ((ctx.client!=""&&receiver==player)||(ctx.shape.mixin_player&&(receiver=="player"||receiver=="this.player"))||alias||received)&&(name=="sendMessage"||name=="displayClientMessage")&&args.len()==2{
             let value=text_expr(ts,args[0],ctx)?
             let overlay=compact(ts,args[1].a,args[1].b)
             if overlay!="false"&&overlay!="true"{return .None}
             let method=if overlay=="false"{"chat_line"}else{"show_action_bar"}
             return .Some("let _ = host.$method($value);")
         }
-        if args.len()==1&&(receiver=="$player.networkHandler"||receiver=="$player.connection"||receiver=="${ctx.client}.getConnection()"||receiver=="${ctx.client}.getNetworkHandler()"){
+        if args.len()==1&&(receiver=="$player.networkHandler"||receiver=="$player.connection"||receiver=="${ctx.client}.getConnection()"||receiver=="${ctx.client}.getNetworkHandler()"||(ctx.player_alias!=""&&(receiver=="${ctx.player_alias}.connection"||receiver=="${ctx.player_alias}.networkHandler"))){
             let value=literal(ts,args[0])?
             if name=="sendChatCommand"||name=="sendCommand"{return .Some("let _ = host.send_chat(&format!(\"/{}\", $value));")}
             if name=="sendChatMessage"||name=="sendChat"{return .Some("let _ = host.send_chat(&$value);")}
@@ -578,6 +602,9 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
     while i<b{
         let e=stmt_end(ts,i,b,depth)
         if e<=i{todo(mut out,raw(s,ts,i,b));break}
+        if depth==0&&role_alias_decl(ts,i,e,active) is .Some(alias){
+            if alias==active.player_alias||alias==active.level_alias{out.seen+=1;out.done+=1;i=e;continue}
+        }
         if depth==0 && active.draw==""&&active.event!=""&&(active.shape.hook=="render_gui_post"||active.shape.hook.starts_with("gui_layer_")) {
             if e==i+9&&(t(ts,i)=="GuiGraphicsExtractor"||t(ts,i)=="GuiGraphics")&&ident(t(ts,i+1))&&t(ts,i+2)=="="&&compact(ts,i+3,e)=="${active.event}.getGuiGraphics();"&&!name_changed(ts,e,b,t(ts,i+1)){
                 active.draw=t(ts,i+1);out.seen+=1;out.done+=1;i=e;continue
@@ -660,6 +687,7 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
         if close<b&&start<b&&cond(ts,a+2,close,ctx) is .Some(c){
             let e=stmt_end(ts,start,b,depth+1)
             if e==b{
+                if first=="if"&&c=="false"{out.seen=1;out.done=1;return out}
                 let inside=statement(s,ts,start,e,ctx,depth+1,tail)
                 if !(first=="while"&&(!(c.starts_with("host.consume_click(")||finite_counting_loop(ts,a+2,close,start,e,ctx))||inside.unsafe_flow||(inside.done<inside.seen&&compact(ts,a+2,close).contains("&&")))){
                     out.lines.push("$first $c {")
@@ -757,11 +785,16 @@ priv fn shaped_lines(lines:Vec<str>,shape:Shape,guard:str)->Vec<str>{
 priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
     if context(shape,l.params,keys) is .Some(ctx){
         ctx.toggles=toggles.clone()
+        let imp=imports(ts)
+        let mojang=imp.get_cloned("Minecraft")??"net.minecraft.client.Minecraft"
+        let yarn=imp.get_cloned("MinecraftClient")??"net.minecraft.client.MinecraftClient"
+        ctx.minecraft_known=mojang=="net.minecraft.client.Minecraft"&&yarn=="net.minecraft.client.MinecraftClient"
+        for site in class_sites(ts){if site.name=="Minecraft"||site.name=="MinecraftClient"{ctx.minecraft_known=false}}
         for key in ctx.keys.keys_cloned(){
             let field=if key.ends_with(".get()"){key[..key.len()-6].clone()}else{key.clone()}
             if name_changed(ts,l.a,l.b,last_part(field,".")){let _=ctx.keys.remove(key)}
         }
-        if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event)||name_changed(ts,l.a,l.b,ctx.callback)||(shape.mixin_player&&name_changed(ts,l.a,l.b,"player")){
+        if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event)||name_changed(ts,l.a,l.b,ctx.callback)||name_changed(ts,l.a,l.b,ctx.message)||(shape.mixin_player&&name_changed(ts,l.a,l.b,"player")){
             let unsafe_code=Output{};todo(mut unsafe_code,raw(src.text,ts,l.a,l.b))
             out.statements+=unsafe_code.seen
             emit_block(mut out,shape.hook,src.path,shaped_lines(unsafe_code.lines,shape,shape.guard))
@@ -790,6 +823,8 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             names.push(rust.clone());ctx.ints.insert(java.clone(),rust)
             if changed{ctx.mutable_ints.push(java.clone())}
         }
+        let (player_alias,level_alias)=role_aliases(ts,l,ctx)
+        ctx.player_alias=player_alias;ctx.level_alias=level_alias
         ctx.collections=collection_candidates(ts,l,ctx)
         let b=body(src.text,ts,l.a,l.b,ctx,0,true)
         ctx.sunrise=true
@@ -798,6 +833,19 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         if (ctx.shape.state_fields.len()>0||ctx.collections.len()>0)&&(b.seen!=b.done||sun.seen!=sun.done||b.unsafe_flow||sun.unsafe_flow){
             ctx.shape.state_fields=[]
             ctx.collections=[]
+            b=body(src.text,ts,l.a,l.b,ctx,0,true)
+            ctx.sunrise=true
+            sun=body(src.text,ts,l.a,l.b,ctx,0,true)
+            ctx.sunrise=false
+        }
+        let lost_alias=false
+        for lines in [b.lines.clone(),sun.lines.clone()]{
+            for line in lines{
+                if line.trim().starts_with("// TODO")&&((ctx.player_alias!=""&&line.contains(ctx.player_alias))||(ctx.level_alias!=""&&line.contains(ctx.level_alias))){lost_alias=true}
+            }
+        }
+        if lost_alias{
+            ctx.player_alias="";ctx.level_alias=""
             b=body(src.text,ts,l.a,l.b,ctx,0,true)
             ctx.sunrise=true
             sun=body(src.text,ts,l.a,l.b,ctx,0,true)
@@ -844,14 +892,21 @@ priv fn registration_outer(ts:Vec<Token>,i:u64,end:u64)->Range {
 priv fn plain_registration(ts:Vec<Token>,i:u64,end:u64)->bool {
     ts[i].braces==2&&(t(ts,i-1)=="{"||t(ts,i-1)==";"||t(ts,i-1)=="}")&&t(ts,end+1)==";"
 }
-priv fn preserve_registration(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,end:u64,shape:Shape){
+priv fn preserve_registration(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,end:u64,shape:Shape,mut guards:Vec<GuardRecord>){
     let r=registration_outer(ts,i,end+1)
-    let kept=Output{};todo(mut kept,raw(file.text,ts,r.a,r.b))
-    let blocks=out.hooks.get_cloned(shape.hook)??[]
-    for block in blocks{if block.file==file.path&&block.lines==kept.lines{return}}
-    out.statements+=kept.seen
-    emit_block(mut out,shape.hook,file.path,kept.lines)
-    emit_sunrise(mut out,shape.hook,file.path,kept.lines)
+    for j in 0..guards.len(){
+        let prior=guards[j]
+        if prior.hook==shape.hook&&prior.a==r.a&&prior.b==r.b{
+            if prior.kept&&!shape.kept{guards[j].kept=false;out.kept-=1;out.statements+=1}
+            return
+        }
+    }
+    guards.push(GuardRecord{hook:shape.hook.clone(),a:r.a,b:r.b,kept:shape.kept})
+    let lines:Vec<str>=[]
+    for line in raw(file.text,ts,r.a,r.b).lines(){if line.trim()!=""{lines.push("// TODO (Java): ${line.trim()}")}}
+    if shape.kept{out.kept+=1}else{out.statements+=1}
+    emit_block(mut out,shape.hook,file.path,lines)
+    emit_sunrise(mut out,shape.hook,file.path,lines)
 }
 priv fn resolve_type(imp:std.BTreeMap<str,str>,ty:str)->str{
     let parts=ty.split(".")
@@ -871,98 +926,115 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
     }
     found
 }
-priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,single_file:bool){
-    let imp=imports(ts)
+priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,single_file:bool,mut seen:Vec<EventSeen>){
+    let file=source.file;let ts=source.ts;let keys=source.keys;let toggles=source.toggles
+    let imp=imports(ts);let guards:Vec<GuardRecord>=[]
     for i in 1..ts.len(){
+        let full="";let field="";let call_start=i;let open=0u64
         if t(ts,i+1)=="."&&t(ts,i+3)=="."&&t(ts,i+4)=="register"&&t(ts,i+5)=="("{
-            let class=t(ts,i)
-            let full=imp.get_cloned(class)??class.clone()
-            if (full=="net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback"||full=="net.fabricmc.fabric.api.client.command.v1.ClientCommandRegistrationCallback")&&t(ts,i+2)=="EVENT"{
-                if !record_commands(mut out,file,ts,i,ts[i+5].pair){
-                    preserve_registration(mut out,file,ts,i,ts[i+5].pair,Shape{hook:"register_client_commands",roles:[]})
-                    out.warnings.push("${file.path}: unsupported or overlapping Brigadier command tree retained")
-                }
+            let (start,ty)=class_full(ts,i,imp)
+            full=ty;field=t(ts,i+2);call_start=start;open=i+5
+        }else if t(ts,i+1)=="."&&t(ts,i+2)=="register"&&t(ts,i+3)=="("&&t(ts,i-1)!="."{
+            field=t(ts,i);full=explicit_static_event(ts,field)??"";open=i+3
+        }
+        if full!=""&&open>0{
+            let close=ts[open].pair
+            let args=split_args(ts,open+1,close)
+            if (full=="net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback"||full=="net.fabricmc.fabric.api.client.command.v1.ClientCommandRegistrationCallback")&&field=="EVENT"{
+                let shape=Shape{hook:"register_client_commands",roles:[]}
+                if plain_registration(ts,call_start,close)&&args.len()==1{
+                    if event_listener(sources,source,args[0],.Some(2u64)) is .Some(listener){
+                        let target=event_source(sources,listener.source)
+                        if target is .Some(target_file){
+                            if !record_command_listener(mut out,target_file,listener.listener){
+                                preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)
+                                out.warnings.push("${file.path}: unsupported or overlapping Brigadier command tree retained")
+                            }
+                        }
+                    }else{preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)}
+                }else{preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)}
             }
-            if fabric(full,t(ts,i+2)) is .Some(shape){
-                let close=ts[i+5].pair
-                let args=split_args(ts,i+6,close)
-                if !plain_registration(ts,i,close){
-                    out.warnings.push("${file.path}: conditional/nested registration retained")
-                    preserve_registration(mut out,file,ts,i,close,shape)
-                }else if args.len()>0&&as_listener(ts,args[args.len()-1],shape.roles.len()) is .Some(l){
-                    if single_file&&(shape.hook=="client_tick_pre"||shape.hook=="client_tick_post")&&lambda(ts,args[args.len()-1].a,args[args.len()-1].b) is .Some(_){
-                        shape.state_fields=state_candidates(ts,l)
-                    }
-                    record(mut out,file,ts,shape,l,keys,toggles)
+            let shape:Option<Shape>=match fabric(full,field){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,full,.Some(field))}
+            if shape is .Some(sh){
+                if !plain_registration(ts,call_start,close)||args.len()==0||(!sh.kept&&args.len()!=1){
+                    out.warnings.push("${file.path}: conditional/nested or phased registration retained")
+                    preserve_registration(mut out,file,ts,call_start,close,sh,mut guards)
                 }else{
-                    preserve_registration(mut out,file,ts,i,close,shape)
+                    let arity:Option<u64>=if sh.kept{.None}else{.Some(sh.roles.len())}
+                    if event_listener(sources,source,args[args.len()-1],arity) is .Some(l){
+                        record_resolved(mut out,sources,sh,l,single_file,mut seen)
+                    }else{preserve_registration(mut out,file,ts,call_start,close,sh,mut guards)}
                 }
             }
         }
-        if (imp.get_cloned(t(ts,i))??"")=="net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry"&&t(ts,i+1)=="."&&t(ts,i+3)=="("{
-            let name=t(ts,i+2)
-            let close=ts[i+3].pair
-            let args=split_args(ts,i+4,close)
-            if args.len()>0{
-                let shape:Option<Shape>=if name=="addLast"&&args.len()==2{.Some(Shape{hook:"render_gui_post",roles:["draw","other"]})}
-                  else if name=="addFirst"&&args.len()==2{.Some(Shape{hook:"gui_layer_pre",roles:["draw","other"],flow:true,guard:"event.layer.ends_with(\"crosshair\")"})}
-                  else if (name=="attachElementBefore"||name=="attachElementAfter")&&args.len()==3{
-                    let layer=compact(ts,args[0].a,args[0].b)
-                    if layer.starts_with("VanillaHudElements.")&&(imp.get_cloned("VanillaHudElements")??"")=="net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements"{
-                        let key=last_part(layer,".")
-                        match (hud_layer(key,false),hud_layer(key,true)){
-                            (.Some(h),.Some(s))=>.Some(Shape{hook:if name=="attachElementBefore"{"gui_layer_pre"}else{"gui_layer_post"},roles:["draw","other"],flow:name=="attachElementBefore",guard:"event.layer.ends_with(\"$h\")",sun_guard:"event.layer.ends_with(\"$s\")"}),
-                            _=>.None
-                        }
-                    }else{.None}
-                  }else{.None}
-                if shape is .Some(sh){
-                    if plain_registration(ts,i,close)&&as_listener(ts,args[args.len()-1],2) is .Some(l){record(mut out,file,ts,sh,l,keys,toggles)}
-                    else{preserve_registration(mut out,file,ts,i,close,sh)}
-                }else{out.warnings.push("${file.path}: unsupported HudElementRegistry call")}
-            }
+        if t(ts,i+1)=="."&&t(ts,i+3)=="("{
+            let (start,full)=class_full(ts,i,imp)
+            if full!="net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry"{continue}
+            let name=t(ts,i+2);let close=ts[i+3].pair;let args=split_args(ts,i+4,close)
+            if args.len()==0{continue}
+            let shape:Option<Shape>=if name=="addLast"&&args.len()==2{.Some(Shape{hook:"render_gui_post",roles:["draw","other"]})}
+              else if name=="addFirst"&&args.len()==2{.Some(Shape{hook:"gui_layer_pre",roles:["draw","other"],flow:true,guard:"event.layer.ends_with(\"crosshair\")"})}
+              else if (name=="attachElementBefore"||name=="attachElementAfter")&&args.len()==3{
+                let layer=compact(ts,args[0].a,args[0].b)
+                let valid=(layer.starts_with("VanillaHudElements.")&&(imp.get_cloned("VanillaHudElements")??"")=="net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements")||layer.starts_with("net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.")
+                if valid{
+                    let key=last_part(layer,".")
+                    match (hud_layer(key,false),hud_layer(key,true)){
+                        (.Some(h),.Some(s))=>.Some(Shape{hook:if name=="attachElementBefore"{"gui_layer_pre"}else{"gui_layer_post"},roles:["draw","other"],flow:name=="attachElementBefore",guard:"event.layer.ends_with(\"$h\")",sun_guard:"event.layer.ends_with(\"$s\")"}),
+                        _=>.None
+                    }
+                }else{.None}
+              }else{.None}
+            if shape is .Some(sh){
+                if plain_registration(ts,start,close){
+                    if event_listener(sources,source,args[args.len()-1],.Some(2u64)) is .Some(l){record_resolved(mut out,sources,sh,l,false,mut seen)}
+                    else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
+                }else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
+            }else{out.warnings.push("${file.path}: unsupported HudElementRegistry call")}
         }
     }
-    let neo_done:Vec<u64>=[]
     for i in 1..ts.len(){
-        if (imp.get_cloned(t(ts,i))??"")=="net.neoforged.neoforge.common.NeoForge"&&t(ts,i+1)=="."&&t(ts,i+2)=="EVENT_BUS"&&t(ts,i+3)=="."&&t(ts,i+4)=="addListener"&&t(ts,i+5)=="("{
-            let close=ts[i+5].pair
-            let args=split_args(ts,i+6,close)
+        if t(ts,i+1)=="."&&t(ts,i+2)=="EVENT_BUS"&&t(ts,i+3)=="."&&t(ts,i+4)=="addListener"&&t(ts,i+5)=="("{
+            let (start,full)=class_full(ts,i,imp)
+            if full!="net.neoforged.neoforge.common.NeoForge"{continue}
+            let close=ts[i+5].pair;let args=split_args(ts,i+6,close)
             if args.len()==0{continue}
-            let last=args[args.len()-1]
-            let ty:str=""
+            let l=event_listener(sources,source,args[args.len()-1],.Some(1u64))
+            let ty=""
             if args.len()==2&&t(ts,args[0].b-1)=="class"&&t(ts,args[0].b-2)=="."{
-                ty=compact(ts,args[0].a,args[0].b-2)
-            }else if last.b==last.a+3&&t(ts,last.a)=="this"&&t(ts,last.a+1)=="::"{
-                ty=method_type(ts,t(ts,last.a+2))??""
-            }else if t(ts,last.a)=="(" {
-                let params=split_args(ts,last.a+1,ts[last.a].pair)
-                if params.len()==1&&params[0].b>params[0].a+1{
-                    ty=compact(ts,params[0].a,params[0].b-1)
-                }
-            }
-            if neo_shape(resolve_type(imp,ty)) is .Some(sh){
-                if plain_registration(ts,i,close)&&as_listener(ts,last,1) is .Some(l){
-                    if !neo_done.contains(l.a){neo_done.push(l.a);record(mut out,file,ts,sh,l,keys,toggles)}
-                }
-                else{preserve_registration(mut out,file,ts,i,close,sh)}
+                ty=resolve_type(imp,compact(ts,args[0].a,args[0].b-2))
+            }else if l is .Some(resolved){ty=resolved_event_type(sources,resolved)}
+            let shape:Option<Shape>=match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None)}
+            if shape is .Some(sh){
+                if plain_registration(ts,start,close)&&(args.len()==1||args.len()==2&&t(ts,args[0].b-1)=="class"){
+                    if l is .Some(resolved){record_resolved(mut out,sources,sh,resolved,false,mut seen)}
+                    else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
+                }else{preserve_registration(mut out,file,ts,start,close,sh,mut guards)}
             }else{out.warnings.push("${file.path}: unresolved NeoForge listener type; source retained in original project")}
         }
-        if t(ts,i)=="@"&&t(ts,i+1)=="SubscribeEvent"&&ts[i].braces==1&&(imp.get_cloned("SubscribeEvent")??"")=="net.neoforged.bus.api.SubscribeEvent"{
-            let j=i+2
-            while j<ts.len()&&t(ts,j)!="("&&t(ts,j)!=";"&&t(ts,j)!="{"&&t(ts,j)!="@"{j+=1}
-            if j>=ts.len()||t(ts,j)!="("{continue}
-            let end=ts[j].pair
-            let args=split_args(ts,j+1,end)
-            if args.len()!=1||t(ts,end+1)!="{"||args[0].b<=args[0].a+1{continue}
-            let p=args[0]
-            let ty=compact(ts,p.a,p.b-1)
-            let parts=ty.split(".")
-            let full=imp.get_cloned(parts[0])??ty.clone()
-            let resolved=if parts.len()>1&&full!=ty{"$full${ty[parts[0].len()..]}"}else{full}
-            if neo_shape(resolved) is .Some(shape){
-                if !neo_done.contains(end+2){
-                    neo_done.push(end+2);record(mut out,file,ts,shape,Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair},keys,toggles)
+        if t(ts,i)=="@"&&ts[i].braces==1{
+            let ann=annotation_at(ts,i)
+            if ann is .Some(a){
+                let full=if a.name=="SubscribeEvent"{imp.get_cloned(a.name)??""}else{a.name.clone()}
+                let verified=full=="net.neoforged.bus.api.SubscribeEvent"
+                if !verified&&!(full==""&&a.name=="SubscribeEvent"){continue}
+                let j=a.next
+                while j<ts.len()&&t(ts,j)!="("&&t(ts,j)!=";"&&t(ts,j)!="{"&&t(ts,j)!="@"{j+=1}
+                if t(ts,j)!="("{continue}
+                let end=ts[j].pair;let args=split_args(ts,j+1,end)
+                if args.len()!=1||t(ts,end+1)!="{"||args[0].b<=args[0].a+1{continue}
+                let p=args[0];let begin=if t(ts,p.a)=="final"{p.a+1}else{p.a}
+                let ty=resolve_type(imp,compact(ts,begin,p.b-1))
+                let shape:Option<Shape>=if verified{match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None)}}else{mapped_event(event_hooks,ty,.None)}
+                if shape is .Some(sh){
+                    let l=Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair}
+                    let resolved=EventListener{source:source.index,listener:l}
+                    if a.params.a==a.params.b||sh.kept{record_resolved(mut out,sources,sh,resolved,false,mut seen)}
+                    else{
+                        // Any explicit event ordering/cancellation option is not guessed.
+                        let inert=sh.clone();inert.kept=true
+                        record_resolved(mut out,sources,inert,resolved,false,mut seen)
+                    }
                 }
             }
         }
@@ -970,9 +1042,11 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
     convert_mixins(mut out,file,ts,keys,toggles)
 }
 priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
-pub fn convert(files:Vec<JavaFile>)->Converted{
+pub fn convert(files:Vec<JavaFile>)->Converted{convert_with_hooks(files,[])}
+pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Converted{
     let out=Converted{}
     out.classes=convert_classes(files)
+    if event_hooks.len()>4096{out.warnings.push("Event hook mapping budget exhausted");return out}
     let parsed:Vec<Parsed>=[]
     let all_toggles:Vec<Toggle>=[]
     let lang:Vec<str>=[]
@@ -1009,6 +1083,7 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
     if all_toggles.len()<=200{
         for toggle in named_toggles(all_toggles){toggles.push(toggle.clone());out.settings.push(toggle_json(toggle))}
     }else{out.warnings.push("Config setting count exceeds supported limit; settings left unconverted")}
+    let sources:Vec<EventFile>=[]
     for p in parsed{
         let table=std.BTreeMap.new<str,str>()
         for k in p.keys{
@@ -1037,8 +1112,10 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
                 }
             }
         }
-        convert_file(mut out,files[p.index],p.ts,table,visible_toggles(p.ts,toggles),files.len()==1&&parsed.len()==1)
+        sources.push(EventFile{index:p.index,file:files[p.index].clone(),ts:p.ts.clone(),keys:table,toggles:visible_toggles(p.ts,toggles)})
     }
+    let seen:Vec<EventSeen>=[]
+    for source in sources{convert_file(mut out,source,sources,event_hooks,files.len()==1&&parsed.len()==1,mut seen)}
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]
         let b=out.hooks.get_cloned(hook)??[]
@@ -1047,15 +1124,19 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
     out
 }
 @derive(std.Json)
-priv struct VersionRequest { files:Vec<JavaFile>, game:str, loader:str }
-priv fn request_files(input:[u8])->Option<Vec<JavaFile>>{
+priv struct ConversionRequest { files:Vec<JavaFile>, game:Option<str>=.None, loader:Option<str>=.None, event_hooks:Vec<EventHook>=[] }
+priv fn request_files(input:[u8])->Option<ConversionRequest>{
     let parsed:Option<Vec<JavaFile>>=try std.json.decode_bytes<Vec<JavaFile>>(input)
-    if parsed is .Some(f){return .Some(f.clone())}
-    let request:Option<VersionRequest>=try std.json.decode_bytes<VersionRequest>(input)
+    if parsed is .Some(f){return .Some(ConversionRequest{files:f.clone()})}
+    let request:Option<ConversionRequest>=try std.json.decode_bytes<ConversionRequest>(input)
     let r=request?
-    // Selecting by class and version is intentionally opt-in and bounded.
-    if r.files.len()>4096{return .None}
-    .Some(one_of_each(r.files,r.game,r.loader))
+    if r.files.len()>4096||r.event_hooks.len()>4096{return .None}
+    if r.game is .Some(game){
+        let loader=r.loader?
+        return .Some(ConversionRequest{files:one_of_each(r.files,game,loader),event_hooks:r.event_hooks.clone()})
+    }
+    if r.loader is .Some(_){return .None}
+    .Some(r.clone())
 }
 pub fn main()->u8 needs {std.sys.Stdio}{
     cli_main()
@@ -1066,8 +1147,8 @@ pub fn cli_main()->u8 needs {std.sys.Stdio}{
     try{
         let input=std.sys.Stdio.read_all_bytes(33554432)?
         let request=request_files(input.view_of())
-        let files=match request{.Some(f)=>f.clone(),.None=>{std.sys.Stdio.eprintln("converter: invalid request or too many files for version selection");return 1u8}}
-        let converted=convert(files)
+        let r=match request{.Some(f)=>f.clone(),.None=>{std.sys.Stdio.eprintln("converter: invalid request or too many files for version selection");return 1u8}}
+        let converted=if r.event_hooks.len()==0{convert(r.files)}else{convert_with_hooks(r.files,r.event_hooks)}
         std.sys.Stdio.write_out(std.json.encode(converted))?
         std.sys.Stdio.write_out("\n")?
         0u8

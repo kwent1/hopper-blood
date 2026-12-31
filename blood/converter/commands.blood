@@ -350,3 +350,17 @@ priv fn record_commands(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,clos
     }
     false
 }
+
+priv fn record_command_listener(mut out:Converted,src:EventFile,l:Listener)->bool{
+    if command_block(src.file.text,src.ts,l) is .Some(code){
+        out.statements+=code.seen;out.converted+=code.done
+        if code.register.len()>0{emit_block(mut out,"register_client_commands",src.file.path,code.register)}
+        if code.run.len()>0{
+            emit_block(mut out,"command",src.file.path,code.run)
+            if !out.sunrise.contains("command"){out.sunrise.insert("command",[])}
+        }
+        if code.sunrise.len()>0{emit_sunrise(mut out,"register_client_commands",src.file.path,code.sunrise)}
+        return true
+    }
+    false
+}

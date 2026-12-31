@@ -271,13 +271,13 @@ test "CLI request parser accepts the optional version route and selects one sour
     let selected=request_files(input)
     assert selected is .Some(_)
     let files=match selected{.Some(f)=>f.clone(),.None=>return}
-    let c=convert(files)
+    let c=convert(files.files)
     let blocks=c.hooks.get_cloned("client_tick_post")??[]
     assert blocks.len()==1
     assert blocks[0].file=="versions/26.4/src/main/java/demo/Main.java"
     assert !c.complete
     assert request_files("[]") is .Some(_)
-    assert request_files("{}")==.None
+    assert request_files("{}") is .None
 }
 
 test "neoforge_add_listener_draws phase-two exact fixture" {

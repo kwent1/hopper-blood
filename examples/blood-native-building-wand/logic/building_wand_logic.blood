@@ -1,0 +1,54 @@
+namespace building_wand_logic
+pub fn span(a:i64,b:i64)->u64 { std.i64.unsigned_abs(a-b)+1u64 }
+pub fn dominant(a:[i64;3],b:[i64;3])->u64 {
+    let d:[u64;3]=[span(a[0u64],b[0u64]),span(a[1u64],b[1u64]),span(a[2u64],b[2u64])]
+    let axis:u64=0u64
+    for i in 1u64..3u64 {axis=if d[i]>d[axis] {i}else{axis}}
+    axis
+}
+pub fn axes(a:[i64;3],b:[i64;3],mode:u64,plane:u64)->[u64;4] {
+    if mode==0u64 {[1u64,dominant(a,b),0u64,0u64]}else if mode==2u64 {[2u64,0u64,2u64,0u64]}else if mode==1u64 {if plane==1u64 {[2u64,0u64,1u64,0u64]}else{[2u64,2u64,1u64,0u64]}}else{[3u64,0u64,1u64,2u64]}
+}
+pub fn shape_len(a:[i64;3],b:[i64;3],mode:u64,plane:u64)->u64 {
+    let sx:u64=span(a[0u64],b[0u64]);let sy:u64=span(a[1u64],b[1u64]);let sz:u64=span(a[2u64],b[2u64]);
+    if mode==0u64 {std.num.max(std.num.max(sx,sy),sz)}else if mode==2u64 {std.u64.saturating_mul(sx,sz)}else if mode==1u64 {std.u64.saturating_mul(if plane==1u64 {sx}else{sz},sy)}else{std.u64.saturating_mul(std.u64.saturating_mul(sx,sy),sz)}
+}
+pub fn floor_div_positive(n:i64,d:i64)->i64 {
+    let q:i64=n/d
+    if n%d<0i64 {q-1i64}else{q}
+}
+pub fn line_coord(a:i64,b:i64,i:i64,n:i64)->i64 {
+    if n==0i64 {a}else{a+floor_div_positive(2i64*(b-a)*i+n,2i64*n)}
+}
+pub fn point_at(a:[i64;3],b:[i64;3],mode:u64,plane:u64,index:u64)->[i64;3] {
+    let sx:u64=span(a[0u64],b[0u64]);let sy:u64=span(a[1u64],b[1u64]);let sz:u64=span(a[2u64],b[2u64]);
+    let lo:[i64;3]=[std.num.min(a[0u64],b[0u64]),std.num.min(a[1u64],b[1u64]),std.num.min(a[2u64],b[2u64])]
+    if mode==0u64 {
+        let n:i64=std.u64.to_i64(std.num.max(std.num.max(sx,sy),sz)-1u64)
+        let i:i64=std.u64.to_i64(index)
+        [line_coord(a[0u64],b[0u64],i,n),line_coord(a[1u64],b[1u64],i,n),line_coord(a[2u64],b[2u64],i,n)]
+    }else if mode==2u64 {
+        [lo[0u64]+std.u64.to_i64(index/sz),a[1u64],lo[2u64]+std.u64.to_i64(index%sz)]
+    }else if mode==1u64 {
+        if plane==1u64 {[lo[0u64]+std.u64.to_i64(index%sx),lo[1u64]+std.u64.to_i64(index/sx),a[2u64]]}
+        else{[a[0u64],lo[1u64]+std.u64.to_i64(index/sz),lo[2u64]+std.u64.to_i64(index%sz)]}
+    }else{[lo[0u64]+std.u64.to_i64((index/sz)%sx),lo[1u64]+std.u64.to_i64(index/(sx*sz)),lo[2u64]+std.u64.to_i64(index%sz)]}
+}
+pub fn resized_b(a:[i64;3],b:[i64;3],mode:u64,plane:u64,axis:u64,delta:i64,max:u64)->[i64;3] {
+    let used:[u64;4]=axes(a,b,mode,plane)
+    if axis>=used[0u64] {b}else{
+        let i:u64=used[axis+1u64]
+        let extent:i64=std.u64.to_i64(std.num.min(span(a[i],b[i]),4294967295u64))
+        let next:i64=std.num.min(std.num.max(extent+delta,1i64),std.u64.to_i64(std.num.max(max,1u64)))
+        let dir:i64=if b[i]>=a[i] {1i64}else{-1i64}
+        let out:[i64;3]=b
+        out[i]=a[i]+dir*(next-1i64)
+        out
+    }
+}
+pub fn in_range(eye:[f64;3],pos:[i64;3],max_distance:u64)->bool {
+    let d:f64=0.0f64
+    for i in 0u64..3u64 {let c:f64=std.i64.to_f64(pos[i])+0.5f64-eye[i];d=d+c*c}
+    let max:f64=std.u64.to_f64(max_distance)
+    d<=max*max
+}
