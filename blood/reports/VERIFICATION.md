@@ -21,3 +21,15 @@ Verified on December 31, 2026, on Linux x86_64, Blood 0.0.29, Clang/LLD 19, and 
 The full differential checker procedure and reproducible scripts are in [qa/](../qa/README.md). Java converter differences are documented in [converter/](../converter/README.md). Available archives and their limitations are in [artifacts/](../artifacts/README.md).
 
 These checks do not establish full functional equivalence of all 26,738 lines of the original Rust code, cover every public function, or prove that the .hmod archives run in the game. Unported routes retain explicit Rust fallback, while unknown mod APIs and functional differences are reported separately. Windows/macOS and external production HTTP were not tested.
+
+
+## Second integration pass (Phase 2)
+
+- Full workspace compiler check passed. **185 tests executed, 185 passed, no failures, skipped or refused tests**. Lint completed with no warnings. All eight release backends built and actual CLI and HTTP smoke tests passed.
+- Converter: 29 tests pass in VM and native; 19/21 original Rust CLI fixture projections match exactly. Remaining ambiguous Java semantics stay TODO.
+- Modrinth offline policy: 16 tests in VM and native; 690/690 exact differential cases against the original Rust functions.
+- Source tooling: 12 tests VM and native; 12 direct differential cases, including resource manifests and range reader traces. Local archive analysis verified, no live transport or decompilation.
+- Server data: 7 tests VM and native; exact real roadmap and 50 generated markdown fixtures, real 17,404-row survey and full library-derived page, 1,033 randomized limiter events and 10,002 cleanup cases.
+- Real-mod algorithm benchmarks: [Anti-Bot](../../benchmarks/anti-bot/README.md), [Replay Studio](../../benchmarks/replay-studio/README.md). Pinned MIT source, comparable deterministic inputs and actual measured execution/test-loop results; no gameplay or native release compatibility claimed.
+
+These modules are callable as explicit offline Blood backend commands. The legacy full check/port/convert/network/HTTP routes still use Rust until complete behavior is supported and verified. The port is not advertised as full parity.

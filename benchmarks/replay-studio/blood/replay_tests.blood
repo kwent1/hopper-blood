@@ -1,0 +1,94 @@
+
+namespace replay.tests
+fn key(t:u32,pos:[f64;3],yaw:f32,pitch:f32,fov:f32)->replay.spline.CameraKeyframe {replay.spline.CameraKeyframe{time_ms:t,position:pos,yaw,pitch,roll:0.0,fov}}
+fn close(a:f64,b:f64,tol:f64)->bool {std.f64.abs(a-b)<tol}
+fn pose(track:replay.spline.CameraTrack,t:f64)->replay.spline.Pose {track.evaluate(t) ?? replay.spline.Pose{position:[0.0;3],yaw:0.0,pitch:0.0,roll:0.0,fov:0.0}}
+test "the path passes through its keyframes" {
+    let track=replay.spline.CameraTrack.new()
+    assert track.evaluate(0.0) is .None
+    track.insert(key(0,[0.0,64.0,0.0],0.0,0.0,70.0))
+    track.insert(key(2000,[20.0,64.0,0.0],180.0,0.0,70.0))
+    track.insert(key(1000,[10.0,70.0,20.0],90.0,10.0,80.0))
+    assert track.keyframes[0].time_ms==0 && track.keyframes[1].time_ms==1000 && track.keyframes[2].time_ms==2000
+    let p=pose(track,1000.0)
+    assert close(p.position[0],10.0,1e-4) && close(p.position[1],70.0,1e-4) && close(p.position[2],20.0,1e-4)
+    assert close(p.yaw.to_f64(),90.0,1e-3) && close(p.pitch.to_f64(),10.0,1e-3) && p.fov==80.0
+    let mid=pose(track,500.0)
+    assert mid.position[0]>0.0 && mid.position[0]<10.0 && close(mid.fov.to_f64(),76.25,1e-3)
+    assert pose(track,9000.0).position[0]==20.0
+}
+fn ahead(yaw:f32,pitch:f32)->[f64;3] {
+    let k=key(0,[0.0;3],yaw,pitch,70.0)
+    let lines=replay.spline.frustum_lines(k)
+    let total:[f64;3]=[0.0;3]
+    for i in 0..4u64 {for j in 0..3u64 {total[j]+=lines[i].1[j]}}
+    [total[0]/4.0,total[1]/4.0,total[2]/4.0]
+}
+test "views look where the game looks" {
+    assert ahead(0.0,0.0)[2]>0.99
+    assert ahead(90.0,0.0)[0]< -0.99
+    assert ahead(0.0,90.0)[1]< -0.99
+    let track=replay.spline.CameraTrack.new()
+    track.insert(key(0,[0.0;3],0.0,0.0,70.0))
+    track.insert(key(1000,[0.0;3],90.0,0.0,70.0))
+    let mid=pose(track,500.0)
+    assert close(mid.yaw.to_f64(),45.0,1e-2) && close(mid.pitch.to_f64(),0.0,1e-2)
+}
+fn turn(track:replay.spline.CameraTrack,from:f64,to:f64,roll:bool)->f64 {
+    let a=pose(track,from);let b=pose(track,to)
+    let first=if roll{a.roll}else{a.yaw}
+    let last=if roll{b.roll}else{b.yaw}
+    std.f64.rem_euclid(last.to_f64()-first.to_f64()+180.0,360.0)-180.0
+}
+test "a half turn keeps its direction past the keyframe" {
+    for (a,b) in [(0.0f32,-180.0f32),(0.0f32,180.0f32),(90.0f32,-90.0f32),(-90.0f32,90.0f32)] {
+        let track=replay.spline.CameraTrack.new()
+        for (t,angle) in [(0u32,a),(1000u32,b),(2000u32,b)] {let k=key(t,[0.0;3],angle,0.0,70.0);k.roll=angle;track.insert(k)}
+        for r in [false,true] {assert turn(track,990.0,999.0,r)*turn(track,1001.0,1010.0,r)>0.0}
+    }
+}
+test "a keyframe at the same time is replaced" {
+    let track=replay.spline.CameraTrack.new()
+    track.insert(key(500,[0.0;3],0.0,0.0,70.0));track.insert(key(500,[1.0;3],0.0,0.0,70.0))
+    assert track.keyframes.len()==1 && track.keyframes[0].position[0]==1.0 && track.keyframes[0].position[1]==1.0
+}
+test "samples end on the last keyframe" {
+    let track=replay.spline.CameraTrack.new()
+    track.insert(key(0,[0.0;3],0.0,0.0,70.0));track.insert(key(1050,[5.0,0.0,0.0],0.0,0.0,70.0))
+    let points=track.sample_path(100)
+    assert points.len()==12 && close(points[11][0],5.0,1e-9)
+}
+test "a huge yaw still evaluates" {
+    let track=replay.spline.CameraTrack.new()
+    track.insert(key(0,[0.0;3],1e10,0.0,70.0));track.insert(key(1000,[0.0;3],1e10+360.0,0.0,70.0))
+    assert track.evaluate(500.0) is .Some(_)
+}
+test "the built-in Studio JSON reads" {
+    let track=replay.spline.read_json(r#"{"keyframes":[{"time_ms":250,"position":[1.0,2.0,3.0],"yaw":10.0,"pitch":-5.0,"roll":0.0,"fov":70.0}]}"#)?
+    assert track.keyframes[0].time_ms==250 && track.keyframes[0].position[0]==1.0 && track.keyframes[0].position[1]==2.0 && track.keyframes[0].position[2]==3.0
+    let old=replay.spline.read_json(r#"{"keyframes":[{"time_ms":250,"position":[1,2,3],"yaw":10,"pitch":-5,"fov":70}]}"#)?
+    assert old.keyframes[0].roll==0.0
+    let again=replay.spline.read_json(replay.spline.write_json(track))?
+    assert again.keyframes[0].time_ms==250 && again.keyframes[0].position[2]==3.0
+}
+test "uneven keyframes do not jerk" {
+    let track=replay.spline.CameraTrack.new()
+    for (t,x) in [(0u32,0.0f64),(1000u32,10.0f64),(5000u32,12.0f64),(5500u32,30.0f64)] {track.insert(key(t,[x,0.0,0.0],0.0,0.0,70.0))}
+    for k in [1000.0f64,5000.0f64] {let before=pose(track,k).position[0]-pose(track,k-1.0).position[0];let after=pose(track,k+1.0).position[0]-pose(track,k).position[0];assert close(before,after,1e-3)}
+}
+test "values ease between points and hold outside" {
+    let points:Vec<replay.values.Point>=[]
+    assert replay.values.evaluate(points,5.0) is .None
+    let _=replay.values.insert(mut points,replay.values.Point{time_ms:2000,value:3.0})
+    let _=replay.values.insert(mut points,replay.values.Point{time_ms:1000,value:1.0})
+    assert replay.values.evaluate(points,0.0)==.Some(1.0)
+    assert replay.values.evaluate(points,1500.0)==.Some(2.0)
+    assert replay.values.evaluate(points,9000.0)==.Some(3.0)
+    assert replay.values.insert(mut points,replay.values.Point{time_ms:2000,value:5.0})==1 && points.len()==2
+}
+test "labels read as the game clock" {
+    assert replay.values.Row.Time.label(0.0)=="06:00"
+    assert replay.values.Row.Time.label(18000.0)=="00:00"
+    assert replay.values.Row.Speed.label(0.5)=="0.50x"
+    assert replay.values.Row.Speed.step(1.1,-1.0)==1.0
+}

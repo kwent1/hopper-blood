@@ -1,0 +1,190 @@
+{
+  "differential": {
+    "rows": 3922,
+    "rows_by_kind": {
+      "pose": 2048,
+      "sample": 292,
+      "quat": 97,
+      "frustum": 970,
+      "step": 512,
+      "tidy": 3
+    },
+    "numeric_fields": 25468,
+    "numeric_fields_by_kind": {
+      "pose": 16384,
+      "sample": 876,
+      "quat": 388,
+      "frustum": 6790,
+      "step": 1024,
+      "tidy": 6
+    },
+    "exact_labels": 1024,
+    "nonzero_fields_by_kind": {
+      "quat": 16,
+      "frustum": 432
+    },
+    "max_abs_error_by_kind": {
+      "pose": 0.0,
+      "sample": 0.0,
+      "quat": 5.960464477539063e-08,
+      "frustum": 4.165366789266045e-07,
+      "step": 0.0,
+      "tidy": 0.0
+    },
+    "tolerances": {
+      "quat_abs": 2e-06,
+      "frustum_abs": 2e-06,
+      "step_relative_or_absolute": 1e-11,
+      "other": 0.0
+    }
+  },
+  "runtime": {
+    "affinity_cpu": 8,
+    "repeats": 11,
+    "keyframes": 513,
+    "timeline_points": 513,
+    "queries_per_run": 500000,
+    "warmup_queries_per_run": 20000,
+    "samples": {
+      "rust": [
+        {
+          "kernel_ns": 136015321,
+          "process_ns": 143684779,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 137396789,
+          "process_ns": 144561907,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 132727203,
+          "process_ns": 139755708,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 143354648,
+          "process_ns": 152173955,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 132657455,
+          "process_ns": 141170346,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 133074670,
+          "process_ns": 140311385,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 132042437,
+          "process_ns": 139369567,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 123155879,
+          "process_ns": 129987493,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 126192142,
+          "process_ns": 132994031,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 127361650,
+          "process_ns": 134179292,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 123378761,
+          "process_ns": 130079689,
+          "checksum": 96310349.82405224
+        }
+      ],
+      "blood": [
+        {
+          "kernel_ns": 137119457,
+          "process_ns": 144617930,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 136548739,
+          "process_ns": 144706121,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 116071311,
+          "process_ns": 123130892,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 137149326,
+          "process_ns": 144391218,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 141620166,
+          "process_ns": 148735231,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 124074980,
+          "process_ns": 132837902,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 142572876,
+          "process_ns": 150413629,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 177306997,
+          "process_ns": 185456629,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 106726893,
+          "process_ns": 113409685,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 105022862,
+          "process_ns": 111921233,
+          "checksum": 96310349.82405224
+        },
+        {
+          "kernel_ns": 139929187,
+          "process_ns": 147463405,
+          "checksum": 96310349.82405224
+        }
+      ]
+    },
+    "equal_checksum": 96310349.82405224,
+    "rust": {
+      "kernel_ns": {
+        "median": 132657455,
+        "min": 123155879,
+        "max": 143354648
+      },
+      "process_ns": {
+        "median": 139755708,
+        "min": 129987493,
+        "max": 152173955
+      }
+    },
+    "blood": {
+      "kernel_ns": {
+        "median": 137119457,
+        "min": 105022862,
+        "max": 177306997
+      },
+      "process_ns": {
+        "median": 144617930,
+        "min": 111921233,
+        "max": 185456629
+      }
+    }
+  }
+}

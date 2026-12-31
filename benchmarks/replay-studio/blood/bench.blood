@@ -1,0 +1,89 @@
+
+namespace replay.bench
+fn key(i:u64)->replay.spline.CameraKeyframe {
+    replay.spline.CameraKeyframe{
+        time_ms:(i*1000+(i*i*17)%700).to_u32(),
+        position:[((i*31%1021).to_i64()-500).to_f64()/8.0,64.0+(i*11%301).to_f64()/4.0,((i*73%2047).to_i64()-1000).to_f64()/16.0],
+        yaw:((i*193%721).to_i64()-360).to_f32(),
+        pitch:((i*71%221).to_i64()-110).to_f32(),
+        roll:((i*127%721).to_i64()-360).to_f32(),
+        fov:((i*19%210).to_i64()-15).to_f32()
+    }
+}
+fn data(n:u64)->(replay.spline.CameraTrack,Vec<replay.values.Point>) {
+    let track=replay.spline.CameraTrack.new()
+    let points:Vec<replay.values.Point>=[]
+    let j=n
+    while j>0 {
+        j-=1
+        let k=key(j)
+        let p=replay.values.Point{time_ms:k.time_ms,value:((j*53%4093).to_i64()-120).to_f64()/32.0}
+        track.insert(k);let _=replay.values.insert(mut points,p)
+    }
+    replay.values.tidy(mut points,.Speed)
+    (track,points)
+}
+fn query(i:u64,end:u64)->f64 {(i*7919%(end+1)).to_f64()+(i%4).to_f64()/4.0}
+fn emit(kind:str,id:u64,values:[f64]) needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let s="$kind\t$id"
+    for v in values {s.push("\t");s.push_f64_shortest(v)}
+    s.push("\n");std.sys.Stdio.write_out(s)?
+}
+fn fixture() needs {std.sys.Stdio} fails {std.sys.IoError,std.json.Bad,std.Malformed} {
+    let (initial,points)=data(97)
+    let track=replay.spline.read_json(replay.spline.write_json(initial))?
+    let end=track.keyframes[track.keyframes.len()-1].time_ms.to_u64()
+    for i in 0..2048u64 {
+        let t=query(i,end)
+        if track.evaluate(t) is .Some(p) {
+            let v=replay.values.evaluate(points,t) ?? 0.0
+            emit("pose",i,[p.position[0],p.position[1],p.position[2],p.yaw.to_f64(),p.pitch.to_f64(),p.roll.to_f64(),p.fov.to_f64(),v])?
+        }
+    }
+    let sampled=track.sample_path(333)
+    for i in 0..sampled.len() {emit("sample",i,sampled[i])?}
+    for i in 0..track.keyframes.len() {
+        let k=track.keyframes[i];let q=k.rotation()
+        emit("quat",i,[q.x.to_f64(),q.y.to_f64(),q.z.to_f64(),q.w.to_f64()])?
+        let lines=replay.spline.frustum_lines(k)
+        for j in 0..lines.len() {
+            let (a,b,notch)=lines[j]
+            emit("frustum",i*10+j,[a[0],a[1],a[2],b[0],b[1],b[2],if notch{1.0}else{0.0}])?
+        }
+    }
+    for i in 0..512u64 {
+        let v=(i.to_i64()-20).to_f64()/32.0
+        let steps=((i*13%77).to_i64()-38).to_f64()/8.0
+        let speed=replay.values.Row.Speed.step(v,steps)
+        let time=replay.values.Row.Time.step(v*10000.0,steps)
+        std.sys.Stdio.write_out("step\t$i\t$speed\t$time\t${replay.values.Row.Speed.label(speed)}\t${replay.values.Row.Time.label(time)}\n")?
+    }
+    let pp:Vec<replay.values.Point>=[
+        .{time_ms:90,value:std.f64.NAN},.{time_ms:50,value:23.0},.{time_ms:10,value:0.0},.{time_ms:50,value:0.9},.{time_ms:80,value:2.0},.{time_ms:9,value:std.f64.from_bits(0x7ff0000000000000u64)}
+    ]
+    replay.values.tidy(mut pp,.Speed)
+    for i in 0..pp.len(){emit("tidy",i,[pp[i].time_ms.to_f64(),pp[i].value])?}
+}
+fn workload(track:replay.spline.CameraTrack,points:[replay.values.Point],n:u64)->f64 {
+    let end=track.keyframes[track.keyframes.len()-1].time_ms.to_u64()
+    let sum=0.0
+    for i in 0..n {
+        let t=query(i,end)
+        let p=track.evaluate(t)
+        let v=replay.values.evaluate(points,t) ?? 0.0
+        if p is .Some(pose) {sum+=pose.position[0]+pose.position[1]+pose.position[2]+pose.yaw.to_f64()+pose.pitch.to_f64()+pose.roll.to_f64()+pose.fov.to_f64()+v}
+    }
+    sum.black_box()
+}
+fn bench() needs {std.sys.Stdio} fails {std.sys.IoError} {
+    let (track,points)=data(513)
+    let _=workload(track,points,20000).black_box()
+    let start=std.perf.now_ns()
+    let result=workload(track,points,500000)
+    let elapsed=std.perf.now_ns()-start
+    std.sys.Stdio.write_out("bench\t500000\t$elapsed\t$result\n")?
+}
+pub fn main() needs {std.sys.Stdio,std.sys.Env} fails {std.sys.IoError,std.json.Bad,std.Malformed} {
+    let arg=std.sys.Env.arg(0) ?? ""
+    if arg=="bench" {bench()?}else{fixture()?}
+}

@@ -58,3 +58,16 @@ test "route map" {
     assert route("POST", "/api/builds") == .MethodNotAllowed
     assert route("GET", "/no-such") == .NotFound
 }
+
+test "experimental phase-two backend commands are explicit" {
+    assert parse(["modrinth-policy","cases.json"])?.verb == .ModrinthPolicy
+    assert parse(["source-tools","analysis-list","demo.jar","MIT","false"])?.verb == .SourceTools
+    assert parse(["server-data","survey-find","survey.json","some query"])?.verb == .ServerData
+    assert (try parse(["modrinth-policy"])) is .Err
+    assert (try parse(["modrinth-policy","cases.json","extra"])) is .Err
+    assert (try parse(["source-tools"])) is .Err
+    assert (try parse(["server-data"])) is .Err
+    assert delegation_key(.ModrinthPolicy) == .Some("HOPPER_BLOOD_MODRINTH_BIN")
+    assert delegation_key(.SourceTools) == .Some("HOPPER_BLOOD_SOURCE_BIN")
+    assert delegation_key(.ServerData) == .Some("HOPPER_BLOOD_SERVER_DATA_BIN")
+}

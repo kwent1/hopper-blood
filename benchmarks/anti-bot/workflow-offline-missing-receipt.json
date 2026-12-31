@@ -1,0 +1,102 @@
+[
+  {
+    "phase": "rust cold target / cached registries",
+    "argv": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-j",
+      "2"
+    ],
+    "seconds": 5.232083047,
+    "exit": 0,
+    "stdout": "\nrunning 9 tests\ntest checks::tests::a_message_repeated_too_often_is_refused_until_it_ages_out ... ok\ntest checks::tests::a_rate_limit_frees_up_as_events_age ... ok\ntest checks::tests::a_bucket_allows_its_burst_then_its_refill_rate ... ok\ntest checks::tests::bypass_ranges_cover_their_addresses_only ... ok\ntest checks::tests::ipv6_is_counted_by_its_64_and_ipv4_by_itself ... ok\ntest checks::tests::more_addresses_than_the_limit_in_a_second_are_a_spike ... ok\ntest checks::tests::edit_distance_counts_insertions_deletions_and_substitutions ... ok\ntest checks::tests::only_commands_that_carry_a_message_count_as_one ... ok\ntest checks::tests::names_are_refused_by_length_pattern_and_shape ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n",
+    "stderr": "   Compiling memchr v2.8.3\n   Compiling regex-syntax v0.8.11\n   Compiling aho-corasick v1.1.5\n   Compiling regex-automata v0.4.18\n   Compiling ipnet v2.12.2\n   Compiling regex v1.13.1\n   Compiling anti-bot-oracle v0.1.0 (<benchmark>/rust)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.22s\n     Running unittests src/main.rs (<scratch>/antibot-workflow-rust-cold-target/debug/build/anti-bot-oracle/e200da0002b2c1db/out/anti_bot_oracle-e200da0002b2c1db)\n"
+  },
+  {
+    "phase": "rust warm target",
+    "argv": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-j",
+      "2"
+    ],
+    "seconds": 0.015083424,
+    "exit": 0,
+    "stdout": "\nrunning 9 tests\ntest checks::tests::a_bucket_allows_its_burst_then_its_refill_rate ... ok\ntest checks::tests::a_message_repeated_too_often_is_refused_until_it_ages_out ... ok\ntest checks::tests::a_rate_limit_frees_up_as_events_age ... ok\ntest checks::tests::bypass_ranges_cover_their_addresses_only ... ok\ntest checks::tests::edit_distance_counts_insertions_deletions_and_substitutions ... ok\ntest checks::tests::ipv6_is_counted_by_its_64_and_ipv4_by_itself ... ok\ntest checks::tests::more_addresses_than_the_limit_in_a_second_are_a_spike ... ok\ntest checks::tests::only_commands_that_carry_a_message_count_as_one ... ok\ntest checks::tests::names_are_refused_by_length_pattern_and_shape ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n",
+    "stderr": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s\n     Running unittests src/main.rs (<scratch>/antibot-workflow-rust-cold-target/debug/build/anti-bot-oracle/e200da0002b2c1db/out/anti_bot_oracle-e200da0002b2c1db)\n"
+  },
+  {
+    "phase": "blood cold cache / VM",
+    "argv": [
+      "blood",
+      "test",
+      "--engine",
+      "vm",
+      "--offline"
+    ],
+    "seconds": 0.012070854,
+    "exit": 2,
+    "stdout": "",
+    "stderr": "query-v2 test scope=workspace\nrefused request: package.lock: official dependency regex is not cached (missing or invalid workspace receipt); run blood pkg fetch\nlisted=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1\n"
+  },
+  {
+    "phase": "blood warm VM default verdict cache",
+    "argv": [
+      "blood",
+      "test",
+      "--engine",
+      "vm",
+      "--offline"
+    ],
+    "seconds": 0.006757837,
+    "exit": 2,
+    "stdout": "",
+    "stderr": "query-v2 test scope=workspace\nrefused request: package.lock: official dependency regex is not cached (missing or invalid workspace receipt); run blood pkg fetch\nlisted=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1\n"
+  },
+  {
+    "phase": "blood warm VM forced rerun",
+    "argv": [
+      "blood",
+      "test",
+      "--engine",
+      "vm",
+      "--offline"
+    ],
+    "seconds": 0.005415565,
+    "exit": 2,
+    "stdout": "",
+    "stderr": "query-v2 test scope=workspace\nrefused request: package.lock: official dependency regex is not cached (missing or invalid workspace receipt); run blood pkg fetch\nlisted=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1\n"
+  },
+  {
+    "phase": "blood native first in warm analysis cache",
+    "argv": [
+      "blood",
+      "test",
+      "--engine",
+      "native",
+      "--offline"
+    ],
+    "seconds": 0.006633126,
+    "exit": 2,
+    "stdout": "",
+    "stderr": "query-v2 test scope=workspace\nrefused request: package.lock: official dependency regex is not cached (missing or invalid workspace receipt); run blood pkg fetch\nlisted=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1\n"
+  },
+  {
+    "phase": "blood warm native forced rerun",
+    "argv": [
+      "blood",
+      "test",
+      "--engine",
+      "native",
+      "--offline"
+    ],
+    "seconds": 0.004834932,
+    "exit": 2,
+    "stdout": "",
+    "stderr": "query-v2 test scope=workspace\nrefused request: package.lock: official dependency regex is not cached (missing or invalid workspace receipt); run blood pkg fetch\nlisted=0 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1\n"
+  }
+]

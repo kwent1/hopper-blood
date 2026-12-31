@@ -1,0 +1,265 @@
+namespace converter
+
+// A small structural Brigadier translator. The parser must consume the entire registration
+// and every action before emitting runnable Rust. Unknown branches are not executed.
+priv struct CmdPart {name:str, kind:str=""}
+priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range}
+priv struct CmdCode {register:Vec<str>=[],run:Vec<str>=[],sunrise:Vec<str>=[],seen:u64=0,done:u64=0}
+priv fn valid_word(w:str)->bool{
+    if w.len()==0{return false}
+    for c in byte_vec(w){if !(alpha(c)||digit(c)||c=='_'||c=='-'){return false}}
+    true
+}
+priv fn part_at(ts:Vec<Token>,a:u64,b:u64)->Option<(CmdPart,u64)>{
+    if b<=a+3||t(ts,a)!="ClientCommands"||t(ts,a+1)!="."||t(ts,a+3)!="("{return .None}
+    let close=ts[a+3].pair
+    if close>=b{return .None}
+    let args=split_args(ts,a+4,close)
+    let method=t(ts,a+2)
+    if args.len()==0{return .None}
+    let quoted=literal(ts,args[0])?
+    let name=quoted[1..quoted.len()-1].clone()
+    if method=="literal"&&args.len()==1&&valid_word(name){return .Some((CmdPart{name},close+1))}
+    if method!="argument"||args.len()!=2||!ident(name){return .None}
+    let kind=match compact(ts,args[1].a,args[1].b){
+        "IntegerArgumentType.integer()"|"LongArgumentType.longArg()"=>"integer",
+        "StringArgumentType.word()"=>"word",
+        "StringArgumentType.greedyString()"=>"text",
+        "StringArgumentType.string()"=>"quoted",
+        _=>return .None
+    }
+    .Some((CmdPart{name,kind},close+1))
+}
+priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,mut found:Vec<Usage>,depth:u64)->bool{
+    if depth>=16||found.len()>=128{return false}
+    let before=found.len()
+    let pair=part_at(ts,a,b)
+    let (part,after)=match pair{.Some(p)=>p,.None=>return false}
+    if path.len()==0&&part.kind!=""{return false}
+    for p in path{if p.kind=="text"||p.kind=="quoted"{return false};if p.kind!=""&&part.kind!=""&&variable(p.name)==variable(part.name){return false}}
+    let parts=path.clone();parts.push(part.clone())
+    let i=after
+    let seen=false
+    while i<b{
+        if i+2>=b||t(ts,i)!="."||t(ts,i+2)!="("{return false}
+        let close=ts[i+2].pair
+        if close>=b{return false}
+        let args=split_args(ts,i+3,close)
+        if args.len()!=1{return false}
+        let method=t(ts,i+1)
+        if method=="then"{
+            if !collect_usage(ts,args[0].a,args[0].b,parts,mut found,depth+1){return false}
+        }else if method=="executes"{
+            if seen{return false};seen=true
+            let l=lambda(ts,args[0].a,args[0].b)
+            if l is .Some(listener){
+                if listener.params.len()!=1{return false}
+                found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:close+1}})
+            }else{return false}
+        }else{return false}
+        i=close+1
+    }
+    found.len()>before
+}
+priv fn usage_text(parts:Vec<CmdPart>)->str{
+    let words:Vec<str>=[]
+    for p in parts{words.push(if p.kind==""{p.name.clone()}else{"<${snake(p.name)}:${p.kind}>"})}
+    std.text.join(words," ")
+}
+priv fn get_arg(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>)->Option<CmdPart>{
+    if r.b!=r.a+8||t(ts,r.a+1)!="."||t(ts,r.a+3)!="("||t(ts,r.a+4)!=parameter||t(ts,r.a+5)!=","||t(ts,r.a+7)!=")"{return .None}
+    let q=literal(ts,Range{a:r.a+6,b:r.a+7})?
+    let name=q[1..q.len()-1]
+    let class=t(ts,r.a);let f=t(ts,r.a+2)
+    for part in parts{
+        if part.name!=name{continue}
+        if (part.kind=="word"||part.kind=="text")&&class=="StringArgumentType"&&f=="getString"{return .Some(part.clone())}
+        if part.kind=="integer"&&((class=="IntegerArgumentType"&&f=="getInteger")||(class=="LongArgumentType"&&f=="getLong")){return .Some(part.clone())}
+    }
+    .None
+}
+priv fn command_value(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>)->Option<(str,bool,Option<str>)>{
+    if literal(ts,r) is .Some(q){return .Some((q.clone(),true,.None))}
+    if r.b==r.a+1&&locals.get_cloned(t(ts,r.a)) is .Some(p){
+        return .Some((variable(p.name),p.kind=="word"||p.kind=="text",.Some(p.name.clone())))
+    }
+    if get_arg(ts,r,parameter,parts) is .Some(p){
+        return .Some((variable(p.name),p.kind=="word"||p.kind=="text",.Some(p.name.clone())))
+    }
+    .None
+}
+priv fn command_text(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>,mut used:Vec<str>)->Option<str>{
+    if r.b<r.a+5||(t(ts,r.a)!="Text"&&t(ts,r.a)!="Component")||t(ts,r.a+1)!="."||t(ts,r.a+2)!="literal"||t(ts,r.a+3)!="("||ts[r.a+3].pair!=r.b-1{return .None}
+    let a=r.a+4;let b=r.b-1
+    let chunks:Vec<Range>=[]
+    let i=a;let start=a
+    while i<b{
+        if t(ts,i)=="("{i=ts[i].pair+1;continue}
+        if t(ts,i)=="+"{chunks.push(Range{a:start,b:i});start=i+1}
+        i+=1
+    }
+    chunks.push(Range{a:start,b})
+    let values:Vec<str>=[]
+    let formatstr:str=""
+    for c in chunks{
+        let (value,is_string,arg)=command_value(ts,c,parameter,parts,locals)?
+        if values.len()==0&&!is_string{return .None}
+        if arg is .Some(name){if !used.contains(name){used.push(name.clone())}}
+        values.push(value)
+        formatstr.push("{}")
+    }
+    if values.len()==1{return .Some("Text::literal(${values[0]})")}
+    .Some("Text::literal(format!(\"$formatstr\", ${std.text.join(values,", ")}))")
+}
+priv struct Action {lines:Vec<str>,used:Vec<str>,seen:u64}
+priv fn actions(ts:Vec<Token>,u:Usage)->Option<Action>{
+    let parameter=u.exec.params[0]
+    let locals=std.BTreeMap.new<str,CmdPart>()
+    let used:Vec<str>=[]
+    let lines:Vec<str>=[]
+    let seen:u64=0
+    let i=u.exec.a
+    let returned=false
+    while i<u.exec.b{
+        let e=stmt_end(ts,i,u.exec.b,0)
+        if e<=i||returned{return .None}
+        let b=if t(ts,e-1)==";"{e-1}else{e}
+        if b<=i{return .None}
+        if (t(ts,i)=="String"||t(ts,i)=="int"||t(ts,i)=="long")&&b>i+3&&t(ts,i+2)=="="&&ident(t(ts,i+1)){
+            let name=t(ts,i+1)
+            let p=get_arg(ts,Range{a:i+3,b},parameter,u.parts)?
+            if locals.contains(name)||name!=p.name||name==parameter{return .None}
+            if (t(ts,i)=="String")!=(p.kind=="word"||p.kind=="text"){return .None}
+            locals.insert(name,p.clone())
+        }else if (t(ts,i)=="return"&&((b==i+2&&t(ts,i+1)=="1")||compact(ts,i+1,b)=="Command.SINGLE_SUCCESS"))||(i==u.exec.a&&e==u.exec.b&&compact(ts,i,b)=="1"){
+            lines.push("return Flow::Cancel;");returned=true
+        }else if t(ts,b-1)==")"{
+            let open=ts[b-1].pair
+            if open<i+7{return .None}
+            let method=t(ts,open-1)
+            if (method!="sendFeedback"&&method!="sendError")||t(ts,open-2)!="."||compact(ts,i,open-2)!="$parameter.getSource()"{return .None}
+            let args=split_args(ts,open+1,b-1)
+            if args.len()!=1{return .None}
+            let text=command_text(ts,args[0],parameter,u.parts,locals,mut used)?
+            lines.push("let _ = host.chat_line($text);")
+        }else{return .None}
+        seen+=1;i=e
+    }
+    if !returned{return .None}
+    for name in locals.keys_cloned(){if !used.contains(name){return .None}}
+    .Some(Action{lines,used,seen})
+}
+priv fn bound(p:CmdPart,used:Vec<str>)->str{
+    let name=variable(p.name)
+    if used.contains(p.name){name}else{"_$name"}
+}
+priv fn overlaps(a:Vec<CmdPart>,b:Vec<CmdPart>)->bool{
+    // Distinct literals cannot collide. Different argument choices are conservative refusals.
+    // Exact prefixes with different lengths are distinct, unless a greedy branch eats the suffix.
+    for i in 0..std.num.min(a.len(),b.len()){
+        let x=a[i];let y=b[i]
+        if x.kind==""&&y.kind==""&&x.name!=y.name{return false}
+        if x.kind=="text"||y.kind=="text"||x.kind=="quoted"||y.kind=="quoted"{return true}
+        if x.kind!=y.kind||x.name!=y.name{return true}
+    }
+    a.len()==b.len()
+}
+priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
+    if l.params.len()!=2||!ident(l.params[0])||!ident(l.params[1]){return .None}
+    let found:Vec<Usage>=[]
+    let i=l.a
+    let dispatcher=l.params[0]
+    while i<l.b{
+        if t(ts,i)!=dispatcher||t(ts,i+1)!="."||t(ts,i+2)!="register"||t(ts,i+3)!="("{return .None}
+        let close=ts[i+3].pair
+        if close>=l.b{return .None}
+        let args=split_args(ts,i+4,close)
+        if args.len()!=1||!collect_usage(ts,args[0].a,args[0].b,[],mut found,0){return .None}
+        if close+1==l.b{i=close+1}
+        else if t(ts,close+1)==";"{i=close+2}
+        else{return .None}
+    }
+    if found.len()==0{return .None}
+    // Keep original registration order for disjoint dispatch paths. If an unknown branch might
+    // shadow another, decline the entire listener instead of changing Brigadier semantics.
+    for i in 0..found.len(){
+        for j in i+1..found.len(){if overlaps(found[i].parts,found[j].parts){return .None}}
+    }
+    let out=CmdCode{}
+    for u in found{
+        let usage=usage_text(u.parts)
+        let quoted=false
+        for p in u.parts{if p.kind=="quoted"{quoted=true}}
+        out.seen+=1
+        if quoted{
+            let lines:Vec<str>=["// TODO: port /$usage with its original Brigadier parsing."]
+            for line in raw(s,ts,u.original.a,u.original.b).lines(){lines.push("// TODO (Java): ${line.trim()}")}
+            for line in lines{out.register.push(line.clone());out.sunrise.push(line.clone())}
+            continue
+        }
+        let action=actions(ts,u)?
+        out.done+=1+action.seen;out.seen+=action.seen
+        out.register.push("event.commands.push(Command::new(\"$usage\"));")
+        out.run.push("// /$usage")
+        let words:Vec<str>=[]
+        let prefix:Vec<str>=[]
+        let text:Option<str>=.None
+        for p in u.parts{
+            if p.kind==""{words.push("\"${p.name}\"");prefix.push(p.name.clone())}
+            else if p.kind=="text"{text=.Some(bound(p,action.used))}
+            else{words.push(if p.kind=="integer"{variable(p.name)}else{bound(p,action.used)})}
+        }
+        if text is .Some(rest){
+            if prefix.len()+1!=u.parts.len(){return .None}
+            out.run.push("if let Some($rest) = event.command.strip_prefix(\"${std.text.join(prefix," ")} \") {")
+        }else{
+            out.run.push("if let [${std.text.join(words,", ")}] = event.command.split_whitespace().collect::<Vec<_>>()[..] {")
+        }
+        let depth:u64=1
+        for p in u.parts{
+            if p.kind=="integer"{
+                out.run.push("${"    ".repeat(depth)}if let Ok(${bound(p,action.used)}) = ${variable(p.name)}.parse::<i64>() {");depth+=1
+            }
+        }
+        for line in action.lines{out.run.push("${"    ".repeat(depth)}$line")}
+        while depth>0{depth-=1;out.run.push("${"    ".repeat(depth)}}")}
+        let real=false
+        for line in action.lines{if line.contains("host."){real=true}}
+        let host=if real{"host"}else{"_host"}
+        let invocation=if action.used.len()>0{"invocation"}else{"_invocation"}
+        out.sunrise.push("event.commands.push(Command::new(\"$usage\").executes_client(|$host, $invocation| {")
+        for p in u.parts{
+            if p.kind==""||!action.used.contains(p.name){continue}
+            let v=variable(p.name)
+            let kind=if p.kind=="integer"{"Integer"}else{"String"}
+            out.sunrise.push("    let Some(CommandArgumentValue::$kind($v)) = invocation.argument(\"${snake(p.name)}\") else { return None };")
+            let binding=if p.kind=="integer"{"i64::from(*$v)"}else{"$v.as_str()"}
+            out.sunrise.push("    let $v = $binding;")
+        }
+        for line in action.lines{
+            if line=="return Flow::Cancel;"{out.sunrise.push("    Some(1)")}
+            else{out.sunrise.push("    $line")}
+        }
+        out.sunrise.push("}));")
+    }
+    .Some(out)
+}
+priv fn record_commands(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,close:u64)->bool{
+    if !plain_registration(ts,i,close){return false}
+    let args=split_args(ts,i+6,close)
+    if args.len()!=1{return false}
+    let l=lambda(ts,args[0].a,args[0].b)
+    if l is .Some(listener){
+        if command_block(file.text,ts,listener) is .Some(code){
+            out.statements+=code.seen;out.converted+=code.done
+            if code.register.len()>0{emit_block(mut out,"register_client_commands",file.path,code.register)}
+            if code.run.len()>0{
+                emit_block(mut out,"command",file.path,code.run)
+                if !out.sunrise.contains("command"){out.sunrise.insert("command",[])}
+            }
+            if code.sunrise.len()>0{emit_sunrise(mut out,"register_client_commands",file.path,code.sunrise)}
+            return true
+        }
+    }
+    false
+}

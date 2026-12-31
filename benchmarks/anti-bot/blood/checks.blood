@@ -1,0 +1,297 @@
+namespace antibot
+
+// Port of native/anti-bot/src/checks.rs from horizon-rust/horizon-mods.
+// MIT; see ../upstream/LICENSE. No connections, clocks, server hooks or game resources.
+
+@derive(Copy)
+pub struct Bucket { tokens: f64, at: u64 }
+
+pub fn Bucket.full(burst: u32, now: u64) -> Bucket {
+    Bucket { tokens: burst.to_f64(), at: now }
+}
+
+// A u64 timestamp represents elapsed nanoseconds; no external clock is consulted.
+priv fn elapsed(now: u64, before: u64) -> u64 {
+    if now >= before { now - before } else { 0 }
+}
+
+priv fn seconds(nanos: u64) -> f64 {
+    (nanos / 1000000000).to_f64() + (nanos % 1000000000).to_f64() / 1000000000.0
+}
+
+priv fn Bucket.tokens_at(b: Bucket, burst: u32, rate: f64, now: u64) -> f64 {
+    let refilled = seconds(elapsed(now,b.at)) * rate
+    std.f64.min(b.tokens + refilled, burst.to_f64())
+}
+
+pub fn Bucket.take(mut b: Bucket, burst: u32, rate: f64, now: u64) -> bool {
+    b.tokens = b.tokens_at(burst,rate,now)
+    b.at = now
+    if b.tokens < 1.0 { return false }
+    b.tokens -= 1.0
+    true
+}
+
+pub fn Bucket.is_full(b: Bucket, burst: u32, rate: f64, now: u64) -> bool {
+    b.tokens_at(burst,rate,now) >= burst.to_f64()
+}
+
+@derive(Copy, Eq, Show)
+pub enum Ip { V4(u32), V6(u64,u64) }
+
+pub fn Ip.parse(text: str) -> Ip fails { std.Malformed } {
+    match std.sys.IpAddr.parse(text)? {
+        .V4(v) => .V4(v.bits())
+        .V6(v) => {
+            let bytes = v.octets()
+            .V6(std.bytes.load_u64_be(bytes,0),std.bytes.load_u64_be(bytes,8))
+        }
+    }
+}
+
+pub fn Ip.text(ip: Ip) -> str {
+    match ip {
+        .V4(v) => std.sys.Ipv4Addr.from_bits(v).text()
+        .V6(hi,lo) => {
+            let bytes: [u8;16] = [0u8;16]
+            for i in 0..8u64 {
+                bytes[i] = (hi >> ((7-i)*8)).to_u8()
+                bytes[i+8] = (lo >> ((7-i)*8)).to_u8()
+            }
+            std.sys.Ipv6Addr.from_octets(bytes).text()
+        }
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Join { at: u64, address: Ip }
+
+pub fn join_spike(mut window: Vec<Join>, limit: u64, address: Ip, now: u64) -> bool {
+    window.retain { entry => elapsed(now,entry.at)<1000000000 && entry.address != address }
+    window.push(Join { at: now, address })
+    let cap = if limit == std.u64.MAX { limit } else { limit + 1 }
+    while window.len() > cap { let _ = window.remove_copy(0) ?? Join { at: 0, address } }
+    window.len() > limit
+}
+
+pub fn throttle_key(ip: Ip) -> Ip {
+    match ip {
+        .V4(_) => ip
+        .V6(hi,_) => .V6(hi,0)
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Cidr { ip: Ip, prefix: u64 }
+
+pub fn Cidr.parse(text: str) -> Cidr fails { std.Malformed } {
+    let parts = std.text.split_once(text,"/") catch { _ => fail std.Malformed {at:0} }
+    let ip = Ip.parse(parts.before)?
+    let prefix = std.num.parse_u64(parts.after) catch { _ => fail std.Malformed {at:0} }
+    match ip {
+        .V4(_) => { if prefix > 32 { fail std.Malformed {at:0} } }
+        .V6(_,_) => { if prefix > 128 { fail std.Malformed {at:0} } }
+    }
+    Cidr {ip,prefix}
+}
+
+priv fn prefix64(a: u64, b: u64, bits: u64) -> bool {
+    if bits == 0 { return true }
+    let shift = 64-bits
+    (a >> shift) == (b >> shift)
+}
+
+pub fn Cidr.contains(c: Cidr, ip: Ip) -> bool {
+    match (c.ip,ip) {
+        (.V4(a),.V4(b)) => {
+            if c.prefix == 0 { true }
+            else if c.prefix > 32 { false }
+            else { (a >> (32-c.prefix).to_u32()) == (b >> (32-c.prefix).to_u32()) }
+        }
+        (.V6(a,b),.V6(x,y)) => {
+            if c.prefix <= 64 { prefix64(a,x,c.prefix) }
+            else if c.prefix <= 128 { a==x && prefix64(b,y,c.prefix-64) }
+            else { false }
+        }
+        _ => false
+    }
+}
+
+pub fn in_ranges(ip: Ip, ranges: [Cidr]) -> bool {
+    for r in ranges { if r.contains(ip) { return true } }
+    false
+}
+
+pub fn local_address(ip: Ip) -> bool {
+    match ip {
+        .V4(v) => (v >> 24)==127 || (v >> 24)==10 || (v >> 20)==0xac1 || (v >> 16)==0xc0a8 || (v >> 16)==0xa9fe
+        .V6(hi,lo) => {
+            if hi == 0 && lo == 1 { return true }
+            if (hi >> 57) == 126 || (hi >> 54) == 1018 { return true }
+            if hi == 0 && (lo >> 32) == 65535 { return local_address(.V4(lo.to_u32())) }
+            false
+        }
+    }
+}
+
+pub fn name_allowed(name: str, pattern: Option<regex.Matcher>, min: u64, max: u64) -> bool {
+    let len = std.text.char_count(name)
+    if len < min || len > max { return false }
+    if pattern is .Some(p) { return !regex.is_match(p,name) }
+    true
+}
+
+priv fn ascii_lower(c: u32) -> u32 {
+    if c>=65 && c<=90 { c+32 } else { c }
+}
+
+pub fn skeleton(name: str) -> str {
+    let out = ""
+    let previous_hash = false
+    for c in name.chars() {
+        let ch:u32 = c
+        if ch>=48 && ch<=57 {
+            if !previous_hash { out.push("#"); previous_hash = true }
+        } else {
+            out.push(std.text.from_scalar(ascii_lower(ch)))
+            previous_hash = ch==35
+        }
+    }
+    move out
+}
+
+pub fn distance(a: str, b: str) -> u64 {
+    let chars: Vec<std.text.Char> = []
+    for c in b.chars() { chars.push(c) }
+    let row: Vec<u64> = []
+    for j in 0..=chars.len() { row.push(j) }
+    let i = 0u64
+    for ca in a.chars() {
+        let diagonal = row[0]
+        i += 1
+        row[0]=i
+        for j in 0..chars.len() {
+            let substitute = diagonal + (if ca!=chars[j] {1u64} else {0u64})
+            diagonal=row[j+1]
+            row[j+1]=std.num.min<u64>(substitute,std.num.min<u64>(row[j]+1,row[j+1]+1))
+        }
+    }
+    row[chars.len()]
+}
+
+pub fn similar_names(name: str, recent: [str], max: u64) -> u64 {
+    let shape = skeleton(name)
+    let count = 0u64
+    for other in recent {
+        if !std.text.eq_ignore_ascii_case(other,name) && distance(shape,skeleton(other))<=max { count+=1 }
+    }
+    count
+}
+
+pub fn within_rate(mut times: std.VecDeque<u64>, limit: u64, window: u64, now: u64) -> bool {
+    while times.front() is .Some(first) {
+        if elapsed(now,first)<window { break }
+        let _ = times.pop_front()
+    }
+    if times.len()>=limit { return false }
+    times.push_back(now)
+    true
+}
+
+pub fn is_message_command(command: str) -> bool {
+    let root=""
+    let started=false
+    for c in command.chars() {
+        if rust_space(c) {
+            if started { break }
+        } else {
+            started=true
+            root.push_char(c)
+        }
+    }
+    let bare = root.strip_prefix("minecraft:") ?? root.clone()
+    bare=="me" || bare=="msg" || bare=="say" || bare=="teammsg" || bare=="tell" || bare=="tm" || bare=="w"
+}
+
+// Rust's DefaultHasher is SipHash-1-3 with zero keys in the pinned Rust toolchain.
+// Rust hashes each char as a 32-bit native-endian scalar. Reproduce the little-endian oracle
+// explicitly; this is not a cryptographic API or a portable guarantee for other Rust versions.
+@derive(Copy)
+priv struct Sip { a:u64, b:u64, c:u64, d:u64 }
+priv fn Sip.round(mut s:Sip) {
+    s.a=s.a.wrapping_add(s.b)
+    s.b=s.b.rotate_left(13)^s.a
+    s.a=s.a.rotate_left(32)
+    s.c=s.c.wrapping_add(s.d)
+    s.d=s.d.rotate_left(16)^s.c
+    s.a=s.a.wrapping_add(s.d)
+    s.d=s.d.rotate_left(21)^s.a
+    s.c=s.c.wrapping_add(s.b)
+    s.b=s.b.rotate_left(17)^s.c
+    s.c=s.c.rotate_left(32)
+}
+
+priv fn Sip.block(mut s:Sip, word:u64) {
+    s.d^=word
+    s.round()
+    s.a^=word
+}
+
+pub fn text_hash(text:str) -> u64 {
+    let s=Sip {a:0x736f6d6570736575,b:0x646f72616e646f6d,c:0x6c7967656e657261,d:0x7465646279746573}
+    let count=0u64
+    let pending=0u64
+    let odd=false
+    for c in text.chars() {
+        let ch=ascii_lower(c).to_u64()
+        count+=1
+        if odd {
+            s.block(pending | (ch<<32))
+            pending=0
+            odd=false
+        } else { pending=ch; odd=true }
+    }
+    let last=(count.wrapping_mul(4) & 255) << 56
+    s.block(last|pending)
+    s.c^=255
+    s.round()
+    s.round()
+    s.round()
+    s.a^s.b^s.c^s.d
+}
+
+/// Rust char::is_whitespace: Unicode White_Space, including non-ASCII outer spaces.
+priv fn rust_space(c:u32)->bool {
+    (c>=9 && c<=13) || c==32 || c==133 || c==160 || c==5760 ||
+    (c>=8192 && c<=8202) || c==8232 || c==8233 || c==8239 || c==8287 || c==12288
+}
+priv fn trim_bounds(text:str)->(u64,u64) {
+    let at=0u64
+    let start=0u64
+    let end=0u64
+    let any=false
+    for c in text.chars() {
+        let ch:u32=c
+        let width=if ch<128 {1u64} else if ch<2048 {2u64} else if ch<65536 {3u64} else {4u64}
+        if !rust_space(ch) {
+            if !any {start=at;any=true}
+            end=at+width
+        }
+        at+=width
+    }
+    (start,end)
+}
+
+@derive(Copy, Eq, Show)
+pub struct Sent { at:u64, hash:u64 }
+pub fn not_repeated(mut sent: Vec<Sent>, text:str, limit:u64, window:u64, now:u64) -> bool {
+    let bounds=trim_bounds(text)
+    let hash=text_hash(text[bounds.0..bounds.1])
+    sent.retain { item => elapsed(now,item.at)<window }
+    let count=0u64
+    for item in sent { if item.hash==hash { count+=1 } }
+    if count>=limit { return false }
+    if sent.len()==32 { let _ = sent.remove_copy(0) ?? Sent {at:0,hash:0} }
+    sent.push(Sent {at:now,hash})
+    true
+}

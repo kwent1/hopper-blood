@@ -14,7 +14,8 @@ root = pathlib.Path(sys.argv[2])
 env = {k: v for k, v in os.environ.items() if k not in {
     "HOPPER_RUST_BIN", "HOPPER_RUST_SERVER_BIN", "HOPPER_BLOOD_SERVER_BIN",
     "HOPPER_BLOOD_CHECKER_BIN", "HOPPER_BLOOD_CONVERTER_BIN",
-    "HOPPER_BLOOD_GENERATOR_BIN"}}
+    "HOPPER_BLOOD_GENERATOR_BIN", "HOPPER_BLOOD_MODRINTH_BIN",
+    "HOPPER_BLOOD_SOURCE_BIN", "HOPPER_BLOOD_SERVER_DATA_BIN"}}
 
 def invoke(*argv, extra=None, input="", cwd=None):
     return subprocess.run([exe, *argv], env=env | (extra or {}), cwd=cwd, input=input,
@@ -42,6 +43,9 @@ assert result.returncode == 0 and json.loads(result.stdout) == expected and resu
 assert invoke("route-probe", "GET", "/api/builds").stdout == "native-builds-body\n"
 assert invoke("route-probe", "POST", "/api/builds").stdout == "method-not-allowed\n"
 assert invoke("check", "sodium").returncode == 69
+assert invoke("modrinth-policy", "cases.json").returncode == 69
+assert invoke("source-tools", "analysis-list", "local.jar", "MIT", "false").returncode == 69
+assert invoke("server-data", "roadmap", "ROADMAP.md").returncode == 69
 assert invoke("port", "sodium").returncode == 1
 assert invoke("check", "sodium", "--target", "venus").returncode == 1
 assert invoke("check", "sodium", "--no-such-option").returncode == 1
@@ -65,6 +69,9 @@ with tempfile.TemporaryDirectory() as d:
         ("HOPPER_BLOOD_CHECKER_BIN", ["check-blood", "library", "--jar", str(jar), "MIT", "--private"], ["library", "--jar", str(jar), "MIT", "--private"]),
         ("HOPPER_BLOOD_CONVERTER_BIN", ["convert-subset"], []),
         ("HOPPER_BLOOD_GENERATOR_BIN", ["generate-demo", "demo", "Demo", "file.hmod"], ["demo", "demo", "Demo", "file.hmod"]),
+        ("HOPPER_BLOOD_MODRINTH_BIN", ["modrinth-policy", "cases file.json"], ["cases file.json"]),
+        ("HOPPER_BLOOD_SOURCE_BIN", ["source-tools", "analysis-list", str(jar), "MIT", "false"], ["analysis-list", str(jar), "MIT", "false"]),
+        ("HOPPER_BLOOD_SERVER_DATA_BIN", ["server-data", "survey-find", "survey file.json", special], ["survey-find", "survey file.json", special]),
     ):
         res = invoke(*args, extra={key: str(backend)}, input="input\n", cwd=d)
         assert res.returncode == 17, res

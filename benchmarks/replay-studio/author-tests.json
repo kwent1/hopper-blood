@@ -1,0 +1,102 @@
+{
+  "method": "Release builds, empty target/cache for cold, dependencies fetched in advance, two build workers, actual tests on every run, no Blood verdict-cache reuse. Changed MIN_SPEED 0.01 to 0.011 in temporary copies and restored; no upstream source edits.",
+  "command": {
+    "rust": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "--offline"
+    ],
+    "blood": [
+      "blood",
+      "test",
+      "--release",
+      "--engine",
+      "native",
+      "--offline"
+    ]
+  },
+  "timings": {
+    "cold": {
+      "rust": {
+        "median_ns": 8452402123,
+        "min_ns": 8452402123,
+        "max_ns": 8452402123,
+        "samples_ns": [
+          8452402123
+        ]
+      },
+      "blood": {
+        "median_ns": 2212715306,
+        "min_ns": 2212715306,
+        "max_ns": 2212715306,
+        "samples_ns": [
+          2212715306
+        ]
+      }
+    },
+    "warm": {
+      "rust": {
+        "median_ns": 12456323,
+        "min_ns": 11522665,
+        "max_ns": 14845627,
+        "samples_ns": [
+          14845627,
+          12592686,
+          12298318,
+          12456323,
+          11522665
+        ]
+      },
+      "blood": {
+        "median_ns": 108362482,
+        "min_ns": 104313973,
+        "max_ns": 119138195,
+        "samples_ns": [
+          118573992,
+          108362482,
+          104313973,
+          119138195,
+          106751813
+        ]
+      }
+    },
+    "after_edit": {
+      "rust": {
+        "median_ns": 556625119,
+        "min_ns": 556625119,
+        "max_ns": 556625119,
+        "samples_ns": [
+          556625119
+        ]
+      },
+      "blood": {
+        "median_ns": 522766208,
+        "min_ns": 522766208,
+        "max_ns": 522766208,
+        "samples_ns": [
+          522766208
+        ]
+      }
+    },
+    "restore": {
+      "rust": {
+        "median_ns": 535080674,
+        "min_ns": 535080674,
+        "max_ns": 535080674,
+        "samples_ns": [
+          535080674
+        ]
+      },
+      "blood": {
+        "median_ns": 116604840,
+        "min_ns": 116604840,
+        "max_ns": 116604840,
+        "samples_ns": [
+          116604840
+        ]
+      }
+    }
+  }
+}

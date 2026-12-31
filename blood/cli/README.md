@@ -47,15 +47,27 @@ export HOPPER_BLOOD_CHECKER_BIN=/absolute/path/to/hopper-checker
 export HOPPER_BLOOD_CONVERTER_BIN=/absolute/path/to/hopper-converter
 export HOPPER_BLOOD_GENERATOR_BIN=/absolute/path/to/hopper-generator
 export HOPPER_BLOOD_SERVER_BIN=/absolute/path/to/hopper-server-blood
+export HOPPER_BLOOD_MODRINTH_BIN=/absolute/path/to/hopper-modrinth-probe
+export HOPPER_BLOOD_SOURCE_BIN=/absolute/path/to/hopper-source
+export HOPPER_BLOOD_SERVER_DATA_BIN=/absolute/path/to/hopper-server-data
 ./hopper-blood inspect-mapping LIBRARY_PATH CLASS [MEMBER] [TARGET]
 ./hopper-blood check-blood LIBRARY_PATH --jar MOD.jar SPDX [--private]
 # JSON list of {path,text} on stdin
 ./hopper-blood convert-subset < java-files.json
 ./hopper-blood generate-demo ID NAME OUTPUT.hmod
 ./hopper-blood server-native /path/to/pinned/hopper 8080
+# Offline policy fixture input, not a live Modrinth request:
+./hopper-blood modrinth-policy cases.json
+# Local bounded archive inspection, with explicit license and private-mode policy:
+./hopper-blood source-tools analysis-list MOD.jar MIT false
+./hopper-blood source-tools source-list SOURCE.zip fabric MIT false
+./hopper-blood source-tools range-probe MOD.jar 0 16
+# Pure page/search/limiter diagnostics; no new HTTP listener:
+./hopper-blood server-data roadmap /path/to/pinned/hopper/ROADMAP.md
+./hopper-blood server-data survey-find /path/to/pinned/hopper/survey/all/survey.json "sodium"
 ```
 
-The `check-blood` command reads a local JAR in the native checker without network access. Its analysis and JSON structure are not yet fully equivalent to the original `check`; the SPDX license is supplied by the user and is not verified on Modrinth. CLI tests use controlled fake backends to assert argv, stdin, stdout, stderr and exit code. These prove the transport contract, not full feature parity of those modules. The project does not claim complete end-to-end Blood replacement of check, port, convert or HTTP. Native mod Rust source and the Rust launcher intentionally remain Rust.
+The `check-blood` command reads a local JAR in the native checker without network access. Its analysis and JSON structure are not yet fully equivalent to the original `check`; the SPDX license is supplied by the user and is not verified on Modrinth. The [Modrinth policy](../modrinth/README.md), [source tools](../source/README.md), and [server data](../server-data/README.md) commands delegate only to the explicitly chosen Blood executables; they do not silently invoke live network requests or claim complete Modrinth/HTTP parity. CLI tests use controlled fake backends to assert argv, stdin, stdout, stderr and exit code. These prove the transport contract, not full feature parity of those modules. The project does not claim complete end-to-end Blood replacement of check, port, convert or HTTP. Native mod Rust source and the Rust launcher intentionally remain Rust.
 
 ## Upstream parity smoke
 

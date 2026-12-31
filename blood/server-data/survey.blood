@@ -1,0 +1,143 @@
+namespace hopper.server_data
+
+pub const READY: u64 = 300
+pub const WANTED: u64 = 100
+pub const FOUND: u64 = 20
+pub const MAX_QUERY: u64 = 80
+
+@derive(std.Json)
+pub struct SurveyMod {
+    slug: str, title: str, downloads: u64, verdict: str, loader: Option<str> = .None,
+    unknown: u32,
+    @std.Json(omit_empty: true) unknown_mixins: Option<u32> = .None,
+    @std.Json(omit_empty: true) classes: Option<u32> = .None,
+    @std.Json(omit_empty: true) missing: Option<u32> = .None,
+    @std.Json(omit_empty: true) needs: Vec<str> = [],
+    @std.Json(omit_empty: true) uses: Vec<str> = [],
+}
+
+@derive(std.Json)
+pub struct Survey {
+    date: str, mods: Vec<SurveyMod>, verdicts: std.json.Value,
+    unknown_members: Vec<(str,u32)>, unknown_mixins: Vec<(str,u32)>, missing_apis: Vec<(str,u32)>
+}
+
+fn row_for_page(m: SurveyMod) -> SurveyMod {
+    let out = m.clone()
+    if out.unknown_mixins == .Some(0u32) { out.unknown_mixins = .None }
+    if out.missing == .Some(0u32) { out.missing = .None }
+    move out
+}
+
+pub struct SearchRow { mod: SurveyMod, title_lower: str, slug_lower: str, hay: str }
+
+pub struct Finder { date: str, mods: Vec<SearchRow> }
+@derive(std.Json)
+pub struct SearchResult { date: str, total: u64, mods: Vec<SurveyMod> }
+
+pub fn Finder.load(text: str) -> Finder {
+    let data = std.json.decode<Survey>(text) catch { std.json.Bad { .. } => { return Finder { date: "", mods: [] } } }
+    let rows = Vec.new<SearchRow>()
+    for m in data.mods {
+        let title = std.text.lower(m.title)
+        let slug = std.text.lower(m.slug)
+        rows.push(SearchRow { mod: m.clone(), title_lower: title.clone(), slug_lower: slug.clone(), hay: "${title} ${slug}" })
+    }
+    Finder { date: data.date.clone(), mods: move rows }
+}
+
+fn query_limit(q: str) -> str {
+    let text = std.text.lower(q.trim())
+    let n: u64 = 0
+    // char_width reports terminal display columns, not a UTF-8 byte count.
+    // char_indices supplies true byte boundaries and truncates by Rust scalar count.
+    for (offset, _) in text.char_indices() {
+        if n >= MAX_QUERY { return text[0..offset].clone() }
+        n += 1u64
+    }
+    move text
+}
+
+@derive(Copy,Eq,Ord)
+struct Ranked { rank: u64, downloads_desc: u64, index: u64 }
+
+pub fn Finder.find(f: Finder, query: str) -> SearchResult {
+    let q = query_limit(query)
+    let words = std.text.split_whitespace(q)
+    let result = SearchResult { date: f.date.clone(), total: 0u64, mods: [] }
+    if words.len() == 0u64 { return move result }
+    let ranks = Vec.new<Ranked>()
+    for i in 0..f.mods.len() {
+        let row = f.mods[i]
+        let ok = for word in words { if !row.hay.contains(word) { break false } } else { true }
+        if !ok { continue }
+        let rank = if row.title_lower == q || row.slug_lower == q { 0u64 } else if row.title_lower.starts_with(q) || row.slug_lower.starts_with(q) { 1u64 } else { 2u64 }
+        ranks.push(Ranked { rank, downloads_desc: std.u64.MAX - row.mod.downloads, index: i })
+    }
+    ranks.sort()
+    result.total = ranks.len()
+    let cap = std.num.min<u64>(FOUND,ranks.len())
+    for i in 0..cap { result.mods.push(row_for_page(f.mods[ranks[i].index].mod)) }
+    move result
+}
+
+// Caller supplies the current library's known class/member keys, known Horizon
+// mixin targets, and IDs still marked missing. This interface has no network or disk.
+@derive(std.Json)
+pub struct KnownInput { members: Vec<str>, mixins: Vec<str>, missing_ids: Vec<str> }
+pub struct Known { members: Set<str>, mixins: Set<str>, missing_ids: Set<str> }
+pub fn Known.new(input: KnownInput) -> Known {
+    let known = Known { members: Set.new<str>(), mixins: Set.new<str>(), missing_ids: Set.new<str>() }
+    for m in input.members { let _ = known.members.insert(m.clone()) }
+    for m in input.mixins { let _ = known.mixins.insert(m.clone()) }
+    for m in input.missing_ids { let _ = known.missing_ids.insert(m.clone()) }
+    move known
+}
+
+@derive(std.Json)
+pub struct SurveyPage {
+    date: str, verdicts: std.json.Value, fully_portable: Vec<SurveyMod>,
+    easy: Vec<SurveyMod>, partial: Vec<SurveyMod>, members: Vec<(str,u32)>, mixins: Vec<(str,u32)>, missing: Vec<(str,u32)>
+}
+
+fn sorted_group(s: Survey, verdict: str) -> Vec<SurveyMod> {
+    let ranks = Vec.new<Ranked>()
+    for i in 0..s.mods.len() {
+        let m = s.mods[i]
+        if m.verdict != verdict { continue }
+        let rank = if verdict == "partial" { m.unknown.to_u64() + (m.unknown_mixins ?? 0u32).to_u64() } else { 0u64 }
+        ranks.push(Ranked { rank, downloads_desc: std.u64.MAX - m.downloads, index: i })
+    }
+    ranks.sort()
+    let out = Vec.new<SurveyMod>()
+    let cap = std.num.min<u64>(READY,ranks.len())
+    for i in 0..cap { out.push(row_for_page(s.mods[ranks[i].index])) }
+    move out
+}
+
+fn wanted(rows: [(str,u32)], known: Set<str>, keep_known: bool) -> Vec<(str,u32)> {
+    let out = Vec.new<(str,u32)>()
+    for row in rows {
+        if known.contains(row.0) == keep_known {
+            out.push(row.clone())
+            if out.len() >= WANTED { break }
+        }
+    }
+    move out
+}
+
+pub fn page_data(survey_text: str, known: Known) -> str {
+    let s = std.json.decode<Survey>(survey_text) catch { std.json.Bad { .. } => { return "{}" } }
+    page_from(s, known)
+}
+
+fn page_from(s: Survey, known: Known) -> str {
+    let page = SurveyPage {
+        date: s.date.clone(), verdicts: s.verdicts.clone(), fully_portable: sorted_group(s,"fully_portable"),
+        easy: sorted_group(s,"easy"), partial: sorted_group(s,"partial"),
+        members: wanted(s.unknown_members,known.members,false),
+        mixins: wanted(s.unknown_mixins,known.mixins,false),
+        missing: wanted(s.missing_apis,known.missing_ids,true)
+    }
+    std.json.encode(page)
+}

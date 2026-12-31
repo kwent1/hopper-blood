@@ -1,5 +1,5 @@
 Workspace {
-    members: ["classfile", "metadata", "checker", "converter", "generator", "cli", "server"],
+    members: ["classfile", "metadata", "checker", "converter", "generator", "cli", "server", "modrinth", "source", "server-data"],
     toolchain: "0.0.29"
     grants: [
         Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }

@@ -15,6 +15,9 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 | TOML mappings, lookup, classification and local JAR | [checker](checker/README.md) | Native Blood; theoretical verdict, not confirmation of a finished port |
 | Java to Rust conversion | [converter](converter/README.md) | Deterministic subset; `complete:false`; unsupported constructs stay TODO |
 | Content-only and Rust starter generator | [generator](generator/README.md) | Real ZIP-compatible .hmod for supported content; incomplete native starter remains a ZIP |
+| Modrinth metadata and selection | [modrinth](modrinth/README.md) | Pure policy, 690/690 differential cases; transport remains Rust |
+| Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline Blood source tools; no live transport |
+| Server data: roadmap, survey, rate limiter | [server-data](server-data/README.md) | Pure logic with Rust differential tests; not a production HTTP replacement |
 | CLI | [cli](cli/README.md) | Native commands plus explicit upstream Rust fallback |
 | HTTP preview | [server](server/README.md) | Real loopback HTTP, limited endpoints; production server and browser WASM are not ported |
 | Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
@@ -42,6 +45,10 @@ bash blood/run.sh inspect-mapping ./library net.minecraft.world.entity.player.Pl
 bash blood/run.sh convert-subset < java-files.json
 bash blood/run.sh generate-demo hopper_demo "Demonstration" ./hopper_demo.hmod
 bash blood/run.sh server-native "$PWD" 8080
+# Additional offline policy and source utilities:
+bash blood/run.sh modrinth-policy /path/to/cases.json
+bash blood/run.sh source-tools analysis-list /path/to/mod.jar MIT false
+bash blood/run.sh server-data survey-find survey/all/survey.json sodium
 ```
 
 The converter accepts JSON containing a list of `{"path":"Example.java","text":"..."}` objects with legally available source. `check-blood` uses a local JAR without Modrinth lookup and stops on a prohibited or conflicting license. Its output is an experimental Blood report schema and a theoretical classification, not a finished mod. `server-native` listens only on loopback.
@@ -69,9 +76,13 @@ bash blood/run.sh port modrinth-slug --out /path/to/starter
 
 These commands **explicitly** delegate to the original Rust implementation; they do not pretend to be a complete Blood port. Without a configured backend, the CLI refuses rather than fabricating a report or a finished mod.
 
+## Real-mod developer benchmarks
+
+See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmarks/replay-studio/README.md). Both benchmark actual MIT-licensed upstream algorithms against compiled Blood with reproducible Rust oracles, rather than assuming a language speed advantage. Replay Studio cold tests improved from 8.45 s to 2.21 s; unchanged warm tests remained faster in Rust. Host/game behavior is deliberately outside these pure-logic comparisons.
+
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 139 tests without skips, refusals or failures. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 185 tests without skips, refusals or failures. Eight release backends built. The converter now matches 19 of 21 original Rust CLI fixture projections exactly. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.

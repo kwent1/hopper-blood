@@ -1,0 +1,10 @@
+[package]
+name = "anti-bot-oracle"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+[workspace]
+[dependencies]
+ipnet = "=2.12.2"
+regex = "=1.13.1"

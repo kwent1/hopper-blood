@@ -1,0 +1,109 @@
+namespace antibot
+
+priv fn at(s:u64)->u64 {s*1000000000}
+
+test "a_bucket_allows_its_burst_then_its_refill_rate" {
+    let b=Bucket.full(3,0)
+    assert b.take(3,0.5,0)
+    assert b.take(3,0.5,0)
+    assert b.take(3,0.5,0)
+    assert !b.take(3,0.5,0)
+    assert !b.take(3,0.5,at(1))
+    assert b.take(3,0.5,at(2))
+    assert !b.take(3,0.5,at(2))
+    assert b.is_full(3,0.5,at(100))
+}
+test "more_addresses_than_the_limit_in_a_second_are_a_spike" {
+    let joins:Vec<Join>=[]
+    for n in 1..=4u64 {
+        assert join_spike(mut joins,3,Ip.V4(0x0a000000+n.to_u32()),n*100000000)==(n==4)
+    }
+    let retry:Vec<Join>=[]
+    for _ in 0..10u64 { assert !join_spike(mut retry,3,Ip.V4(0x0a000001),0) }
+    for n in 0..10u64 { assert !join_spike(mut retry,3,Ip.V4(0x0a000000+n.to_u32()),n*500000000) }
+}
+test "only_commands_that_carry_a_message_count_as_one" {
+    assert is_message_command("msg Alex join my server")
+    assert is_message_command("minecraft:me waves")
+    assert !is_message_command("tp Alex 0 64 0")
+    assert !is_message_command("menu")
+}
+test "ipv6_is_counted_by_its_64_and_ipv4_by_itself" {
+    assert throttle_key(Ip.parse("2001:db8:1:2:aaaa:bbbb:cccc:dddd")?)==Ip.parse("2001:db8:1:2::")?
+    assert throttle_key(Ip.parse("203.0.113.7")?)==Ip.parse("203.0.113.7")?
+}
+test "names_are_refused_by_length_pattern_and_shape" {
+    let p:Option<regex.Matcher>=.Some(regex.Matcher.compile("(?i)^bot",.{})?)
+    assert name_allowed("Alex",p,3,16)
+    assert !name_allowed("BotAlex",p,3,16)
+    assert !name_allowed("Al",.None,3,16)
+    assert !name_allowed("Alexandra",.None,3,8)
+    let recent:Vec<str>=["Raid101","raid2","Raid9x","Steve","Raid77"]
+    assert similar_names("Raid555",recent,0)==3
+    assert similar_names("Raid555",recent,1)==4
+    assert similar_names("Notch",recent,1)==0
+    assert similar_names("Steve",recent,1)==0
+}
+test "edit_distance_counts_insertions_deletions_and_substitutions" {
+    assert distance("kitten","sitting")==3
+    assert distance("","abc")==3
+    assert distance("abc","abc")==0
+    assert distance("猫咪","猫") == 1
+}
+test "a_rate_limit_frees_up_as_events_age" {
+    let times=std.VecDeque.new<u64>()
+    assert within_rate(mut times,2,at(5),0)
+    assert within_rate(mut times,2,at(5),at(1))
+    assert !within_rate(mut times,2,at(5),4900000000)
+    assert within_rate(mut times,2,at(5),at(5))
+    assert !within_rate(mut times,2,at(5),5500000000)
+}
+test "a_message_repeated_too_often_is_refused_until_it_ages_out" {
+    let sent:Vec<Sent>=[]
+    assert not_repeated(mut sent,"join my server",2,at(30),0)
+    assert not_repeated(mut sent,"Join My Server ",2,at(30),at(1))
+    assert !not_repeated(mut sent,"join my server",2,at(30),at(2))
+    assert not_repeated(mut sent,"hello",2,at(30),at(2))
+    assert not_repeated(mut sent,"join my server",2,at(30),at(31))
+}
+test "bypass_ranges_cover_their_addresses_only" {
+    let ranges=[Cidr.parse("10.0.0.0/8")?]
+    assert in_ranges(Ip.parse("10.9.8.7")?,ranges)
+    assert !in_ranges(Ip.parse("11.0.0.1")?,ranges)
+}
+test "loopback private link local and mapped addresses" {
+    for value in ["127.0.0.1","10.0.0.7","172.16.0.1","192.168.1.2","169.254.1.2","::1","fd00::10","fe80::3","::ffff:10.0.0.8","fc00::"] {
+        assert local_address(Ip.parse(value)?)
+    }
+    for value in ["172.32.0.1","203.0.113.7","2001:db8::","::ffff:203.0.113.7","::"] {
+        assert !local_address(Ip.parse(value)?)
+    }
+}
+test "cidr edge prefix widths and mixed families" {
+    let ipv4=Ip.parse("203.0.113.7")?
+    let ipv6=Ip.parse("2001:db8:1::")?
+    assert Cidr.parse("0.0.0.0/0")?.contains(ipv4)
+    assert !Cidr.parse("0.0.0.0/0")?.contains(ipv6)
+    assert Cidr.parse("::/0")?.contains(ipv6)
+    assert !Cidr.parse("::/0")?.contains(ipv4)
+    assert Cidr.parse("2001:db8:1::/64")?.contains(ipv6)
+    assert !Cidr.parse("2001:db8:2::/64")?.contains(ipv6)
+    assert Cidr.parse("2001:db8:1::/128")?.contains(ipv6)
+}
+test "unicode scalar skeleton and hash lowercase behavior" {
+    assert skeleton("ÅB42#5x9c")=="Åb##x#c"
+    assert text_hash("Hello")==text_hash("HELLO")
+    assert text_hash("é")!=text_hash("É")
+    assert is_message_command(" w Alice Hi")
+}
+
+test "unicode whitespace trim parity with Rust duplicate detection" {
+    let sent:Vec<Sent>=[]
+    assert not_repeated(mut sent,"Hello",2,at(3),0)
+    assert not_repeated(mut sent," hello ",2,at(3),100)
+    assert !not_repeated(mut sent," HELLO ",2,at(3),200)
+}
+
+test "differential workload digest from unmodified upstream Rust oracle" {
+    assert workload(1000)? == [12558270292354723958u64,6582016874534985629u64,7720569806075917598u64,15060194580809003111u64,13920094711547083126u64]
+}

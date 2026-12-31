@@ -3,7 +3,7 @@ namespace hopper.cli
 pub const USAGE: str = "Usage: hopper check <Modrinth link | slug | file.jar> [options]\n       hopper port <Modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <Java source folder> [--json]\n       hopper builds                    Horizon builds and Sunrise SDKs for port --build\n\nOptions:\n  --out <folder>\n  --license <SPDX>\n  --yes\n  --game <version>\n  --target <horizon|sunrise>\n  --build <commit>\n  --library <directory>\n  --json\n  --all\n  --private\n"
 
 @derive(Copy, Eq)
-pub enum Verb { Check, CheckBlood, Port, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo }
+pub enum Verb { Check, CheckBlood, Port, Convert, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, SourceTools, ServerData }
 
 pub struct Args {
     pub verb: Verb
@@ -40,10 +40,23 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         "inspect-mapping" => .InspectMapping,
         "convert-subset" => .ConvertSubset,
         "generate-demo" => .GenerateDemo,
+        "modrinth-policy" => .ModrinthPolicy,
+        "source-tools" => .SourceTools,
+        "server-data" => .ServerData,
         _ => { fail .Bad { message: USAGE } }
     }
     let a = Args { verb }
     if verb == .Builds || verb == .Server || verb == .ServerNative || verb == .ApiBuilds || verb == .Routes || verb == .RouteProbe || verb == .Help || verb == .InspectMapping || verb == .ConvertSubset || verb == .GenerateDemo {
+        return move a
+    }
+    if verb == .ModrinthPolicy {
+        if argv.len() != 2u64 { fail .Bad { message: "Usage: hopper modrinth-policy CASES.json (offline fixtures only)" } }
+        return move a
+    }
+    if verb == .SourceTools || verb == .ServerData {
+        if argv.len() < 2u64 {
+            fail .Bad { message: if verb == .SourceTools { "Usage: hopper source-tools original|analysis-list|source-list|range-probe ARGS..." } else { "Usage: hopper server-data roadmap|roadmap-fill|survey-find|survey-page|survey-page-library|limit|limit-state|limiter-client ARGS..." } }
+        }
         return move a
     }
     if verb == .CheckBlood {
@@ -107,6 +120,9 @@ pub fn delegation_key(verb: Verb) -> Option<str> {
         .InspectMapping | .CheckBlood => .Some("HOPPER_BLOOD_CHECKER_BIN"),
         .ConvertSubset => .Some("HOPPER_BLOOD_CONVERTER_BIN"),
         .GenerateDemo => .Some("HOPPER_BLOOD_GENERATOR_BIN"),
+        .ModrinthPolicy => .Some("HOPPER_BLOOD_MODRINTH_BIN"),
+        .SourceTools => .Some("HOPPER_BLOOD_SOURCE_BIN"),
+        .ServerData => .Some("HOPPER_BLOOD_SERVER_DATA_BIN"),
         _ => .None
     }
 }
@@ -203,7 +219,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     }
     if a.verb == .Help {
         std.sys.Stdio.eprintln(USAGE)
-        std.sys.Stdio.eprintln("Additional Blood commands: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, server, server-native")
+        std.sys.Stdio.eprintln("Additional Blood commands: check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, source-tools, server-data, server, server-native")
         return 0u8
     }
     if a.verb == .RouteProbe {
@@ -269,5 +285,5 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         }
     }
     let .Some(key) = delegation_key(a.verb) else { return 1u8 }
-    launch(key, raw, a.verb == .Server || a.verb == .ServerNative || a.verb == .CheckBlood || a.verb == .InspectMapping || a.verb == .ConvertSubset || a.verb == .GenerateDemo, a.verb == .GenerateDemo)
+    launch(key, raw, a.verb == .Server || a.verb == .ServerNative || a.verb == .CheckBlood || a.verb == .InspectMapping || a.verb == .ConvertSubset || a.verb == .GenerateDemo || a.verb == .ModrinthPolicy || a.verb == .SourceTools || a.verb == .ServerData, a.verb == .GenerateDemo)
 }

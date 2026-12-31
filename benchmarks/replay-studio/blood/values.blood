@@ -1,0 +1,55 @@
+
+namespace replay.values
+// Adapted from native/replay-studio/src/values.rs, Horizon contributors, MIT.
+pub const MIN_SPEED:f64=0.01
+pub const MAX_SPEED:f64=20.0
+@derive(Copy,std.Json)
+pub struct Point{time_ms:u32,value:f64}
+@derive(Copy, Eq)
+pub enum Row{Speed,Time}
+pub fn Row.clamp(row:Row,v:f64)->f64 {match row {.Speed=>std.f64.clamp(v,MIN_SPEED,MAX_SPEED),.Time=>std.f64.clamp(v,0.0,2400000.0)}}
+pub fn Row.step(row:Row,v:f64,steps:f64)->f64 {
+    let value=match row {.Speed=>{let x=v*std.f64.pow(1.1,steps);if std.f64.abs(x-1.0)<0.045 {1.0}else{x}},.Time=>v+250.0*steps}
+    row.clamp(value)
+}
+fn pad_clock(v:i64)->str {
+    let out=""
+    if v>=0 && v<10 {out.push("0")}
+    out.push_i64(v)
+    out
+}
+pub fn Row.label(row:Row,v:f64)->str {
+    match row {
+        .Speed=>{let s="";s.push_f64_ties_even(v,2);s.push("x");s},
+        .Time=>{let minutes=std.f64.round((v/1000.0+6.0)*60.0).to_i64(); "${pad_clock(minutes/60%24)}:${pad_clock(minutes%60)}"}
+    }
+}
+pub fn insert(mut points:Vec<Point>,p:Point)->u64 {
+    let lo:u64=0;let hi=points.len()
+    while lo<hi {let mid=lo+(hi-lo)/2;if points[mid].time_ms<p.time_ms{lo=mid+1}else{hi=mid}}
+    if lo<points.len() && points[lo].time_ms==p.time_ms {points[lo]=p}
+    else {points.insert_copy(lo,p) catch {std.NotFound{..}=>{assert false}}}
+    lo
+}
+pub fn tidy(mut points:Vec<Point>,row:Row) {
+    points.retain {p=>std.f64.is_finite(p.value)}
+    points.sort_by_key {p=>p.time_ms}
+    let out:Vec<Point>=[]
+    for p in points {if out.len()==0 || out[out.len()-1].time_ms!=p.time_ms {out.push(Point{time_ms:p.time_ms,value:row.clamp(p.value)})}}
+    points=move out
+}
+pub fn evaluate(points:[Point],t:f64)->Option<f64> {
+    if points.len()==0 {return .None}
+    let first=points[0]
+    let last=points[points.len()-1]
+    if t<=first.time_ms.to_f64() {return .Some(first.value)}
+    if t>=last.time_ms.to_f64() {return .Some(last.value)}
+    let lo:u64=0;let hi=points.len()
+    while lo<hi {let mid=lo+(hi-lo)/2;if points[mid].time_ms.to_f64()<=t{lo=mid+1}else{hi=mid}}
+    // For finite t on a tidied track lo is strictly between the endpoints.
+    if lo==0 || lo>=points.len(){return .None}
+    let a=points[lo-1];let b=points[lo]
+    let u=(t-a.time_ms.to_f64())/(b.time_ms-a.time_ms).to_f64()
+    let eased=u*u*(3.0-2.0*u)
+    .Some(a.value+(b.value-a.value)*eased)
+}

@@ -1,0 +1,158 @@
+
+namespace replay.spline
+// Adapted from native/replay-studio/src/spline.rs in horizon-rust/horizon-mods.
+// Copyright (c) 2026 Ludovic Marie and the Horizon contributors. MIT, see ../upstream/LICENSE.
+@derive(Copy)
+pub struct CameraKeyframe {
+    time_ms: u32,
+    position: [f64;3],
+    yaw: f32,
+    pitch: f32,
+    roll: f32 = 0.0,
+    fov: f32,
+}
+@derive(Copy)
+pub struct Pose { position: [f64;3], yaw:f32, pitch:f32, roll:f32, fov:f32 }
+@derive(Default)
+pub struct CameraTrack { keyframes: Vec<CameraKeyframe> }
+pub fn CameraTrack.new()->CameraTrack { CameraTrack{keyframes:[]} }
+pub fn CameraTrack.insert(mut track:CameraTrack,k:CameraKeyframe) {
+    for old in mut track.keyframes {
+        if old.time_ms == k.time_ms {old=k;return}
+    }
+    track.keyframes.push(k)
+    track.keyframes.sort_by_key { k => k.time_ms }
+}
+fn pose_of(k:CameraKeyframe)->Pose {Pose{position:k.position,yaw:k.yaw,pitch:k.pitch,roll:k.roll,fov:k.fov}}
+fn near(from:f64,v:f64,angle:bool)->f64 {
+    if angle {from+std.f64.rem_euclid(v-from+180.0,360.0)-180.0} else {v}
+}
+fn hermite(times:[Option<f64>;4],values:[Option<f64>;4],t:f64)->f64 {
+    let .Some(t1)=times[1] else {return 0.0}
+    let .Some(t2)=times[2] else {return 0.0}
+    let .Some(v1)=values[1] else {return 0.0}
+    let .Some(v2)=values[2] else {return 0.0}
+    let dt=std.f64.max(t2-t1,1e-9)
+    let slope=(v2-v1)/dt
+    let m1=match (times[0],values[0]) {(.Some(t0),.Some(v0))=>(v2-v0)/std.f64.max(t2-t0,1e-9),_=>slope}
+    let m2=match (times[3],values[3]) {(.Some(t3),.Some(v3))=>(v3-v1)/std.f64.max(t3-t1,1e-9),_=>slope}
+    let u=std.f64.clamp((t-t1)/dt,0.0,1.0)
+    let u2=u*u
+    let u3=u*u*u
+    (2.0*u3-3.0*u2+1.0)*v1+(u3-2.0*u2+u)*dt*m1+(3.0*u2-2.0*u3)*v2+(u3-u2)*dt*m2
+}
+fn value(k:CameraKeyframe,field:u64)->f64 {
+    match field {0=>k.position[0],1=>k.position[1],2=>k.position[2],3=>k.yaw.to_f64(),4=>k.pitch.to_f64(),5=>k.roll.to_f64(),_=>k.fov.to_f64()}
+}
+fn curve(ks:[CameraKeyframe],i:u64,times:[Option<f64>;4],time:f64,field:u64)->f64 {
+    let angle=field==3 || field==5
+    let v1=value(ks[i],field)
+    let v2=near(v1,value(ks[i+1],field),angle)
+    let v0:Option<f64>=.None
+    if i>0 {
+        let v=value(ks[i-1],field)
+        v0=.Some(if angle {v1-(near(v,v1,true)-v)} else {v})
+    }
+    let v3:Option<f64>=.None
+    if i+2<ks.len() {v3=.Some(near(v2,value(ks[i+2],field),angle))}
+    hermite(times,[v0,.Some(v1),.Some(v2),v3],time)
+}
+pub fn CameraTrack.evaluate(track:CameraTrack,time:f64)->Option<Pose> {
+    let ks:[CameraKeyframe]=track.keyframes
+    if ks.len()==0 {return .None}
+    let first=ks[0]
+    let last=ks[ks.len()-1]
+    if ks.len()==1 || time<=first.time_ms.to_f64() {return .Some(pose_of(first))}
+    if time>=last.time_ms.to_f64() {return .Some(pose_of(last))}
+    // Preserve the original reverse linear search, not a different indexing algorithm.
+    let n=ks.len()
+    let idx:u64=0
+    while n>0 {n-=1;if ks[n].time_ms.to_f64()<=time {idx=n;break}}
+    let t0:Option<f64>=if idx>0 {.Some(ks[idx-1].time_ms.to_f64())}else{.None}
+    let t3:Option<f64>=if idx+2<ks.len(){.Some(ks[idx+2].time_ms.to_f64())}else{.None}
+    let ts:[Option<f64>;4]=[t0,.Some(ks[idx].time_ms.to_f64()),.Some(ks[idx+1].time_ms.to_f64()),t3]
+    .Some(Pose{
+        position:[curve(ks,idx,ts,time,0),curve(ks,idx,ts,time,1),curve(ks,idx,ts,time,2)],
+        yaw:curve(ks,idx,ts,time,3).to_f32(),
+        pitch:std.f64.clamp(curve(ks,idx,ts,time,4),-90.0,90.0).to_f32(),
+        roll:curve(ks,idx,ts,time,5).to_f32(),
+        fov:std.f64.clamp(curve(ks,idx,ts,time,6),1.0,170.0).to_f32()
+    })
+}
+fn same_vec(a:[f64;3],b:[f64;3])->bool {a[0]==b[0] && a[1]==b[1] && a[2]==b[2]}
+pub fn CameraTrack.sample_path(track:CameraTrack,step_ms:u32)->Vec<[f64;3]> {
+    let points:Vec<[f64;3]>=[]
+    let ks:[CameraKeyframe]=track.keyframes
+    if ks.len()<2 {for k in ks {points.push(k.position)};return points}
+    let t=ks[0].time_ms
+    let end=ks[ks.len()-1].time_ms
+    let step=if step_ms<20 {20u32}else{step_ms}
+    while t<=end {
+        if track.evaluate(t.to_f64()) is .Some(p) {points.push(p.position)}
+        if end-t<step {break}
+        t+=step
+    }
+    if track.evaluate(end.to_f64()) is .Some(p) {
+        if points.len()==0 || !same_vec(points[points.len()-1],p.position) {points.push(p.position)}
+    }
+    points
+}
+// Quaternion layout matches glam's x,y,z,w. Compose YXZ in f32, then widen to f64.
+@derive(Copy) pub struct Quat { x:f32,y:f32,z:f32,w:f32 }
+fn mul(a:Quat,b:Quat)->Quat {
+    Quat{
+        x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+        y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+        z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
+        w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z
+    }
+}
+pub fn CameraKeyframe.rotation(k:CameraKeyframe)->Quat {
+    let deg=std.f32.PI/180.0f32
+    let (sy,cy)=std.f32.sin_cos((std.f32.PI-k.yaw*deg)*0.5f32)
+    let (sx,cx)=std.f32.sin_cos(-k.pitch*deg*0.5f32)
+    let (sz,cz)=std.f32.sin_cos(k.roll*deg*0.5f32)
+    mul(mul(Quat{x:0.0,y:sy,z:0.0,w:cy},Quat{x:sx,y:0.0,z:0.0,w:cx}),Quat{x:0.0,y:0.0,z:sz,w:cz})
+}
+fn rotate(q:Quat,v:[f64;3])->[f64;3] {
+    let x=q.x.to_f64();let y=q.y.to_f64();let z=q.z.to_f64();let w=q.w.to_f64()
+    let d=x*v[0]+y*v[1]+z*v[2]
+    let qd=x*x+y*y+z*z
+    let s=w*w-qd
+    [v[0]*s+x*(2.0*d)+(y*v[2]-z*v[1])*(2.0*w),
+     v[1]*s+y*(2.0*d)+(z*v[0]-x*v[2])*(2.0*w),
+     v[2]*s+z*(2.0*d)+(x*v[1]-y*v[0])*(2.0*w)]
+}
+fn corner(k:CameraKeyframe,q:Quat,x:f64,y:f64)->[f64;3] {
+    let pos=rotate(q,[x,y,-1.0])
+    [k.position[0]+pos[0],k.position[1]+pos[1],k.position[2]+pos[2]]
+}
+pub fn frustum_lines(k:CameraKeyframe)->Vec<([f64;3],[f64;3],bool)> {
+    let hh=std.f64.clamp(std.f32.tan((k.fov*0.5f32)*(std.f32.PI/180.0f32)).to_f64(),0.2,1.2)
+    let hw=hh*16.0/9.0
+    let q=k.rotation()
+    let c:[[f64;3];5]=[corner(k,q,-hw,hh),corner(k,q,hw,hh),corner(k,q,hw,-hh),corner(k,q,-hw,-hh),corner(k,q,0.0,hh+0.15*std.f64.max(hh,0.3))]
+    let lines:Vec<([f64;3],[f64;3],bool)>=[]
+    for i in 0..4u64 {lines.push((k.position,c[i],false))}
+    for i in 0..4u64 {lines.push((c[i],c[(i+1)%4],false))}
+    lines.push((c[0],c[4],true));lines.push((c[4],c[1],true));lines
+}
+
+
+// JSON mirrors the upstream Studio schema. Blood derives JSON for Vec, not fixed arrays.
+@derive(std.Json) struct KeyJson {time_ms:u32,position:Vec<f64>,yaw:f32,pitch:f32,roll:f32=0.0,fov:f32}
+@derive(std.Json) struct TrackJson {keyframes:Vec<KeyJson>}
+pub fn read_json(text:str)->CameraTrack fails {std.json.Bad,std.Malformed} {
+    let src=std.json.decode<TrackJson>(text)?
+    let track=CameraTrack.new()
+    for k in src.keyframes {
+        if k.position.len()!=3 {fail std.Malformed{at:0}}
+        track.keyframes.push(CameraKeyframe{time_ms:k.time_ms,position:[k.position[0],k.position[1],k.position[2]],yaw:k.yaw,pitch:k.pitch,roll:k.roll,fov:k.fov})
+    }
+    track
+}
+pub fn write_json(track:CameraTrack)->str {
+    let keys:Vec<KeyJson>=[]
+    for k in track.keyframes {keys.push(KeyJson{time_ms:k.time_ms,position:[k.position[0],k.position[1],k.position[2]],yaw:k.yaw,pitch:k.pitch,roll:k.roll,fov:k.fov})}
+    std.json.encode(TrackJson{keyframes:move keys})
+}

@@ -235,13 +235,15 @@ priv fn imports(ts:Vec<Token>)->std.BTreeMap<str,str>{
     }
     m
 }
-priv struct Key {name:str,lang:str,default_key:str}
+priv struct Key {name:str,lang:str,default_key:str,lazy:bool=false}
 priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     let out:Vec<Key>=[]
     for i in 3..ts.len(){
-        if t(ts,i)!="new"||(t(ts,i+1)!="KeyMapping"&&t(ts,i+1)!="KeyBinding")||t(ts,i+2)!="("||t(ts,i-1)!="="{continue}
-        if ts[i].braces!=1||(t(ts,i-3)!="KeyMapping"&&t(ts,i-3)!="KeyBinding"){continue}
-        let name=t(ts,i-2)
+        if t(ts,i)!="new"||(t(ts,i+1)!="KeyMapping"&&t(ts,i+1)!="KeyBinding")||t(ts,i+2)!="("{continue}
+        if ts[i].braces!=1{continue}
+        let name=if t(ts,i-1)=="="&&(t(ts,i-3)=="KeyMapping"||t(ts,i-3)=="KeyBinding"){t(ts,i-2)}
+            else if i>=13&&compact(ts,i-7,i)=="Lazy.of(()->"&&t(ts,i-8)=="="&&t(ts,i-10)==">"&&(t(ts,i-11)=="KeyMapping"||t(ts,i-11)=="KeyBinding")&&t(ts,i-12)=="<"&&t(ts,i-13)=="Lazy"{t(ts,i-9)}
+            else{""}
         if !ident(name){continue}
         let args=split_args(ts,i+3,ts[i+2].pair)
         if args.len()==0{continue}
@@ -249,7 +251,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
             let lang=q[1..q.len()-1].clone()
             let default_key:str=""
             for a in args {if glfw_key_name(compact(ts,a.a,a.b)) is .Some(k){default_key=k.clone();break}}
-            out.push(Key{name:name.clone(),lang,default_key})
+            out.push(Key{name:name.clone(),lang,default_key,lazy:t(ts,i-1)!="="})
         }
     }
     out
@@ -303,7 +305,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[]}
+priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -335,6 +337,10 @@ priv fn nf_layer(name:str,sunrise:bool)->Option<str>{
 }
 priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     let x=compact(ts,a,b)
+    if !ctx.sunrise{
+        if ctx.toggles.get_cloned(x) is .Some(opt){return .Some("host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
+        if x.starts_with("!")&&ctx.toggles.get_cloned(x[1..]) is .Some(opt){return .Some("!host.setting_bool(\"${opt.key}\").unwrap_or(${opt.default_value})")}
+    }
     if ctx.overlay!=""&&x==ctx.overlay{return .Some("event.overlay")}
     if ctx.overlay!=""&&x=="!${ctx.overlay}"{return .Some("!event.overlay")}
     if ctx.shape.neo&&ctx.event!=""&&ctx.shape.hook=="client_chat_received"{
@@ -360,6 +366,8 @@ priv fn cond(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
         if x=="!${ctx.client}.isPaused()"{return .Some("!host.is_paused()")}
     }
     if x=="true"||x=="false"{return .Some(x)}
+    if ctx.bools.get_cloned(x) is .Some(name){return .Some(name.clone())}
+    if x.starts_with("!")&&ctx.bools.get_cloned(x[1..]) is .Some(name){return .Some("!$name")}
     if !read_only(ctx){
         for name in ctx.keys.keys_cloned() {
             let id=ctx.keys.get_cloned(name)??""
@@ -390,7 +398,18 @@ priv fn string_arg(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
 }
 priv fn text_expr(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     if r.b<r.a+5{return .None}
-    if (t(ts,r.a)!="Text"&&t(ts,r.a)!="Component")||t(ts,r.a+1)!="."||t(ts,r.a+3)!="("||ts[r.a+3].pair!=r.b-1{return .None}
+    if (t(ts,r.a)!="Text"&&t(ts,r.a)!="Component")||t(ts,r.a+1)!="."||t(ts,r.a+3)!="("{return .None}
+    let close=ts[r.a+3].pair
+    if close!=r.b-1{
+        if t(ts,close+1)!="."||(t(ts,close+2)!="withStyle"&&t(ts,close+2)!="formatted")||t(ts,close+3)!="("||ts[close+3].pair!=r.b-1||r.b!=close+8{return .None}
+        let base=text_expr(ts,Range{a:r.a,b:close+1},ctx)?
+        if (t(ts,close+4)!="ChatFormatting"&&t(ts,close+4)!="Formatting")||t(ts,close+5)!="."{return .None}
+        let col=t(ts,close+6)
+        let colors:Vec<str>=["BLACK","DARK_BLUE","DARK_GREEN","DARK_AQUA","DARK_RED","DARK_PURPLE","GOLD","GRAY","DARK_GRAY","BLUE","GREEN","AQUA","RED","LIGHT_PURPLE","YELLOW","WHITE"]
+        if !colors.contains(col){return .None}
+        let name=lower_ascii(col)
+        return .Some("{ let mut t = $base; t.style.color = Some(\"$name\".into()); t }")
+    }
     let f=t(ts,r.a+2)
     let args=split_args(ts,r.a+4,r.b-1)
     if f=="empty"&&args.len()==0{return .Some("Text::literal(\"\")")}
@@ -518,8 +537,10 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
                 active.draw=t(ts,i+1);out.seen+=1;out.done+=1;i=e;continue
             }
         }
-        if depth==0 && active.client=="" && alias_name(ts,i,e) is .Some(name){
-            if !name_changed(ts,e,b,name){active.client=name.clone();out.seen+=1;out.done+=1;i=e;continue}
+        if depth==0 && alias_name(ts,i,e) is .Some(name){
+            let original_used=false
+            if active.client!=""{for j in e..b{if t(ts,j)==active.client{original_used=true;break}}}
+            if !original_used&&!name_changed(ts,e,b,name){active.client=name.clone();out.seen+=1;out.done+=1;i=e;continue}
         }
         if active.shape.cancel&&active.event!=""&&e+2<=b&&compact(ts,i,e)=="${active.event}.setCanceled(true);"&&t(ts,e)=="return"&&t(ts,e+1)==";"{
             out.lines.push("return Flow::Cancel;")
@@ -536,6 +557,14 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
     out
 }
 priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
+    if !ctx.sunrise&&!read_only(ctx)&&end>a+2&&t(ts,end-2)=="="&&(t(ts,end-1)=="true"||t(ts,end-1)=="false"){
+        let field=compact(ts,a,end-2)
+        if ctx.toggles.get_cloned(field) is .Some(opt){return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
+    }
+    if t(ts,a)=="boolean"&&end==a+4&&t(ts,a+2)=="="&&(t(ts,a+3)=="true"||t(ts,a+3)=="false"){
+        let name=ctx.bools.get_cloned(t(ts,a+1))?
+        return .Some("let $name = ${t(ts,a+3)};")
+    }
     if t(ts,a)=="int"&&end==a+4&&t(ts,a+2)=="="{
         let java=t(ts,a+1)
         let name=ctx.ints.get_cloned(java)?
@@ -654,8 +683,13 @@ priv fn wrap(lines:Vec<str>,guard:str)->Vec<str>{
     out.push("}")
     out
 }
-priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener,keys:std.BTreeMap<str,str>){
+priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
     if context(shape,l.params,keys) is .Some(ctx){
+        ctx.toggles=toggles.clone()
+        for key in ctx.keys.keys_cloned(){
+            let field=if key.ends_with(".get()"){key[..key.len()-6].clone()}else{key.clone()}
+            if name_changed(ts,l.a,l.b,field){let _=ctx.keys.remove(key)}
+        }
         if name_changed(ts,l.a,l.b,ctx.client)||name_changed(ts,l.a,l.b,ctx.draw)||name_changed(ts,l.a,l.b,ctx.overlay)||name_changed(ts,l.a,l.b,ctx.event){
             let unsafe_code=Output{};todo(mut unsafe_code,raw(src.text,ts,l.a,l.b))
             out.statements+=unsafe_code.seen
@@ -666,7 +700,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         let level=if l.a<l.b{ts[l.a].braces}else{0u64}
         let names:Vec<str>=[]
         for i in l.a..l.b{
-            if t(ts,i)!="int"||ts[i].braces!=level||i+4>=l.b||t(ts,i+2)!="="||t(ts,i+4)!=";"{continue}
+            if (t(ts,i)!="int"&&t(ts,i)!="boolean")||ts[i].braces!=level||i+4>=l.b||t(ts,i+2)!="="||t(ts,i+4)!=";"{continue}
             if !ident(t(ts,i+1)){continue}
             let java=t(ts,i+1);let rust=variable(java)
             if names.contains(rust)||ctx.client==java||ctx.draw==java||ctx.overlay==java||ctx.event==java{continue}
@@ -678,6 +712,10 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
                 if t(ts,j+1)=="++"||(t(ts,j+2)=="="){changed=true}
             }
             if other{continue}
+            if t(ts,i)=="boolean"{
+                if changed||name_changed(ts,i+5,l.b,java)|| (t(ts,i+3)!="true"&&t(ts,i+3)!="false"){continue}
+                names.push(rust.clone());ctx.bools.insert(java.clone(),rust);continue
+            }
             names.push(rust.clone());ctx.ints.insert(java.clone(),rust)
             if changed{ctx.mutable_ints.push(java.clone())}
         }
@@ -686,6 +724,9 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         for line in b.lines{
             if !line.trim().starts_with("// TODO"){continue}
             for name in ctx.ints.keys_cloned(){
+                if line.contains(name){invalid=true}
+            }
+            for name in ctx.bools.keys_cloned(){
                 if line.contains(name){invalid=true}
             }
         }
@@ -734,7 +775,20 @@ priv fn resolve_type(imp:std.BTreeMap<str,str>,ty:str)->str{
     let full=imp.get_cloned(parts[0])??ty.clone()
     if parts.len()>1&&full!=ty{"$full${ty[parts[0].len()..]}"}else{full}
 }
-priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>){
+priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
+    let found:Option<str>=.None
+    for i in 1..ts.len(){
+        if ts[i].braces!=1||t(ts,i)!=name||t(ts,i+1)!="("||t(ts,i-1)=="."{continue}
+        let close=ts[i+1].pair
+        if t(ts,close+1)!="{"{continue}
+        let params=split_args(ts,i+2,close)
+        if params.len()!=1||params[0].b<=params[0].a+1{continue}
+        if found is .Some(_){return .None}
+        found=.Some(compact(ts,params[0].a,params[0].b-1))
+    }
+    found
+}
+priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
     let imp=imports(ts)
     if file.text.contains("@Mixin")||file.text.contains("@Inject"){out.warnings.push("${file.path}: mixin analysis is not implemented")}
     for i in 1..ts.len(){
@@ -742,8 +796,10 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
             let class=t(ts,i)
             let full=imp.get_cloned(class)??class.clone()
             if (full=="net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback"||full=="net.fabricmc.fabric.api.client.command.v1.ClientCommandRegistrationCallback")&&t(ts,i+2)=="EVENT"{
-                preserve_registration(mut out,file,ts,i,ts[i+5].pair,Shape{hook:"register_client_commands",roles:[]})
-                out.warnings.push("${file.path}: Brigadier command conversion is not implemented")
+                if !record_commands(mut out,file,ts,i,ts[i+5].pair){
+                    preserve_registration(mut out,file,ts,i,ts[i+5].pair,Shape{hook:"register_client_commands",roles:[]})
+                    out.warnings.push("${file.path}: unsupported or overlapping Brigadier command tree retained")
+                }
             }
             if fabric(full,t(ts,i+2)) is .Some(shape){
                 let close=ts[i+5].pair
@@ -752,7 +808,7 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
                     out.warnings.push("${file.path}: conditional/nested registration retained")
                     preserve_registration(mut out,file,ts,i,close,shape)
                 }else if args.len()>0&&as_listener(ts,args[args.len()-1],shape.roles.len()) is .Some(l){
-                    record(mut out,file,ts,shape,l,keys)
+                    record(mut out,file,ts,shape,l,keys,toggles)
                 }else{
                     preserve_registration(mut out,file,ts,i,close,shape)
                 }
@@ -776,12 +832,13 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
                     }else{.None}
                   }else{.None}
                 if shape is .Some(sh){
-                    if plain_registration(ts,i,close)&&as_listener(ts,args[args.len()-1],2) is .Some(l){record(mut out,file,ts,sh,l,keys)}
+                    if plain_registration(ts,i,close)&&as_listener(ts,args[args.len()-1],2) is .Some(l){record(mut out,file,ts,sh,l,keys,toggles)}
                     else{preserve_registration(mut out,file,ts,i,close,sh)}
                 }else{out.warnings.push("${file.path}: unsupported HudElementRegistry call")}
             }
         }
     }
+    let neo_done:Vec<u64>=[]
     for i in 1..ts.len(){
         if (imp.get_cloned(t(ts,i))??"")=="net.neoforged.neoforge.common.NeoForge"&&t(ts,i+1)=="."&&t(ts,i+2)=="EVENT_BUS"&&t(ts,i+3)=="."&&t(ts,i+4)=="addListener"&&t(ts,i+5)=="("{
             let close=ts[i+5].pair
@@ -791,6 +848,8 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
             let ty:str=""
             if args.len()==2&&t(ts,args[0].b-1)=="class"&&t(ts,args[0].b-2)=="."{
                 ty=compact(ts,args[0].a,args[0].b-2)
+            }else if last.b==last.a+3&&t(ts,last.a)=="this"&&t(ts,last.a+1)=="::"{
+                ty=method_type(ts,t(ts,last.a+2))??""
             }else if t(ts,last.a)=="(" {
                 let params=split_args(ts,last.a+1,ts[last.a].pair)
                 if params.len()==1&&params[0].b>params[0].a+1{
@@ -798,7 +857,9 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
                 }
             }
             if neo_shape(resolve_type(imp,ty)) is .Some(sh){
-                if plain_registration(ts,i,close)&&as_listener(ts,last,1) is .Some(l){record(mut out,file,ts,sh,l,keys)}
+                if plain_registration(ts,i,close)&&as_listener(ts,last,1) is .Some(l){
+                    if !neo_done.contains(l.a){neo_done.push(l.a);record(mut out,file,ts,sh,l,keys,toggles)}
+                }
                 else{preserve_registration(mut out,file,ts,i,close,sh)}
             }else{out.warnings.push("${file.path}: unresolved NeoForge listener type; source retained in original project")}
         }
@@ -815,7 +876,9 @@ priv fn convert_file(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTre
             let full=imp.get_cloned(parts[0])??ty.clone()
             let resolved=if parts.len()>1&&full!=ty{"$full${ty[parts[0].len()..]}"}else{full}
             if neo_shape(resolved) is .Some(shape){
-                record(mut out,file,ts,shape,Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair},keys)
+                if !neo_done.contains(end+2){
+                    neo_done.push(end+2);record(mut out,file,ts,shape,Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair},keys,toggles)
+                }
             }
         }
     }
@@ -824,6 +887,7 @@ priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
 pub fn convert(files:Vec<JavaFile>)->Converted{
     let out=Converted{}
     let parsed:Vec<Parsed>=[]
+    let all_toggles:Vec<Toggle>=[]
     let lang:Vec<str>=[]
     let total:u64=0
     for i in 0..files.len(){
@@ -831,6 +895,7 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
         if total>16777216{out.warnings.push("Java input budget exhausted: remaining files left unconverted");break}
         if lex(files[i].text) is .Some(ts){
             let keys=find_keys(ts)
+            for toggle in scan_toggles(ts){if all_toggles.len()<201{all_toggles.push(toggle.clone())}}
             for k in keys{
                 if !lang.contains(k.lang){lang.push(k.lang.clone())}
                 if k.default_key!=""{out.key_defaults.insert(k.lang.clone(),k.default_key.clone())}
@@ -853,14 +918,22 @@ pub fn convert(files:Vec<JavaFile>)->Converted{
         used.push(id.clone());out.key_ids.insert(l.clone(),id)
     }
     out.keys=lang.clone()
+    let toggles:Vec<Toggle>=[]
+    if all_toggles.len()<=200{
+        for toggle in all_toggles{
+            let count:u64=0
+            for other in all_toggles{if other.key==toggle.key{count+=1}}
+            if count==1{toggles.push(toggle.clone());out.settings.push(toggle_json(toggle))}
+        }
+    }else{out.warnings.push("Config setting count exceeds supported limit; settings left unconverted")}
     for p in parsed{
         let table=std.BTreeMap.new<str,str>()
         for k in p.keys{
             let count:u64=0
             for other in p.keys{if other.name==k.name{count+=1}}
-            if count==1{table.insert(k.name.clone(),out.key_ids.get_cloned(k.lang)??"")}
+            if count==1{let refname=if k.lazy{"${k.name}.get()"}else{k.name.clone()};table.insert(refname,out.key_ids.get_cloned(k.lang)??"")}
         }
-        convert_file(mut out,files[p.index],p.ts,table)
+        convert_file(mut out,files[p.index],p.ts,table,visible_toggles(p.ts,toggles))
     }
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]

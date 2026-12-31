@@ -6,6 +6,8 @@ An experimental fork of [Hopper](https://github.com/hopper-rust/hopper) that por
 
 **Blood-first native mod development:** [Blood Pulse example](examples/blood-native/README.md) — test canonical Blood logic, generate Rust and ship a standard native .hmod.
 
+**Real-mod performance benchmarks:** [Anti-Bot](benchmarks/anti-bot/README.md) and [Replay Studio](benchmarks/replay-studio/README.md).
+
 **Missing API report:** [Horizon and Sunrise](blood/reports/MISSING-API.md).
 
 This isn't a complete replacement for the original. Working Blood components have been compiled and tested; unsupported operations explicitly delegate to Rust until parity is demonstrated. Non-executable data-only content can be packaged into a real `.hmod`; incomplete native starters are never presented as finished mods.

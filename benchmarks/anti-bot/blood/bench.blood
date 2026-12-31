@@ -1,0 +1,68 @@
+namespace antibot
+
+const NAMES: [str;16] = ["Alice","Bob007","ALICE","école","猫咪42","a","","Fiona","Smith99","Raïsa","#001","💡","Abc123x55","000","ÉCOLE","Alice"]
+const COMMANDS: [str;8] = ["msg hello","minecraft:me waves","  say hello","tp 0 64 0","menu","\tteammsg hello"," w Alice Hi",""]
+const MSGS: [str;8] = ["Hello"," hello ","HELLO","Goodbye","école","École"," Hello ",""]
+const IPS: [str;14] = ["127.0.0.1","10.0.0.7","172.16.0.1","172.32.0.1","192.168.1.2","169.254.1.2","203.0.113.7","::1","fd00::10","fe80::3","::ffff:10.0.0.8","2001:db8:1:2:aaaa:bbbb:cccc:dddd","fc00::","::ffff:203.0.113.7"]
+const RANGES: [str;7] = ["10.0.0.0/8","172.16.0.0/12","2001:db8::/32","::1/128","fd00::/8","203.0.113.7/32","192.168.1.0/24"]
+
+priv fn mix(mut h:u64,v:u64) { h=(h^v).wrapping_mul(1099511628211) }
+priv fn bit(b:bool)->u64 { if b {1} else {0} }
+priv fn ident(ip:Ip)->u64 {
+    match ip {
+        .V4(v)=>v.to_u64()
+        .V6(hi,lo)=>hi.rotate_left(1)^lo^(1u64<<63)
+    }
+}
+
+pub fn workload(n:u64)->[u64;5] fails { std.Malformed, regex.Refused } {
+    let recent:Vec<str>=[]
+    for s in NAMES { recent.push(s.clone()) }
+    let pattern:Option<regex.Matcher>=.Some(regex.Matcher.compile("(?i)^bot|^[0-9]+$",.{})?)
+    let ips:Vec<Ip>=[]
+    for s in IPS { ips.push(Ip.parse(s)?) }
+    let ranges:Vec<Cidr>=[]
+    for s in RANGES { ranges.push(Cidr.parse(s)?) }
+    let bucket=Bucket.full(5,0)
+    let joins:Vec<Join>=[]
+    let times=std.VecDeque.new<u64>()
+    let sent:Vec<Sent>=[]
+    let out=[14695981039346656037u64;5]
+    for i in 0..n {
+        let a=NAMES[i%16]
+        let b=NAMES[(i*7+3)%16]
+        let msg=MSGS[(i*3+1)%8]
+        let ip=ips[(i*9+5)%14]
+        let now=if i%19==0 && i>0 { (i-1)*125000000 } else { i*125000000 }
+        mix(mut out[0],text_hash(a))
+        mix(mut out[0],text_hash(skeleton(a)))
+        mix(mut out[0],text_hash(msg))
+        mix(mut out[1],distance(a,b))
+        mix(mut out[1],similar_names(a,recent,i%3))
+        mix(mut out[1],bit(name_allowed(a,pattern,2,16)))
+        mix(mut out[2],ident(throttle_key(ip)))
+        mix(mut out[2],bit(local_address(ip)))
+        mix(mut out[2],bit(in_ranges(ip,ranges)))
+        mix(mut out[3],bit(bucket.take(5,2.5,now)))
+        mix(mut out[3],bit(bucket.is_full(5,2.5,now)))
+        mix(mut out[3],bit(join_spike(mut joins,6,ip,now)))
+        mix(mut out[3],joins.len())
+        mix(mut out[3],bit(within_rate(mut times,4,1000000000,now)))
+        mix(mut out[3],times.len())
+        mix(mut out[3],bit(not_repeated(mut sent,msg,2,3000000000,now)))
+        mix(mut out[3],sent.len())
+        mix(mut out[4],bit(is_message_command(COMMANDS[(i*5+3)%8])))
+    }
+    out
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.Malformed, std.Overflow, regex.Refused, std.sys.IoError } {
+    let n=std.num.parse_u64(std.sys.Env.arg(0u64) ?? "1000")?
+    let rounds=std.num.parse_u64(std.sys.Env.arg(1u64) ?? "1")?
+    for r in 0..rounds {
+        let start=std.perf.now_ns()
+        let h=workload(n)?
+        let ns=std.perf.now_ns()-start
+        std.sys.Stdio.write_out("$r $ns ${h[0]} ${h[1]} ${h[2]} ${h[3]} ${h[4]}\n")?
+    }
+}
