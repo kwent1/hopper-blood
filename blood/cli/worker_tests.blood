@@ -72,3 +72,49 @@ test "worker preserves original retry prefix for transient network errors" {
     assert worker_network_message(.Integrity,"bad digest")=="bad digest"
     assert worker_network_message(.Transport,"Could not create response storage").starts_with("this computer can't save")
 }
+
+test "worker inline metadata is bounded and defers malformed or effectful jobs" {
+    provide {std.sys.Host}{
+        let text=r#"{"slug":"demo","project":{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"MIT"},"loaders":["fabric"],"game_versions":["26.3"]},"versions":null,"all":false,"report":"not-used"}"#
+        assert worker_inline_bounded(text)
+        assert worker_inline_reply("missing-root",text)==.Some("{\"needs\":\"newest\"}")
+        assert worker_inline_reply("missing-root","not JSON") is .None
+        assert !worker_inline_bounded(r#"{"x":[}]}"#)
+        let deep="[".repeat(13);deep.push("]".repeat(13))
+        assert !worker_inline_bounded(deep)
+        assert !worker_inline_bounded(" ".repeat(4097))
+        // Valid download-ready metadata is never handled inline. No network
+        // provider is in this function's service row, and the original hard
+        // supervised-child route remains the only one to access a JAR.
+        let ready=r#"{"slug":"demo","project":{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"MIT"},"loaders":["fabric"],"game_versions":["26.3"]},"all":true,"versions":[{"id":"a1B2","loaders":["fabric"],"game_versions":["26.3"],"files":[{"primary":true,"filename":"mod.jar","size":1,"url":"https://cdn.modrinth.com/mod.jar","hashes":{"sha512":"012345"}}]}],"report":"not-used"}"#
+        assert worker_inline_bounded(ready)
+        assert worker_inline_reply("missing-root",ready) is .None
+    }
+}
+test "worker inline shares metadata replies and atomic report authority" {
+    provide {std.sys.Host,hopper.network.SystemCurl,hopper.network.SystemDigest}{
+        let root=std.test.TempDir.with_prefix("hop-inline")?;defer std.test.TempDir.close_quiet(move root)
+        let dest=root.join("closed.json")?
+        let variants:Vec<str>=[
+            r#"{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"MIT"},"loaders":["fabric"],"game_versions":["26.2","26.3"]}"#,
+            r#"{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"ARR"}}"#,
+        ]
+        for raw in variants{
+            let p=std.json.decode<std.json.Value>(raw)?
+            let job=WorkerJob{slug:"demo",project:p,report:dest.clone()}
+            let expected=worker_answer("never-cache",root.path(),"never-lib",job)?
+            let emitted:Option<Vec<u8>>=if std.sys.Fs.exists(dest)?{.Some(std.sys.Fs.read(dest)?)}else{.None}
+            if emitted is .Some{std.sys.Fs.remove(dest)?}
+            let encoded=std.json.encode(job)
+            assert worker_inline_reply(root.path(),encoded)==.Some(expected.clone())
+            if emitted is .Some(bytes){assert std.sys.Fs.read(dest)?==bytes}
+        }
+        let p=std.json.decode<std.json.Value>(r#"{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":"ARR"}}"#)?
+        let unrelated=std.test.TempDir.with_prefix("hop-unrelated")?;defer std.test.TempDir.close_quiet(move unrelated)
+        let escape=unrelated.join("escape.json")?
+        let outside=WorkerJob{slug:"demo",project:p,report:escape.clone()}
+        let blocked=worker_inline_reply(root.path(),std.json.encode(outside))
+        assert blocked is .Some(answer)&&answer.contains("error")
+        assert !std.sys.Fs.exists(escape)?
+    }
+}
