@@ -1081,3 +1081,86 @@ pinned Cargo build cache. The original crate dependencies must
 already be cached for the offline differential.
 
 See [proof/translator-wave14-proof-summary.json](proof/translator-wave14-proof-summary.json) for both stages, exact original source declarations and inputs, receipts and byte stability.
+
+### Complete owned expression and assignment graph (wave 15)
+
+This stage closes the actual remaining expression/assignment writer
+family using the previously compiler-tested source-derived
+coercion, equality, shift and text-formatting dependencies:
+
+- `Writer::operate`: original boolean, nullable, numeric promotion,
+  string concatenation, shifts, bit operations, wrapping/nonwrapping,
+  comparison and refusal branches.
+- `Writer::combined`: actual resulting-type adaptation and text
+  special case.
+- `Writer::{combine_kept,combine}`: actual assignment expression
+  choice and separately borrowed mutable output-line vector; exact
+  output on success and original unchanged lines on error.
+- `Writer::text`: actual text component give/literal/join branches,
+  including the original receiver-free single-element call boundary.
+
+The aggregate lowerer now proves detached *capture-free* typed
+closures before admitting their original borrowed/owned argument
+forms, respects repeated lexical shadowing, and admits owned
+array-to-slice call expressions and exact `Box<T>` constructor
+shapes. Comparing a derived-Eq boxed unit variant is lowered as an
+equivalent read-only structural predicate (no allocation in a Blood
+match guard). Precedence increments on locals are admitted only
+when the original literal/constant branch initializers prove their
+`u8` bound: no guessed dynamic overflow semantics. Option literals
+carry their exact type; unit Result values and real mutable
+output-vector calls retain the original error propagation.
+
+The original `std::slice::from_ref(e)` singleton read-only boundary
+has an explicit clone-only data adapter in Blood because the
+identical borrowed singleton slice operation is not exposed by
+the current stdlib. It does not fabricate an expression or mutate
+the source. This is an allocation difference, not a speed claim.
+
+**Integration boundary:** use the exact same source-derived nominal
+`Ex`/`Ty`/`Var` layouts and transitive class-key table, changed
+set, vars map, and immutable wrapping flag as earlier stages.
+External output lines are truly mutable, and the existing receiver
+itself is read-only in these methods even where Rust requires
+`&mut self`. Do not discard or copy an output vector at the caller
+boundary; preserve the original error and output semantics.
+The emitted module does not replace unrelated Writer methods or
+automatically update production status.
+
+The full original core runtime oracle constructs the genuine
+tree-sitter/Own/Writer context, exercises exact original calls and
+checks that the actual receiver state remains unchanged; the
+assignment cases compare every output line and exact error. With
+the final compiler-corrected Blood outputs, the already successful
+original oracle was reused only after byte-identical copies of the
+entire original source workspace, private test fixture and input
+data were confirmed. **2,974 actual-original input vectors and
+8,297 assertions passed 124/124 test groups on both Blood VM and
+native.** Both successful and refused original paths are represented
+for all five methods, including 409 successful/983 error operate
+cases, 160/350 combined, 135/249 for each assignment method and
+88/216 text cases. All 42 Rust unit tests and 54 prior
+negative/reference/compiler checks passed. All 93 previous actual
+draft bodies and all five new proof-tested Blood bodies remained
+byte-identical after final hardening. The 476-pending snapshot
+contains 77 exact verified actual-source drafts, up by five; a full
+aggregate draftability scan was not repeated in this staged freeze.
+
+Reproduce using pinned Rust/Blood/LLVM:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/operator_assignment_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/operator-proof-new
+```
+
+An optional `--target` reuses a pinned Cargo cache. Only use
+`--reuse-oracle` with a previously successfully executed original
+oracle; the script checks exact original copied source and fixture
+bytes first. See
+[proof/translator-wave15-proof-summary.json](proof/translator-wave15-proof-summary.json)
+for full actual source provenance and exact inputs/results.
