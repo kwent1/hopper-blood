@@ -803,3 +803,97 @@ An optional `--target` reuses an already pinned local Cargo build
 cache; the original crate dependencies must be cached for the offline
 test run. The proof receipt is
 [proof/translator-wave11-proof-summary.json](proof/translator-wave11-proof-summary.json).
+
+### Retained writer coercion graph and typed collection propagation (wave 12)
+
+The closed aggregate lowerer now builds an explicit immutable receiver
+call graph from actual inherent method declarations and computes the
+transitively accessed field set by fixed point, including recursive
+calls. A helper receives only the fields actually required by that
+helper's reachable graph, not an invented full owner or global context.
+It resolves the original owner and caller module; only uniquely
+identified, supported inherent methods are accepted. Mixed direct
+field/method effects and unknown branches still fail closed.
+
+New actual original functions:
+
+- `Writer::is_changed_text`: exact `BTreeMap<&str, Var>` lifetime-only
+  `Vars<'t>` alias and `BTreeSet<&str>` field projection. The translated
+  predicate visits an ordered cloned-key snapshot, reads each value via
+  `get_view` (no unnecessary value clone), and stops at the first
+  matching predicate. Opaque/fake variable records are not involved.
+- `Writer::{as_type,give,pair}`: actual recursive nullable/coercion
+  branches, derived recursive type ordering, immutable per-helper
+  state, exact original error/absence propagation, and owned tuple
+  results with scoped shadowing.
+- `Writer::{fractions,numbers}`: explicitly resolved borrowed slice
+  map, original `Res<Many<_>>` collect shape and immediate `?`
+  boundary, in-order successful values and first-error propagation.
+  The result is joined only after all elements succeed, preserving
+  the empty collection and failure behavior.
+
+The collection predicate and map closures are only admitted for
+narrow, read-only closed forms (no mutable capture, nonlocal return,
+foreign effects, unverified type aliases, or unstated iterator
+methods). The emitter preserves original layouts and included source
+paths, and compiles the actual `Var`, `Ex`, `Ty`, `Game` and `Form`
+representations rather than making a substitute context. The proof
+uses the full original core workspace and Cargo lock, constructs the
+actual original `Own` and `Writer` with real tree-sitter input, and
+only appends private fixture accessors. A data table exercises
+actual original methods without recompiling thousands of expanded
+test calls; both error values and every returned aggregate field are
+checked against the generated Blood modules with their original
+container/enum semantics. **2,917 actual-original input vectors and
+4,907 comparison assertions** passed all 122/122 tests in both Blood
+VM and native. All 33 Rust unit tests (including five new refusal
+cases), and all 54 prior negative/reference/compiler checks passed.
+All 77 older draft sources and all six current compiler-tested draft
+sources remained byte-identical. The pinned ledger snapshot had
+476 exact pending matches, 62 draftable (+6), 414 refused and no
+unmatched rows.
+
+#### Bridge guide for production-port agents
+
+1. Generate the exact root method and transitive source module, e.g.
+   `hopper-port-assistant draft . core/src/convert/classes/writer.rs Writer::as_type hopper.review.coerce`.
+   Keep the JSON `aggregate_evidence` and the pinned commit with the
+   draft. The module contains its resolved source-derived layout and
+   helper declarations, so review that set before inserting it.
+2. Review the boundary before using it: this family expects borrowed
+   original-shaped `changed: std.BTreeSet<str>`,
+   `vars: std.BTreeMap<str, Var>` and values with the exact recursive
+   `Ty`/full `Ex` layout. Existing flattened production type/context
+   structures are not nominally identical. Supply a reviewed,
+   equivalent typed conversion for those fields; preserve live state,
+   original input ordering and error/absence semantics. Do not replace
+   borrowed views with arbitrary clones or fabricate missing owner
+   information.
+3. Use one selected generated namespace as a coherent typed module.
+   Independently emitted namespaces have separate nominal types even
+   with identical source layouts; merge only verified identical common
+   declarations, or use explicit typed adapters. Keep unchanged
+   original model/ABI boundaries and compile the integrated module.
+4. Run the exact differential proof and an end-to-end original-vs-new
+   converter test using real local state and both VM/native backends.
+   Regenerate and differential-test after upstream changes; a draft
+   or a passing isolated unit test never automatically updates the
+   production parity ledger.
+
+Reproduce under pinned Rust/Blood/LLVM:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/coercion_graph_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/coercion-graph-proof-new
+```
+
+An optional `--target` reuses a pinned Cargo build cache. The full
+original crate dependencies must be cached for this offline proof.
+See [proof/translator-wave12-proof-summary.json](proof/translator-wave12-proof-summary.json)
+for the exact recorded original methods, layouts, aliases,
+transitive source provenance, vectors and compiler receipts.
