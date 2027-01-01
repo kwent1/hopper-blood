@@ -69,7 +69,7 @@ priv fn comment(n: java_ast.AstNode) -> bool {
 priv fn role_ok(role: str) -> bool {
     role == "structure" || role == "package" || role == "import" || role == "declaration" ||
     role == "annotation" || role == "binding" || role == "type" || role == "control" ||
-    role == "invocation" || role == "reference" || role == "literal" || role == "token" || role == "trivia"
+    role == "invocation" || role == "mutation" || role == "reference" || role == "literal" || role == "token" || role == "trivia"
 }
 priv fn role_matches(n: java_ast.AstNode, role:str)->bool {
     // Keep major semantic families honest in the reusable inventory. The
@@ -82,6 +82,7 @@ priv fn role_matches(n: java_ast.AstNode, role:str)->bool {
         "marker_annotation"|"annotation"|"annotation_argument_list"|"element_value_pair" => role=="annotation",
         "if_statement"|"return_statement"|"while_statement"|"for_statement"|"enhanced_for_statement"|"do_statement"|"switch_expression"|"break_statement"|"continue_statement"|"throw_statement"|"try_statement"|"synchronized_statement" => role=="control",
         "method_invocation"|"object_creation_expression"|"argument_list" => role=="invocation",
+        "assignment_expression"|"update_expression" => role=="mutation",
         "string_literal"|"string_fragment"|"character_literal"|"null_literal"|"true"|"false"|"decimal_integer_literal"|"hex_integer_literal"|"octal_integer_literal"|"binary_integer_literal"|"decimal_floating_point_literal"|"hex_floating_point_literal" => role=="literal",
         _ => true
     }

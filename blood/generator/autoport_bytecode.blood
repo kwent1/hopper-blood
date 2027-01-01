@@ -15,7 +15,7 @@ priv fn BCReader.u4(mut r:BCReader,data:[u8])->u64 fails {Invalid} {std.bytes.lo
 priv fn BCReader.op(mut r:BCReader,data:[u8],wanted:u64) fails {Invalid} {
     if r.u1(data)?!=wanted {fail Invalid{message:"Unexpected executable JVM instruction in certified class"}}
 }
-priv fn bc_pool(mut r:BCReader,data:[u8])->Vec<BCConst> fails {Invalid} {
+priv fn bc_pool(mut r:BCReader,data:[u8],allow_int:bool=false)->Vec<BCConst> fails {Invalid} {
     let count=r.u2(data)?
     if count<2 || count>2048 {fail Invalid{message:"Certified constant-pool budget exceeded"}}
     let pool:Vec<BCConst>=[BCConst{}]
@@ -23,6 +23,7 @@ priv fn bc_pool(mut r:BCReader,data:[u8])->Vec<BCConst> fails {Invalid} {
         let kind=r.u1(data)?
         let c=match kind {
             1=>{let len=r.u2(data)?;let at=r.span(len)?;let utf=match try std.bytes.to_str(data[at..at+len]) {.Ok(x)=>x.clone(),.Err(_)=>fail Invalid{message:"Unsupported modified UTF-8 class constant"}};BCConst{kind,text:utf}},
+            3=>{if !allow_int {fail Invalid{message:"Unexpected integer constant in guarded-chat class"}};BCConst{kind,a:r.u4(data)?}},
             7|8|16=>BCConst{kind,a:r.u2(data)?},
             9|10|11|12|18=>BCConst{kind,a:r.u2(data)?,b:r.u2(data)?},
             15=>BCConst{kind,a:r.u1(data)?,b:r.u2(data)?},
@@ -85,9 +86,9 @@ priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u6
                 if code_len<=10 {fail Invalid{message:"Invalid loop verifier frame offset"}}
                 let delta=code_len-10u64
                 if delta<=63 {
-                    if table!=[0u8,2u8,8u8,delta.to_u8()] {fail Invalid{message:"Unexpected verifier stack map in certified key-loop method"}}
+                    if table!=[0u8,2u8,8u8,delta.to_u8()] {fail Invalid{message:"Unexpected verifier stack map in certified two-branch method"}}
                 }else{
-                    if table!=[0u8,2u8,8u8,251u8,(delta>>8u64).to_u8(),(delta&255u64).to_u8()] {fail Invalid{message:"Unexpected extended verifier stack map in certified key-loop method"}}
+                    if table!=[0u8,2u8,8u8,251u8,(delta>>8u64).to_u8(),(delta&255u64).to_u8()] {fail Invalid{message:"Unexpected extended verifier stack map in certified two-branch method"}}
                 }
             }else{fail Invalid{message:"Unexpected verifier frame in nonbranching certified method"}}
         }
@@ -189,6 +190,7 @@ priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fai
 /// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
 pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
+    bc_check_class_layout(data,cert.class_path,if cert.key is .Some {4u64}else{3u64})?
     let r=BCReader{end:data.len()}
     if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
     let major=r.u2(data)?
@@ -247,6 +249,7 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
 // profile as the single-file callback; no unaccounted class initialization.
 priv fn bc_static_tick_header(data:[u8],class_path:str,entry:bool)->(BCReader,Vec<BCConst>) fails {Invalid} {
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Static tick class outside certified size"}}
+    bc_check_class_layout(data,class_path,2)?
     let r=BCReader{end:data.len()}
     if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
     let major=r.u2(data)?
@@ -328,4 +331,84 @@ pub fn certify_static_tick_classes(entry:[u8],helper:[u8],class_path:str,helper_
         }else{fail Invalid{message:"Unaccounted executable static tick helper method: $name"}}
     }
     bc_static_tick_attributes(helper,cp,mut h,helper_path,helper_path,helper_method,false)?
+}
+
+// The stateful profile independently checks the exact static field and all
+// JVM writes/reads. No hidden field initialization, alternate owner,
+// arithmetic operation, threshold, branch, message or reset is admitted.
+priv fn bc_counter_field(mut c:BCReader,code:[u8],pool:[BCConst],opcode:u64,class_path:str,field_name:str) fails {Invalid} {
+    bc_member_op(mut c,code,pool,opcode,9,class_path,field_name,"I")?
+}
+priv fn bc_counter_integer(mut c:BCReader,code:[u8],pool:[BCConst],expected:u64) fails {Invalid} {
+    let op=c.u1(code)?
+    let value=if op>=0x03 && op<=0x08 {op-0x03u64}
+        else if op==0x10 {let v=c.u1(code)?;if v>=128 {0xffffff00u64+v}else{v}}
+        else if op==0x11 {let v=c.u2(code)?;if v>=32768 {0xffff0000u64+v}else{v}}
+        else if op==0x12 || op==0x13 {let index=if op==0x12 {c.u1(code)?}else{c.u2(code)?};bc_get(pool,index,3)?.a}
+        else if op==0x02 {0xffffffffu64}
+        else {fail Invalid{message:"Certified counter requires exact JVM integer constant"}}
+    if value!=expected {fail Invalid{message:"Original JVM counter integer differs from certified typed source"}}
+}
+priv fn bc_counter_clinit(code:[u8],pool:[BCConst],class_path:str,field_name:str) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_counter_integer(mut c,code,pool,0)?
+    bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra stateful JVM static initialization behavior"}}
+}
+priv fn bc_counter_lambda(code:[u8],pool:[BCConst],class_path:str,field_name:str,threshold:u64,messages:[str]) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_player(mut c,code,pool)?
+    c.op(code,0xc7)?
+    if c.u2(code)?!=4 {fail Invalid{message:"Unexpected stateful local-player guard control flow"}}
+    c.op(code,0xb1)?
+    bc_counter_field(mut c,code,pool,0xb2,class_path,field_name)?
+    bc_counter_integer(mut c,code,pool,1)?
+    c.op(code,0x60)? // Java iadd, defined wrapping int32 arithmetic
+    bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
+    bc_counter_field(mut c,code,pool,0xb2,class_path,field_name)?
+    bc_counter_integer(mut c,code,pool,threshold)?
+    let branch=c.at
+    c.op(code,0xa0)? // if_icmpne to the final return
+    if code.len()<=branch || c.u2(code)?!=code.len()-1u64-branch {fail Invalid{message:"Unexpected certified counter equality branch"}}
+    for message in messages {
+        bc_player(mut c,code,pool)?
+        bc_string(mut c,code,pool,message)?
+        bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
+        bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+    }
+    bc_counter_integer(mut c,code,pool,0)?
+    bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra executable counter callback behavior"}}
+}
+/// Exact JVM static int state, initialization, wrapping increment, equality, literal chat, reset.
+pub fn certify_counter_class(data:[u8],class_path:str,field_name:str,initial:i64,threshold:i64,reset:i64,messages:[str]) fails {Invalid} {
+    if data.len()<10 || data.len()>1_048_576 || initial!=0 || threshold<1 || threshold>2147483647 || reset!=0 || messages.len()==0 || messages.len()>16 {fail Invalid{message:"Invalid exact static counter source or class budget"}}
+    bc_check_class_layout(data,class_path,4)?
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
+    let major=r.u2(data)?
+    if major<65 || major>69 {fail Invalid{message:"Only Java 21 through 25 class versions are certified"}}
+    let pool=bc_pool(mut r,data,true)?
+    if r.u2(data)?!=0x0031 || bc_class(pool,r.u2(data)?)?!=class_path || bc_class(pool,r.u2(data)?)?!="java/lang/Object" {fail Invalid{message:"Unexpected counter class flags, name or superclass"}}
+    if r.u2(data)?!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" {fail Invalid{message:"Unexpected counter initializer interface"}}
+    if r.u2(data)?!=1 || r.u2(data)?!=0x000a || bc_utf(pool,r.u2(data)?)?!=field_name || bc_utf(pool,r.u2(data)?)?!="I" || r.u2(data)?!=0 {fail Invalid{message:"Unexpected counter field count, private static flags, name, int type or attributes"}}
+    if r.u2(data)?!=4 {fail Invalid{message:"Unexpected additional or missing JVM counter methods"}}
+    let entry_cert=JavaCompleteCert{class_name:class_path.replace("/","."),class_path:class_path.clone(),source_path:"",messages:[]}
+    let seen=Set.new<str>()
+    for _ in 0..4u64 {
+        let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
+        if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate certified counter JVM method"}}
+        if name=="<init>" && flags==1 && desc=="()V" {
+            let code=bc_method_code(data,pool,mut r,1,1,0)?;bc_constructor(code,pool)?
+        }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
+            let code=bc_method_code(data,pool,mut r,2,1,0)?;bc_initializer(code,pool,entry_cert)?
+        }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
+            let code=bc_method_code(data,pool,mut r,2,1,2)?;bc_counter_lambda(code,pool,class_path,field_name,threshold.to_u64(),messages)?
+        }else if name=="<clinit>" && flags==0x0008 && desc=="()V" {
+            let code=bc_method_code(data,pool,mut r,1,0,0)?;bc_counter_clinit(code,pool,class_path,field_name)?
+        }else{fail Invalid{message:"Unaccounted executable counter JVM method: $name"}}
+    }
+    bc_static_tick_attributes(data,pool,mut r,class_path,class_path,"lambda$$onInitializeClient$$0",true)?
 }

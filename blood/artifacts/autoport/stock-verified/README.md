@@ -33,3 +33,18 @@ Two more complete certified source packages originate from authored synthetic MI
 | `cross-tick-sunrise.smod` | `61ce6d7cd851c17b20fa728ee33b22d9474e1e52f7618a2ced5f0774d603ba72` |
 
 See [static tick generator](../../../generator/AUTOPORT-STATIC-TICK.md) and [source coverage](../../../java-coverage/STATIC-TICK.md). The original ARMOR/HOTBAR and experimental CROSSHAIR cases remain explicitly incomplete because full target layer phase/visibility semantics are not yet proven.
+
+## Stateful static-i32 counter profiles
+
+Three additional counter variants per target are now stock-verified: exact static process-wide initialized state, guarded tick, Java wrapping increment, positive threshold, ordered chat and reset. The source was generated automatically in Blood and remains ordinary Rust source; stock proof compiled and linked real Rust privately, adding only actual SDK metadata. Separate SDK macro/dispatcher execution matched 674/674 original JVM recording events across 14 source candidates (six primary, eight boundary variants). The six primary artifacts below additionally received the stock package check/build/fit. No full game launch or global Java support is claimed.
+
+| Archive | Bytes | SHA-256 |
+|---|---:|---|
+| [counter-horizon.hmod](counter-horizon.hmod) | 10195 | `dd4fd8b19e2634ad269006ab74ca06630960ce125df901e978762d899f489d3c` |
+| [counter-multi-horizon.hmod](counter-multi-horizon.hmod) | 10243 | `f446eb20a05a3d8e43f7d8f8c976b919b8239d06e5b1f120de122b6102982d19` |
+| [counter-multi-sunrise.smod](counter-multi-sunrise.smod) | 7469 | `74cedc8d2374e7ce451c71ed8ce853bfc296e1bfe7d6150895851333e1df4e78` |
+| [counter-one-horizon.hmod](counter-one-horizon.hmod) | 10216 | `4407571e88554acb961a7124bc0b96278b91b776f14ebfb8c5aa5cc556793246` |
+| [counter-one-sunrise.smod](counter-one-sunrise.smod) | 7444 | `733a2260b5fd21a5d0d0cb767e51459a116015cdd3cf2b815f4497e6ef8da439` |
+| [counter-sunrise.smod](counter-sunrise.smod) | 7420 | `0d497fbe5c2c43a32c38f651fbe87f706203d0c8cc3cb918a773485b6f480ef5` |
+
+See [counter certificate](../../../generator/AUTOPORT-COUNTER.md), [original JVM and actual SDK trace proof](../../../qa/autoport-stateful/README.md), [stock command](../../../cli/AUTOPORT-STATEFUL.md).

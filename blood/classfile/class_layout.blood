@@ -38,7 +38,8 @@ priv fn parse_slots(mut r:LayoutReader,d:[u8])->Vec<Slot> fails {LayoutError} {
         let tag=r.u1(d)?
         let entry=match tag {
             1=>{let size=r.u2(d)?;let span=r.take(size)?;Slot{tag,span,size}},
-            3|4=>{let _=r.take(4)?;Slot{tag}},
+            3=>Slot{tag,a:r.u4(d)?},
+            4=>{let _=r.take(4)?;Slot{tag}},
             5|6=>{let _=r.take(8)?;Slot{tag}},
             7|8|16|19|20=>Slot{tag,a:r.u2(d)?},
             9|10|11|12|17|18=>{let _=r.take(4)?;Slot{tag}},

@@ -25,4 +25,6 @@ python3 java-ast/materialize_vendor.py
 "$BLOOD" --frozen build hopper.java_apps.java_coverage.main --release -o "$out/hopper-java-coverage"
 "$BLOOD" --frozen build hopper.java_apps.java_semantic.main --release -o "$out/hopper-java-semantic"
 "$BLOOD" --frozen build hopper.apps.bytecode_layout.main --release -o "$out/hopper-bytecode-layout"
+"$BLOOD" --frozen build hopper.abi_apps.main --release -o "$out/hopper-abi-contracts"
+"$BLOOD" --frozen build hopper.apps.int_eval.main --release -o "$out/hopper-int-eval"
 printf 'Built Blood backends in %s\n' "$out"

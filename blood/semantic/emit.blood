@@ -24,6 +24,7 @@ pub struct SemanticEmit {
     pub hooks:std.BTreeMap<str,Vec<HookBlock>>,pub sunrise:std.BTreeMap<str,Vec<HookBlock>>,
     pub statements:u64=0,pub converted:u64=0,pub kept:u64=0,
     pub keys:Vec<str>=[],pub key_defaults:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_ids:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_bindings:Vec<KeyBinding>=[],pub hud_bindings:Vec<HudBinding>=[],pub callback_bindings:Vec<CallbackBinding>=[],
+    pub typed_callbacks:Vec<TypedCallback>=[],pub state_variables:Vec<StateVariable>=[],pub variables:Vec<(str,str)>=[],
     pub recognized:u64=0,pub emitted:u64=0,pub gaps:Vec<EmitGap>=[],pub source_game:str="",pub complete:bool=false
 }
 priv struct RegistryId {namespace_:str,path:str}
@@ -479,6 +480,7 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
         for d in g.diagnostics{result.gaps.push(EmitGap{file:g.files[d.file].path.clone(),start:0,end:0,text:"",reason:d.message.clone()})}
         return result
     }
+    let typed=typed_preflight(g,source_game)
     for i in 0..g.files.len(){
         for n in 0..g.files[i].nodes.len(){
             let r=Ref{file:i,node:n}
@@ -490,7 +492,11 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
             if route.hook=="client_tick_post"||route.hook=="client_tick_pre"{
                 cb.env.keys=match route_keys(g,r,source_game){.Some(v)=>v,.None=>{result.gaps.push(gap(g,r,"unsupported or ambiguous registered key identity/version"));continue}}
             }
-            let body=match emit_body(g,cb.body,cb.env,0){.Some(v)=>v,.None=>{result.gaps.push(gap(g,r,"whole callback body contains unsupported AST semantics"));continue}}
+            let selected=plan_for(typed,r)
+            let body=if selected is .Some(plan){plan.body.clone()}else{
+                if typed.candidates.contains(r)||((route.hook=="client_tick_post"||route.hook=="client_tick_pre")&&requires_typed(g,cb.body)){result.gaps.push(gap(g,r,"typed local/state operations or exclusive field ownership were not proved"));continue}
+                match emit_body(g,cb.body,cb.env,0){.Some(v)=>v,.None=>{result.gaps.push(gap(g,r,"whole callback body contains unsupported AST semantics"));continue}}
+            }
             if body.lines.len()==0{result.gaps.push(gap(g,r,"empty callback not promoted as runnable output"));continue}
             let file=g.files[cb.file].path.clone()
             let collisions=false
@@ -504,6 +510,14 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
                 if !result.key_bindings.contains(key){
                     result.key_bindings.push(key.clone());result.keys.push(key.lang_key.clone())
                     result.key_defaults.insert(key.lang_key.clone(),key.default_key.clone());result.key_ids.insert(key.lang_key.clone(),key.id.clone())
+                }
+            }
+            if selected is .Some(plan){
+                result.typed_callbacks.push(plan.ir.clone())
+                for state in plan.states{
+                    if !result.state_variables.contains(state){
+                        result.state_variables.push(state.clone())
+                    }
                 }
             }
             let horizon=guarded(body.lines,route.horizon_layer);let sunrise=sunrise_key_lines(guarded(body.lines,route.sunrise_layer),cb.env.keys)
@@ -526,6 +540,8 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
         }
     }
     for hook in differs.items_view(){if all_sunrise.get_cloned(hook) is .Some(blocks){result.sunrise.insert(hook.clone(),blocks)}}
+    result.state_variables=ordered_states(g,result.state_variables)
+    for state in result.state_variables{result.variables.push((state.rust_name.clone(),state.rust_declaration.clone()))}
     result
 }
 pub fn emit_graph(g:SemanticGraph)->SemanticEmit{emit_graph_for_game(g,"")}

@@ -246,7 +246,22 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
     let archived=export_member(source,"$source_root/$path",mut sl,16_384)?
     if selected!=archived {fail Invalid{message:"Selected Java source differs from independently trusted source archive"}}
     let text=std.bytes.to_str(archived)?
-    let cert=certify_java_source(path,text)?
+    // Keep the old guard/key route and bytes untouched. Only when its strict
+    // lexical profile refuses, attempt the independent typed static-counter
+    // profile; a failed counter certificate never issues a complete package.
+    let legacy=try certify_java_source(path,text)
+    let cert=match legacy {
+        .Ok(value)=>value.clone(),
+        .Err(legacy_error)=>{
+            let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
+            let counter=match java_coverage.certify_fabric_counter_tick(files,target.game) {
+                .Ok(value)=>value.clone(),
+                .Err(why)=>fail Invalid{message:"${legacy_error.message}; typed static counter profile refused: ${why.message}"}
+            }
+            let provenance=CertifiedCodeInputs{jar_digest:trusted_jar_sha512.clone(),source_digest:trusted_source_sha512.clone(),mod_url:mod_url.clone(),source_url:source_url.clone(),ref_name:ref_name.clone(),source_root:source_root.clone()}
+            return prepare_complete_counter(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,counter,text)?
+        }
+    }
     check_native_ast(cert,text)?
     let report=doc_checked(export_member(ex,"report.json",mut exl,4*1024*1024)?,4*1024*1024)?
     check_autoport_scan(report.root(),target,cert.key is .Some)?

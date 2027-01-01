@@ -135,3 +135,18 @@ See [exact capture inputs](network/LOCAL-EXPORT.md), [one-command options
 and trust boundaries](cli/AUTOPORT-LOCAL-VERIFIED.md), and
 [official stock tooling](cli/AUTOPORT-STOCK.md). Calibrated provenance
 distinguishes caller-trusted captures from live publication verification.
+
+## Typed semantic IR and ABI discovery
+
+The parser-driven semantic graph now has a typed operation arena for exact i32
+state and local integer/boolean expressions, resolved field identities,
+arithmetic and conditions. See [typed IR](semantic/TYPED-IR.md) and
+[whole-source operation coverage](java-coverage/TYPED-STATIC-TICK.md).
+General typed classifications do not automatically confer complete mod status:
+the exact source, original executable class, ABI and target SDK proof gates
+remain independent.
+
+The new [native ABI contract catalogue](examples/abi-contract-catalogue/README.md)
+compares actual official game/Fabric JVM declarations and signed target SDK
+declaration IDs, with exact version/hash input checks. It identifies unavailable
+or changed signatures without guessing API semantics or decompiling game code.

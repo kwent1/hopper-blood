@@ -104,3 +104,29 @@ Official JDK25 javap differential: 19 authored classes, 67 methods,
 exception fixture was compiled with actual JDK25, and the other 18 classes
 came from the controlled Java mod fixtures built against the official SDK API
 dependencies. No protected third-party source or code is redistributed.
+
+## Pure integer JVM differential helper
+
+`hopper.bytecode_layout.evaluate_int_class` accepts exact class bytes, an
+ordinary static method name, a signed-i32 argument vector, and an explicit step
+budget; only `(I...I)I` descriptors are admitted. It reads the actual method's
+Code/constant pool and interprets the restricted int-only subset: integer
+constants/locals, Java wrapping arithmetic and negation, signed quotient and
+remainder (zero traps), masked shifts, bitwise operations, conditional and
+unconditional control flow, switch, wide locals and integer return.
+It refuses every unsupported instruction in the selected method, including
+unreachable ones; no method call, object, heap, field, array, host or external
+effects run. Exception handling, synchronized methods, and class initialization
+are not emulated. Input/locals/stack/steps and CLI aggregate output are bounded.
+This is an independent **differential helper**, not a general JVM or an
+all-input mathematical proof. Target SDK behavior remains separate.
+
+    blood --frozen build hopper.apps.int_eval.main --release -o hopper-int-eval
+    python3 classfile/proof/int_eval_differential.py --binary ./hopper-int-eval --jdk /path/to/jdk-25.0.2 --out result.json
+
+Actual authored Java 25 oracle: 912 bounded inputs, 900 exact integer outputs,
+12 corresponding zero-divisor arithmetic traps, 56,855 executed integer
+instruction steps. Includes wraparound, negative operands, short-circuit
+post-increment, dense/sparse switch, bounded loops, and >255 local slots. Six
+additional refused method/argument/budget cases. [Exact result](proof/int-eval-differential-results.json)
+and complete authored fixture generator are included.
