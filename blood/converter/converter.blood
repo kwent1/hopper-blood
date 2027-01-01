@@ -315,7 +315,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",client_singleton:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",loop_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",client_singleton:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",roles:RolePlan=.{},loop_depth:u64=0,execute_label:str="",execute_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>(),has_config:bool=false,linear_int_updates:std.BTreeMap<u64,str>=std.BTreeMap.new<u64,str>(),local_blocked:Vec<str>=[]}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -378,11 +378,10 @@ priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>
         if x=="Minecraft.getInstance().isPaused()"{return .Some("host.is_paused()")}
         if x=="!Minecraft.getInstance().isPaused()"{return .Some("!host.is_paused()")}
     }
-    for alias in [ctx.player_alias.clone(),ctx.level_alias.clone()]{
-        if alias!=""{
-            if x=="$alias==null"||x=="null==$alias"{return .Some("host.local_player().is_none()")}
-            if x=="$alias!=null"||x=="null!=$alias"{return .Some("host.local_player().is_some()")}
-        }
+    for alias in role_names(ctx){
+        let root=if ctx.roles.exact_levels.contains(alias){"host.local_player().and_then(|p| p.entity().level(host))"}else{"host.local_player()"}
+        if x=="$alias==null"||x=="null==$alias"{return .Some("$root.is_none()")}
+        if x=="$alias!=null"||x=="null!=$alias"{return .Some("$root.is_some()")}
     }
     for client in [ctx.client.clone(),ctx.client_singleton.clone()]{
         if client==""{continue}
@@ -546,20 +545,31 @@ priv fn name_changed(ts:Vec<Token>,a:u64,b:u64,name:str)->bool{
         if t(ts,i)!=name{continue}
         let next=t(ts,i+1)
         let prior=if i>0{t(ts,i-1)}else{""}
-        if next=="="||next=="++"||next=="--"||prior=="++"||prior=="--"||((next=="+"||next=="-"||next=="*"||next=="/"||next=="%")&&t(ts,i+2)=="=")|| (ident(prior)&&prior!="return"&&prior!="throw"){return true}
+        if next=="="||next=="++"||next=="--"||prior=="++"||prior=="--"||((next=="+"||next=="-"||next=="*"||next=="/"||next=="%")&&t(ts,i+2)=="=")|| (ident(prior)&&prior!="return"&&prior!="throw"&&prior!="assert"){return true}
     }
     false
 }
 priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bool)->Output{
     let active=if depth>0{flow_scope_locals(ts,a,b,ctx)}else{ctx.clone()}
+    if depth>0{
+        let nested_roles=role_aliases(ts,Listener{a,b,params:[]},active,false)
+        role_install(mut active,nested_roles)
+    }
     let out=Output{}
     if depth>64{todo(mut out,raw(s,ts,a,b));out.unsafe_flow=true;return out}
     let i=a
     while i<b{
         let e=stmt_end(ts,i,b,depth)
         if e<=i{todo(mut out,raw(s,ts,i,b));break}
-        if depth==0&&role_alias_decl(ts,i,e,active) is .Some(alias){
-            if alias==active.player_alias||alias==active.level_alias{out.seen+=1;out.done+=1;i=e;continue}
+        if active.roles.erased.contains(i){out.seen+=1;out.done+=1;i=e;continue}
+        if active.roles.retained.contains(i){todo(mut out,raw(s,ts,i,e));i=e;continue}
+        if active.roles.cutoff==.Some(i){
+            todo(mut out,raw(s,ts,i,e));out.unsafe_flow=true
+            if e<b{
+                out.lines.push("// TODO: the code below must preserve the Java level effect above.")
+                todo(mut out,raw(s,ts,e,b))
+            }
+            break
         }
         if depth==0 && active.draw==""&&active.event!=""&&(active.shape.hook=="render_gui_post"||active.shape.hook.starts_with("gui_layer_")) {
             if e==i+9&&(t(ts,i)=="GuiGraphicsExtractor"||t(ts,i)=="GuiGraphics")&&ident(t(ts,i+1))&&t(ts,i+2)=="="&&compact(ts,i+3,e)=="${active.event}.getGuiGraphics();"&&!name_changed(ts,e,b,t(ts,i+1)){
@@ -585,17 +595,74 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
         }
         i=e
     }
-    if depth>0&&flow_scope_lost(ctx,active,out){
+    if depth>0&&(flow_scope_lost(ctx,active,out)||local_scope_alias_lost(ctx,active,out)){
         let inert=Output{};todo(mut inert,raw(s,ts,a,b));inert.unsafe_flow=may_leave(ts,a,b);return inert
     }
     out
 }
+// Legacy one-token int initializers also participate in bounded structural loops. Do
+// not replace them with mutable typed locals just to support compound assignment:
+// the structural translator's plain ++/-- and termination proofs use this map.
+// A separate straight-line proof records only standalone +=, -= or *= statements
+// for which *all* writes to that binding are understood, in the same lexical body.
+priv fn linear_int_updates(ts:Vec<Token>,l:Listener,ctx:Context)->std.BTreeMap<u64,str>{
+    let result=std.BTreeMap.new<u64,str>()
+    if l.a>=l.b||l.b-l.a>4096u64||ctx.mutable_ints.len()>64u64{return result}
+    for java in ctx.mutable_ints{
+        let rust=ctx.ints.get_cloned(java)??""
+        if rust==""{continue}
+        let rows:Vec<(u64,str)>=[];let found=false;let valid=true
+        let value:i64=0i64;let at=l.a
+        while at<l.b{
+            let e=stmt_end(ts,at,l.b,0u64)
+            if e<=at{valid=false;break}
+            if !found&&e==at+5u64&&t(ts,at)=="int"&&t(ts,at+1u64)==java&&t(ts,at+2u64)=="="&&t(ts,e-1u64)==";"{
+                if decimal_integer(ts,Range{a:at+3u64,b:e-1u64}) is .Some(n)&&n.kind=="int"{value=n.value;found=true}
+                else{valid=false;break}
+                at=e;continue
+            }
+            if !flow_name_changed(ts,at,e,java){at=e;continue}
+            // Only this binding, in this linear statement. A nonconstant expression,
+            // a nested mutation, an assignment/rebind, or a pre/post value use does
+            // not carry a proof. Keep the original TODO/whole-listener rollback.
+            if !found||t(ts,at)!=java||t(ts,e-1u64)!=";"{valid=false;break}
+            let op=t(ts,at+1u64)
+            if e==at+3u64&&(op=="++"||op=="--"){
+                value+=if op=="++"{1i64}else{-1i64}
+                // The older local ++/-- rule emits plain += 1. Retain it only if
+                // this sequence cannot bring that existing rule to overflow.
+                if value< -2147483648i64||value>2147483647i64{valid=false;break}
+            }else if e>at+4u64&&t(ts,at+2u64)=="="&&(op=="+"||op=="-"||op=="*"){
+                let rhs=local_recovery_rhs(ts,Range{a:at+3u64,b:e-1u64},ctx,l,java)
+                if rhs is .Some(n)&&n.kind=="int"{
+                    // The product of two signed i32 values fits signed i64.
+                    let wide=if op=="+"{value+n.value}else if op=="-"{value-n.value}else{value*n.value}
+                    let next=wide.to_i32().to_i64()
+                    if wide==next{rows.push((at,"$rust $op= ${n.text};"))}
+                    else{
+                        let method=if op=="+"{"wrapping_add"}else if op=="-"{"wrapping_sub"}else{"wrapping_mul"}
+                        rows.push((at,"$rust = ($rust as i32).$method(${n.text});"))
+                    }
+                    value=next
+                }else{valid=false;break}
+            }else{valid=false;break}
+            at=e
+        }
+        if valid&&found{for row in rows{result.insert(row.0,row.1.clone())}}
+    }
+    result
+}
 priv fn local_stmt(ts:Vec<Token>,a:u64,end:u64,ctx:Context)->Option<str>{
+    if ctx.linear_int_updates.get_cloned(a) is .Some(line){return .Some(line)}
     if state_write(ts,a,end,ctx) is .Some(value){return .Some(value)}
     if collection_stmt(ts,a,end,ctx) is .Some(value){return .Some(value)}
+    if !ctx.sunrise&&!read_only(ctx)&&end>a+5&&t(ts,end-5)=="."&&t(ts,end-4)=="set"&&t(ts,end-3)=="("&&t(ts,end-1)==")"&&(t(ts,end-2)=="true"||t(ts,end-2)=="false"){
+        let field=compact(ts,a,end-5)
+        if ctx.toggles.get_cloned("$field.get()") is .Some(opt){if opt.holder&&opt.kind=="toggle"{return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-2)}\");")}}
+    }
     if !ctx.sunrise&&!read_only(ctx)&&end>a+2&&t(ts,end-2)=="="&&(t(ts,end-1)=="true"||t(ts,end-1)=="false"){
         let field=compact(ts,a,end-2)
-        if ctx.toggles.get_cloned(field) is .Some(opt){if opt.kind!="toggle"{return .None};return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
+        if ctx.toggles.get_cloned(field) is .Some(opt){if opt.kind!="toggle"||opt.holder{return .None};return .Some("host.set_setting(ID, \"${opt.key}\", \"${t(ts,end-1)}\");")}
     }
     if t(ts,a)=="boolean"&&end==a+4&&t(ts,a+2)=="="&&(t(ts,a+3)=="true"||t(ts,a+3)=="false"){
         let name=ctx.bools.get_cloned(t(ts,a+1))?
@@ -638,8 +705,11 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
     let out=Output{}
     if a>=b{return out}
     let first=t(ts,a)
-    if tail&&depth<=64&&(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")&&ctx.client!=""&&first==ctx.client{
+    if tail&&ctx.execute_depth==0u64&&ctx.loop_depth==0u64&&depth<=64&&(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")&&ctx.client!=""&&first==ctx.client{
         if terminal_clock_execute(ts,a,b,ctx) is .Some(lines){out.lines=lines;out.seen=4;out.done=4;return out}
+    }
+    if depth<=64&&first==ctx.client&&ctx.client!=""{
+        if scoped_client_execute(s,ts,a,b,ctx,depth,tail) is .Some(scoped){return scoped}
     }
     if first=="{"&&ts[a].pair==b-1&&depth<=64{return body(s,ts,a+1,b-1,ctx,depth+1,tail)}
     if first=="for"||first=="while"||first=="do"||first=="switch"{
@@ -650,12 +720,13 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
             _=>flow_switch(s,ts,a,b,ctx,depth,tail)
         }
         if attempted is .Some(value){return value}
-        todo(mut out,raw(s,ts,a,b));out.unsafe_flow=true;return out
+        todo(mut out,raw(s,ts,a,b));out.unsafe_flow=!local_recovery_non_escape(ts,a,b,ctx);return out
     }
     if depth<=64&&first=="if"&&t(ts,a+1)=="("{
         let close=ts[a+1].pair
         let start=close+1
-        if close<b&&start<b&&cond(ts,a+2,close,ctx) is .Some(c){
+        let condition:Option<str>=if close<b&&start<b{if first=="if"&&state_update_condition(ts,a+2,close,ctx) is .Some(value){Option.Some(value)}else{cond(ts,a+2,close,ctx)}}else{.None}
+        if condition is .Some(c){
             let e=stmt_end(ts,start,b,depth+1)
             if e==b{
                 if first=="if"&&c=="false"{out.seen=1;out.done=1;return out}
@@ -686,10 +757,13 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
             }
         }
     }
+    if state_helper_effect(ts,a,b,ctx) is .Some(owned){return owned}
+    if numeric_helper_effect(s,ts,a,b,ctx) is .Some(typed){return typed}
     let end=if t(ts,b-1)==";"{b-1}else{b}
-    if first=="assert"&&end==a+2&&t(ts,a+1)=="true"{out.seen=1;out.done=1;return out}
+    if first=="assert"&&rich_assert_noop(ts,a+1u64,end,ctx){out.seen=1;out.done=1;return out}
     let line:Option<str>=if first=="return"{
-        if end==a+1&&!ctx.shape.flow{.Some("return;")}
+        if end==a+1&&ctx.execute_label!=""{.Some("break '${ctx.execute_label};")}
+        else if end==a+1&&!ctx.shape.flow{.Some("return;")}
         else if end==a+1&&ctx.shape.flow&&!ctx.shape.allow{.Some("return Flow::Continue;")}
         else if end==a+2&&ctx.shape.allow&&t(ts,a+1)=="true"{.Some("return Flow::Continue;")}
         else if end==a+2&&ctx.shape.allow&&t(ts,a+1)=="false"{.Some("return Flow::Cancel;")}
@@ -704,7 +778,7 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
     else if hook_local_mutation(ts,a,end,ctx) is .Some(local){.Some(local.clone())}
     else{call_stmt(ts,a,end,ctx)}
     if line is .Some(l){out.lines.push(l.clone());out.seen=1;out.done=1;return out}
-    todo(mut out,raw(s,ts,a,b));out.unsafe_flow=may_leave(ts,a,b)||first=="if"||first=="while"||first=="for"||first=="switch"||first=="synchronized"
+    todo(mut out,raw(s,ts,a,b));out.unsafe_flow=may_leave(ts,a,b)||((first=="if"||first=="while"||first=="for"||first=="switch"||first=="synchronized")&&!local_recovery_non_escape(ts,a,b,ctx)&&!(first=="if"&&text_ref_comparison_todo(ts,a,b,ctx)))
     out
 }
 priv struct Listener {params:Vec<str>,a:u64,b:u64}
@@ -769,8 +843,10 @@ priv fn shaped_lines(lines:Vec<str>,shape:Shape,guard:str)->Vec<str>{
     result
 }
 priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
+    if hud_bridge_record(mut out,src,ts,shape,l){return}
     if context(shape,l.params,keys) is .Some(ctx){
         ctx.toggles=toggles.clone()
+        ctx.has_config=!out.settings.is_empty()
         let imp=imports(ts)
         let mojang=imp.get_cloned("Minecraft")??"net.minecraft.client.Minecraft"
         let yarn=imp.get_cloned("MinecraftClient")??"net.minecraft.client.MinecraftClient"
@@ -825,16 +901,23 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         for name in ["Math","System","Objects"]{
             if name_changed(ts,l.a,l.b,name){if name=="Math"{ctx.hook_math=false}else if name=="System"{ctx.hook_system=false}else{ctx.hook_objects=false}}
         }
-        let (player_alias,level_alias)=role_aliases(ts,l,ctx)
-        ctx.player_alias=player_alias;ctx.level_alias=level_alias
+        let roles=role_aliases(ts,l,ctx)
+        role_install(mut ctx,roles)
         ctx.collections=collection_candidates(ts,l,ctx)
         ctx.hook_locals=hook_local_candidates(ts,l,ctx)
+        let collisions=local_recovery_collisions(ts,l)
+        if collisions.len()>0&&ctx.shape.state_fields.len()==0&&ctx.collections.len()==0&&ctx.toggles.len()==0{
+            local_recovery_withhold(mut ctx,collisions)
+        }
+        ctx.linear_int_updates=linear_int_updates(ts,l,ctx)
         let b=body(src.text,ts,l.a,l.b,ctx,0,true)
         ctx.sunrise=true
         let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
         ctx.sunrise=false
         if (ctx.shape.state_fields.len()>0||ctx.collections.len()>0)&&(b.seen!=b.done||sun.seen!=sun.done||b.unsafe_flow||sun.unsafe_flow){
-            ctx.shape.state_fields=[]
+            let immutable:Vec<StateField>=[]
+            for field in ctx.shape.state_fields{if field.constant{immutable.push(field.clone())}}
+            ctx.shape.state_fields=immutable
             ctx.collections=[]
             b=body(src.text,ts,l.a,l.b,ctx,0,true)
             ctx.sunrise=true
@@ -842,33 +925,45 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             ctx.sunrise=false
         }
         let lost_alias=false
+        let role_todos=role_safe_todo_lines(src.text,ts,l,ctx)
         for lines in [b.lines.clone(),sun.lines.clone()]{
             for line in lines{
-                if line.trim().starts_with("// TODO")&&((ctx.player_alias!=""&&line.contains(ctx.player_alias))||(ctx.level_alias!=""&&line.contains(ctx.level_alias))){lost_alias=true}
+                if !line.trim().starts_with("// TODO")||role_todos.contains(line.trim()){continue}
+                for alias in role_names(ctx){if role_todo_mentions(line,alias){lost_alias=true}}
             }
         }
         if lost_alias{
-            ctx.player_alias="";ctx.level_alias=""
+            role_clear(mut ctx)
             b=body(src.text,ts,l.a,l.b,ctx,0,true)
             ctx.sunrise=true
             sun=body(src.text,ts,l.a,l.b,ctx,0,true)
             ctx.sunrise=false
         }
-        let invalid=false
+        let safe_text_todos=text_ref_todo_lines(src.text,ts,l,ctx)
+        let retry=false
+        if local_recovery_enabled(ctx){
+            for _pass in 0u64..64u64{
+                let lifted=local_todo_names(b,ctx,safe_text_todos)
+                if lifted.len()==0{break}
+                retry=true
+                let both=lifted.clone()
+                for name in local_todo_names(sun,ctx,safe_text_todos){if !both.contains(name){both.push(name.clone())}}
+                local_recovery_withhold(mut ctx,both)
+                safe_text_todos=text_ref_todo_lines(src.text,ts,l,ctx)
+                ctx.linear_int_updates=linear_int_updates(ts,l,ctx)
+                b=body(src.text,ts,l.a,l.b,ctx,0,true)
+                ctx.sunrise=true
+                sun=body(src.text,ts,l.a,l.b,ctx,0,true)
+                ctx.sunrise=false
+            }
+        }
+        let invalid=local_todo_names(b,ctx,safe_text_todos).len()>0||(retry&&!local_recovery_has_effect(b))
         let inert_mixin=shape.origin!=""&&shape.hook=="render_gui_pre"&&inert_paused_mixin(b.lines)&&inert_paused_mixin(sun.lines)
         for line in b.lines{
-            if !line.trim().starts_with("// TODO"){continue}
+            if !line.trim().starts_with("// TODO")||safe_text_todos.contains(line.trim()){continue}
             if shape.origin!=""&&ctx.callback!=""&&line.contains(ctx.callback)&&!inert_mixin{invalid=true}
-            for name in ctx.ints.keys_cloned(){
-                if line.contains(name){invalid=true}
-            }
-            for name in ctx.bools.keys_cloned(){
-                if line.contains(name){invalid=true}
-            }
-            for local in ctx.hook_locals {if rich_mentions_local(line,local.java){invalid=true}}
         }
-        let sun_invalid=false
-        for line in sun.lines {if line.trim().starts_with("// TODO"){for local in ctx.hook_locals {if rich_mentions_local(line,local.java){sun_invalid=true}}}}
+        let sun_invalid=local_todo_names(sun,ctx,safe_text_todos).len()>0
         if invalid{
             let kept=Output{};todo(mut kept,raw(src.text,ts,l.a,l.b))
             out.statements+=kept.seen
@@ -877,6 +972,8 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             return
         }
         if sun_invalid{let kept=Output{};todo(mut kept,raw(src.text,ts,l.a,l.b));sun=kept}
+        java_hook_tidy_emitted(mut b,src.text,ts,l,ctx)
+        java_hook_tidy_emitted(mut sun,src.text,ts,l,ctx)
         state_declarations(mut out,ctx.shape.state_fields)
         out.statements+=b.seen;out.converted+=b.done
         emit_block(mut out,shape.hook,src.path,shaped_lines(b.lines,shape,shape.guard))
@@ -889,10 +986,25 @@ priv fn registration_outer(ts:Vec<Token>,i:u64,end:u64)->Range {
     for j in 0..i{
         if ts[j].braces!=2{continue}
         let value=t(ts,j)
-        if value=="if"||value=="while"||value=="for"||value=="try"||value=="switch"{
+        if value=="if"||value=="while"||value=="for"||value=="try"||value=="switch"||value=="do"||value=="synchronized"{
             let limit=ts.len()
             let e=stmt_end(ts,j,limit,0)
             if e>i&&e<=limit{return Range{a:j,b:e}}
+        }
+    }
+    // A ternary or expression-wrapped registration is never plain. Preserve
+    // its entire enclosing statement, instead of only the chosen register call.
+    if ts[i].braces>=2u64{
+        let begin=i
+        while begin>0u64{
+            let before=t(ts,begin-1u64)
+            if (before==";"||before=="{"||before=="}")&&ts[begin].braces==ts[i].braces{break}
+            begin-=1u64
+        }
+        let finish=stmt_end(ts,begin,ts.len(),0u64)
+        if begin<i&&finish>=end{
+            let has_cond=for j in begin..finish{if t(ts,j)=="?"||t(ts,j)=="&&"||t(ts,j)=="||"{break true}}else{false}
+            if has_cond{return Range{a:begin,b:finish}}
         }
     }
     Range{a:i,b:end}
@@ -930,7 +1042,10 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
         let params=split_args(ts,i+2,close)
         if params.len()!=1||params[0].b<=params[0].a+1{continue}
         if found is .Some(_){return .None}
-        found=.Some(compact(ts,params[0].a,params[0].b-1))
+        let p=params[0]
+        let start=if t(ts,p.a)=="final"{p.a+1u64}else{p.a}
+        if p.b<=start+1u64{return .None}
+        found=.Some(compact(ts,start,p.b-1u64))
     }
     found
 }
@@ -1037,13 +1152,14 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
             }
         }
     }
-    convert_mixins(mut out,file,ts,keys,toggles)
+    convert_mixins(mut out,file,ts,keys,toggles,event_hooks)
 }
 priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
 pub fn convert(files:Vec<JavaFile>)->Converted{convert_with_hooks(files,[])}
 pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Converted{
     let out=Converted{}
     out.classes=convert_classes(files)
+    hud_bridge_classes(files,mut out.classes)
     if event_hooks.len()>4096{out.warnings.push("Event hook mapping budget exhausted");return out}
     let parsed:Vec<Parsed>=[]
     let all_toggles:Vec<Toggle>=[]
@@ -1054,7 +1170,6 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
         if total>16777216{out.warnings.push("Java input budget exhausted: remaining files left unconverted");break}
         if lex(files[i].text) is .Some(ts){
             let keys=find_keys(ts)
-            for toggle in scan_toggles(ts){if all_toggles.len()<201{all_toggles.push(toggle.clone())}}
             for k in keys{
                 if !lang.contains(k.lang){lang.push(k.lang.clone())}
                 if k.default_key!=""{out.key_defaults.insert(k.lang.clone(),k.default_key.clone())}
@@ -1062,6 +1177,8 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
             parsed.push(Parsed{index:i,ts:ts.clone(),keys:keys.clone()})
         }else{out.warnings.push("${files[i].path}: unsupported Java lexing, depth or source size; source left unconverted")}
     }
+    let config_policy=config_authority(parsed,files.len()==parsed.len())
+    for p in parsed{for toggle in scan_toggles(p.ts,config_policy){if all_toggles.len()<201{all_toggles.push(toggle.clone())}}}
     lang.sort()
     let used:Vec<str>=[]
     let collision:Vec<str>=[]

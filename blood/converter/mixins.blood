@@ -33,7 +33,9 @@ priv fn annotation_arg(ts:Vec<Token>,a:Annotation,key:str)->Option<Range>{
         let matches=if named{t(ts,arg.a)==key}else{key=="value"}
         if matches{
             if found is .Some(_){return .None}
-            found=.Some(Range{a:if named{arg.a+2}else{arg.a},b:arg.b})
+            let at=if named{arg.a+2}else{arg.a}
+            if at>=arg.b{return .None}
+            found=.Some(Range{a:at,b:arg.b})
         }
     }
     found
@@ -54,20 +56,53 @@ priv fn annotated_string(ts:Vec<Token>,r:Range)->Option<str>{
     let s=literal(ts,single_value(ts,r)?)?
     .Some(s[1..s.len()-1].clone())
 }
-priv fn mixin_target(ts:Vec<Token>,a:Annotation,imp:std.BTreeMap<str,str>)->Option<str>{
-    let value=annotation_arg(ts,a,"value")
-    let targets=annotation_arg(ts,a,"targets")
-    if value is .Some(v){
-        if targets is .Some(_){return .None}
-        let r=single_value(ts,v)?
-        if r.b<r.a+3||t(ts,r.b-2)!="."||t(ts,r.b-1)!="class"{return .None}
-        return .Some(resolve_type(imp,compact(ts,r.a,r.b-2)))
+// Collect a direct annotation/class/string or its array initializer. A
+// multi-target injector is never admitted as executable on one arbitrary target.
+priv fn annotation_values(ts:Vec<Token>,r:Range,depth:u64=0)->Option<Vec<Range>>{
+    if r.a>=r.b||r.b>ts.len()||depth>4u64{return .None}
+    if t(ts,r.a)=="{"&&ts[r.a].pair==r.b-1u64{
+        let values:Vec<Range>=[]
+        let items=split_args(ts,r.a+1u64,r.b-1u64)
+        for index in 0u64..items.len(){
+            let item=items[index]
+            if item.a==item.b{if index+1u64==items.len()&&index>0u64{continue};return .None}
+            let nested=annotation_values(ts,item,depth+1u64)?
+            for value in nested{if values.len()>=64u64{return .None};values.push(value)}
+        }
+        return if values.is_empty(){.None}else{.Some(values)}
     }
-    if targets is .Some(v){
-        let raw=annotated_string(ts,v)?
-        return .Some(raw.replace("/",".").replace("$$","."))
+    .Some([r])
+}
+priv fn mixin_targets(ts:Vec<Token>,a:Annotation,imp:std.BTreeMap<str,str>)->Option<Vec<str>>{
+    let out:Vec<str>=[]
+    if annotation_arg(ts,a,"value") is .Some(value){
+        for r in annotation_values(ts,value)?{
+            if r.b<r.a+3u64||t(ts,r.b-2u64)!="."||t(ts,r.b-1u64)!="class"{return .None}
+            let name=resolve_type(imp,compact(ts,r.a,r.b-2u64))
+            if name==""||name.contains(" ")||out.len()>=64u64{return .None}
+            out.push(name)
+        }
     }
-    .None
+    if annotation_arg(ts,a,"targets") is .Some(value){
+        for r in annotation_values(ts,value)?{
+            let raw=annotated_string(ts,r)?
+            let name=raw.replace("/",".").replace("$$",".")
+            if name==""||name.contains(" ")||out.len()>=64u64{return .None}
+            out.push(name)
+        }
+    }
+    if out.is_empty(){.None}else{.Some(out)}
+}
+priv fn mixin_method_targets(ts:Vec<Token>,a:Annotation,kind:str,name:str)->Option<Vec<str>>{
+    if kind=="Overwrite"{return .Some([name.clone()])}
+    let arg=annotation_arg(ts,a,"method")?
+    let names:Vec<str>=[]
+    for r in annotation_values(ts,arg)?{
+        let method=mixin_method(annotated_string(ts,r)?)
+        if method==""||names.len()>=64u64{return .None}
+        names.push(method)
+    }
+    if names.is_empty(){.None}else{.Some(names)}
 }
 priv fn mixin_method(written:str)->str{
     let end=written.len()
@@ -105,7 +140,14 @@ priv fn precise_mixin(target:str,method:str,point:str,draws:bool,cancels:bool)->
 }
 // A small, explicitly known subset of the upstream library's hook-only associations.
 // These associations are used solely to preserve TODOs, never to translate their bodies.
-priv fn kept_mixin(target:str,method:str,point:str)->Option<str>{
+priv fn kept_mixin(target:str,method:str,point:str,hooks:Vec<EventHook>)->Option<str>{
+    // Mapping association only, never executable code.
+    if mapped_event(hooks,target,.Some(method.clone())) is .Some(shape){
+        let hook=shape.hook.clone()
+        let other=if point=="HEAD"&&hook.ends_with("_post"){"${hook[..hook.len()-5u64]}_pre"}
+            else if (point=="TAIL"||point=="RETURN")&&hook.ends_with("_pre"){"${hook[..hook.len()-4u64]}_post"}else{""}
+        return .Some(if other!=""&&allowed_event_hook(other){other}else{hook})
+    }
     if target=="net.minecraft.client.Minecraft"&&method=="tick"{return .Some(if point=="HEAD"{"client_tick_pre"}else{"client_tick_post"})}
     if target=="net.minecraft.client.multiplayer.ClientPacketListener"&&method=="handleLogin"{return .Some("client_player_logging_in")}
     if target=="net.minecraft.client.gui.Hud"||target=="net.minecraft.client.gui.Gui"{
@@ -151,7 +193,7 @@ priv fn injection_kind(name:str)->bool{
     let kinds:Vec<str>=["Inject","Redirect","Overwrite","ModifyArg","ModifyArgs","ModifyConstant","ModifyExpressionValue","ModifyReturnValue","ModifyVariable","WrapMethod","WrapOperation","WrapWithCondition"]
     kinds.contains(name)
 }
-priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,target:str,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>){
+priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets:Vec<str>,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>,hooks:Vec<EventHook>,force_inert:bool){
     let end=ts[open].pair
     let shadow=mixin_player_field(ts,open+1,end,imp)
     let i=open+1
@@ -165,7 +207,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,target:
         if count>=128{out.warnings.push("${file.path}: Mixin injection count exceeds converter budget");return}
         count+=1
         let j=a.next
-        let unsure=false
+        let unsure=force_inert
         while j<end{
             if t(ts,j)=="@"&&annotation_at(ts,j) is .Some(other){
                 if injection_kind(annotation_name(other)){unsure=true}
@@ -175,30 +217,33 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,target:
             if t(ts,j)=="static"{unsure=true;j+=1;continue}
             break
         }
-        if t(ts,j)!="void"||t(ts,j+2)!="("{
+        if !ident(t(ts,j))||!ident(t(ts,j+1))||t(ts,j+2)!="("{
             out.warnings.push("${file.path}: unsupported Mixin handler signature; original source retained")
             continue
         }
+        if t(ts,j)!="void"{unsure=true}
         let close=ts[j+2].pair
         if t(ts,close+1)!="{"{out.warnings.push("${file.path}: Mixin handler body missing");continue}
         let body_start=close+2;let body_end=ts[close+1].pair
         i=body_end+1
-        let method=if kind=="Overwrite"{t(ts,j+1)}else{
-            if annotation_arg(ts,a,"method") is .Some(value){mixin_method(annotated_string(ts,value)??"")}else{""}
-        }
+        let methods=mixin_method_targets(ts,a,kind,t(ts,j+1))
         let at=""
         let precise_at=false
         if annotation_arg(ts,a,"at") is .Some(value){
-            if annotation_at(ts,value.a) is .Some(point){
-                if annotation_name(point)=="At"&&compatible_annotation(point,imp)&&point.next==value.b{
-                    if annotation_arg(ts,point,"value") is .Some(v){
-                        at=annotated_string(ts,v)??""
-                        precise_at=split_args(ts,point.params.a,point.params.b).len()==1
+            if annotation_values(ts,value) is .Some(points)&&points.len()==1u64{
+                let item=points[0]
+                if annotation_at(ts,item.a) is .Some(point){
+                    if annotation_name(point)=="At"&&compatible_annotation(point,imp)&&point.next==item.b{
+                        if annotation_arg(ts,point,"value") is .Some(v){
+                            at=annotated_string(ts,v)??""
+                            precise_at=split_args(ts,point.params.a,point.params.b).len()==1u64
+                        }
                     }
                 }
             }
         }
-        if method==""{out.warnings.push("${file.path}: ambiguous Mixin method target; original source retained");continue}
+        let .Some(names)=methods else{out.warnings.push("${file.path}: ambiguous Mixin method target; original source retained");continue}
+        if names.len()*targets.len()>128u64{out.warnings.push("${file.path}: Mixin target/method association budget exhausted");continue}
         let params:Vec<str>=[];let roles:Vec<str>=[]
         let param_ok=true
         let draws=false
@@ -222,27 +267,30 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,target:
                 }
             }
         }
+        for target in targets{for method in names{
         let from=if at==""{""}else{", at $at"}
         let simple=last_part(target,".")
         let origin="@$kind in $simple.$method$from"
         let cancellation_declared=!cancels||(annotation_arg(ts,a,"cancellable") is .Some(flag)&&compact(ts,flag.a,flag.b)=="true")
-        let sure=kind=="Inject"&&precise_at&&param_ok&&!unsure&&cancellation_declared&&!annotation_has(ts,a,"slice")
+        let sure=kind=="Inject"&&targets.len()==1u64&&names.len()==1u64&&precise_at&&param_ok&&!unsure&&cancellation_declared&&!annotation_has(ts,a,"slice")
         if sure&&precise_mixin(target,method,at,draws,cancels) is .Some(shape){
             shape.origin=origin
             shape.mixin_mc=target=="net.minecraft.client.Minecraft"
             shape.mixin_player=shape.mixin_mc&&shadow&&!params.contains("player")
             shape.mixin_lookup=(imp.get_cloned("Minecraft")??"")=="net.minecraft.client.Minecraft"
             for role in roles{shape.roles.push(if role=="draw"&&shape.hook=="render_gui_pre"{"other"}else{role.clone()})}
-            record(mut out,file,ts,shape,Listener{params,a:body_start,b:body_end},keys,toggles)
-        }else if kept_mixin(target,method,at) is .Some(hook){
+            record(mut out,file,ts,shape,Listener{params:params.clone(),a:body_start,b:body_end},keys,toggles)
+        }else if kept_mixin(target,method,at,hooks) is .Some(hook){
             preserve_mixin(mut out,file,ts,hook,origin,body_start,body_end)
             out.warnings.push("${file.path}: Mixin $kind $method has no exact injection rule; body retained as TODO")
         }else{
             out.warnings.push("${file.path}: unsupported Mixin target $target.$method; original source retained")
         }
+        }}
+
     }
 }
-priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>){
+priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,hooks:Vec<EventHook>){
     let imp=imports(ts)
     let found=false
     let i=0u64
@@ -258,13 +306,13 @@ priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BT
             if t(ts,j)=="public"||t(ts,j)=="abstract"||t(ts,j)=="final"{j+=1;continue}
             break
         }
-        if t(ts,j)!="class"||!ident(t(ts,j+1)){out.warnings.push("${file.path}: unsupported Mixin class declaration");continue}
+        if (t(ts,j)!="class"&&t(ts,j)!="interface")||!ident(t(ts,j+1)){out.warnings.push("${file.path}: unsupported Mixin class declaration");continue}
         let open=j+2
         while open<ts.len()&&t(ts,open)!="{"&&t(ts,open)!=";"&&ts[open].braces==0{open+=1}
         if t(ts,open)!="{"{continue}
         i=ts[open].pair+1
-        if mixin_target(ts,a,imp) is .Some(target){
-            convert_injections(mut out,file,ts,target,open,keys,toggles,imp)
+        if mixin_targets(ts,a,imp) is .Some(targets){
+            convert_injections(mut out,file,ts,targets,open,keys,toggles,imp,hooks,t(ts,j)=="interface")
         }else{out.warnings.push("${file.path}: ambiguous or unsupported Mixin class targets; original source retained")}
     }
     if !found{

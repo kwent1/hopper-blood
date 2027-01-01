@@ -3,13 +3,18 @@ namespace hopper.cli
 pub const USAGE: str = "Usage: hopper check <modrinth link | slug | file.jar> [options]\n       hopper port <modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <folder of Java source> [--json]\n       hopper builds                    the Horizon builds and Sunrise SDKs `port --build` can target\n\nOptions:\n  --out <folder>      where `port` writes the project (must not exist yet)\n  --license <SPDX>    the license of a local jar, for one Modrinth doesn't have (it must be the\n                      license the jar states, when it states one)\n  --yes               `port` a jar Modrinth doesn't have without asking first (Hopper still asks\n                      when a mod with the same id has another license on Modrinth)\n  --game <version>    check the newest Fabric (else NeoForge) file for this Minecraft version\n                      (not used for a local jar)\n  --target <game>     the game to check or port for: horizon (the default) or sunrise\n  --build <commit>    the build `port` targets (default: the newest one for the Minecraft version\n                      of the mod's file; `builds` lists them)\n  --library <dir>     the library folder (default: ./library, or the repo's)\n  --json              print the report as JSON\n  --all               list every unknown class, not just the first 15\n  --private           for a mod with a custom license: check it and write a private port,\n                      for your own use only (read its license first; nothing is copied from it)"
 
 @derive(Copy, Eq)
-pub enum Verb { Check, CheckBlood, Port, PortReview, PortVerified, AutoportSource, AutoportBuild, AutoportVerified, AutoportLocalVerified, AutoportRequest, AutoportDoctor, PrepareCapture, Convert, ConvertNative, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
+pub enum Verb { Check, CheckBlood, Port, PortSource, PortReview, PortVerified, AutoportSource, AutoportBuild, AutoportVerified, AutoportLocalVerified, AutoportRequest, AutoportDoctor, PrepareCapture, Convert, ConvertNative, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
 
 pub struct Args {
     pub verb: Verb
     pub target: str = ""
     pub out: Option<str> = .None
     pub license: Option<str> = .None
+    pub source_archive: Option<str> = .None
+    pub source_sha512: Option<str> = .None
+    pub source_license: Option<str> = .None
+    pub source_url: Option<str> = .None
+    pub jar_sha512: Option<str> = .None
     pub game: Option<str> = .None
     pub build: Option<str> = .None
     pub for_game: Game = .Horizon
@@ -28,6 +33,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         "check" => .Check,
         "check-blood" => .CheckBlood,
         "port" => .Port,
+        "port-source" => .PortSource,
         "port-review" => .PortReview,
         "port-verified" => .PortVerified,
         "autoport-source" => .AutoportSource,
@@ -137,11 +143,16 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
     let i: u64 = 1
     while i < argv.len() {
         let arg = argv[i]
-        if arg == "--license" || arg == "--game" || arg == "--build" || arg == "--target" || arg == "--out" || arg == "--library" {
+        if arg == "--source-archive" || arg == "--source-sha512" || arg == "--source-license" || arg == "--source-url" || arg == "--jar-sha512" || arg == "--license" || arg == "--game" || arg == "--build" || arg == "--target" || arg == "--out" || arg == "--library" {
             if i + 1u64 >= argv.len() { fail .Bad { message: "${arg} needs a value" } }
             let value = argv[i + 1u64]
             match arg {
                 "--license" => { a.license = .Some(value.clone()) },
+                "--source-archive" => {a.source_archive=.Some(value.clone())},
+                "--source-sha512" => {a.source_sha512=.Some(value.clone())},
+                "--source-license" => {a.source_license=.Some(value.clone())},
+                "--source-url" => {a.source_url=.Some(value.clone())},
+                "--jar-sha512" => {a.jar_sha512=.Some(value.clone())},
                 "--game" => { a.game = .Some(value.clone()) },
                 "--build" => { a.build = .Some(value.clone()) },
                 "--out" => { a.out = .Some(value.clone()) },
@@ -168,7 +179,15 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         i += 1u64
     }
     if a.target == "" { fail .Bad { message: USAGE } }
-    if (verb == .Port || verb==.PortReview) && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
+    if (verb == .Port || verb==.PortReview || verb==.PortSource) && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
+    let any_source=a.source_archive is .Some||a.source_sha512 is .Some||a.source_license is .Some||a.source_url is .Some||a.jar_sha512 is .Some
+    if any_source||verb==.PortSource{
+        if verb!=.Port&&verb!=.PortSource{fail .Bad{message:"Local source archive options are valid only for port or port-source"}}
+        if a.source_archive is .None||a.source_sha512 is .None||a.source_license!=.Some("MIT")||a.source_url is .None{fail .Bad{message:PORT_SOURCE_USAGE}}
+        if verb==.PortSource&&(a.jar_sha512 is .None||a.license!=.Some("MIT")){fail .Bad{message:PORT_SOURCE_USAGE}}
+        if a.private_port{fail .Bad{message:"A private port cannot read or copy source code"}}
+        if verb==.Port&&a.jar_sha512 is .Some{fail .Bad{message:"Use port-source for independently digested offline JAR input"}}
+    }
     move a
 }
 
@@ -180,7 +199,7 @@ priv fn local_intent(target: str) -> bool {
 pub fn delegation_key(verb: Verb) -> Option<str> {
     match verb {
         .Check | .Port | .Convert | .Worker => .Some("HOPPER_RUST_BIN"),
-        .Server => .Some("HOPPER_RUST_SERVER_BIN"),
+        .Server => .Some("HOPPER_BLOOD_SERVER_BIN"),
         .ServerNative => .Some("HOPPER_BLOOD_SERVER_BIN"),
         .InspectMapping | .CheckBlood => .Some("HOPPER_BLOOD_CHECKER_BIN"),
         .ConvertSubset => .Some("HOPPER_BLOOD_CONVERTER_BIN"),
@@ -292,7 +311,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     }
     if a.verb == .Help {
         std.sys.Stdio.eprintln(USAGE)
-        std.sys.Stdio.eprintln("Additional Blood commands: autoport-request, autoport-doctor, prepare-capture, autoport-local-verified, autoport-verified, autoport-source, autoport-build, convert-native, port-review, port-verified, check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
+        std.sys.Stdio.eprintln("Additional Blood commands: port-source, autoport-request, autoport-doctor, prepare-capture, autoport-local-verified, autoport-verified, autoport-source, autoport-build, convert-native, port-review, port-verified, check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
         return 0u8
     }
     if a.verb == .RouteProbe {
@@ -324,6 +343,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     if a.verb==.Worker && worker_native_requested(){
         return native_worker(words)
     }
+    if a.verb==.PortSource{return provide {java_ast.ParserC}{native_offline_source_port(a)}}
+    if a.verb==.Port&&a.source_archive is .Some{return provide {java_ast.ParserC}{native_published_port(a)}}
     if a.verb==.PortVerified{return port_verified(words)}
     if a.verb==.AutoportSource{return native_autoport(words)}
     if a.verb==.AutoportBuild{return native_autoport_build(words)}
@@ -341,15 +362,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     // lookup behavior. Verified Linux is native by default, with an explicit
     // Rust escape hatch; no silent retry after a native failure.
     if a.verb==.Check && (std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK")==.Some("online")||
-       (std.os.target() is .Linux&&std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK")!=.Some("rust"))){
+       std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK")!=.Some("rust")){
 
         return native_check(a)
     }
-    if a.verb==.ConvertNative || (a.verb==.Convert && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CONVERT")==.Some("native")){
-        return native_folder_convert(a)
+    if a.verb==.ConvertNative || (a.verb==.Convert && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CONVERT")!=.Some("rust")){
+        return provide {java_ast.ParserC}{native_folder_convert(a)}
     }
     if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("local"){return native_local_port(a)}
-    if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("published"){return native_published_port(a)}
+    if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("published"){return provide {java_ast.ParserC}{native_published_port(a)}}
+    if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")!=.Some("rust"){return provide {java_ast.ParserC}{native_auto_route_port(a)}}
     if a.verb == .Port {
         if a.out is .Some(path) {
             let exists = std.sys.Fs.exists(path) catch {
@@ -386,6 +408,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
             return 1u8
         }
     }
+    if a.verb == .Server && std.sys.Env.var("HOPPER_BLOOD_NATIVE_SERVER") == .Some("rust") { return launch("HOPPER_RUST_SERVER_BIN", raw, true, false) }
     let .Some(key) = delegation_key(a.verb) else { return 1u8 }
     launch(key, raw, a.verb == .Server || a.verb == .ServerNative || a.verb == .CheckBlood || a.verb == .InspectMapping || a.verb == .ConvertSubset || a.verb == .GenerateDemo || a.verb == .ModrinthPolicy || a.verb == .ModrinthNative || a.verb == .SourceTools || a.verb == .ServerData, a.verb == .GenerateDemo)
 }

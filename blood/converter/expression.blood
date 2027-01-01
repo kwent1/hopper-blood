@@ -85,7 +85,7 @@ priv fn howned_transfer(ts:Vec<Token>,r:Range,ctx:Context,v:HookValue)->str {
     if !(v.kind=="String"||v.kind=="Text")||!v.owned{return v.rust.clone()}
     let inner=r;let wraps:u64=0u64
     while inner.b>inner.a+2u64&&t(ts,inner.a)=="("&&ts[inner.a].pair==inner.b-1u64{inner.a+=1u64;inner.b-=1u64;wraps+=1u64}
-    if hlocal(ts,inner,ctx) is .Some(l)&&l.owned&&l.read_again{
+    if hlocal(ts,inner,ctx) is .Some(l)&&l.owned&&(l.read_again||ctx.loop_depth>0u64){
         let code="${l.rust}.clone()"
         for _ in 0u64..wraps{code="($code)"}
         return code
@@ -133,14 +133,15 @@ priv fn hgame(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookValue>{
     let from_client=client!=""&&x.starts_with("$client.")||singleton!=""&&x.starts_with("$singleton.")
     let global=ctx.minecraft_known&&ctx.hook_minecraft&&(x.starts_with("Minecraft.getInstance().")||x.starts_with("MinecraftClient.getInstance()."))
     let is_player=from_client&&(x.starts_with("$client.player.")||singleton!=""&&x.starts_with("$singleton.player."))||global&&(x.starts_with("Minecraft.getInstance().player.")||x.starts_with("MinecraftClient.getInstance().player."))||
-        ctx.player_alias!=""&&x.starts_with("${ctx.player_alias}.")||ctx.shape.mixin_player&&(x.starts_with("player.")||x.starts_with("this.player."))
+        (for name in role_names(ctx){if role_player(ctx,name)&&x.starts_with("$name."){break true}}else{false})||ctx.shape.mixin_player&&(x.starts_with("player.")||x.starts_with("this.player."))
     if client_hook&&(from_client||global)&&x.ends_with(".isPaused()"){
         let head=x[..x.len()-11u64]
         if head==client||head==singleton||head=="Minecraft.getInstance()"||head=="MinecraftClient.getInstance()"{return .Some(hvalue("host.is_paused()","boolean"))}
     }
     if client_hook&&is_player {
         // Ensure the exact receiver, not merely a prefix on an arbitrary nested field.
-        let known=["$client.player","$singleton.player",ctx.player_alias.clone(),"player","this.player","Minecraft.getInstance().player","MinecraftClient.getInstance().player"]
+        let known:Vec<str>=["$client.player","$singleton.player","player","this.player","Minecraft.getInstance().player","MinecraftClient.getInstance().player"]
+        for name in role_names(ctx){if role_player(ctx,name){known.push(name.clone())}}
         for head in known {
             if head=="" {continue}
             if x=="$head.isFallFlying()"&&!ctx.sunrise{return .Some(hvalue("host.local_is_fall_flying()","boolean"))}
@@ -185,7 +186,8 @@ priv fn hop_level(ts:Vec<Token>,i:u64,b:u64,level:u64)->Option<(str,u64)>{
 }
 priv fn hbool_op(a:HookValue,op:str,b:HookValue,level:u64)->Option<HookValue>{
     if a.kind!="boolean"||b.kind!="boolean"||!(op=="&&"||op=="||"||op=="=="||op=="!="){return .None}
-    .Some(HookValue{rust:"${hwrap(a,level)} $op ${hwrap(b,level+1u64)}",kind:"boolean",level,repeatable:a.repeatable&&b.repeatable})
+    let left_level=if op=="=="||op=="!="{level+1u64}else{level}
+    .Some(HookValue{rust:"${hwrap(a,left_level)} $op ${hwrap(b,level+1u64)}",kind:"boolean",level,repeatable:a.repeatable&&b.repeatable})
 }
 priv fn hconcat_parts(ts:Vec<Token>,r:Range,ctx:Context,depth:u64,mut parts:Vec<str>)->bool{
     if depth>24u64||parts.len()>=32u64||r.a>=r.b{return false}
@@ -265,6 +267,14 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
     let args=split_args(ts,open+1,r.b-1)
     if rich_factory(ts,receiver,method,args,ctx,depth) is .Some(value){return .Some(value)}
     if rich_width(ts,receiver,method,args,ctx,depth) is .Some(value){return .Some(value)}
+    if (receiver=="Math"&&ctx.hook_math||receiver=="java.lang.Math"&&ctx.hook_java)&&method=="abs"&&args.len()==1u64{
+        let a=hook_expression(ts,args[0],ctx,depth+1u64,true)?
+        if !hnumeric(a){return .None}
+        let ty=match a.kind{"int"=>"i32","long"=>"i64","float"=>"f32",_=>"f64"}
+        // Java leaves the most negative signed integer unchanged rather than trapping.
+        let op=if a.kind=="int"||a.kind=="long"{"wrapping_abs"}else{"abs"}
+        return .Some(HookValue{rust:"${ty}::$op(${a.rust})",kind:a.kind.clone(),repeatable:a.repeatable})
+    }
     if (receiver=="Math"&&ctx.hook_math||receiver=="java.lang.Math"&&ctx.hook_java)&&(method=="min"||method=="max")&&args.len()==2u64{
         let a=hook_expression(ts,args[0],ctx,depth+1u64,true)?
         let b=hook_expression(ts,args[1],ctx,depth+1u64,true)?
@@ -287,15 +297,23 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
     if (receiver=="Objects"&&ctx.hook_objects||receiver=="java.util.Objects"&&ctx.hook_java)&&method=="equals"&&args.len()==2u64{
         let a=hook_expression(ts,args[0],ctx,depth+1u64,true)?;let b=hook_expression(ts,args[1],ctx,depth+1u64,true)?
         if a.kind!=b.kind||!(a.kind=="String"||a.kind=="boolean"||a.kind=="int"||a.kind=="long"){return .None}
-        return .Some(HookValue{rust:"${hwrap(a,3u64)} == ${hwrap(b,4u64)}",kind:"boolean",level:3u64,repeatable:a.repeatable&&b.repeatable})
+        return .Some(HookValue{rust:"${hwrap(a,4u64)} == ${hwrap(b,4u64)}",kind:"boolean",level:3u64,repeatable:a.repeatable&&b.repeatable})
     }
     if receiver=="InputConstants"&&ctx.hook_input_constants&&method=="isKeyDown"&&args.len()==2u64&&ctx.shape.hook.starts_with("client_"){
         let window=compact(ts,args[0].a,args[0].b)
         let key=compact(ts,args[1].a,args[1].b)
         let client=ctx.client
-        if client!=""&&(window=="$client.getWindow().getWindow()"||window=="$client.getWindow().handle()")&&ctx.hook_glfw&&key.starts_with("GLFW.GLFW_KEY_"){
-            let id=glfw_key_name(key)?
-            return .Some(hvalue("host.is_key_down(\"$id\")","boolean"))
+        // Vanilla's Window-typed overload is present from 1.21.9+
+        // (Fabric Yarn InputUtil.isKeyPressed(Window,int)); earlier Javas
+        // pass the raw handle. Both forms must be this exact client's
+        // window, and key constants must come from a proved imported type.
+        // Minecraft 26.3 removed GLFW in favor of SDL, while vanilla's
+        // InputConstants key names remain the portable source choice.
+        if client!=""&&(window=="$client.getWindow()"||window=="$client.getWindow().getWindow()"||window=="$client.getWindow().handle()"){
+            if ctx.hook_glfw&&key.starts_with("GLFW.GLFW_KEY_")||key.starts_with("InputConstants.KEY_"){
+                let id=glfw_key_name(key)?
+                return .Some(hvalue("host.is_key_down(\"$id\")","boolean"))
+            }
         }
         return .None
     }
@@ -310,6 +328,18 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
     if v.kind!="String"{return .None}
     let recv=hwrap(v,8u64)
     if args.len()==0u64&&method=="isEmpty"{return .Some(hvalue("$recv.is_empty()","boolean"))}
+    // Java no-argument case conversion uses the default Locale. Rust's
+    // Unicode mapping alone is not equivalent for locale-sensitive text.
+    // Only literal ASCII receivers with no Turkish/Azeri I/i or escapes
+    // are proven locale independent. Keep dynamic and other cases Java.
+    if args.len()==0u64&&(method=="toLowerCase"||method=="toUpperCase"){
+        let literal=hstring_literal(ts,rcv)?
+        for c in byte_vec(literal){
+            if c>127u8||c==92u8||method=="toLowerCase"&&c==73u8||method=="toUpperCase"&&c==105u8{return .None}
+        }
+        let rust=if method=="toLowerCase"{"to_lowercase"}else{"to_uppercase"}
+        return .Some(HookValue{rust:"$recv.$rust()",kind:"String",owned:true})
+    }
     if args.len()!=1u64{return .None}
     let other=hook_expression(ts,args[0],ctx,depth+1u64,true)?
     if other.kind!="String"{return .None}
@@ -333,7 +363,7 @@ priv fn hook_expression(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64,concat:
         if ctx.ints.get_cloned(x) is .Some(v){return .Some(hvalue(v,"int"))}
     }
     if state_ref(ts,r,ctx) is .Some(f){
-        if f.kind=="boolean"||f.kind=="int"||f.kind=="long"||f.kind=="String"{return .Some(hvalue(field_read(f),f.kind))}
+        if f.kind=="boolean"||f.kind=="int"||f.kind=="long"||f.kind=="String"||f.constant&&(f.kind=="float"||f.kind=="double"){return .Some(hvalue(field_read(f),f.kind))}
     }
     if collection_num(ts,r,ctx) is .Some(n){return .Some(HookValue{rust:n.text.clone(),kind:n.kind.clone()})}
     if collection_bool(ts,r,ctx) is .Some(b){return .Some(hvalue(b,"boolean"))}
@@ -436,10 +466,10 @@ priv fn hook_local_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     for l in ctx.hook_locals{if l.java==name&&l.at==a+1u64{local=.Some(l.clone());break}}
     let l=local?
     let value=hook_decl_kind(t(ts,a),hook_expression(ts,Range{a:a+3,b},ctx)?)?
-    if value.kind!=l.kind||value.owned!=l.owned{return .None}
+    if value.kind!=l.kind||value.owned!=l.owned&&!(l.mutable&&l.kind=="String"&&l.owned){return .None}
     // Inferred Rust float literals default to f64. An explicit type is necessary for
     // non-default long expressions; hcast emits the literal suffix/cast as required.
-    let transferred=howned_transfer(ts,Range{a:a+3,b},ctx,value)
+    let transferred=if l.mutable&&l.kind=="String"&&!value.owned{"${hwrap(value,8u64)}.to_string()"}else{howned_transfer(ts,Range{a:a+3,b},ctx,value)}
     .Some("let ${if l.mutable{"mut "}else{""}}${l.rust} = $transferred;")
 }
 priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLocal>{
@@ -454,7 +484,7 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         if ts[i].braces!=level||!(ty=="int"||ty=="long"||ty=="double"||ty=="float"||ty=="boolean"||ty=="String"||ty=="var"||text_known_type(ty,ctx))||e<=i+4u64||t(ts,i+2)!="="||t(ts,e-1)!=";"||!ident(name){i=e;continue}
         attempts+=1u64
         let rust=variable(name)
-        if name==ctx.client||name==ctx.draw||name==ctx.event||name==ctx.callback||name==ctx.overlay||name==ctx.message||name==ctx.player_alias||name==ctx.level_alias{i=e;continue}
+        if name==ctx.client||name==ctx.draw||name==ctx.event||name==ctx.callback||name==ctx.overlay||name==ctx.message||role_player(ctx,name)||role_level(ctx,name){i=e;continue}
         let bad=false;let uses=0u64;let changed=false
         for j in l.a..l.b{
             if t(ts,j)!=name||j==i+1u64{continue}
@@ -471,13 +501,13 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         for other in locals{if other.java==name||other.rust==rust{bad=true}}
         for key in ctx.ints.keys_cloned(){if key!=name&&(ctx.ints.get_cloned(key)??"")==rust{bad=true}}
         for key in ctx.bools.keys_cloned(){if key!=name&&(ctx.bools.get_cloned(key)??"")==rust{bad=true}}
-        if bad||uses==0u64||changed&&(ctx.ints.contains(name)||!(ty=="int"||ty=="long"||ty=="boolean")){i=e;continue}
+        if bad||uses==0u64||changed&&(ctx.ints.contains(name)||!(ty=="int"||ty=="long"||ty=="boolean"||ty=="String")){i=e;continue}
         let r=Range{a:i+3,b:e-1}
         active.hook_locals=locals.clone();active.sunrise=false
         if hook_expression(ts,r,active) is .Some(v)&&hook_decl_kind(ty,v) is .Some(value){
             active.sunrise=true
             if hook_expression(ts,r,active) is .Some(sv)&&hook_decl_kind(ty,sv) is .Some(sun)&&sun.kind==value.kind&&sun.owned==value.owned{
-                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned,whole:value.whole,at:i+1u64,read_again:uses>1u64,mutable:changed})
+                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64,mutable:changed})
             }
         }
         i=e
@@ -496,6 +526,20 @@ priv fn hook_local_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
         let v=hook_expression(ts,Range{a:a+2u64,b},ctx)?
         if v.kind!="boolean"{return .None}
         return .Some("$name = ${v.rust};")
+    }
+    if local.kind=="String"{
+        if op=="="&&b>a+2u64{
+            let r=Range{a:a+2u64,b};let v=hook_expression(ts,r,ctx)?
+            if v.kind!="String"{return .None}
+            let value=if v.owned{howned_transfer(ts,r,ctx,v)}else{"${hwrap(v,8u64)}.to_string()"}
+            return .Some("$name = $value;")
+        }
+        if op=="+"&&t(ts,a+2u64)=="="&&b>a+3u64{
+            let v=hook_expression(ts,Range{a:a+3u64,b},ctx)?
+            if !(v.kind=="String"||v.kind=="int"||v.kind=="long"||v.kind=="boolean"){return .None}
+            return .Some("$name = format!(\"{}{}\", $name, ${v.rust});")
+        }
+        return .None
     }
     if !(local.kind=="int"||local.kind=="long"){return .None}
     let ty=if local.kind=="long"{"i64"}else{"i32"}
@@ -523,4 +567,51 @@ priv fn hook_unshadowed(ts:Vec<Token>,name:str)->bool{
         if ident(before)&&before!="import"&&before!="static"||next=="="||next=="++"||next=="--"{return false}
     }
     true
+}
+
+// JVM String == / != compares identity, not contents. Never emit Rust equality
+// for it. A single mapped read-only chat statement cannot exit the callback or
+// change a translated binding, so its retained TODO need not block a later
+// independently converted contents-expression. All other unknown control stays inert.
+priv fn text_ref_comparison_todo(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->bool{
+    if a>=b||t(ts,a)!="if"||t(ts,a+1u64)!="("{return false}
+    let close=ts[a+1u64].pair
+    if close>=b||close+1u64>=b||t(ts,b-1u64)!=";"{return false}
+    let cond=Range{a:a+2u64,b:close}
+    let .Some((at,op,n))=hsplit(ts,cond,3u64) else{return false}
+    if op!="=="&&op!="!="{return false}
+    for r in [Range{a:cond.a,b:at},Range{a:at+n,b:cond.b}]{
+        if hstring_literal(ts,r) is .Some(_){continue}
+        let .Some(local)=hlocal(ts,r,ctx) else{return false}
+        if local.kind!="String"{return false}
+    }
+    let start=close+1u64
+    if stmt_end(ts,start,b,0u64)!=b||may_leave(ts,start,b){return false}
+    // Exclude compound bodies, arbitrary calls and conditional assignments.
+    if t(ts,start)=="{"||t(ts,start)=="if"{return false}
+    let code=call_stmt(ts,start,b-1u64,ctx)??""
+    code.starts_with("let _ = host.chat_line(Text::literal(")&&code.ends_with("));")
+}
+// Only exact source-indexed TODO lines qualify; don't match arbitrary generated
+// Rust or comments. A later mapped String contents comparison is required so
+// a ref-only callback remains a TODO, not a misleading converted declaration.
+priv fn text_ref_todo_lines(source:str,ts:Vec<Token>,l:Listener,ctx:Context)->Vec<str>{
+    let out:Vec<str>=[]
+    let at=l.a;let eligible=false
+    while at<l.b{
+        let end=stmt_end(ts,at,l.b,0u64)
+        if end<=at{break}
+        if text_ref_comparison_todo(ts,at,end,ctx){
+            for line in raw(source,ts,at,end).lines(){out.push("// TODO (Java): ${line.trim()}")}
+        }else if !out.is_empty()&&t(ts,at)=="if"&&t(ts,at+1u64)=="("{
+            let close=ts[at+1u64].pair
+            if close<end{
+                let r=Range{a:at+2u64,b:close}
+                if compact(ts,r.a,r.b).contains(".equals(")&&hook_condition(ts,r.a,r.b,ctx) is .Some(_){eligible=true}
+            }
+        }
+        at=end
+    }
+    if !eligible{return []}
+    move out
 }

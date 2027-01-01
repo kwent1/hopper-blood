@@ -32,7 +32,7 @@ test "file vs modrinth intent" {
 
 test "fallback mapping and status propagation" {
     assert delegation_key(.Port) == .Some("HOPPER_RUST_BIN")
-    assert delegation_key(.Server) == .Some("HOPPER_RUST_SERVER_BIN")
+    assert delegation_key(.Server) == .Some("HOPPER_BLOOD_SERVER_BIN")
     assert delegation_key(.Builds) == .None
     assert exit_code(.Code { code: 17u8 }) == 17u8
     assert exit_code(.Signal { number: 15u8 }) == 143u8

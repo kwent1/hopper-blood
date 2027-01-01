@@ -14,7 +14,7 @@ priv fn library_event_name(full:str)->str{
         if part==""{return ""}
         if out!=""{out.push(if in_class{"$$"}else{"."})}
         out.push(part)
-        if part.byte(0)>='A'&&part.byte(0)<='Z'{in_class=true}
+        if converter_uppercase(std.text.scalar_at(part,0u64)){in_class=true}
     }
     out
 }

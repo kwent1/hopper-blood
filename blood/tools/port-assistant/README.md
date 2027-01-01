@@ -129,3 +129,180 @@ span and read-only ref comparison, four invalid input structured errors, intenti
 compiler refusal and differential mismatch (nonzero). No third-party source,
 game client, SDK or compiled tool/binary is bundled. The historical JSON receipts
 record only source/metadata, generated draft text and test outcomes.
+
+## Extended, compiler-tested draft subset
+
+The assistant restores its local binding/type information on every nested-block
+exit, clears stale types when a name is rebound without an annotation, and refuses
+Rust `ref` and `@` local patterns. It additionally lowers `str::strip_prefix` and
+`strip_suffix` (string and literal character patterns), literal-string `unwrap_or`
+for those Option results, and `is_ascii` for strings, scalar values and bytes.
+The default expression is deliberately limited to a literal so translating Rust's
+eager `unwrap_or` to Blood's lazy `??` cannot discard work.
+
+A narrowly typed `str::char_indices().find_map` form is also supported: a closure
+with two plain `(byte_index, scalar)` bindings, a final `bool.then_some(index)`,
+and no early return, nested closure or `?`. It preserves UTF-8 byte offsets and
+mutable captured state for the supported body. This is not a general iterator
+translator. The actual upstream `core/src/convert/classes/writer.rs::end_of_text`
+function becomes draftable without manual Blood edits; its 12 new quote/escape/
+Unicode examples bring the actual differential proof to 16 functions and 86
+vectors. This does not make the writer's other dependent functions complete.
+
+The separate focused string proof compiles a small Rust oracle, extracts the
+unchanged Rust-to-Blood output, and checks it with both VM and native Blood tests:
+
+```sh
+python3 blood/tools/port-assistant/proof/strings_regression.py \
+  --assistant "$TOOL" --blood "$ABS_BLOOD" --rustc "$(command -v rustc)" \
+  --out "$FRESH_WORK_DIR"
+```
+
+See `proof/extended-proof-summary.json` for the exact new Hopper source,
+generated draft, compared outputs, compiler checks and scoped triage receipt.
+The translator still refuses unresolved Rust semantics instead of pretending to
+port complex generic code, and an accepted draft still requires human review and
+integration tests before it is production Hopper code.
+
+## Second draft-expansion proof (2027-01-01)
+
+The additional subset supports:
+
+- Literal/wildcard match arms guarded by read-only, typed boolean bindings,
+  literals, negation and logical/equality combinations. Arbitrary calls, mutable
+  effects and unpublished binding patterns are refused.
+- Rust's total `str.split('char').next()?` and `rsplit('char').next()?` forms.
+  A source expression is evaluated once in a generated local; the first/last
+  half uses the Blood standard text split, retaining the entire source on no
+  delimiter. Empty, absent and repeated delimiter cases are preserved. Other
+  iterator/Option `?` forms, predicate splits and `next_back` remain refused.
+- String repeat with a known 64-bit count and join only for known string slices
+  or vectors. Arbitrary numeric narrowing or slice element types are refused.
+- `Option<str>` filter only for a plain closure evaluating a known string
+  predicate with a literal pattern, followed by `map_or(default, str::to_string)`
+  where the default is a string. The generated block evaluates the default
+  eagerly as Rust does; arbitrary closures and mappers are still refused.
+
+The same `prepare_cases.py`/compiler verification pipeline now drafts **21 exact
+original Hopper functions**, with **213/213** matching Rust/native Blood vectors.
+The five newly drafted, previously partial ledger functions account for 127 new
+vectors: Fabric and NeoForge HUD layer selection (both game modes), Brigadier
+argument kind parsing, formatting expression assembly, and styled text assembly.
+The generated Blood was not manually edited. Its checks, VM and native smoke
+assertions (including the five additions), and native release oracle build all
+passed. The focused Rust/string VM/native oracle now exercises 27 vectors,
+including multi-byte separators and filtered Unicode fallback. Nine Rust unit
+tests and 25 refusal/reference regressions also pass.
+
+The current snapshot's ledger scan found 10 draftable declarations among 475
+matched partial/not-ported rows; six exact names are unresolved. Five candidates
+were newly draftable in this wave. This is a source-conversion capability, not
+an integration or production completeness count. The working Rust fallback and
+existing Blood runtime remain unchanged. Reproducible actual test results,
+source and unedited output, and the ledger snapshot digest are in
+[`proof/translator-wave2-proof-summary.json`](proof/translator-wave2-proof-summary.json).
+
+## Third draft-expansion proof (2027-01-01)
+
+The focused third wave adds three narrow reusable iterator shapes, not a
+general Rust iterator runtime:
+
+- A typed byte-slice/vector `iter().fold(...)` with an explicit u64 seed,
+  an accumulator XOR of the widened dereferenced u8 element, and literal
+  `wrapping_mul`, ending in `to_le_bytes()`. It emits an explicit wrapping
+  u64 loop and fixed `[u8; 8]` little-endian output, without changing the
+  checksum into an authentication or integrity guarantee. Ordinary
+  potentially overflowing arithmetic, wrong element widths and a different
+  endian operation are refused.
+- A typed string split by a nonempty literal Unicode scalar, a closed pure
+  string map with literal branches / a single captured **closure-parameter**
+  interpolation, explicit `collect::<Vec<_>>()`, and literal string join.
+  Empty fields and repeated/trailing separators are preserved. Closures
+  with effects, external captures or arbitrary expressions are refused.
+- A string's scalar sequence mapped by a closed, pure scalar substitution
+  (literal, same scalar, or supported conditional), then a literal
+  `usize`-sized `take` and `collect` **only in** an explicitly String-typed
+  local. Rust's control category Cc is implemented as C0/C1. This is not
+  general collection inference or a `Vec<char>` lowering.
+
+The wave also fixes a real Unicode semantic mismatch: Blood 0.0.29
+`trim`/`trim_start`/`trim_end` are ASCII-only whereas Rust's str methods
+recognize Unicode White_Space. The generated Rust-compatible trim scans UTF-8
+scalar indices, preserving the exact byte boundaries, including the all-
+whitespace case. Synthetic regression tests exercise every whitespace scalar
+and nearby nonmembers; no faster-runtime claim is made for this lowering.
+
+The exact original Hopper `jars.rs::checksum`,
+`convert/classes/writer.rs::indent` and `convert/classes.rs::plain_text`
+are emitted unmodified by the new assistant. Together with earlier waves:
+**24 actual original functions and 261/261 exact Rust/native Blood cases**,
+including 48 new cases, real Blood 0.0.29 compiler/VM/native checks and release
+oracle execution. The expanded synthetic string fixture has **142/142** Rust-
+derived vectors checked in both engines; the negative/ref proof has 32
+successful checks and the Rust tool has 12 passing unit tests. See
+`proof/translator-wave3-proof-summary.json`.
+
+The current ledger snapshot records `indent` and `plain_text` as partial
+production rows, while another independently implemented production
+`checksum` was already marked implemented-tested. The translator's
+checksum proof is independent; do not count it as another pending row or
+change the production ledger from these drafts.
+
+## Fourth draft-expansion proof (2027-01-01)
+
+Four additional actual Hopper declarations are automatically draftable:
+
+- `convert/classes/game.rs::style`: restricted Rust string Debug formatting
+  (`{:?}`) for a **single** explicit string argument known to contain only
+  printable ASCII excluding quotes/backslashes. The proof comes from a
+  literal value or an exact literal-only match arm's direct format tail;
+  arbitrary strings, Unicode, escaping, additional explicit arguments, and
+  intermediate/shadowing statements are refused. This is not general Rust
+  Debug formatting.
+- `convert/java.rs::wraps`: an exact two-Result i32 parsing let-else shape,
+  with both original string parses evaluated before rebinding and the exact
+  `return false` failure path; typed i32 `checked_add/sub/mul(...).is_none()`
+  map to the checked Blood operations. Other widths, altered error flow,
+  expression effects and closure-return contexts remain refused.
+- `convert/java/kinds.rs::is_same`: a local `chars()` iterator, an exact
+  `from_fn` scanner consuming the following scalar after a delimiter,
+  and a closed pure scalar `all` predicate. The scanner consumes the
+  delimiter and its following scalar as one pair, respects short-circuiting,
+  and does not yield a value for a trailing separator. Arbitrary iterator
+  closures, captures, different consumption direction, and other effects
+  remain unsupported.
+- `convert/java.rs::has_word`: an exact closed `Option<char>::is_none_or`
+  boundary predicate, the original nonoverlapping `match_indices` semantics,
+  and `any` over both adjacent scalar boundaries. Empty patterns advance by
+  UTF-8 scalar, including the terminal boundary; arbitrary index calculations,
+  captured predicates and unrelated iteration are refused.
+
+The previous wave already drafted the static associated
+`meta.rs::Files::wants`, but its fixture did not exercise that function.
+The fourth wave includes an isolated Rust impl wrapper preserving the exact
+original associated function, and compares exact metadata names, case,
+prefix/suffix and unrelated-name negatives.
+
+The fixture now covers **29 original functions and 675/675 Rust vs native
+Blood JSON vectors**, including 414 additional vectors (398 for new lowering,
+16 for the previously draftable static function). All 414 additional vectors
+also run as independently Rust-oracle-derived assertions in both VM and native
+Blood 0.0.29 engines, without modifying any generated draft. For that expanded
+cross-engine proof, after building the Rust oracle and before the first Blood
+check in the earlier reproducible workflow, run:
+
+```sh
+python3 "$DIR/proof/actual_vm_cases.py" --proof "$WORK" \
+  --rust-oracle "$WORK/rust/target/debug/assistant-rust-oracle" --min-id 24
+```
+
+The previous 142-case synthetic string fixture remains green in both engines,
+44 negative/ref regression checks pass and the Rust assistant has 16 passing
+unit tests. The actual current scoped ledger snapshot matched 474 partial/
+unverified/not-ported declarations; 16 are draftable, four more than wave 3.
+Six exact symbols remain unresolved. The static `Files::wants` did not add
+another new lowering. All statuses remain draftability only; no production
+migration or gameplay/runtime completion is claimed.
+
+See `proof/translator-wave4-proof-summary.json` for exact original source,
+generated Blood source, raw new vectors, compiler receipts and snapshot digest.

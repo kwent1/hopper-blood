@@ -1,0 +1,53 @@
+namespace converter
+
+test "grouped retained mutable state prefix postfix and ternary preserve wrapping"{
+    let c=state_test("static int ticks = 0, wait = 2;","if (++ticks < 5) return; if (wait-- > 0) return; ticks = 0; wait += 3; wait = wait == 1 ? 2 : 4;")
+    assert c.converted==7u64&&c.statements==7u64&&c.variables.len()==2u64
+    assert tick_lines(c)==["if TICKS.fetch_add(1, Relaxed).wrapping_add(1) < 5 {","    return;","}","if WAIT.fetch_sub(1, Relaxed) > 0 {","    return;","}","TICKS.store(0, Relaxed);","WAIT.fetch_add(3, Relaxed);","WAIT.store(if WAIT.load(Relaxed) == 1 { 2 } else { 4 }, Relaxed);"]
+    assert c.variables[0].1.contains("AtomicI32::new(0)")&&c.variables[1].1.contains("AtomicI32::new(2)")
+    let p=state_test("static long wide=9223372036854775807L;","if (0L > ++wide) return;")
+    assert p.converted==2u64&&p.variables.len()==1u64
+    assert tick_lines(p)[0]=="if WIDE.fetch_add(1, Relaxed).wrapping_add(1) < 0i64 {"
+}
+
+test "state update effect is not folded into unknown boolean or render condition"{
+    for code in ["if (++n < 5 && false) return;", "if (++n < --n) return;", "n += n++;", "n = ready() ? 2 : 4;"]{
+        let c=state_test("static int n;",code)
+        assert c.converted==0u64&&c.variables.len()==0u64
+    }
+    let external=state_test("static int n, m; void mutate(){n++;}","if (++n < 5) return;")
+    assert external.converted==0u64&&external.variables.len()==0u64
+    let malformed=state_test("static int n=1, m=load();","n++;")
+    assert malformed.converted==0u64&&malformed.variables.len()==0u64
+    let render=convert([JavaFile{path:"Test.java",text:"import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback; class Main {static int n; void init(){HudRenderCallback.EVENT.register((g,delta)->{if(++n<5)return;});}}"}])
+    assert render.converted==0u64&&render.variables.len()==0u64
+}
+
+test "closed single call private state helper emits real writes"{
+    let c=state_test("static int n; private void step() { n++; }","step();")
+    assert c.converted==2u64&&c.statements==2u64&&c.variables.len()==1u64
+    assert tick_lines(c)==["// step():","{","    N.fetch_add(1, Relaxed);","}"]
+    let d=state_test("static int n; private static void step() { n++; n=n==1?2:4; }","step();")
+    assert d.converted==3u64&&d.variables.len()==1u64
+    assert tick_lines(d).contains("    N.store(if N.load(Relaxed) == 1 { 2 } else { 4 }, Relaxed);")
+}
+
+test "state helper refuses external calls overrides recursion and caller scope"{
+    for members in [
+        "static int n; void more(){step();} static void step(){n++;}",
+        "static int n; @Override public void step(){n++;}",
+        "static int n; void more(){step();} private void step(){n++;}",
+        "static int n; private void step(){n++; unknown();}",
+        "static int n; private void step(){n++; step();}",
+        "static int n; private void step(){n++;} void other(){ use(this::step); }"
+    ]{
+        let c=state_test(members,"step();")
+        assert c.converted==0u64&&c.variables.len()==0u64&&tick_lines(c)==["// TODO (Java): step();"]
+    }
+    let multiple=state_test("static int n; private void step(){n++;}","step(); step();")
+    assert multiple.converted==0u64&&multiple.variables.len()==0u64
+    let invalid=state_test("static int n; private void step(){n=caller;}","int caller=1; step();")
+    assert invalid.variables.len()==0u64
+    let statik=convert([JavaFile{path:"Test.java",text:"import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; class Main {static int n; private void step(){n++;} static void init(){ClientTickEvents.END_CLIENT_TICK.register(c->{step();});}}"}])
+    assert statik.converted==0u64&&statik.variables.len()==0u64
+}

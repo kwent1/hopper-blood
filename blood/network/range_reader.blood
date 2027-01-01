@@ -8,7 +8,9 @@ pub layer SystemDigest: ByteDigest needs { std.sys.Env,std.sys.Fs,std.sys.Proces
             _=>fail net_error(.Integrity,"Could not create private digest storage"),
         }
         defer std.test.TempDir.close_quiet(move dir)
-        let path=checked_path(dir,"file")?
+        let temp=DownloadTemp.new(dir,"file")?
+        defer {let _=temp.close()}
+        let path=temp.path.clone()
         let owned:Vec<u8>=[]
         owned.push_bytes(bytes)
         try {std.sys.Fs.write(path,owned)?} catch {_=>fail net_error(.Integrity,"Could not stage the file for SHA-512 verification")}
@@ -36,35 +38,10 @@ pub fn RangeReader.read_at(mut r:RangeReader,start:u64,count:u64)->Vec<u8> needs
     if start>r.ready.version.size || count>r.ready.version.size-start {
         fail net_error(.InvalidRequest,"The requested read exceeds the file boundaries")
     }
-    let _=try {r.remote.seek(.Start(start))?} catch {_=>fail net_error(.InvalidRequest,"Invalid remote seek")}
+    let _=r.seek(.Start(start))?
     let out:Vec<u8>=[]
     while out.len()<count {
-        if r.remote.request() is .Some(wanted) {
-            // Cap request amplification, including repeated random seeks.
-            let n=wanted.end-wanted.start
-            let cap=r.ready.max_jar*2u64
-            if r.requests>=512u64 || n>cap-r.transferred {
-                fail net_error(.TooLarge,"The cumulative range-transfer budget is exhausted")
-            }
-            r.requests+=1u64
-            let fetched=try read_range(r.ready,wanted.start,wanted.end)
-            match move fetched {
-                .Ok(part)=>{
-                    r.transferred+=part.len()
-                    try {r.remote.supply(wanted,.Some(move part))?} catch {
-                        _=>fail net_error(.BadResponse,"The returned range does not fill the remote cache"),
-                    }
-                },
-                .Err(e)=>{
-                    // Sticky failure: consumers cannot resume from partially fetched data.
-                    let _=try r.remote.supply(wanted,.None)
-                    fail e
-                },
-            }
-        }
-        let chunk=try {r.remote.read_cached(count-out.len())?} catch {
-            _=>fail net_error(.BadResponse,"The remote range cache cannot satisfy the read"),
-        }
+        let chunk=r.read(count-out.len())?
         if chunk.len()==0u64 {fail net_error(.BadResponse,"Unexpected EOF in the remote range reader")}
         out.push_bytes(chunk)
     }

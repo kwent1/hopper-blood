@@ -76,17 +76,9 @@ pub fn compatibility(c:CheckJson,mode:str,range_bytes:u64,range_requests:u64)->C
 }
 pub fn checked_ranged(library:hopper.checker.Library,p:RemotePlan)->CompatEnvelope
     needs {Transport,ByteDigest} fails {NetworkError} {
-    if p is .Stopped {
-        return compatibility(checked_json(library,p)?,"not_downloaded",0u64,0u64)
-    }
-    let .Ready(ready)=p else {fail net_error(.BadResponse,"Invalid resolved remote plan")}
-    let fetched=download_prefer_ranges(ready)?
-    let result=scan_downloaded(library,ready,fetched.body)?
-    let json=check_from_scan(ready,result)
-    compatibility(json,fetched.mode,fetched.range_bytes,fetched.range_requests)
+    fetch_range_plan(library,p,false)?.report
 }
 pub fn checked_compat(library:hopper.checker.Library,p:RemotePlan)->CompatEnvelope
     needs {Transport} fails {NetworkError} {
-    let mode=if p is .Stopped {"not_downloaded"}else{"whole_verified"}
-    compatibility(checked_json(library,p)?,mode,0u64,0u64)
+    fetch_whole_plan(library,p,false)?.report
 }

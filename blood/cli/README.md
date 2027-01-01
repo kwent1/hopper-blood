@@ -81,3 +81,9 @@ python3 smoke_rust.py ./hopper-blood /path/to/rust/hopper /path/to/rust/hopper-s
 ```
 
 It verifies exact native `builds` text equality with Rust, semantic JSON equality for upstream and delegated `convert` on a tiny Java file, and JSON equality between native Blood and the real Rust server's loopback `GET /api/builds`. No Modrinth calls are made.
+
+### Automatic routing between the existing native port starters (opt-in)
+
+Set `HOPPER_BLOOD_NATIVE_PORT=auto` to select the already implemented Blood route for an original `port` request. A remote Modrinth slug/link selects the published path. An explicit local JAR is first checked by its exact SHA-512 to distinguish a Modrinth-known publication from an unverified local file. The selected route independently revalidates the identity and license; an uncertain or failed lookup never switches to an unverified route or invokes Rust. Local automatic selection has an extra identity lookup compared with explicitly choosing `local` or `published`. The existing consent, digest, output-path checks, source-linked restrictions and unfinished-starter boundary remain unchanged. This is not an installable-mod generator. The default remains the explicit Rust compatibility route until native coverage is demonstrated for all original inputs.
+
+To verify the dispatch and preflight independently of Modrinth, run `blood test --engine native -k 'native auto port'` in `blood/cli` (the tests provide explicit synthetic network responses) and `python3 blood/cli/smoke_native_port_route.py /absolute/path/to/built/hopper-blood` from the fork root. Neither exercises a complete successful source port or game launch.

@@ -4,7 +4,7 @@ namespace converter
 // Only exact top-level declarations, direct known tick listeners, and uniquely resolved
 // references enter the preflight transaction. Unknown uses reject the candidate.
 priv struct OwnSlot {source:u64,site:ClassSite,decl:u64,field:StateField,private_field:bool=false,public_field:bool=false,static_field:bool=true}
-priv struct OwnListener {source:u64,shape:Shape,listener:Listener}
+priv struct OwnListener {source:u64,shape:Shape,listener:Listener,helper_bodies:Vec<Range>=[]}
 priv struct OwnUse {slot:u64,source:u64,a:u64,b:u64,hook:str,refs:Vec<str>=[]}
 priv struct OwnBinding {source:u64,a:u64,b:u64,hook:str,fields:Vec<StateField>}
 priv fn own_add_listener(mut result:Vec<OwnListener>,sources:Vec<EventFile>,shape:Shape,resolved:EventListener,annotation:bool=false){
@@ -30,7 +30,10 @@ priv fn own_add_listener(mut result:Vec<OwnListener>,sources:Vec<EventFile>,shap
     if !safe{return}
     let l=resolved.listener
     let duplicate=for prior in result{if prior.source==resolved.source&&prior.shape.hook==shape.hook&&prior.listener.a==l.a&&prior.listener.b==l.b{break true}}else{false}
-    if !duplicate&&result.len()<128{result.push(OwnListener{source:resolved.source,shape:shape.clone(),listener:l.clone()})}
+    if !duplicate&&result.len()<128{
+        let helpers=if event_source(sources,resolved.source) is .Some(src){state_helper_ranges(src.ts,l)}else{[]}
+        result.push(OwnListener{source:resolved.source,shape:shape.clone(),listener:l.clone(),helper_bodies:helpers})
+    }
 }
 priv fn own_listeners(sources:Vec<EventFile>)->Vec<OwnListener>{
     let result:Vec<OwnListener>=[]
@@ -136,23 +139,41 @@ priv fn own_slots(sources:Vec<EventFile>)->Vec<OwnSlot>{
                     };at+=1
                 }
                 let kind=t(ts,at);let name=t(ts,at+1)
-                if excluded||!ident(name)||!(kind=="boolean"||kind=="int"||kind=="long"||(constant&&kind=="String")){i+=1;continue}
+                if excluded||!ident(name)||!(kind=="boolean"||kind=="int"||kind=="long"||(constant&&(kind=="String"||kind=="float"||kind=="double"))){i+=1;continue}
+                if kind=="String"{
+                    let known=(imports(ts).get_cloned("String")??"java.lang.String")=="java.lang.String"
+                    for source in sources{for other in class_sites(source.ts){if other.pkg==site.pkg&&other.name=="String"{known=false}}}
+                    if !known{i+=1;continue}
+                }
                 if !static_field&&(constant||!private_field||!singleton){i+=1;continue}
                 if public_field&&!constant{i+=1;continue}
-                let end=at+2;let start=end
-                if t(ts,end)=="="{start=end+1;end+=1}
-                while end<site.b&&ts[end].braces==1&&t(ts,end)!=";"&&t(ts,end)!=","&&t(ts,end)!="{"{
-                    if t(ts,end)=="("{end=ts[end].pair+1;continue};end+=1
-                }
-                if t(ts,end)!=";"||(start==at+2&&end!=start){i+=1;continue}
-                let initial=state_init(ts,kind,Range{a:start,b:end},constant)
-                if initial is .Some(value){
-                    let rust=constant_name(name)
-                    if rust!=""&&local.len()<64{
-                        local.push(OwnSlot{source:src.index,site:site.clone(),decl:at+1,field:StateField{class:site.name.clone(),java:name.clone(),rust,kind,initial:value,constant},private_field,public_field,static_field})
+                // A grouped declaration is one source statement. Admit each
+                // primitive slot only after the full group has been parsed and
+                // every initializer is the same existing closed constant subset.
+                let group:Vec<OwnSlot>=[];let names:Vec<str>=[]
+                let decl=at+1;let end=decl;let good=true
+                while decl<site.b&&group.len()<64u64{
+                    let field_name=t(ts,decl)
+                    if !ident(field_name)||names.contains(field_name){good=false;break}
+                    end=decl+1;let start=end
+                    if t(ts,end)=="="{start=end+1;end+=1}
+                    while end<site.b&&ts[end].braces==1&&t(ts,end)!=";"&&t(ts,end)!=","&&t(ts,end)!="{"{
+                        if t(ts,end)=="("{end=ts[end].pair+1;continue};end+=1
                     }
+                    if (t(ts,end)!=";"&&t(ts,end)!=",")||(start==decl+1&&end!=start){good=false;break}
+                    let initial=state_init(ts,kind,Range{a:start,b:end},constant)
+                    let rust=constant_name(field_name)
+                    if initial is .Some(value)&&rust!=""{
+                        group.push(OwnSlot{source:src.index,site:site.clone(),decl,field:StateField{class:site.name.clone(),java:field_name.clone(),rust,kind:kind.clone(),initial:value,constant},private_field,public_field,static_field})
+                    }else{good=false;break}
+                    names.push(field_name.clone())
+                    if t(ts,end)==";"{break}
+                    decl=end+1
                 }
-                i=end+1
+                if good&&t(ts,end)==";"&&group.len()>0&&local.len()+group.len()<=64u64{
+                    for field in group{local.push(field.clone())}
+                    i=end+1
+                }else{i+=1}
             }
             local.sort_by {a,b => a.field.java.cmp(b.field.java)}
             for s in local{if result.len()<128{result.push(s.clone())}}
@@ -276,7 +297,11 @@ priv fn own_uses(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot,
             let reached=false
             let spelling=compact(ts,start,k+1)
             for l in listeners{
-                if l.source!=src.index||start<l.listener.a||k>=l.listener.b{continue}
+                if l.source!=src.index{continue}
+                if start<l.listener.a||k>=l.listener.b{
+                    let in_helper=for r in l.helper_bodies{if start>=r.a&&k<r.b{break true}}else{false}
+                    if !in_helper{continue}
+                }
                 reached=true
                 let existing=false
                 for j in 0..uses.len(){
@@ -319,12 +344,14 @@ priv fn own_preflight(sources:Vec<EventFile>,listeners:Vec<OwnListener>,bindings
                     if !has{failed=true}
                     for blocks in probe.hooks.keys_cloned(){
                         for b in probe.hooks.get_cloned(blocks)??[]{for line in b.lines{
-                            if !line.trim().starts_with("//")&&(line.trim().starts_with("${field.rust}.store(")||line.trim().starts_with("${field.rust}.fetch_"))&&!written.contains(field.rust){written.push(field.rust.clone())}
+                            if !line.trim().starts_with("//")&&(line.trim().starts_with("${field.rust}.store(")||line.trim().starts_with("${field.rust}.fetch_")||line.trim().starts_with("if ${field.rust}.fetch_")||line.trim().starts_with("if (${field.rust}.fetch_"))&&!written.contains(field.rust){written.push(field.rust.clone())}
                         }}
                     }
                 }
             }
-            if failed{for field in fields{if !bad.contains(field.rust){bad.push(field.rust.clone())}}}
+            // Source-proven immutable literal constants need no generated state
+            // or complete body transaction; unrelated TODOs do not invalidate them.
+            if failed{for field in fields{if !field.constant&&!bad.contains(field.rust){bad.push(field.rust.clone())}}}
         }
     }
     for name in mutable_names{if !written.contains(name)&&!bad.contains(name){bad.push(name.clone())}}

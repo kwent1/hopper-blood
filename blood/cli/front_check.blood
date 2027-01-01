@@ -16,12 +16,9 @@ fn lookup_body(url:str)->hopper.modrinth.HttpAnswer needs {hopper.network.Transp
 }
 struct LocalPublication {project:hopper.modrinth.Project,version:std.json.Value,games:Vec<str>}
 fn local_publication(data:[u8])->Option<LocalPublication> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error} {
-    let digest=std.enc.hex_str(std.crypto.sha512(data))
-    let .Some(v)=hopper.modrinth.found(lookup_body(hopper.modrinth.file_url(digest))?)? else {return .None}
-    let id=hopper.modrinth.project_id_of_version(v)?
-    if hopper.modrinth.slug(id)!=.Some(id.clone()){fail front_error("Modrinth gave a version without a usable project id")}
-    let project=hopper.modrinth.json_answer(lookup_body(hopper.modrinth.project_url(id))?)?
-    .Some(LocalPublication{project:hopper.modrinth.read_project(project,id)?,version:v.clone(),games:hopper.modrinth.games_of(v)})
+    let result=hopper.network.project_of_bytes(data) catch {hopper.network.NetworkError{message,..}=>fail front_error(message)}
+    let .Some(v)=result else{return .None}
+    .Some(LocalPublication{project:v.project.clone(),version:v.version.clone(),games:v.games.clone()})
 }
 fn project_of(data:[u8])->Option<hopper.modrinth.Project> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error}{
     if local_publication(data)? is .Some(v){.Some(v.project.clone())}else{.None}

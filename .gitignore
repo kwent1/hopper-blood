@@ -6,3 +6,6 @@
 /dist
 /starters
 __pycache__/
+
+# Generated stock SDK metadata/cache (not source or proof).
+/.horizon/cache/

@@ -38,7 +38,7 @@ All 41 non-test named function/method paths mapped to Blood implementations; equ
 | `params` | `hopper.checker.upstream_params` | shared generation policy |
 | `status` | `hopper.checker.status_text` | shared status formatting |
 | `imports` | `hopper.checker.upstream_imports` | shared generation policy |
-| `setting` | `generator.up_setting` | toggle/range/choice, named language fallback; original converted fixture includes toggle |
+| `setting` | `generator.up_setting` | actual 9-project toggle/range/choice and language/side differential: 1,614 exact registrations, 6,336 repeated finite-float values; typed projection only |
 | `lib_rs` | `generator.up_lib_rs + up_method` | exact generated source for all 27 fixture projections |
 | `variables` | `generator.up_variables` | actual converted atomics and referenced declarations |
 | `does_nothing` | `hopper.checker.upstream_default` | shared generation policy |

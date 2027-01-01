@@ -37,11 +37,7 @@ fn span_text(src: &str, span: Span) -> String {
         }
         let l = lines[p.line - 1];
         let base = lines[..p.line - 1].iter().map(|x| x.len()).sum::<usize>();
-        let column = if p.column == l.chars().count() {
-            Some(l.len())
-        } else {
-            l.char_indices().nth(p.column).map(|(i, _)| i)
-        };
+        let column = if p.column == l.chars().count() { Some(l.len()) } else { l.char_indices().nth(p.column).map(|(i, _)| i) };
         column.map(|i| base + i)
     };
     match (at(span.start()), at(span.end())) {
@@ -58,12 +54,7 @@ struct Issue {
 }
 fn issue(span: Span, construct: &str, message: impl Into<String>) -> Issue {
     let p = span.start();
-    Issue {
-        line: p.line,
-        column: p.column,
-        construct: construct.into(),
-        message: message.into(),
-    }
+    Issue { line: p.line, column: p.column, construct: construct.into(), message: message.into() }
 }
 #[derive(Serialize, Default)]
 struct Dependencies {
@@ -110,10 +101,7 @@ struct Found {
     constants: BTreeMap<String, Expr>,
 }
 fn last_path(p: &syn::Path) -> String {
-    p.segments
-        .last()
-        .map(|s| s.ident.to_string())
-        .unwrap_or_default()
+    p.segments.last().map(|s| s.ident.to_string()).unwrap_or_default()
 }
 fn owner(ty: &Type) -> String {
     match ty {
@@ -129,11 +117,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
         }
     }
     let qualify = |s: &str| {
-        if prefix.is_empty() {
-            s.to_owned()
-        } else {
-            format!("{prefix}::{s}")
-        }
+        if prefix.is_empty() { s.to_owned() } else { format!("{prefix}::{s}") }
     };
     for i in items {
         match i {
@@ -156,12 +140,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
                     if let ImplItem::Fn(f) = m {
                         out.push(Found {
                             symbol: qualify(&format!("{o}::{}", f.sig.ident)),
-                            kind: if im.trait_.is_some() {
-                                "trait_impl_method"
-                            } else {
-                                "method"
-                            }
-                            .into(),
+                            kind: if im.trait_.is_some() { "trait_impl_method" } else { "method" }.into(),
                             sig: f.sig.clone(),
                             body: Some(f.block.clone()),
                             span: f.span(),
@@ -209,6 +188,8 @@ enum K {
     Char,
     Byte,
     Vec,
+    OptStr,
+    CharIndices,
     Other,
 }
 #[derive(Clone)]
@@ -228,9 +209,7 @@ fn ty(t: &Type) -> Result<Ty, Issue> {
                 "usize" => make("u64", K::Num),
                 "isize" => make("i64", K::Num),
                 "u8" => make("u8", K::Byte),
-                "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64" => {
-                    make(&name, K::Num)
-                }
+                "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64" => make(&name, K::Num),
                 "char" => make("u32", K::Char),
                 "Option" | "Vec" => {
                     let seg = p.path.segments.last().unwrap();
@@ -240,13 +219,7 @@ fn ty(t: &Type) -> Result<Ty, Issue> {
                     let args = a
                         .args
                         .iter()
-                        .filter_map(|x| {
-                            if let GenericArgument::Type(t) = x {
-                                Some(t)
-                            } else {
-                                None
-                            }
-                        })
+                        .filter_map(|x| if let GenericArgument::Type(t) = x { Some(t) } else { None })
                         .collect::<Vec<_>>();
                     if args.len() != 1 {
                         return Err(issue(t.span(), "type", "Expected one generic element"));
@@ -254,26 +227,30 @@ fn ty(t: &Type) -> Result<Ty, Issue> {
                     let e = ty(args[0])?;
                     make(
                         &format!("{name}<{}>", e.blood),
-                        if name == "Vec" { K::Vec } else { K::Other },
+                        if name == "Vec" {
+                            K::Vec
+                        } else if e.k == K::Str {
+                            K::OptStr
+                        } else {
+                            K::Other
+                        },
                     )
                 }
-                _ => Err(issue(
-                    t.span(),
-                    "type",
-                    format!("No proven Blood type mapping for `{}`", tokens(t)),
-                )),
+                _ => Err(issue(t.span(), "type", format!("No proven Blood type mapping for `{}`", tokens(t)))),
             }
         }
         Type::Slice(s) => {
             let e = ty(&s.elem)?;
             make(&format!("[{}]", e.blood), K::Vec)
         }
+        Type::Array(a)
+            if matches!(&*a.elem, Type::Path(p) if p.path.is_ident("u8"))
+                && matches!(&a.len, Expr::Lit(l) if matches!(&l.lit, Lit::Int(n) if n.base10_parse::<u64>().ok() == Some(8))) =>
+        {
+            make("[u8; 8]", K::Vec)
+        }
         Type::Tuple(t) if t.elems.is_empty() => make("()", K::Other),
-        _ => Err(issue(
-            t.span(),
-            "type",
-            format!("Unsupported type `{}`", tokens(t)),
-        )),
+        _ => Err(issue(t.span(), "type", format!("Unsupported type `{}`", tokens(t)))),
     }
 }
 fn bstr(s: &str) -> String {
@@ -345,12 +322,289 @@ fn safe_widen(a: &str, b: &str) -> bool {
     };
     matches!((rank(a),rank(b)),(Some((x,n)),Some((y,m))) if x==y&&n<m)
 }
+fn split_first(e: &Expr) -> Option<(&Expr, char, bool)> {
+    let Expr::MethodCall(next) = e else { return None };
+    if next.method != "next" || !next.args.is_empty() || next.turbofish.is_some() {
+        return None;
+    }
+    let Expr::MethodCall(split) = &*next.receiver else { return None };
+    let reverse = match split.method.to_string().as_str() {
+        "split" => false,
+        "rsplit" => true,
+        _ => return None,
+    };
+    if split.args.len() != 1 || split.turbofish.is_some() {
+        return None;
+    }
+    let Expr::Lit(lit) = &split.args[0] else { return None };
+    let Lit::Char(delimiter) = &lit.lit else { return None };
+    Some((&split.receiver, delimiter.value(), reverse))
+}
+// Small reusable AST recognizers. These never interpret token strings as Rust
+// or silently accept effects inside closure bodies.
+fn unparen(e: &Expr) -> &Expr {
+    match e {
+        Expr::Paren(p) => unparen(&p.expr),
+        Expr::Group(g) => unparen(&g.expr),
+        _ => e,
+    }
+}
+fn method_call<'a>(e: &'a Expr, name: &str, arity: usize) -> Option<&'a ExprMethodCall> {
+    let Expr::MethodCall(m) = unparen(e) else { return None };
+    (m.method == name && m.args.len() == arity && m.turbofish.is_none()).then_some(m)
+}
+fn plain_binding(p: &Pat) -> Option<String> {
+    let Pat::Ident(p) = p else { return None };
+    (p.by_ref.is_none() && p.mutability.is_none() && p.subpat.is_none()).then(|| p.ident.to_string())
+}
+fn local_path(e: &Expr, var: &str) -> bool {
+    matches!(unparen(e), Expr::Path(p) if p.qself.is_none() && p.path.is_ident(var))
+}
+fn plain_closure(e: &Expr, n: usize) -> Option<(&ExprClosure, Vec<String>)> {
+    let Expr::Closure(c) = unparen(e) else { return None };
+    if c.capture.is_some()
+        || c.asyncness.is_some()
+        || c.movability.is_some()
+        || c.constness.is_some()
+        || c.lifetimes.is_some()
+        || !matches!(c.output, ReturnType::Default)
+        || c.inputs.len() != n
+    {
+        return None;
+    }
+    let names = c.inputs.iter().map(plain_binding).collect::<Option<Vec<_>>>()?;
+    if names.iter().collect::<BTreeSet<_>>().len() != n {
+        return None;
+    }
+    Some((c, names))
+}
+fn single_tail(b: &Block) -> Option<&Expr> {
+    match b.stmts.as_slice() {
+        [Stmt::Expr(e, None)] => Some(e),
+        _ => None,
+    }
+}
+fn unsigned_u64(e: &Expr, explicit: bool) -> Option<String> {
+    let Expr::Lit(l) = unparen(e) else { return None };
+    let Lit::Int(n) = &l.lit else { return None };
+    if (n.suffix() == "u64" || (!explicit && n.suffix().is_empty())) && n.base10_parse::<u64>().is_ok() {
+        Some(format!("{}u64", n.base10_parse::<u64>().ok()?))
+    } else {
+        None
+    }
+}
+fn exact_path(e: &Expr, a: &str, b: &str) -> bool {
+    matches!(unparen(e),Expr::Path(p) if p.qself.is_none() && p.path.leading_colon.is_none() && p.path.segments.len()==2
+      && p.path.segments[0].ident==a && p.path.segments[1].ident==b && p.path.segments.iter().all(|s|s.arguments.is_none()))
+}
+// Rust char::is_control is Unicode General Category Cc, exactly C0/C1.
+fn debug_safe_ascii(s: &str) -> bool {
+    s.bytes().all(|b| (32..=126).contains(&b) && b != b'"' && b != b'\\')
+}
+fn debug_safe_pattern(p: &Pat) -> bool {
+    match p {
+        Pat::Lit(l) => matches!(&l.lit,Lit::Str(s) if debug_safe_ascii(&s.value())),
+        Pat::Or(o) => o.cases.iter().all(debug_safe_pattern),
+        _ => false,
+    }
+}
+fn scalar_pred(e: &Expr, var: &str) -> Option<String> {
+    let n = ident(var);
+    match unparen(e) {
+        Expr::Lit(l) if matches!(&l.lit, Lit::Bool(_)) => Some(tokens(&l.lit)),
+        Expr::MethodCall(m)
+            if m.method == "is_control" && m.args.is_empty() && m.turbofish.is_none() && local_path(&m.receiver, var) =>
+        {
+            Some(format!("({n} <= 31u32 || ({n} >= 127u32 && {n} <= 159u32))"))
+        }
+        Expr::MethodCall(m) if m.args.is_empty() && m.turbofish.is_none() && local_path(&m.receiver, var) => {
+            let class = match m.method.to_string().as_str() {
+                "is_ascii_alphanumeric" => {
+                    format!("(({n}>=48u32 && {n}<=57u32)||({n}>=65u32 && {n}<=90u32)||({n}>=97u32 && {n}<=122u32))")
+                }
+                "is_ascii_alphabetic" => format!("(({n}>=65u32 && {n}<=90u32)||({n}>=97u32 && {n}<=122u32))"),
+                "is_ascii_digit" => format!("({n}>=48u32 && {n}<=57u32)"),
+                "is_ascii" => format!("({n}<128u32)"),
+                _ => return None,
+            };
+            Some(class)
+        }
+        Expr::Unary(u) if matches!(u.op, UnOp::Not(_)) => Some(format!("!({})", scalar_pred(&u.expr, var)?)),
+        Expr::Binary(b) if matches!(b.op, BinOp::And(_) | BinOp::Or(_)) => {
+            Some(format!("({} {} {})", scalar_pred(&b.left, var)?, tokens(&b.op), scalar_pred(&b.right, var)?))
+        }
+        Expr::Binary(b) if matches!(b.op, BinOp::Eq(_) | BinOp::Ne(_)) => {
+            let scalar_atom = |e: &Expr| {
+                if local_path(e, var) {
+                    Some(n.clone())
+                } else if let Expr::Lit(l) = unparen(e) {
+                    if let Lit::Char(c) = &l.lit { Some(format!("{}u32", c.value() as u32)) } else { None }
+                } else {
+                    None
+                }
+            };
+            Some(format!("({} {} {})", scalar_atom(&b.left)?, tokens(&b.op), scalar_atom(&b.right)?))
+        }
+        Expr::Macro(m) if m.mac.path.is_ident("matches") => {
+            let parser = |input: syn::parse::ParseStream| -> syn::Result<(Expr, Pat)> {
+                let e = input.parse::<Expr>()?;
+                input.parse::<Token![,]>()?;
+                let p = Pat::parse_multi_with_leading_vert(input)?;
+                if !input.is_empty() {
+                    return Err(input.error("literal char alternatives only"));
+                }
+                Ok((e, p))
+            };
+            let (e, p) = parser.parse2(m.mac.tokens.clone()).ok()?;
+            if !local_path(&e, var) {
+                return None;
+            }
+            fn chars(p: &Pat, out: &mut Vec<u32>) -> bool {
+                match p {
+                    Pat::Lit(l) if matches!(&l.lit, Lit::Char(_)) => {
+                        if let Lit::Char(c) = &l.lit {
+                            out.push(c.value() as u32)
+                        };
+                        true
+                    }
+                    Pat::Or(o) => o.cases.iter().all(|p| chars(p, out)),
+                    _ => false,
+                }
+            }
+            let mut cs = vec![];
+            if !chars(&p, &mut cs) || cs.is_empty() {
+                return None;
+            }
+            Some(format!("({})", cs.into_iter().map(|c| format!("{n}=={c}u32")).collect::<Vec<_>>().join(" || ")))
+        }
+        _ => None,
+    }
+}
+fn scalar_value(e: &Expr, var: &str) -> Option<String> {
+    if local_path(e, var) {
+        return Some(ident(var));
+    }
+    match unparen(e) {
+        Expr::Lit(l) => {
+            if let Lit::Char(c) = &l.lit {
+                Some(format!("{}u32", c.value() as u32))
+            } else {
+                None
+            }
+        }
+        Expr::Block(b) => scalar_value(single_tail(&b.block)?, var),
+        Expr::If(i) => Some(format!(
+            "if {} {{ {} }} else {{ {} }}",
+            scalar_pred(&i.cond, var)?,
+            scalar_value(single_tail(&i.then_branch)?, var)?,
+            scalar_value(&i.else_branch.as_ref()?.1, var)?
+        )),
+        _ => None,
+    }
+}
+fn string_map_value(e: &Expr, var: &str) -> Option<String> {
+    if local_path(e, var) {
+        return Some(format!("{}.clone()", ident(var)));
+    }
+    match unparen(e) {
+        Expr::Lit(l) => {
+            if let Lit::Str(s) = &l.lit {
+                Some(bstr(&s.value()))
+            } else {
+                None
+            }
+        }
+        Expr::Call(c) if c.args.is_empty() && exact_path(&c.func, "String", "new") => Some(bstr("")),
+        Expr::MethodCall(m)
+            if matches!(m.method.to_string().as_str(), "to_string" | "to_owned" | "clone")
+                && m.args.is_empty()
+                && m.turbofish.is_none()
+                && local_path(&m.receiver, var) =>
+        {
+            Some(format!("{}.clone()", ident(var)))
+        }
+        Expr::Block(b) => string_map_value(single_tail(&b.block)?, var),
+        Expr::If(i) if method_call(&i.cond, "is_empty", 0).is_some_and(|m| local_path(&m.receiver, var)) => Some(format!(
+            "if {}.is_empty() {{ {} }} else {{ {} }}",
+            ident(var),
+            string_map_value(single_tail(&i.then_branch)?, var)?,
+            string_map_value(&i.else_branch.as_ref()?.1, var)?
+        )),
+        // One captured string item and no explicit args. Reject every other
+        // format field and escaped brace form rather than guessing its meaning.
+        Expr::Macro(m) if m.mac.path.is_ident("format") => {
+            let s = syn::parse2::<syn::LitStr>(m.mac.tokens.clone()).ok()?.value();
+            let mark = format!("{{{var}}}");
+            let (pre, post) = s.split_once(&mark)?;
+            if pre.contains(['{', '}']) || post.contains(['{', '}']) {
+                return None;
+            }
+            let pre = bstr(pre);
+            let post = bstr(post);
+            Some(format!("\"{}${{{}}}{}\"", &pre[1..pre.len() - 1], ident(var), &post[1..post.len() - 1]))
+        }
+        _ => None,
+    }
+}
+fn path_local(e: &Expr) -> Option<String> {
+    let Expr::Path(p) = unparen(e) else { return None };
+    if p.qself.is_some()
+        || p.path.leading_colon.is_some()
+        || p.path.segments.len() != 1
+        || !p.path.segments[0].arguments.is_none()
+    {
+        return None;
+    }
+    Some(last_path(&p.path))
+}
+fn exact_init(l: &Local, mutable: bool) -> Option<(String, &Expr)> {
+    let Pat::Ident(p) = &l.pat else { return None };
+    if p.by_ref.is_some() || p.subpat.is_some() || p.mutability.is_some() != mutable {
+        return None;
+    }
+    let i = l.init.as_ref()?;
+    if i.diverge.is_some() {
+        return None;
+    }
+    Some((p.ident.to_string(), &i.expr))
+}
+fn closure_without_parameters(e: &Expr) -> Option<&Expr> {
+    let (cl, _) = plain_closure(e, 0)?;
+    Some(&cl.body)
+}
+fn literal_char(e: &Expr) -> Option<char> {
+    let Expr::Lit(l) = unparen(e) else { return None };
+    let Lit::Char(c) = &l.lit else { return None };
+    Some(c.value())
+}
+fn parsed_i32_source(e: &Expr) -> Option<&Expr> {
+    let Expr::MethodCall(m) = unparen(e) else { return None };
+    if m.method != "parse" || !m.args.is_empty() {
+        return None;
+    }
+    let a = m.turbofish.as_ref()?;
+    if a.args.len() != 1
+        || !matches!(&a.args[0],GenericArgument::Type(Type::Path(p)) if p.qself.is_none()&&p.path.is_ident("i32"))
+    {
+        return None;
+    }
+    Some(&m.receiver)
+}
+fn ok_binding(p: &Pat) -> Option<String> {
+    let Pat::TupleStruct(p) = p else { return None };
+    if p.qself.is_some() || !p.path.is_ident("Ok") || p.elems.len() != 1 {
+        return None;
+    }
+    plain_binding(&p.elems[0])
+}
 struct E {
     env: BTreeMap<String, K>,
     types: BTreeMap<String, String>,
     constants: BTreeMap<String, Expr>,
     issues: Vec<Issue>,
     locals: BTreeSet<String>,
+    debug_ascii: BTreeSet<String>,
+    closure_depth: usize,
 }
 impl E {
     fn reject(&mut self, span: Span, what: &str, why: impl Into<String>) -> String {
@@ -374,18 +628,17 @@ impl E {
                     .get(&n)
                     .copied()
                     .or_else(|| {
-                        self.constants.get(&n).and_then(|x| {
-                            if matches!(x, Expr::Lit(_)) {
-                                Some(self.infer(x))
-                            } else {
-                                None
-                            }
-                        })
+                        self.constants.get(&n).and_then(|x| if matches!(x, Expr::Lit(_)) { Some(self.infer(x)) } else { None })
                     })
                     .unwrap_or(K::Other)
             }
             Expr::MethodCall(m) => match m.method.to_string().as_str() {
                 "len" => K::Num,
+                "char_indices" if self.infer(&m.receiver) == K::Str => K::CharIndices,
+                "strip_prefix" | "strip_suffix" if self.infer(&m.receiver) == K::Str => K::OptStr,
+                "filter" if self.infer(&m.receiver) == K::OptStr => K::OptStr,
+                "map_or" if self.infer(&m.receiver) == K::OptStr => K::Str,
+                "unwrap_or" if self.infer(&m.receiver) == K::OptStr => K::Str,
                 "is_empty"
                 | "contains"
                 | "starts_with"
@@ -398,11 +651,13 @@ impl E {
                 | "is_ascii"
                 | "is_some"
                 | "is_none" => K::Bool,
-                "trim" | "trim_start" | "trim_end" | "to_ascii_lowercase"
-                | "to_ascii_uppercase" | "to_string" | "to_owned" | "clone" | "replace"
-                | "as_str" => self.infer(&m.receiver),
+                "trim" | "trim_start" | "trim_end" | "to_ascii_lowercase" | "to_ascii_uppercase" | "to_string" | "to_owned"
+                | "clone" | "replace" | "as_str" => self.infer(&m.receiver),
+                "repeat" if self.infer(&m.receiver) == K::Str => K::Str,
+                "join" if self.typed_str_collection(&m.receiver).is_some() => K::Str,
                 _ => K::Other,
             },
+            Expr::Try(t) if split_first(&t.expr).is_some_and(|(s, _, _)| self.infer(s) == K::Str) => K::Str,
             Expr::Macro(m) if last_path(&m.mac.path) == "format" => K::Str,
             Expr::Paren(p) => self.infer(&p.expr),
             Expr::Group(p) => self.infer(&p.expr),
@@ -419,6 +674,216 @@ impl E {
                 _ => self.infer(&b.left),
             },
             _ => K::Other,
+        }
+    }
+    // Keep guards within proven read-only boolean expressions. Rust guards can
+    // also run arbitrary side effects; the Blood match guard cannot, so do not
+    // silently translate those, borrow-bound guards, or arbitrary predicates.
+    fn pure_bool_guard(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Path(p) if p.qself.is_none() && p.path.segments.len() == 1 => {
+                self.env.get(&last_path(&p.path)) == Some(&K::Bool)
+            }
+            Expr::Lit(l) => matches!(l.lit, Lit::Bool(_)),
+            Expr::Unary(u) if matches!(u.op, UnOp::Not(_)) => self.pure_bool_guard(&u.expr),
+            Expr::Binary(b) if matches!(b.op, BinOp::And(_) | BinOp::Or(_) | BinOp::Eq(_) | BinOp::Ne(_)) => {
+                self.pure_bool_guard(&b.left) && self.pure_bool_guard(&b.right)
+            }
+            Expr::Paren(p) => self.pure_bool_guard(&p.expr),
+            Expr::Group(g) => self.pure_bool_guard(&g.expr),
+            _ => false,
+        }
+    }
+    fn typed_str_collection(&self, e: &Expr) -> Option<&str> {
+        match e {
+            Expr::Path(p) if p.qself.is_none() && p.path.segments.len() == 1 => {
+                let t = self.types.get(&last_path(&p.path))?.as_str();
+                matches!(t, "[str]" | "Vec<str>").then_some(t)
+            }
+            Expr::Paren(p) => self.typed_str_collection(&p.expr),
+            Expr::Group(g) => self.typed_str_collection(&g.expr),
+            _ => None,
+        }
+    }
+    fn u64_count(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Path(p) if p.qself.is_none() && p.path.segments.len() == 1 => {
+                self.types.get(&last_path(&p.path)).is_some_and(|t| t == "u64")
+            }
+            Expr::Lit(l) => matches!(&l.lit, Lit::Int(i) if matches!(i.suffix(), "" | "usize" | "u64")),
+            Expr::MethodCall(m) if m.method == "len" && m.args.is_empty() => matches!(self.infer(&m.receiver), K::Str | K::Vec),
+            Expr::Paren(p) => self.u64_count(&p.expr),
+            Expr::Group(g) => self.u64_count(&g.expr),
+            _ => false,
+        }
+    }
+    // A generated local must never shadow a user binding or an inlined
+    // constant when lowering a multi-expression receiver.
+    fn fresh_temp(&self, role: &str) -> String {
+        for i in 0usize.. {
+            let s = format!("hopper_{role}_{i}");
+            if !self.env.contains_key(&s) && !self.constants.contains_key(&s) {
+                return s;
+            }
+        }
+        unreachable!()
+    }
+    // Contextually typed Rust String collection, never Vec<char>: a pure
+    // one-scalar-to-one-scalar map, then finite take, then collect.
+    fn char_map_collect(&mut self, e: &Expr) -> Option<String> {
+        let collect = method_call(e, "collect", 0)?;
+        let take = method_call(&collect.receiver, "take", 1)?;
+        // Rust take's count is usize, not an arbitrary numeric expression.
+        let Expr::Lit(count_lit) = unparen(&take.args[0]) else { return None };
+        let Lit::Int(count_lit) = &count_lit.lit else { return None };
+        if !matches!(count_lit.suffix(), "" | "usize") {
+            return None;
+        }
+        let count = format!("{}u64", count_lit.base10_parse::<u64>().ok()?);
+        let map = method_call(&take.receiver, "map", 1)?;
+        let chars = method_call(&map.receiver, "chars", 0)?;
+        if self.infer(&chars.receiver) != K::Str {
+            return None;
+        }
+        let (cl, names) = plain_closure(&map.args[0], 1)?;
+        let var = &names[0];
+        let value = scalar_value(&cl.body, var)?;
+        let src = self.expr(&chars.receiver);
+        let old = self.env.insert(var.clone(), K::Char);
+        let out = self.fresh_temp("char_output");
+        let n = self.fresh_temp("char_count");
+        if let Some(k) = old {
+            self.env.insert(var.clone(), k);
+        } else {
+            self.env.remove(var);
+        }
+        Some(format!(
+            "({{ let {out} = \"\"; let {n}=0u64; for {} in ({src}).chars() {{ if {n} >= {count} {{ break }}; std.text.push_scalar(mut {out}, {value}); {n} = {n}+1u64 }}; {out} }})",
+            ident(var)
+        ))
+    }
+
+    // split with a nonempty literal char; closed pure owned-string map;
+    // explicit Vec<_> collection and join. Every field is visited in source
+    // order, including empty/trailing fields, and source is evaluated once.
+    fn split_map_join(&mut self, m: &ExprMethodCall) -> Option<String> {
+        if m.method != "join" || m.args.len() != 1 || m.turbofish.is_some() {
+            return None;
+        }
+        let Expr::Lit(sep) = unparen(&m.args[0]) else { return None };
+        let Lit::Str(sep) = &sep.lit else { return None };
+        let Expr::MethodCall(collect) = unparen(&m.receiver) else { return None };
+        let generic = collect.turbofish.as_ref()?;
+        if collect.method != "collect" || !collect.args.is_empty() || generic.args.len() != 1 {
+            return None;
+        }
+        let GenericArgument::Type(Type::Path(t)) = &generic.args[0] else { return None };
+        if t.qself.is_some() || t.path.leading_colon.is_some() || t.path.segments.len() != 1 || t.path.segments[0].ident != "Vec"
+        {
+            return None;
+        }
+        let PathArguments::AngleBracketed(a) = &t.path.segments[0].arguments else { return None };
+        if a.args.len() != 1 || !matches!(&a.args[0], GenericArgument::Type(Type::Infer(_))) {
+            return None;
+        }
+        let map = method_call(&collect.receiver, "map", 1)?;
+        let split = method_call(&map.receiver, "split", 1)?;
+        let Expr::Lit(delim) = unparen(&split.args[0]) else { return None };
+        let Lit::Char(delim) = &delim.lit else { return None };
+        if self.infer(&split.receiver) != K::Str {
+            return None;
+        }
+        let (cl, names) = plain_closure(&map.args[0], 1)?;
+        let var = &names[0];
+        let value = string_map_value(&cl.body, var)?;
+        let src = self.expr(&split.receiver);
+        let old = self.env.insert(var.clone(), K::Str);
+        let vec = self.fresh_temp("split_fields");
+        if let Some(k) = old {
+            self.env.insert(var.clone(), k);
+        } else {
+            self.env.remove(var);
+        }
+        Some(format!(
+            "({{ let {vec}:Vec<str>=[]; for {} in std.text.split({src}, {}) {{ {vec}.push({value}) }}; std.text.join({vec}, {}) }})",
+            ident(var),
+            bstr(&delim.value().to_string()),
+            bstr(&sep.value())
+        ))
+    }
+
+    // u64 left fold of bytes with an explicit literal u64 seed and the
+    // exact accumulator-xor-widened-byte, wrapping literal multiply update.
+    // The to_le_bytes return remains a fixed eight-byte array.
+    fn wrapping_byte_fold_le(&mut self, m: &ExprMethodCall) -> Option<String> {
+        if m.method != "to_le_bytes" || !m.args.is_empty() || m.turbofish.is_some() {
+            return None;
+        }
+        let fold = method_call(&m.receiver, "fold", 2)?;
+        let seed = unsigned_u64(&fold.args[0], true)?;
+        let iter = method_call(&fold.receiver, "iter", 0)?;
+        if !matches!(unparen(&iter.receiver),Expr::Path(p) if p.qself.is_none() && p.path.segments.len()==1 && self.types.get(&last_path(&p.path)).is_some_and(|t|t=="[u8]"||t=="Vec<u8>"))
+        {
+            return None;
+        }
+        let (cl, names) = plain_closure(&fold.args[1], 2)?;
+        let mul = method_call(&cl.body, "wrapping_mul", 1)?;
+        let factor = unsigned_u64(&mul.args[0], false)?;
+        let Expr::Binary(xor) = unparen(&mul.receiver) else { return None };
+        if !matches!(xor.op, BinOp::BitXor(_)) || !local_path(&xor.left, &names[0]) {
+            return None;
+        }
+        let Expr::Call(conv) = unparen(&xor.right) else { return None };
+        if conv.args.len() != 1 || !exact_path(&conv.func, "u64", "from") {
+            return None;
+        }
+        let Expr::Unary(deref) = unparen(&conv.args[0]) else { return None };
+        if !matches!(deref.op, UnOp::Deref(_)) || !local_path(&deref.expr, &names[1]) {
+            return None;
+        }
+        let source = self.expr(&iter.receiver);
+        let sum = self.fresh_temp("fold_sum");
+        let byte = self.fresh_temp("fold_byte");
+        let dst = self.fresh_temp("fold_bytes");
+        Some(format!(
+            "({{ let {sum}={seed}; for {byte} in {source} {{ {sum}=({sum} ^ {byte}.to_u64()).wrapping_mul({factor}) }}; let {dst}:[u8; 8]=[0u8;8]; std.bytes.store_u64_le_slice(mut {dst}, 0u64, {sum}); {dst} }})"
+        ))
+    }
+
+    fn rust_trim(&self, source: &str, method: &str) -> String {
+        // Rust str::trim uses Unicode White_Space; Blood trim uses ASCII
+        // whitespace. Scan UTF-8 scalar boundaries, not arbitrary bytes.
+        let src = self.fresh_temp("trim_src");
+        let lo = self.fresh_temp("trim_lo");
+        let hi = self.fresh_temp("trim_hi");
+        let pos = self.fresh_temp("trim_index");
+        let cp = self.fresh_temp("trim_scalar");
+        let seen = self.fresh_temp("trim_seen");
+        let ws = format!(
+            "(({cp} >= 9u32 && {cp} <= 13u32) || {cp} == 32u32 || {cp} == 133u32 || {cp} == 160u32 || {cp} == 5760u32 || ({cp} >= 8192u32 && {cp} <= 8202u32) || {cp} == 8232u32 || {cp} == 8233u32 || {cp} == 8239u32 || {cp} == 8287u32 || {cp} == 12288u32)"
+        );
+        let width =
+            format!("(if {cp}<128u32 {{1u64}} else if {cp}<2048u32 {{2u64}} else if {cp}<65536u32 {{3u64}} else {{4u64}})");
+        let start = if method == "trim_end" { "0u64".to_owned() } else { lo.clone() };
+        let end = if method == "trim_start" { format!("{src}.len()") } else { hi.clone() };
+        format!(
+            "({{ let {src}={source}; let {lo}=0u64; let {hi}=0u64; let {seen}=false; for ({pos},{cp}) in {src}.char_indices() {{ if !{ws} {{ if !{seen} {{ {lo}={pos}; {seen}=true }}; {hi}={pos}+{width} }} }}; if !{seen} {{ \"\" }} else {{ {src}[{start}..{end}].clone() }} }})"
+        )
+    }
+    fn debug_safe_value(&self, e: &Expr) -> bool {
+        match unparen(e) {
+            Expr::Lit(l) => matches!(&l.lit,Lit::Str(s) if debug_safe_ascii(&s.value())),
+            Expr::Path(p) => p.qself.is_none() && p.path.segments.len() == 1 && self.debug_ascii.contains(&last_path(&p.path)),
+            Expr::MethodCall(m)
+                if matches!(
+                    m.method.to_string().as_str(),
+                    "to_ascii_lowercase" | "to_ascii_uppercase" | "to_owned" | "to_string"
+                ) && m.args.is_empty()
+                    && m.turbofish.is_none() =>
+            {
+                self.debug_safe_value(&m.receiver)
+            }
+            _ => false,
         }
     }
     fn expr(&mut self, e: &Expr) -> String {
@@ -440,14 +905,7 @@ impl E {
                 Lit::Float(n) => n.to_string(),
                 Lit::Char(c) => format!("{}u32", c.value() as u32),
                 Lit::Byte(c) => format!("{}u8", c.value()),
-                Lit::ByteStr(s) => format!(
-                    "[{}]",
-                    s.value()
-                        .iter()
-                        .map(|x| format!("{x}u8"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
+                Lit::ByteStr(s) => format!("[{}]", s.value().iter().map(|x| format!("{x}u8")).collect::<Vec<_>>().join(", ")),
                 _ => self.reject(e.span(), "literal", "Unsupported Rust literal"),
             },
             Expr::Path(p) if p.qself.is_none() => {
@@ -459,11 +917,7 @@ impl E {
                         if matches!(c, Expr::Lit(_)) {
                             self.expr(&c)
                         } else {
-                            self.reject(
-                                e.span(),
-                                "constant",
-                                "Nonliteral constant requires reviewed mapping",
-                            )
+                            self.reject(e.span(), "constant", "Nonliteral constant requires reviewed mapping")
                         }
                     } else if n == "None" {
                         ".None".into()
@@ -471,40 +925,58 @@ impl E {
                         self.reject(e.span(), "path", format!("Unresolved value `{n}`"))
                     }
                 } else {
-                    self.reject(
-                        e.span(),
-                        "path",
-                        format!("Unresolved qualified value `{}`", tokens(&p.path)),
-                    )
+                    self.reject(e.span(), "path", format!("Unresolved qualified value `{}`", tokens(&p.path)))
                 }
             }
             Expr::Paren(p) => format!("({})", self.expr(&p.expr)),
             Expr::Group(g) => self.expr(&g.expr),
             Expr::Reference(r) if r.mutability.is_none() => self.expr(&r.expr),
+            Expr::Try(t) => {
+                // Rust's str split(nonempty char).next() is always Some,
+                // including empty source, absent separator, and trailing
+                // separator. Evaluate source exactly once and use the owned
+                // string half of Blood's proven split_once/rsplit_once.
+                if let Some((source, delimiter, reverse)) = split_first(&t.expr) {
+                    if self.infer(source) == K::Str {
+                        let subject = self.expr(source);
+                        let temp = self.fresh_temp("split_source");
+                        let sep = bstr(&delimiter.to_string());
+                        let method = if reverse { "rsplit_once" } else { "split_once" };
+                        let field = if reverse { "after" } else { "before" };
+                        return format!(
+                            "({{ let {temp} = {subject}; match try std.text.{method}({temp}, {sep}) {{ .Ok {{value}} => value.{field}, .Err {{..}} => {temp}.clone() }} }})"
+                        );
+                    }
+                }
+                self.reject(
+                    e.span(),
+                    "try",
+                    "Only str split/rsplit with a literal char followed immediately by next()? has a proven Option-free lowering",
+                )
+            }
             Expr::Unary(u) => {
-                let op =
-                    match u.op {
-                        UnOp::Not(_) => "!",
-                        UnOp::Neg(_) => "-",
-                        _ => return self.reject(
+                let op = match u.op {
+                    UnOp::Not(_) => "!",
+                    UnOp::Neg(_) => "-",
+                    _ => {
+                        return self.reject(
                             e.span(),
                             "unary",
                             "Dereference and other unary operators require ownership/type proof",
-                        ),
-                    };
+                        );
+                    }
+                };
                 format!("({op}{})", self.expr(&u.expr))
             }
             Expr::Binary(b) => {
                 let op = tokens(&b.op);
                 if [
-                    "+", "-", "*", "/", "%", "&&", "||", "==", "!=", "<", ">", "<=", ">=", "&",
-                    "|", "^", "<<", ">>", "+=", "-=", "*=", "/=", "%=",
+                    "+", "-", "*", "/", "%", "&&", "||", "==", "!=", "<", ">", "<=", ">=", "&", "|", "^", "<<", ">>", "+=", "-=",
+                    "*=", "/=", "%=",
                 ]
                 .contains(&op.as_str())
                 {
-                    if op == "+"
-                        && (self.infer(&b.left) == K::Str || self.infer(&b.right) == K::Str)
-                    {
+                    if op == "+" && (self.infer(&b.left) == K::Str || self.infer(&b.right) == K::Str) {
                         return self.reject(
                             e.span(),
                             "binary",
@@ -520,11 +992,7 @@ impl E {
             Expr::If(i) => {
                 let c = self.expr(&i.cond);
                 let body = self.block(&i.then_branch);
-                let suffix = if let Some((_, e)) = &i.else_branch {
-                    format!(" else {}", self.expr(e))
-                } else {
-                    "".into()
-                };
+                let suffix = if let Some((_, e)) = &i.else_branch { format!(" else {}", self.expr(e)) } else { "".into() };
                 format!("if {c} {body}{suffix}")
             }
             Expr::Block(b) => self.block(&b.block),
@@ -547,26 +1015,41 @@ impl E {
                 self.reject(
                     e.span(),
                     "call",
-                    format!(
-                        "Unresolved function call `{}`; map dependency before drafting",
-                        tokens(&c.func)
-                    ),
+                    format!("Unresolved function call `{}`; map dependency before drafting", tokens(&c.func)),
                 )
             }
             Expr::Match(m) => {
                 let subject = self.expr(&m.expr);
                 let mut arms = Vec::new();
                 for a in &m.arms {
-                    if a.guard.is_some() {
-                        return self.reject(
-                            a.span(),
-                            "match",
-                            "Guarded match requires explicit review",
-                        );
-                    };
                     let p = self.pattern(&a.pat);
+                    let guard =
+                        match &a.guard {
+                            Some((_, guard)) if self.pure_bool_guard(guard) => format!(" if {}", self.expr(guard)),
+                            Some(_) => return self.reject(
+                                a.span(),
+                                "match",
+                                "Guarded match requires a plain, read-only typed boolean expression (no calls or side effects)",
+                            ),
+                            None => String::new(),
+                        };
+                    // Refine only a direct format tail in a literal-only arm;
+                    // no intervening statements or mutating argument evaluations.
+                    let saved = std::mem::take(&mut self.debug_ascii);
+                    let tail = match unparen(&a.body) {
+                        Expr::Block(b) => single_tail(&b.block).map(unparen),
+                        e => Some(e),
+                    };
+                    if a.guard.is_none() && debug_safe_pattern(&a.pat) && matches!(tail, Some(Expr::Macro(_))) {
+                        if let Some(var) = path_local(&m.expr) {
+                            if self.env.get(&var) == Some(&K::Str) {
+                                self.debug_ascii.insert(var);
+                            }
+                        }
+                    }
                     let v = self.expr(&a.body);
-                    arms.push(format!("{p} => {v}"))
+                    self.debug_ascii = saved;
+                    arms.push(format!("{p}{guard} => {v}"))
                 }
                 format!("match {subject} {{ {} }}", arms.join(", "))
             }
@@ -578,11 +1061,7 @@ impl E {
                         return "<REFUSED>".into();
                     }
                 };
-                let from = if let Expr::Path(p) = &*c.expr {
-                    self.types.get(&last_path(&p.path)).cloned()
-                } else {
-                    None
-                };
+                let from = if let Expr::Path(p) = &*c.expr { self.types.get(&last_path(&p.path)).cloned() } else { None };
                 if from.as_deref() == Some(&t.blood) {
                     self.expr(&c.expr)
                 } else if from.as_ref().is_some_and(|f| safe_widen(f, &t.blood)) {
@@ -594,10 +1073,7 @@ impl E {
             _ => self.reject(
                 e.span(),
                 "expression",
-                format!(
-                    "No proven draft rule for `{}`",
-                    tokens(e).chars().take(160).collect::<String>()
-                ),
+                format!("No proven draft rule for `{}`", tokens(e).chars().take(160).collect::<String>()),
             ),
         }
     }
@@ -605,48 +1081,184 @@ impl E {
         match p {
             Pat::Wild(_) => "_".into(),
             Pat::Lit(l) => self.expr(&Expr::Lit(l.clone())),
-            Pat::Or(o) => o
-                .cases
-                .iter()
-                .map(|p| self.pattern(p))
-                .collect::<Vec<_>>()
-                .join(" | "),
+            Pat::Or(o) => o.cases.iter().map(|p| self.pattern(p)).collect::<Vec<_>>().join(" | "),
             Pat::Path(p) if last_path(&p.path) == "None" => ".None".into(),
-            _ => self.reject(
-                p.span(),
-                "pattern",
-                format!("Unmapped match pattern `{}`", tokens(p)),
-            ),
+            _ => self.reject(p.span(), "pattern", format!("Unmapped match pattern `{}`", tokens(p))),
         }
     }
     fn method(&mut self, m: &ExprMethodCall) -> String {
         let name = m.method.to_string();
         let k = self.infer(&m.receiver);
+        if name == "is_none" && m.args.is_empty() && m.turbofish.is_none() {
+            if let Expr::MethodCall(op) = unparen(&m.receiver) {
+                let n = op.method.to_string();
+                if matches!(n.as_str(), "checked_add" | "checked_sub" | "checked_mul")
+                    && op.args.len() == 1
+                    && op.turbofish.is_none()
+                    && [&*op.receiver, &op.args[0]]
+                        .iter()
+                        .all(|e| path_local(e).is_some_and(|v| self.types.get(&v).is_some_and(|t| t == "i32")))
+                {
+                    let r = self.expr(&op.receiver);
+                    let a = self.expr(&op.args[0]);
+                    return format!("(match try std.i32.{n}({r},{a}) {{ .Ok {{..}} => false, .Err {{..}} => true }})");
+                }
+            }
+        }
+        if let Some(v) = self.wrapping_byte_fold_le(m) {
+            return v;
+        }
+        if let Some(v) = self.split_map_join(m) {
+            return v;
+        }
+        // Option<&str>::filter only invokes the read-only predicate for Some.
+        // Keep the initial subset precisely a single string predicate over the
+        // plain closure parameter with a literal pattern, with no captures.
+        if name == "filter" && k == K::OptStr && m.args.len() == 1 && m.turbofish.is_none() {
+            if let Expr::Closure(cl) = &m.args[0] {
+                if cl.capture.is_none() && cl.inputs.len() == 1 && cl.asyncness.is_none() {
+                    if let Pat::Ident(p) = &cl.inputs[0] {
+                        if p.by_ref.is_none() && p.mutability.is_none() && p.subpat.is_none() {
+                            if let Expr::MethodCall(pred) = &*cl.body {
+                                if matches!(pred.method.to_string().as_str(), "starts_with" | "ends_with" | "contains")
+                                    && matches!(&*pred.receiver, Expr::Path(e) if e.path.is_ident(&p.ident))
+                                    && pred.args.len() == 1
+                                    && pred.turbofish.is_none()
+                                {
+                                    if let Expr::Lit(lit) = &pred.args[0] {
+                                        let pattern = match &lit.lit {
+                                            Lit::Str(s) => Some(s.value()),
+                                            Lit::Char(c) => Some(c.value().to_string()),
+                                            _ => None,
+                                        };
+                                        if let Some(pattern) = pattern {
+                                            let value = self.fresh_temp("filter_value");
+                                            let receiver = self.expr(&m.receiver);
+                                            let pattern = bstr(&pattern);
+                                            let method = pred.method.to_string();
+                                            return format!(
+                                                "(match {receiver} {{ .Some({value}) => if {value}.{method}({pattern}) {{ Option.Some<str>({value}.clone()) }} else {{ Option.None<str> }}, .None => Option.None<str> }})"
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return self.reject(
+                m.span(),
+                "method",
+                "Option<str>::filter only supports a read-only closure calling a string predicate with a literal pattern",
+            );
+        }
+        // Unlike a fallback operator, Rust map_or evaluates its fallback
+        // eagerly, even when the option is Some. Preserve that order, and
+        // only accept the known str::to_string conversion (not arbitrary map).
+        if name == "map_or" && k == K::OptStr && m.args.len() == 2 && m.turbofish.is_none() {
+            if self.infer(&m.args[0]) == K::Str
+                && matches!(&m.args[1], Expr::Path(p) if p.qself.is_none() && p.path.leading_colon.is_none() && p.path.segments.len()==2 && p.path.segments[0].ident=="str" && p.path.segments[1].ident=="to_string" && p.path.segments.iter().all(|s| s.arguments.is_none()))
+            {
+                let receiver = self.expr(&m.receiver);
+                let default = self.expr(&m.args[0]);
+                let option = self.fresh_temp("map_option");
+                let fallback = self.fresh_temp("map_fallback");
+                let value = self.fresh_temp("map_value");
+                return format!(
+                    "({{ let {option} = {receiver}; let {fallback} = {default}; match {option} {{ .Some({value}) => {value}.clone(), .None => {fallback}.clone() }} }})"
+                );
+            }
+            return self.reject(
+                m.span(),
+                "method",
+                "Option<str>::map_or only supports a string default and str::to_string mapper",
+            );
+        }
+        // A bounded, typed char_indices iterator pattern. Preserve UTF-8 byte
+        // offsets and closure-local bindings; only a final bool.then_some(u64)
+        // is proven here, not arbitrary Rust iterator or closure semantics.
+        if name == "find_map" && k == K::CharIndices && m.args.len() == 1 {
+            if let Expr::Closure(cl) = &m.args[0] {
+                if cl.inputs.len() == 1 && cl.capture.is_none() {
+                    if let Pat::Tuple(tuple) = &cl.inputs[0] {
+                        if tuple.elems.len() == 2 {
+                            if let (Pat::Ident(i), Pat::Ident(c)) = (&tuple.elems[0], &tuple.elems[1]) {
+                                let index = i.ident.to_string();
+                                let scalar = c.ident.to_string();
+                                let simple =
+                                    |p: &syn::PatIdent| p.by_ref.is_none() && p.mutability.is_none() && p.subpat.is_none();
+                                if simple(i)
+                                    && simple(c)
+                                    && index != scalar
+                                    && matches!(&*cl.body, Expr::Block(b) if matches!(b.block.stmts.last(), Some(Stmt::Expr(Expr::MethodCall(t), None)) if t.method == "then_some" && t.args.len() == 1 && matches!(&t.args[0], Expr::Path(p) if p.path.is_ident(&index))))
+                                {
+                                    struct EarlyExit(bool);
+                                    impl<'ast> Visit<'ast> for EarlyExit {
+                                        fn visit_expr_return(&mut self, _: &'ast syn::ExprReturn) {
+                                            self.0 = true;
+                                        }
+                                        fn visit_expr_break(&mut self, _: &'ast syn::ExprBreak) {
+                                            self.0 = true;
+                                        }
+                                        fn visit_expr_continue(&mut self, _: &'ast syn::ExprContinue) {
+                                            self.0 = true;
+                                        }
+                                        fn visit_expr_closure(&mut self, _: &'ast syn::ExprClosure) {
+                                            self.0 = true;
+                                        }
+                                        fn visit_expr_try(&mut self, _: &'ast syn::ExprTry) {
+                                            self.0 = true;
+                                        }
+                                    }
+                                    let mut control = EarlyExit(false);
+                                    control.visit_expr(&cl.body);
+                                    if control.0 {
+                                        return self.reject(
+                                            cl.span(),
+                                            "closure",
+                                            "Early exit and nested closures require review",
+                                        );
+                                    }
+                                    let r = self.expr(&m.receiver);
+                                    let saved_env = self.env.clone();
+                                    let saved_types = self.types.clone();
+                                    self.env.insert(index.clone(), K::Num);
+                                    self.types.insert(index.clone(), "u64".into());
+                                    self.env.insert(scalar.clone(), K::Char);
+                                    self.types.insert(scalar.clone(), "u32".into());
+                                    self.closure_depth += 1;
+                                    let body = self.expr(&cl.body);
+                                    self.closure_depth -= 1;
+                                    self.env = saved_env;
+                                    self.types = saved_types;
+                                    return format!(
+                                        "(for ({}, {}) in {r} {{ match {body} {{ .Some(value) => break Option.Some<u64>(value), .None => {{}} }} }} else {{ Option.None<u64> }})",
+                                        ident(&index),
+                                        ident(&scalar)
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if matches!(name.as_str(), "all" | "any") && m.args.len() == 1 {
             if let Expr::MethodCall(it) = &*m.receiver {
-                if it.args.is_empty() && matches!(it.method.to_string().as_str(), "chars" | "bytes")
-                {
+                if it.args.is_empty() && matches!(it.method.to_string().as_str(), "chars" | "bytes") {
                     if let Expr::Closure(cl) = &m.args[0] {
                         if cl.inputs.len() == 1 {
                             if let Pat::Ident(v) = &cl.inputs[0] {
                                 let src = self.expr(&it.receiver);
-                                let old = self.env.insert(
-                                    v.ident.to_string(),
-                                    if it.method == "chars" {
-                                        K::Char
-                                    } else {
-                                        K::Byte
-                                    },
-                                );
-                                let old_ty = self.types.insert(
-                                    v.ident.to_string(),
-                                    if it.method == "chars" {
-                                        "u32".into()
-                                    } else {
-                                        "u8".into()
-                                    },
-                                );
+                                let old =
+                                    self.env.insert(v.ident.to_string(), if it.method == "chars" { K::Char } else { K::Byte });
+                                let old_ty = self
+                                    .types
+                                    .insert(v.ident.to_string(), if it.method == "chars" { "u32".into() } else { "u8".into() });
+                                self.closure_depth += 1;
                                 let pred = self.expr(&cl.body);
+                                self.closure_depth -= 1;
                                 if let Some(k) = old {
                                     self.env.insert(v.ident.to_string(), k);
                                 } else {
@@ -664,13 +1276,9 @@ impl E {
                                 };
                                 let var = ident(&v.ident.to_string());
                                 return if name == "all" {
-                                    format!(
-                                        "(for {var} in {seq} {{ if !({pred}) {{ break false }} }} else {{ true }})"
-                                    )
+                                    format!("(for {var} in {seq} {{ if !({pred}) {{ break false }} }} else {{ true }})")
                                 } else {
-                                    format!(
-                                        "(for {var} in {seq} {{ if {pred} {{ break true }} }} else {{ false }})"
-                                    )
+                                    format!("(for {var} in {seq} {{ if {pred} {{ break true }} }} else {{ false }})")
                                 };
                             }
                         }
@@ -686,7 +1294,7 @@ impl E {
                 if k == K::Str
                     && matches!(
                         name.as_str(),
-                        "contains" | "starts_with" | "ends_with" | "replace"
+                        "contains" | "starts_with" | "ends_with" | "replace" | "strip_prefix" | "strip_suffix"
                     )
                 {
                     if let Expr::Lit(l) = x {
@@ -703,6 +1311,11 @@ impl E {
         let ar = args.join(", ");
         let n = args.len();
         match (name.as_str(), k, n) {
+            ("char_indices", K::Str, 0) => format!("({r}).char_indices()"),
+            ("then_some", K::Bool, 1) if matches!(&m.args[0], Expr::Path(p) if p.path.segments.len()==1 && self.types.get(&last_path(&p.path)).is_some_and(|t| t=="u64")) =>
+            {
+                format!("(if {r} {{ Option.Some<u64>({ar}) }} else {{ Option.None<u64> }})")
+            }
             ("len" | "is_empty", K::Str | K::Vec, 0) => format!("({r}).{name}()"),
             ("starts_with" | "ends_with" | "contains", K::Str, 1) => {
                 if self.infer(&m.args[0]) == K::Char && !matches!(&m.args[0], Expr::Lit(_)) {
@@ -711,8 +1324,27 @@ impl E {
                     format!("({r}).{name}({ar})")
                 }
             }
+            ("strip_prefix" | "strip_suffix", K::Str, 1)
+                if self.infer(&m.args[0]) == K::Str || matches!(&m.args[0], Expr::Lit(l) if matches!(l.lit, Lit::Char(_))) =>
+            {
+                format!(
+                    "(match try ({r}).{name}({ar}) {{ .Ok {{value}} => Option.Some<str>(value), .Err {{..}} => Option.None<str> }})"
+                )
+            }
+            ("unwrap_or", K::OptStr, 1) if matches!(&m.args[0], Expr::Lit(l) if matches!(l.lit, Lit::Str(_))) => {
+                format!("(({r}) ?? {ar})")
+            }
+            ("is_ascii", K::Str, 0) => format!("std.text.is_ascii({r})"),
+            ("is_ascii", K::Char, 0) => format!("(({r}) < 128u32)"),
+            ("is_ascii", K::Byte, 0) => format!("(({r}) < 128u8)"),
+            ("repeat", K::Str, 1) if self.u64_count(&m.args[0]) => format!("std.text.repeat({r}, {ar})"),
+            ("join", K::Vec, 1) if self.infer(&m.args[0]) == K::Str => match self.typed_str_collection(&m.receiver) {
+                Some("[str]") => format!("std.text.join(({r}).to_vec(), {ar})"),
+                Some("Vec<str>") => format!("std.text.join({r}, {ar})"),
+                _ => self.reject(m.span(), "method", "join requires a known string slice or string vector"),
+            },
             ("replace", K::Str, 2) => format!("({r}).replace({ar})"),
-            ("trim" | "trim_start" | "trim_end", K::Str, 0) => format!("({r}).{name}()"),
+            ("trim" | "trim_start" | "trim_end", K::Str, 0) => self.rust_trim(&r, &name),
             ("clone" | "to_string" | "to_owned" | "as_str", K::Str, 0) => format!("({r}).clone()"),
             ("to_ascii_lowercase", K::Str, 0) => format!("std.text.ascii_lower_str({r})"),
             ("to_ascii_uppercase", K::Str, 0) => format!("std.text.ascii_upper_str({r})"),
@@ -744,14 +1376,12 @@ impl E {
                     format!("std.text.{f}({r})")
                 }
             }
-            ("is_some", K::Other, 0) => format!("({r} is .Some)"),
-            ("is_none", K::Other, 0) => format!("({r} is .None)"),
+            ("is_some", K::Other | K::OptStr, 0) => format!("({r} is .Some)"),
+            ("is_none", K::Other | K::OptStr, 0) => format!("({r} is .None)"),
             ("min" | "max", K::Num | K::Byte, 1) => format!("std.num.{name}({r}, {ar})"),
-            _ => self.reject(
-                m.span(),
-                "method",
-                format!("No proven mapping for `{name}` on inferred receiver; review dependency"),
-            ),
+            _ => {
+                self.reject(m.span(), "method", format!("No proven mapping for `{name}` on inferred receiver; review dependency"))
+            }
         }
     }
     fn mac(&mut self, m: &Macro) -> String {
@@ -779,15 +1409,24 @@ impl E {
                         continue;
                     }
                     let mut key = String::new();
+                    let mut closed = false;
                     for x in fmt.by_ref() {
                         if x == '}' {
+                            closed = true;
                             break;
                         }
                         key.push(x)
                     }
-                    let value = if key.is_empty() {
+                    if !closed {
+                        return self.reject(m.span(), "format", "Unterminated format field");
+                    }
+                    let debug = key == ":?";
+                    let value = if key.is_empty() || debug {
                         if pos >= a.len() {
                             return self.reject(m.span(), "format", "Missing positional argument");
+                        }
+                        if debug && (a.len() != 2 || !self.debug_safe_value(&a[pos])) {
+                            return self.reject(m.span(),"format","Debug formatting requires one printable, unescaped ASCII string proven by literal or exact match arm");
                         }
                         let v = self.expr(&a[pos]);
                         pos += 1;
@@ -800,22 +1439,22 @@ impl E {
                         } else if let Some(x) = self.constants.get(&key).cloned() {
                             self.expr(&x)
                         } else {
-                            return self.reject(
-                                m.span(),
-                                "format",
-                                format!("Unresolved format capture {key}"),
-                            );
+                            return self.reject(m.span(), "format", format!("Unresolved format capture {key}"));
                         }
                     } else {
-                        return self.reject(
-                            m.span(),
-                            "format",
-                            format!("Format specifier `{key}` requires review"),
-                        );
+                        return self.reject(m.span(), "format", format!("Format specifier `{key}` requires review"));
                     };
+                    if debug {
+                        out.push('\\');
+                        out.push('"');
+                    }
                     out.push_str("${");
                     out.push_str(&value);
                     out.push('}');
+                    if debug {
+                        out.push('\\');
+                        out.push('"');
+                    }
                 } else if c == '}' && fmt.peek() == Some(&'}') {
                     fmt.next();
                     out.push('}')
@@ -825,11 +1464,7 @@ impl E {
                 }
             }
             if pos != a.len() {
-                return self.reject(
-                    m.span(),
-                    "format",
-                    "Unused or named explicit format arguments require review",
-                );
+                return self.reject(m.span(), "format", "Unused or named explicit format arguments require review");
             };
             out.push('"');
             out
@@ -847,49 +1482,323 @@ impl E {
                 Ok((e, p))
             };
             match parser.parse2(m.tokens.clone()) {
-                Ok((v, p)) => format!(
-                    "(match {} {{ {} => true, _ => false }})",
-                    self.expr(&v),
-                    self.pattern(&p)
-                ),
+                Ok((v, p)) => format!("(match {} {{ {} => true, _ => false }})", self.expr(&v), self.pattern(&p)),
                 Err(_) => self.reject(m.span(), "macro", "Unsupported matches! pattern/guard"),
             }
         } else {
-            self.reject(
-                m.span(),
-                "macro",
-                format!("Macro `{name}` requires explicit expansion/review"),
-            )
+            self.reject(m.span(), "macro", format!("Macro `{name}` requires explicit expansion/review"))
         }
     }
+    fn parsed_i32_pair(&mut self, l: &Local) -> Option<Vec<String>> {
+        // The let-else return must return from the generated function, never
+        // from a Rust closure that was transformed into an inline Blood loop.
+        if self.closure_depth != 0 {
+            return None;
+        }
+
+        let Pat::Tuple(p) = &l.pat else { return None };
+        if p.elems.len() != 2 {
+            return None;
+        }
+        let names = [ok_binding(&p.elems[0])?, ok_binding(&p.elems[1])?];
+        if names[0] == names[1] {
+            return None;
+        }
+        let init = l.init.as_ref()?;
+        let (_, diverge) = init.diverge.as_ref()?;
+        let Expr::Block(b) = unparen(diverge) else { return None };
+        let Expr::Return(ret) = single_tail(&b.block)? else { return None };
+        if !matches!(ret.expr.as_deref(),Some(Expr::Lit(l)) if matches!(&l.lit,Lit::Bool(v) if !v.value)) {
+            return None;
+        }
+        let Expr::Tuple(t) = unparen(&init.expr) else { return None };
+        if t.elems.len() != 2 {
+            return None;
+        }
+        let sources = [parsed_i32_source(&t.elems[0])?, parsed_i32_source(&t.elems[1])?];
+        if !sources.iter().all(|e| path_local(e).is_some_and(|n| self.env.get(&n) == Some(&K::Str))) {
+            return None;
+        }
+        let source = [self.expr(sources[0]), self.expr(sources[1])];
+        // Insert new binding names before allocating generated locals, avoiding
+        // collisions, but only after evaluating the original source expressions.
+        for n in &names {
+            self.env.insert(n.clone(), K::Num);
+            self.types.insert(n.clone(), "i32".into());
+            self.locals.insert(n.clone());
+        }
+        let a = self.fresh_temp("parse_first");
+        let b = self.fresh_temp("parse_second");
+        Some(vec![
+            format!("let {a}:Option<i32> = try std.num.parse_i32({})", source[0]),
+            format!("let {b}:Option<i32> = try std.num.parse_i32({})", source[1]),
+            format!("let {}:i32 = match {a} {{ .Some(value) => value, .None => return false }}", ident(&names[0])),
+            format!("let {}:i32 = match {b} {{ .Some(value) => value, .None => return false }}", ident(&names[1])),
+        ])
+    }
+
+    // A two-local iterator setup yielding the scalar immediately after each
+    // separator. The Rust scanner consumes both separator and following scalar;
+    // a terminal separator yields None and stops, never invokes the predicate.
+    fn escaped_all_block(&mut self, b: &Block) -> Option<String> {
+        let [Stmt::Local(chars), Stmt::Local(escapes), Stmt::Expr(tail, None)] = b.stmts.as_slice() else { return None };
+        let (char_name, char_init) = exact_init(chars, true)?;
+        let (esc_name, esc_init) = exact_init(escapes, true)?;
+        if char_name == esc_name {
+            return None;
+        }
+        let chars = method_call(char_init, "chars", 0)?;
+        let src_name = path_local(&chars.receiver)?;
+        if self.env.get(&src_name) != Some(&K::Str) || [&char_name, &esc_name].contains(&&src_name) {
+            return None;
+        }
+        let Expr::Call(from) = unparen(esc_init) else { return None };
+        if !matches!(unparen(&from.func),Expr::Path(p) if p.qself.is_none() && p.path.leading_colon.is_none() && p.path.segments.len()==3 && p.path.segments[0].ident=="std"&&p.path.segments[1].ident=="iter"&&p.path.segments[2].ident=="from_fn"&&p.path.segments.iter().all(|s|s.arguments.is_none()))
+            || from.args.len() != 1
+        {
+            return None;
+        }
+        let closure = closure_without_parameters(&from.args[0])?;
+        let and_then = method_call(closure, "and_then", 1)?;
+        let Expr::Closure(then) = unparen(&and_then.args[0]) else { return None };
+        if then.capture.is_some()
+            || then.asyncness.is_some()
+            || then.constness.is_some()
+            || then.movability.is_some()
+            || then.lifetimes.is_some()
+            || then.inputs.len() != 1
+            || !matches!(then.inputs[0], Pat::Wild(_))
+            || !matches!(then.output, ReturnType::Default)
+        {
+            return None;
+        }
+        if !method_call(&then.body, "next", 0).is_some_and(|m| local_path(&m.receiver, &char_name)) {
+            return None;
+        }
+        let find = method_call(&and_then.receiver, "find", 1)?;
+        if !local_path(&find.receiver, &char_name) {
+            return None;
+        }
+        let (pred, vars) = plain_closure(&find.args[0], 1)?;
+        let Expr::Binary(eq) = unparen(&pred.body) else { return None };
+        if !matches!(eq.op, BinOp::Eq(_)) {
+            return None;
+        }
+        let Expr::Unary(deref) = unparen(&eq.left) else { return None };
+        if !matches!(deref.op, UnOp::Deref(_)) || !local_path(&deref.expr, &vars[0]) {
+            return None;
+        }
+        let delim = literal_char(&eq.right)?;
+        // Support direct all or a pure, same-source prefix conjunct. The
+        // prefix remains short-circuiting and the stream is never materialized.
+        let (prefix, all) = if let Expr::Binary(and) = unparen(tail) {
+            if !matches!(and.op, BinOp::And(_)) {
+                return None;
+            }
+            let Expr::Unary(not) = unparen(&and.left) else { return None };
+            if !matches!(not.op, UnOp::Not(_)) {
+                return None;
+            }
+            let start = method_call(&not.expr, "starts_with", 1)?;
+            if !local_path(&start.receiver, &src_name)
+                || !matches!(unparen(&start.args[0]),Expr::Lit(l) if matches!(&l.lit,Lit::Str(_)|Lit::Char(_)))
+            {
+                return None;
+            }
+            (Some(&*and.left), method_call(&and.right, "all", 1)?)
+        } else {
+            (None, method_call(tail, "all", 1)?)
+        };
+        if !local_path(&all.receiver, &esc_name) {
+            return None;
+        }
+        let (cl, names) = plain_closure(&all.args[0], 1)?;
+        let var = &names[0];
+        let predicate = scalar_pred(&cl.body, var)?;
+        let old = self.env.insert(var.clone(), K::Char);
+        let pending = self.fresh_temp("escaped_pending");
+        if let Some(k) = old {
+            self.env.insert(var.clone(), k);
+        } else {
+            self.env.remove(var);
+        }
+        let src = self.expr(&chars.receiver);
+        let scan = format!(
+            "({{ let {pending}=false; for {} in ({src}).chars() {{ if {pending} {{ if !({predicate}) {{break false}}; {pending}=false }} else if {}=={}u32 {{ {pending}=true }} }} else {{true}} }})",
+            ident(var),
+            ident(var),
+            delim as u32
+        );
+        let value = if let Some(prefix) = prefix { format!("({} && {scan})", self.expr(prefix)) } else { scan };
+        Some(format!("{{ {value} }}"))
+    }
+
+    // A closed Option<char>::is_none_or predicate applied to both exact
+    // boundaries of each nonoverlapping substring match. Empty needle matches
+    // every UTF-8 scalar boundary including the end, as in Rust.
+    fn bounded_match_any_block(&mut self, b: &Block) -> Option<String> {
+        let [Stmt::Local(edge), Stmt::Expr(tail, None)] = b.stmts.as_slice() else { return None };
+        let (edge_name, init) = exact_init(edge, false)?;
+        let Expr::Closure(cl) = unparen(init) else { return None };
+        if cl.capture.is_some()
+            || cl.asyncness.is_some()
+            || cl.constness.is_some()
+            || cl.movability.is_some()
+            || cl.lifetimes.is_some()
+            || cl.inputs.len() != 1
+            || !matches!(cl.output, ReturnType::Default)
+        {
+            return None;
+        }
+        let Pat::Type(t) = &cl.inputs[0] else { return None };
+        let opt = plain_binding(&t.pat)?;
+        let Type::Path(tp) = &*t.ty else { return None };
+        if tp.qself.is_some()
+            || tp.path.leading_colon.is_some()
+            || tp.path.segments.len() != 1
+            || tp.path.segments[0].ident != "Option"
+        {
+            return None;
+        }
+        let PathArguments::AngleBracketed(a) = &tp.path.segments[0].arguments else { return None };
+        if a.args.len() != 1
+            || !matches!(&a.args[0],GenericArgument::Type(Type::Path(p)) if p.qself.is_none()&&p.path.is_ident("char"))
+        {
+            return None;
+        }
+        let guard = method_call(&cl.body, "is_none_or", 1)?;
+        if !local_path(&guard.receiver, &opt) {
+            return None;
+        }
+        let (pred, vars) = plain_closure(&guard.args[0], 1)?;
+        let var = &vars[0];
+        let predicate = scalar_pred(&pred.body, var)?;
+        let any = method_call(tail, "any", 1)?;
+        let indices = method_call(&any.receiver, "match_indices", 1)?;
+        let line = path_local(&indices.receiver)?;
+        let needle = path_local(&indices.args[0])?;
+        if [&line, &needle].iter().any(|v| self.env.get(*v) != Some(&K::Str) || **v == edge_name) {
+            return None;
+        }
+        let Expr::Closure(test) = unparen(&any.args[0]) else { return None };
+        if test.capture.is_some()
+            || test.asyncness.is_some()
+            || test.constness.is_some()
+            || test.movability.is_some()
+            || test.lifetimes.is_some()
+            || test.inputs.len() != 1
+            || !matches!(test.output, ReturnType::Default)
+        {
+            return None;
+        }
+        let Pat::Tuple(t) = &test.inputs[0] else { return None };
+        if t.elems.len() != 2 || !matches!(t.elems[1], Pat::Wild(_)) {
+            return None;
+        }
+        let at = plain_binding(&t.elems[0])?;
+        if at == line || at == needle || at == edge_name {
+            return None;
+        }
+        let Expr::Binary(and) = unparen(&test.body) else { return None };
+        if !matches!(and.op, BinOp::And(_)) {
+            return None;
+        }
+        // Verify both calls evaluate exactly the boundaries of the matched
+        // source substring; arbitrary indices or predicates are refused.
+        let verify = |e: &Expr, before: bool| -> Option<()> {
+            let Expr::Call(c) = unparen(e) else { return None };
+            if c.args.len() != 1 || !local_path(&c.func, &edge_name) {
+                return None;
+            }
+            let step = method_call(&c.args[0], if before { "next_back" } else { "next" }, 0)?;
+            let chars = method_call(&step.receiver, "chars", 0)?;
+            let Expr::Index(i) = unparen(&chars.receiver) else { return None };
+            if !local_path(&i.expr, &line) {
+                return None;
+            }
+            let Expr::Range(r) = unparen(&i.index) else { return None };
+            if !matches!(r.limits, RangeLimits::HalfOpen(_)) {
+                return None;
+            }
+            if before {
+                if r.start.is_some() || !r.end.as_ref().is_some_and(|e| local_path(e, &at)) {
+                    return None;
+                }
+            } else {
+                if r.end.is_some() {
+                    return None;
+                }
+                let Expr::Binary(add) = unparen(r.start.as_ref()?) else { return None };
+                if !matches!(add.op, BinOp::Add(_))
+                    || !local_path(&add.left, &at)
+                    || !method_call(&add.right, "len", 0).is_some_and(|m| local_path(&m.receiver, &needle))
+                {
+                    return None;
+                }
+            }
+            Some(())
+        };
+        verify(&and.left, true)?;
+        verify(&and.right, false)?;
+        let old = self.env.insert(var.clone(), K::Char);
+        let src = self.fresh_temp("match_src");
+        let pat = self.fresh_temp("match_needle");
+        let pos = self.fresh_temp("match_from");
+        let hit = self.fresh_temp("match_hit");
+        let end = self.fresh_temp("match_end");
+        let found = self.fresh_temp("match_found");
+        if let Some(k) = old {
+            self.env.insert(var.clone(), k);
+        } else {
+            self.env.remove(var);
+        }
+        let v = ident(var);
+        // Each successful string search returns a valid scalar boundary. For
+        // zero-length matches explicitly advance by one scalar, not a byte.
+        Some(format!(
+            "{{ let {src}={}; let {pat}={}; let {pos}=0u64; let {found}=false; while {pos}<={src}.len() {{ let {hit}=match try std.text.find_from({src},{pat},{pos}) {{ .Ok {{value}}=>value,.Err {{..}}=>break }}; let {end}={hit}+{pat}.len(); if ({hit}==0u64 || ({{ let {v}=std.text.scalar_at({src},std.text.char_start_before({src},{hit})); {predicate} }})) && ({end}=={src}.len() || ({{ let {v}=std.text.scalar_at({src},{end}); {predicate} }})) {{ {found}=true; break }}; if {pat}.is_empty() {{ if {end}=={src}.len() {{break}}; let {v}=std.text.scalar_at({src},{end}); {pos}={end}+(if {v}<128u32 {{1u64}} else if {v}<2048u32 {{2u64}} else if {v}<65536u32 {{3u64}} else {{4u64}}) }} else {{ {pos}={end} }} }}; {found} }}",
+            ident(&line),
+            ident(&needle)
+        ))
+    }
+
     fn block(&mut self, b: &Block) -> String {
+        if let Some(v) = self.escaped_all_block(b) {
+            return v;
+        }
+        if let Some(v) = self.bounded_match_any_block(b) {
+            return v;
+        }
+        let saved_env = self.env.clone();
+        let saved_types = self.types.clone();
+        let saved_locals = self.locals.clone();
         let mut lines = Vec::new();
         for st in &b.stmts {
             match st {
                 Stmt::Local(l) => {
+                    if let Some(rows) = self.parsed_i32_pair(l) {
+                        lines.extend(rows);
+                        continue;
+                    }
                     let (p, t) = match &l.pat {
                         Pat::Ident(p) => (p, None),
                         Pat::Type(p) => {
                             if let Pat::Ident(i) = &*p.pat {
                                 (i, Some(&*p.ty))
                             } else {
-                                lines.push(self.reject(
-                                    l.span(),
-                                    "let",
-                                    "Only identifier bindings drafted",
-                                ));
+                                lines.push(self.reject(l.span(), "let", "Only identifier bindings drafted"));
                                 continue;
                             }
                         }
                         _ => {
-                            lines.push(self.reject(
-                                l.span(),
-                                "let",
-                                "Destructuring/let-else needs ownership review",
-                            ));
+                            lines.push(self.reject(l.span(), "let", "Destructuring/let-else needs ownership review"));
                             continue;
                         }
                     };
+                    if p.by_ref.is_some() || p.subpat.is_some() {
+                        lines.push(self.reject(p.span(), "let", "Reference bindings and @ patterns require ownership review"));
+                        continue;
+                    }
                     let Some(init) = &l.init else {
                         lines.push(self.reject(l.span(), "let", "Uninitialized local"));
                         continue;
@@ -899,7 +1808,11 @@ impl E {
                         continue;
                     }
                     let k = self.infer(&init.expr);
-                    let expr = self.expr(&init.expr);
+                    let expr = if t.is_some_and(|t| ty(t).is_ok_and(|t| t.k == K::Str)) {
+                        self.char_map_collect(&init.expr).unwrap_or_else(|| self.expr(&init.expr))
+                    } else {
+                        self.expr(&init.expr)
+                    };
                     let name = p.ident.to_string();
                     let annotation = if let Some(t) = t {
                         match ty(t) {
@@ -915,6 +1828,7 @@ impl E {
                         }
                     } else {
                         self.env.insert(name.clone(), k);
+                        self.types.remove(&name);
                         "".into()
                     };
                     self.locals.insert(name.clone());
@@ -922,31 +1836,20 @@ impl E {
                 }
                 Stmt::Expr(e, semi) => {
                     let v = self.expr(e);
-                    lines.push(
-                        if semi.is_some() && !matches!(e, Expr::If(_) | Expr::Block(_)) {
-                            format!("{v};")
-                        } else {
-                            v
-                        },
-                    )
+                    lines.push(if semi.is_some() && !matches!(e, Expr::If(_) | Expr::Block(_)) { format!("{v};") } else { v })
                 }
                 Stmt::Macro(m) => lines.push(self.mac(&m.mac)),
-                _ => lines.push(self.reject(
-                    st.span(),
-                    "statement",
-                    "Nested declarations require manual review",
-                )),
+                _ => lines.push(self.reject(st.span(), "statement", "Nested declarations require manual review")),
             }
         }
+        self.env = saved_env;
+        self.types = saved_types;
+        self.locals = saved_locals;
         format!(
             "{{\n{}\n}}",
             lines
                 .iter()
-                .map(|x| x
-                    .lines()
-                    .map(|l| format!("    {l}"))
-                    .collect::<Vec<_>>()
-                    .join("\n"))
+                .map(|x| x.lines().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n"))
                 .collect::<Vec<_>>()
                 .join("\n")
         )
@@ -966,17 +1869,12 @@ fn draft(f: &Found, namespace: &str) -> Draft {
         constants: f.constants.clone(),
         issues: vec![],
         locals: BTreeSet::new(),
+        debug_ascii: BTreeSet::new(),
+        closure_depth: 0,
     };
     let mut args = vec![];
-    if f.attrs
-        .iter()
-        .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
-    {
-        e.issues.push(issue(
-            f.span,
-            "cfg",
-            "Conditional Rust declaration: select target configuration explicitly before porting",
-        ))
+    if f.attrs.iter().any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr")) {
+        e.issues.push(issue(f.span, "cfg", "Conditional Rust declaration: select target configuration explicitly before porting"))
     }
     if f.sig.asyncness.is_some()
         || f.sig.unsafety.is_some()
@@ -995,11 +1893,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
             FnArg::Typed(t) => {
                 if let Pat::Ident(p) = &*t.pat {
                     if p.mutability.is_some() || p.by_ref.is_some() {
-                        e.issues.push(issue(
-                            p.span(),
-                            "parameter",
-                            "Mutable/ref parameter ownership requires manual review",
-                        ));
+                        e.issues.push(issue(p.span(), "parameter", "Mutable/ref parameter ownership requires manual review"));
                         continue;
                     }
                     match ty(&t.ty) {
@@ -1012,15 +1906,12 @@ fn draft(f: &Found, namespace: &str) -> Draft {
                         Err(i) => e.issues.push(i),
                     }
                 } else {
-                    e.issues
-                        .push(issue(t.span(), "parameter", "Destructured parameter"))
+                    e.issues.push(issue(t.span(), "parameter", "Destructured parameter"))
                 }
             }
-            FnArg::Receiver(r) => e.issues.push(issue(
-                r.span(),
-                "receiver",
-                "Rust self receiver and ownership not automatically mapped",
-            )),
+            FnArg::Receiver(r) => {
+                e.issues.push(issue(r.span(), "receiver", "Rust self receiver and ownership not automatically mapped"))
+            }
         }
     }
     let ret = match &f.sig.output {
@@ -1034,11 +1925,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
             }
         },
     };
-    let body = if let Some(b) = &f.body {
-        e.block(b)
-    } else {
-        e.reject(f.span, "body", "No implementation body")
-    };
+    let body = if let Some(b) = &f.body { e.block(b) } else { e.reject(f.span, "body", "No implementation body") };
     let name = ident(&f.sig.ident.to_string());
     let code = if e.issues.is_empty() {
         Some(format!(
@@ -1049,7 +1936,16 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     } else {
         None
     };
-    Draft{status:if code.is_some(){"draft"}else{"refused"}.into(),blood:code,issues:e.issues,assumptions:vec!["Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),"usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),"No generated code is applied or considered parity until reviewed and compiler-tested".into()]}
+    Draft {
+        status: if code.is_some() { "draft" } else { "refused" }.into(),
+        blood: code,
+        issues: e.issues,
+        assumptions: vec![
+            "Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),
+            "usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),
+            "No generated code is applied or considered parity until reviewed and compiler-tested".into(),
+        ],
+    }
 }
 #[derive(Serialize)]
 struct Record {
@@ -1075,11 +1971,7 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
     }
     let source = span_text(src, f.span);
     let body = f.body.as_ref().map(|b| span_text(src, b.span()));
-    let declaration = body
-        .as_ref()
-        .and_then(|b| source.strip_suffix(b))
-        .unwrap_or(&source)
-        .to_owned();
+    let declaration = body.as_ref().and_then(|b| source.strip_suffix(b)).unwrap_or(&source).to_owned();
     Record {
         ledger_id: format!("{path}::{}", f.symbol),
         rust_file: path.into(),
@@ -1098,11 +1990,7 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
 }
 fn safe_rel(s: &str) -> Result<(), String> {
     let p = Path::new(s);
-    if s.is_empty()
-        || p.is_absolute()
-        || p.components().any(|x| !matches!(x, Component::Normal(_)))
-        || !s.ends_with(".rs")
-    {
+    if s.is_empty() || p.is_absolute() || p.components().any(|x| !matches!(x, Component::Normal(_))) || !s.ends_with(".rs") {
         return Err("Expected a relative .rs path under the explicit root".into());
     }
     Ok(())
@@ -1134,47 +2022,22 @@ fn source(root: &str, path: &str) -> Result<String, String> {
 }
 // Explicit local subprocesses only: bounded capture + timeout, no shell.
 // On timeout kill the direct child; do not claim process-group supervision.
-fn capture(
-    cmd: &mut Command,
-    input: Option<Vec<u8>>,
-    cap: usize,
-    seconds: u64,
-) -> Result<Output, String> {
-    cmd.stdin(if input.is_some() {
-        Stdio::piped()
-    } else {
-        Stdio::null()
-    })
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
+fn capture(cmd: &mut Command, input: Option<Vec<u8>>, cap: usize, seconds: u64) -> Result<Output, String> {
+    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
     let stdout = child.stdout.take().ok_or("no child stdout")?;
     let stderr = child.stderr.take().ok_or("no child stderr")?;
     let reader = move |mut pipe: Box<dyn Read + Send>| -> Result<Vec<u8>, String> {
         let mut out = vec![];
-        pipe.by_ref()
-            .take((cap + 1) as u64)
-            .read_to_end(&mut out)
-            .map_err(|e| e.to_string())?;
-        if out.len() > cap {
-            Err("Child output exceeded capture cap".into())
-        } else {
-            Ok(out)
-        }
+        pipe.by_ref().take((cap + 1) as u64).read_to_end(&mut out).map_err(|e| e.to_string())?;
+        if out.len() > cap { Err("Child output exceeded capture cap".into()) } else { Ok(out) }
     };
     let a = thread::spawn(move || reader(Box::new(stdout)));
     let err_reader = move || -> Result<Vec<u8>, String> {
         let mut pipe = stderr;
         let mut out = vec![];
-        pipe.by_ref()
-            .take((cap + 1) as u64)
-            .read_to_end(&mut out)
-            .map_err(|e| e.to_string())?;
-        if out.len() > cap {
-            Err("Child error output exceeded capture cap".into())
-        } else {
-            Ok(out)
-        }
+        pipe.by_ref().take((cap + 1) as u64).read_to_end(&mut out).map_err(|e| e.to_string())?;
+        if out.len() > cap { Err("Child error output exceeded capture cap".into()) } else { Ok(out) }
     };
     let b = thread::spawn(err_reader);
     let writer = input.map(|bytes| {
@@ -1200,11 +2063,7 @@ fn capture(
     // trusted local dev tools. Bound the direct child and wait for readers.
     let stdout = a.join().map_err(|_| "stdout reader panicked")??;
     let stderr = b.join().map_err(|_| "stderr reader panicked")??;
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
+    Ok(Output { status, stdout, stderr })
 }
 fn git(root: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("git");
@@ -1226,13 +2085,10 @@ fn commit(root: &str, reference: &str) -> Result<String, String> {
         return Err("Invalid explicit local ref".into());
     }
     let q = format!("{reference}^{{commit}}");
-    let s = String::from_utf8(git(
-        root,
-        &["rev-parse", "--verify", "--end-of-options", &q],
-    )?)
-    .map_err(|e| e.to_string())?
-    .trim()
-    .to_owned();
+    let s = String::from_utf8(git(root, &["rev-parse", "--verify", "--end-of-options", &q])?)
+        .map_err(|e| e.to_string())?
+        .trim()
+        .to_owned();
     if s.len() < 40 || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err("Ref did not resolve to a local commit".into());
     }
@@ -1260,21 +2116,8 @@ fn diff(root: &str, old: &str, new: &str, prefix: &str) -> Result<Value, String>
     }
     let a = commit(root, old)?;
     let b = commit(root, new)?;
-    let files = git(
-        root,
-        &[
-            "diff",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            &a,
-            &b,
-            "--",
-            prefix,
-        ],
-    )?;
+    let files =
+        git(root, &["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z", &a, &b, "--", prefix])?;
     let mut changes = vec![];
     let mut changed_rust_files = Vec::new();
     for path in files.split(|x| *x == 0).filter(|x| !x.is_empty()) {
@@ -1292,9 +2135,7 @@ fn diff(root: &str, old: &str, new: &str, prefix: &str) -> Result<Value, String>
                 for f in parse(s)? {
                     let symbol = f.symbol.clone();
                     if out.insert(symbol.clone(), record(s, p, &f, None)).is_some() {
-                        return Err(format!(
-                            "Ambiguous duplicate symbol in {p}: {symbol}; inspect cfg-qualified declarations"
-                        ));
+                        return Err(format!("Ambiguous duplicate symbol in {p}: {symbol}; inspect cfg-qualified declarations"));
                     }
                 }
                 Ok(out)
@@ -1310,12 +2151,8 @@ fn diff(root: &str, old: &str, new: &str, prefix: &str) -> Result<Value, String>
                 (Some(x), Some(y)) if x.source != y.source => {
                     changes.push(json!({"kind":"modified","ledger_id":y.ledger_id,"old":x,"new":y}))
                 }
-                (None, Some(y)) => {
-                    changes.push(json!({"kind":"added","ledger_id":y.ledger_id,"new":y}))
-                }
-                (Some(x), None) => {
-                    changes.push(json!({"kind":"removed","ledger_id":x.ledger_id,"old":x}))
-                }
+                (None, Some(y)) => changes.push(json!({"kind":"added","ledger_id":y.ledger_id,"new":y})),
+                (Some(x), None) => changes.push(json!({"kind":"removed","ledger_id":x.ledger_id,"old":x})),
                 _ => {}
             }
         }
@@ -1339,21 +2176,12 @@ fn run_json(exe: &str, args: &[String], input: &Value) -> Result<Value, String> 
         return Err(format!(
             "Oracle exit {:?}: {}",
             o.status.code(),
-            String::from_utf8_lossy(&o.stderr)
-                .chars()
-                .take(2048)
-                .collect::<String>()
+            String::from_utf8_lossy(&o.stderr).chars().take(2048).collect::<String>()
         ));
     }
     serde_json::from_slice(&o.stdout).map_err(|e| format!("Invalid JSON oracle output: {e}"))
 }
-fn verify(
-    blood: &str,
-    workspace: &str,
-    rust: &str,
-    other: &str,
-    cases: &str,
-) -> Result<Value, String> {
+fn verify(blood: &str, workspace: &str, rust: &str, other: &str, cases: &str) -> Result<Value, String> {
     if !Path::new(blood).is_absolute() {
         return Err("Blood compiler must be an absolute local path".into());
     }
@@ -1372,8 +2200,7 @@ fn verify(
             return Ok(json!({"status":"compiler_refused","checks":checks,"cases":[]}));
         }
     }
-    let input: Value =
-        serde_json::from_str(&bounded(Path::new(cases))?).map_err(|e| e.to_string())?;
+    let input: Value = serde_json::from_str(&bounded(Path::new(cases))?).map_err(|e| e.to_string())?;
     let a = run_json(rust, &[], &input)?;
     let b = run_json(other, &[], &input)?;
     Ok(
@@ -1383,10 +2210,7 @@ fn verify(
 fn real_main() -> Result<(), String> {
     let a: Vec<String> = env::args().skip(1).collect();
     let value=match a.as_slice(){[mode,root,path]if mode=="inventory"=>{let s=source(root,path)?;json!(parse(&s)?.iter().map(|f|record(&s,path,f,None)).collect::<Vec<_>>())},[mode,root,path,namespace]if mode=="draft-all"=>{validate_ns(namespace)?;let s=source(root,path)?;json!(parse(&s)?.iter().map(|f|record(&s,path,f,Some(namespace))).collect::<Vec<_>>())},[mode,root,path,symbol,namespace]if mode=="draft"=>{validate_ns(namespace)?;let s=source(root,path)?;let f=parse(&s)?;let matches=f.iter().filter(|f|f.symbol==*symbol).collect::<Vec<_>>();if matches.len()!=1{return Err(format!("Expected unique exact symbol, found {}",matches.len()))}json!(record(&s,path,matches[0],Some(namespace)))},[mode,root,old,new,prefix]if mode=="diff"=>diff(root,old,new,prefix)?,[mode,blood,ws,rust,other,cases]if mode=="verify"=>verify(blood,ws,rust,other,cases)?,_=>return Err("Usage: hopper-port-assistant inventory ROOT FILE.rs | draft-all ROOT FILE.rs NAMESPACE | draft ROOT FILE.rs SYMBOL NAMESPACE | diff REPO OLD_REF NEW_REF PREFIX | verify ABS_BLOOD WORKSPACE ABS_RUST_ORACLE ABS_BLOOD_ORACLE CASES.json".into())};
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?
-    );
+    println!("{}", serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?);
     if a.first().is_some_and(|x| x == "verify") && value["status"] != "differential_equal" {
         std::process::exit(2)
     }
@@ -1394,9 +2218,7 @@ fn real_main() -> Result<(), String> {
 }
 fn validate_ns(s: &str) -> Result<(), String> {
     if s.split('.').any(|x| {
-        x.is_empty()
-            || !x.as_bytes()[0].is_ascii_alphabetic()
-            || !x.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        x.is_empty() || !x.as_bytes()[0].is_ascii_alphabetic() || !x.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
     }) {
         Err("Invalid Blood namespace".into())
     } else {
@@ -1407,5 +2229,233 @@ fn main() {
     if let Err(e) = real_main() {
         eprintln!("{}", json!({"status":"error","message":e}));
         std::process::exit(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(source: &str) -> Draft {
+        let functions = parse(source).unwrap();
+        assert_eq!(functions.len(), 1);
+        draft(&functions[0], "proof.assistant")
+    }
+
+    #[test]
+    fn inner_shadow_does_not_change_outer_cast_type() {
+        let d = one("fn f(x:u64)->u64 { {let x:u8=1;} x as u64 }");
+        assert_eq!(d.status, "draft");
+        let b = d.blood.unwrap();
+        assert!(!b.contains(".to_u64()"), "{b}");
+    }
+
+    #[test]
+    fn untyped_shadow_does_not_keep_cast_type() {
+        let d = one("fn f(x:u64)->u64 { let x=1u8; x as u64 }");
+        assert_eq!(d.status, "refused");
+        assert!(d.blood.is_none());
+    }
+
+    #[test]
+    fn ref_binding_is_not_a_draft() {
+        let d = one("fn f(x:u64)->u64 { let ref y=x; 0 }");
+        assert_eq!(d.status, "refused");
+    }
+
+    #[test]
+    fn char_indices_find_map_preserves_scope_and_byte_offsets() {
+        let d = one(
+            "fn end_of_text(code: &str) -> Option<usize> { let mut skip = false; let mut letters = code.char_indices(); letters.find_map(|(i,c)| { let end = !skip && c == '\"'; skip = !skip && c == '\\\\'; end.then_some(i) }) }",
+        );
+        assert_eq!(d.status, "draft");
+        assert!(d.blood.unwrap().contains("for (i, c) in letters"));
+    }
+
+    #[test]
+    fn string_strip_and_ascii_have_verified_mappings() {
+        let d = one("fn f(s:&str)->Option<&str>{s.strip_prefix('é')}");
+        assert_eq!(d.status, "draft");
+        assert!(d.blood.unwrap().contains("strip_prefix(\"é\")"));
+        let d = one("fn f(s:&str)->String{s.strip_suffix(\".java\").unwrap_or(\"\").to_owned()}");
+        assert_eq!(d.status, "draft");
+        assert!(d.blood.unwrap().contains("?? \"\""));
+        let d = one("fn f(s:&str)->bool{s.is_ascii()}");
+        assert_eq!(d.status, "draft");
+        assert!(d.blood.unwrap().contains("std.text.is_ascii(s)"));
+    }
+
+    #[test]
+    fn guarded_match_only_admits_read_only_boolean_expressions() {
+        let accepted = one(
+            "fn f(s: &str, a: bool, b: bool)->Option<&str>{Some(match s { \"x\" if a && !b => \"first\", \"x\" | \"y\" => \"second\", _ => return None })}",
+        );
+        assert_eq!(accepted.status, "draft");
+        assert!(accepted.blood.unwrap().contains(" if (a && (!b))"));
+        let refused = one("fn f(s: &str)->u64{match s { _ if s.is_empty() => 1, _ => 0 }}");
+        assert_eq!(refused.status, "refused");
+        assert!(refused.blood.is_none());
+    }
+
+    #[test]
+    fn split_next_question_only_elides_a_proven_total_char_split() {
+        let accepted = one(
+            "fn f(s: &str, hopper_split_source_0: &str)->Option<String>{Some(s.rsplit('é').next()?.split('漢').next()?.to_owned())}",
+        );
+        assert_eq!(accepted.status, "draft");
+        let generated = accepted.blood.unwrap();
+        assert!(generated.contains("let hopper_split_source_1"));
+        assert!(generated.contains("std.text.rsplit_once"));
+        assert!(generated.contains("std.text.split_once"));
+        for source in [
+            "fn f(s: &str)->Option<&str>{s.split(\"\").next()}",
+            "fn f(s: &str)->Option<String>{Some(s.split(|c| c == 'x').next()?.to_owned())}",
+            "fn f(s: &str)->Option<String>{Some(s.split('x').next_back()?.to_owned())}",
+            "fn f(s: &str)->Option<String>{Some(s.strip_prefix('x')?.to_owned())}",
+        ] {
+            let refused = one(source);
+            assert_eq!(refused.status, "refused", "{source}");
+            assert!(refused.blood.is_none());
+        }
+    }
+
+    #[test]
+    fn string_join_is_not_general_slice_join() {
+        let accepted = one("fn f(s: &[String])->String{format!(\"{}: {}\", \"a\".repeat(s.len()), s.join(\"|\") )}");
+        assert_eq!(accepted.status, "draft");
+        let b = accepted.blood.unwrap();
+        assert!(b.contains("std.text.repeat") && b.contains("std.text.join"));
+        let refused = one("fn f(s:&[u8])->Vec<u8>{s.join(&0u8)}");
+        assert_eq!(refused.status, "refused");
+        assert!(refused.blood.is_none());
+    }
+
+    #[test]
+    fn option_filter_and_eager_map_or_stay_narrow() {
+        let accepted = one(
+            "fn f(s: &str)->String{s.strip_suffix(\".java\").filter(|v| v.starts_with('é')).map_or(format!(\"{s} fallback\"), str::to_string)}",
+        );
+        assert_eq!(accepted.status, "draft");
+        let generated = accepted.blood.unwrap();
+        let default_at = generated.find("let hopper_map_fallback_0").unwrap();
+        let match_at = generated.find("match hopper_map_option_0").unwrap();
+        assert!(default_at < match_at, "the generated fallback must be eager");
+        for source in [
+            "fn f(s: &str)->Option<&str>{s.strip_suffix(\"x\").filter(|v| { print!(\"{}\", v); true })}",
+            "fn f(s: &str,t: &str)->Option<&str>{s.strip_suffix(\"x\").filter(|v|v.starts_with(t))}",
+            "fn f(s: &str)->String{s.strip_suffix(\"x\").map_or(\"default\".to_string(), |v|v.to_uppercase())}",
+        ] {
+            let rejected = one(source);
+            assert_eq!(rejected.status, "refused", "{source}");
+            assert!(rejected.blood.is_none());
+        }
+    }
+    #[test]
+    fn closed_string_iteration_is_not_arbitrary_iterator_translation() {
+        let yes = one(
+            r#"fn f(s:&str)->String{s.split('漢').map(|v| if v.is_empty(){String::new()}else{format!("x{v}")}).collect::<Vec<_>>().join("λ")}"#,
+        );
+        assert_eq!(yes.status, "draft");
+        assert!(yes.blood.unwrap().contains("std.text.split(s, \"漢\")"));
+        let yes =
+            one("fn f(s:&str)->String{let v:String=s.chars().map(|c|if c.is_control(){' '}else{c}).take(10usize).collect();v}");
+        assert_eq!(yes.status, "draft");
+        assert!(yes.blood.unwrap().contains("std.text.push_scalar"));
+        for src in [
+            r#"fn f(s:&str,t:&str)->String{s.split('漢').map(|v|format!("{v}:{t}")).collect::<Vec<_>>().join("λ")}"#,
+            "fn f(s:&str)->Vec<char>{let v:Vec<char>=s.chars().map(|c|c).take(10).collect();v}",
+            "fn f(s:&str)->String{let v:String=s.chars().map(|c|{println!(\"{}\",c);c}).take(10).collect();v}",
+            "fn f(s:&str,n:usize)->String{let v:String=s.chars().map(|c|c).take(n).collect();v}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none());
+        }
+    }
+
+    #[test]
+    fn byte_fold_only_accepts_verified_width_wrapping_and_endian() {
+        let yes = one("fn f(s:&[u8])->[u8;8]{s.iter().fold(2u64,|acc,b|(acc ^ u64::from(*b)).wrapping_mul(5)).to_le_bytes()}");
+        assert_eq!(yes.status, "draft");
+        let blood = yes.blood.unwrap();
+        assert!(blood.contains("wrapping_mul(5u64)") && blood.contains("store_u64_le_slice"));
+        for src in [
+            "fn f(s:&[u16])->[u8;8]{s.iter().fold(2u64,|acc,b|(acc ^ u64::from(*b)).wrapping_mul(5)).to_le_bytes()}",
+            "fn f(s:&[u8])->[u8;8]{s.iter().fold(2u64,|acc,b|(acc ^ u64::from(*b))*5).to_le_bytes()}",
+            "fn f(s:&[u8])->[u8;8]{s.iter().fold(2u64,|acc,b|(acc ^ u64::from(*b)).wrapping_mul(5)).to_be_bytes()}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none());
+        }
+    }
+
+    #[test]
+    fn rust_trim_is_not_blood_ascii_trim() {
+        let d = one("fn f(s:&str,hopper_trim_src_0:u64)->String{s.trim().to_string()}");
+        assert_eq!(d.status, "draft");
+        let b = d.blood.unwrap();
+        assert!(b.contains("let hopper_trim_src_1") && b.contains("char_indices()") && b.contains("12288u32"));
+    }
+    #[test]
+    fn ascii_debug_requires_exact_literal_match_or_literal_value() {
+        let d = one(r#"fn f(s:&str)->String{match s {"FOO"|"BAR"=>format!("{:?}",s.to_ascii_lowercase()),_=>"".to_string()}}"#);
+        assert_eq!(d.status, "draft");
+        assert!(d.blood.unwrap().contains("ascii_lower_str"));
+        for src in [
+            r#"fn f(s:&str)->String{format!("{:?}",s)}"#,
+            r#"fn f(s:&str)->String{match s {"É"=>format!("{:?}",s),_=>"".to_string()}}"#,
+            r#"fn f(s:&str)->String{match s {"A"=>{let s="é";format!("{:?}",s)},_=>"".to_string()}}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none())
+        }
+    }
+    #[test]
+    fn parsed_pair_preserves_width_and_rebinding() {
+        let yes = one(
+            "fn f(a:&str,b:&str)->bool{let (Ok(a),Ok(b))=(a.parse::<i32>(),b.parse::<i32>()) else{return false};a.checked_sub(b).is_none()}",
+        );
+        assert_eq!(yes.status, "draft");
+        let blood = yes.blood.unwrap();
+        assert!(blood.contains("Option<i32> = try std.num.parse_i32(a)") && blood.contains("std.i32.checked_sub"));
+        for src in [
+            "fn f(a:&str,b:&str)->bool{let (Ok(a),Ok(b))=(a.parse::<i64>(),b.parse::<i64>()) else{return false};a.checked_sub(b).is_none()}",
+            "fn f(a:&str,b:&str)->bool{let (Ok(a),Ok(b))=(a.parse::<i32>(),b.parse::<i32>()) else{return true};a.checked_sub(b).is_none()}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused");
+            assert!(d.blood.is_none())
+        }
+    }
+    #[test]
+    fn escaped_scalar_scan_refuses_different_consumption_or_external_capture() {
+        let yes = one(
+            "fn f(s:&str)->bool{let mut chars=s.chars();let mut escapes=std::iter::from_fn(||chars.find(|c|*c=='!').and_then(|_|chars.next()));escapes.all(|c|matches!(c,'a'|'b'))}",
+        );
+        assert_eq!(yes.status, "draft");
+        assert!(yes.blood.unwrap().contains("escaped_pending"));
+        for src in [
+            "fn f(s:&str)->bool{let mut chars=s.chars();let mut escapes=std::iter::from_fn(||chars.find(|c|*c=='!').and_then(|_|chars.next_back()));escapes.all(|c|c=='a')}",
+            "fn f(s:&str,t:char)->bool{let mut chars=s.chars();let mut escapes=std::iter::from_fn(||chars.find(|c|*c=='!').and_then(|_|chars.next()));escapes.all(|c|c==t)}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused");
+            assert!(d.blood.is_none())
+        }
+    }
+    #[test]
+    fn substring_boundary_query_only_accepts_verified_indices() {
+        let yes = one(
+            "fn f(s:&str,n:&str)->bool{let edge=|c:Option<char>|c.is_none_or(|c|!c.is_ascii_alphanumeric());s.match_indices(n).any(|(i,_)|edge(s[..i].chars().next_back())&&edge(s[i+n.len()..].chars().next()))}",
+        );
+        assert_eq!(yes.status, "draft");
+        assert!(yes.blood.unwrap().contains("char_start_before"));
+        let no = one(
+            "fn f(s:&str,n:&str)->bool{let edge=|c:Option<char>|c.is_none_or(|c|!c.is_ascii_alphanumeric());s.match_indices(n).any(|(i,_)|edge(s[..i].chars().next_back())&&edge(s[i..].chars().next()))}",
+        );
+        assert_eq!(no.status, "refused");
+        assert!(no.blood.is_none())
     }
 }

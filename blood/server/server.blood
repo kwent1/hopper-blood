@@ -110,8 +110,7 @@ layer NativeApp(move site:SiteSnapshot, move data:PublicData, move web:WebAssets
                     if req.method()==.Get||req.method()==.Head{return secure(http.Response.empty(308u16).with_header("Location","/auto-porter"))}
                     return secure(http.Response.empty(405u16).with_header("Allow","GET,HEAD"))
                 }
-                if path.starts_with("/api/"){return secure(api_error(404u16,"there is nothing at this address"))}
-                return secure(page(site,"not-found"))
+                return secure(not_found_page(site,path))
             }
             return secure(move answer)
         }
@@ -152,55 +151,17 @@ layer NativeApp(move site:SiteSnapshot, move data:PublicData, move web:WebAssets
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process, std.sys.Signals } {
-    let args=std.os.args()
-    // Preserve both the original server's flag contract (cwd is the trusted
-    // public checkout) and the earlier preview positional root/[port] form.
-    let positional=args.len()>0u64&&!args[0].starts_with("--")
-    let root=if positional{args[0].clone()}else{"."}
-    let port:u64=8080u64
-    let i:u64=if positional{1u64}else{0u64}
-    if positional&&args.len()>1u64&&!args[1].starts_with("--"){
-        port=std.num.parse_u64(args[1])??65536u64;i=2u64
-        if port==0u64||port>65535u64{std.sys.Stdio.eprintln("Port must be between 1 and 65535");return 1u8}
-    }
-    let cache_root:Option<str>=if positional{.None}else{.Some("cache")}
-    let library_path:Option<str>=.None
-    let web_dir:Option<str>=.None
-    let live=false
-    let trusted_proxy=false
-    let browser_mode=BrowserMode.Stock
+    let parsed=parse_server_args(std.os.args()) catch {ServerArgError{message}=>{std.sys.Stdio.eprintln(message);return 1u8}}
+    let root=parsed.root.clone();let port=parsed.port;let cache_root=parsed.cache_root.clone()
+    let library_path=parsed.library_path.clone();let web_dir=parsed.web_dir.clone()
+    let live=parsed.live;let trusted_proxy=parsed.trusted_proxy;let browser_mode=parsed.browser_mode;let original_pages=parsed.original_pages
     let fixtures:Option<Vec<FixtureRow>>=.None
     let fixture_hash:u64=14695981039346656037u64
-    while i<args.len(){
-        if args[i]=="--live-modrinth"{live=true;i+=1u64;continue}
-        if args[i]=="--trusted-cloudflare-proxy"{trusted_proxy=true;i+=1u64;continue}
-        if args[i]=="--no-cache"{cache_root=.None;i+=1u64;continue}
-        if i+1u64>=args.len(){std.sys.Stdio.eprintln("Missing option value");return 1u8}
-        match args[i]{
-            "--listen"=>{
-                let address=args[i+1u64]
-                if !address.starts_with("127.0.0.1:"){std.sys.Stdio.eprintln("Only 127.0.0.1 listeners are permitted");return 1u8}
-                port=std.num.parse_u64(address[10u64..address.len()])??65536u64
-                if port>65535u64{std.sys.Stdio.eprintln("Invalid listen port");return 1u8}
-            },
-            "--root"=>{root=args[i+1u64].clone()},
-            "--library"=>{library_path=.Some(args[i+1u64].clone())},
-            "--ports"=>{}, // original compatibility option: accepted but ignored
-            "--web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone())},
-            "--blood-web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodCheck},
-            "--blood-web-starter-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodStarter},
-            "--cache"=>{cache_root=.Some(args[i+1u64].clone())},
-            "--fixtures"=>{
-                let raw=std.sys.Fs.read_regular_bounded_nofollow(args[i+1u64],67108864u64) catch {std.sys.IoError{..}=>{std.sys.Stdio.eprintln("Cannot read explicit fixture file");return 1u8}}
-                let parsed=std.json.decode_bytes<Vec<FixtureRow>>(raw.view_of()) catch {std.json.Bad{..}=>{std.sys.Stdio.eprintln("Malformed fixture JSON");return 1u8}}
-                fixtures=.Some(move parsed)
-                fnv1a(mut fixture_hash,raw.view_of())
-            },
-            _=>{std.sys.Stdio.eprintln("Unknown option");return 1u8}
-        }
-        i+=2u64
+    if parsed.fixture_path is .Some(path){
+        let raw=std.sys.Fs.read_regular_bounded_nofollow(path,67108864u64) catch {std.sys.IoError{..}=>{std.sys.Stdio.eprintln("Cannot read explicit fixture file");return 1u8}}
+        let rows=std.json.decode_bytes<Vec<FixtureRow>>(raw.view_of()) catch {std.json.Bad{..}=>{std.sys.Stdio.eprintln("Malformed fixture JSON");return 1u8}}
+        fixtures=.Some(move rows);fnv1a(mut fixture_hash,raw.view_of())
     }
-    if live && fixtures is .Some {std.sys.Stdio.eprintln("--live-modrinth and --fixtures are mutually exclusive");return 1u8}
     if live {std.sys.Stdio.eprintln("Explicit live Modrinth mode: port verification is not implied; localhost only.")}
     if trusted_proxy{std.sys.Stdio.eprintln("CF-Connecting-IP is trusted only because the operator explicitly enabled a private Cloudflare proxy. Do not expose this listener directly.")}
     let lib_path=library_path??std.path.join(root,"library")
@@ -213,14 +174,15 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     let web=WebAssets.load(root,web_dir,data.full_json) catch {
         _=>{std.sys.Stdio.eprintln("Cannot load the selected browser checker artifacts or fixed public assets");return 1u8}
     }
-    let site=SiteSnapshot.load(root,data.roadmap,web,browser_mode) catch {_=>{std.sys.Stdio.eprintln("Cannot load complete immutable public asset snapshot");return 1u8}}
+    let site=SiteSnapshot.load(root,data.roadmap,web,browser_mode,original_pages) catch {_=>{std.sys.Stdio.eprintln("Cannot load complete immutable public asset snapshot");return 1u8}}
     if web_dir is .Some {
         if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT Fabric resource-only and pinned hook TODO scaffold subset")}
         else if browser_mode is .BloodCheck {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
         else {std.sys.Stdio.eprintln("Serving explicitly supplied upstream Rust browser checker artifacts; not native Blood WASM")}
     }
     let exe=std.sys.Process.self_path()??""
-    let generation=stamp(lib_path,exe)
+    let generation=if cache_root is .Some {verified_stamp(lib_path,exe)??""}else{""}
+    if cache_root is .Some&&generation==""{std.sys.Stdio.eprintln("Cannot verify cache stamp inputs; keeping reports in memory");cache_root=.None}
     if fixtures is .Some {fnv1a(mut fixture_hash,generation);generation=std.text.fmt_hex_u64(fixture_hash,16u64)}
     let cache=Cache.open(cache_root,generation,std.sys.Clock.wall().ns)
     if cache_root is .Some && !cache.disk_enabled() {std.sys.Stdio.eprintln("Disk cache not usable; keeping reports in memory")}
@@ -236,7 +198,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         defer handle.release()
         let state=std.sync.Mutex.new(move rt)
         let library=std.sync.Mutex.new(data.library.clone())
-        let gate=std.sync.Mutex.new(Set.new<str>())
+        let gate=std.sync.Mutex.new(FlightQueue.new())
         let turns=std.sync.Semaphore.new(AT_ONCE)
         std.sys.Stdio.eprintln("Local Blood server: http://127.0.0.1:${handle.port()}; $workers workers, max 4 concurrent checks; Ctrl-C to stop")
         provide {http.SseHub.None,hopper.network.SystemCurl,CheckWorker(move state,move library,move gate,move turns,trusted_proxy)}{

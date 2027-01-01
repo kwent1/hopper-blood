@@ -186,6 +186,19 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
     fails { LibraryError, std.sys.IoError, hopper.limits.LimitError, zip.Error, ScanError } {
     let license = hopper_metadata.license.check(spdx)
     let private_port = license.verdict is .Stop && requested && license.private
+    if options.upstream {
+        // Keep the existing no-I/O license gate and use the public native
+        // counterpart of hopper_core::check/check_for for the upstream shape.
+        let stopped = license.verdict is .Stop && !private_port
+        let jar: Option<Vec<u8>> = if stopped { .None } else {
+            .Some(std.sys.Fs.read_regular_bounded(path,256u64 << 20)?.into_vec())
+        }
+        let library = if stopped { Library.new([]) } else { load_library(root)? }
+        let upstream = if requested { check_for(library,spdx,jar,true,options.input)? }
+            else { check(library,spdx,jar,options.input)? }
+        std.sys.Stdio.write_out("${upstream_report_text(move upstream, options)}\n")?
+        return 0u8
+    }
     let report = if license.verdict is .Stop && !private_port { refused_report(license) } else {
         let data = std.sys.Fs.read_regular_bounded(path,256u64 << 20)?
         report_for_bytes(load_library(root)?,data,spdx,private_port,options.input)?

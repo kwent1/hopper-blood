@@ -1,0 +1,27 @@
+namespace hopper.native_converter
+
+// Native closed-class augmentation. It consumes the established native
+// conversion result and replaces only an otherwise unresolved standalone
+// class. Unrelated output and unsupported cases retain exactly the existing
+// pure/native converter result; no Rust fallback exists.
+pub fn augment_closed_classes(legacy:converter.Converted,request:converter.ParsedRequest)->converter.Converted needs {java_ast.ParserC}{
+    if request.files.len()!=1||request.event_hooks.len()!=0||request.selected_resources.len()!=0||legacy.complete||
+        legacy.hooks.keys_cloned().len()!=0||legacy.sunrise.keys_cloned().len()!=0||legacy.variables.len()!=0||
+        legacy.settings.len()!=0||legacy.keys.len()!=0||legacy.key_ids.keys_cloned().len()!=0||legacy.key_defaults.keys_cloned().len()!=0||
+        legacy.resource_fragments.len()!=0||legacy.warnings.len()!=0||legacy.statements!=0||legacy.converted!=0||legacy.kept!=0||
+        legacy.classes.keeps||legacy.classes.draws||legacy.classes.files.len()>1{return legacy.clone()}
+    let sources:Vec<java_ast.SourceFile>=[]
+    for f in request.files{sources.push(java_ast.SourceFile{path:f.path.clone(),text:f.text.clone()})}
+    let .Ok(project)=java_ast.parse_project(sources) else{return legacy.clone()}
+    let candidates=java_ast.original_core_classes(project.files)
+    if candidates.len()!=1{return legacy.clone()}
+    let c=candidates[0]
+    // A successful legacy module stays unchanged; the new route is for an
+    // otherwise unresolved closed class, not an uncontrolled rewrite.
+    if legacy.classes.left==0&&legacy.classes.files.len()!=0{return legacy.clone()}
+    if legacy.classes.files.len()==1&&legacy.classes.files[0].0!=c.module{return legacy.clone()}
+    let out=legacy.clone()
+    out.classes.files=[(c.module.clone(),"//! Converted from ${project.files[0].path} by Hopper's rules: check it.\n\n${c.code}")]
+    out.classes.methods=c.methods;out.classes.statements=c.statements;out.classes.left=0
+    out
+}

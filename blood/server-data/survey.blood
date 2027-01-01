@@ -61,23 +61,30 @@ fn query_limit(q: str) -> str {
 @derive(Copy,Eq,Ord)
 struct Ranked { rank: u64, downloads_desc: u64, index: u64 }
 
+// The page needs only the best K rows, not a full sorted copy of all matches.
+// Keep the greatest (worst) retained key at the max-heap root. Including the
+// original index gives exactly the original stable tie order.
+fn keep_rank(mut ranks:std.BinaryHeap<Ranked>,cap:u64,row:Ranked){
+    if ranks.len()<cap{ranks.push(row)}
+    else if ranks.peek_cloned() is .Some(worst) && row<worst{let _=ranks.replace_top(row)}
+}
+
 pub fn Finder.find(f: Finder, query: str) -> SearchResult {
     let q = query_limit(query)
     let words = std.text.split_whitespace(q)
     let result = SearchResult { date: f.date.clone(), total: 0u64, mods: [] }
     if words.len() == 0u64 { return move result }
-    let ranks = Vec.new<Ranked>()
+    let ranks:std.BinaryHeap<Ranked>=std.BinaryHeap.with_capacity(FOUND)
     for i in 0..f.mods.len() {
         let row = f.mods[i]
         let ok = for word in words { if !row.hay.contains(word) { break false } } else { true }
         if !ok { continue }
         let rank = if row.title_lower == q || row.slug_lower == q { 0u64 } else if row.title_lower.starts_with(q) || row.slug_lower.starts_with(q) { 1u64 } else { 2u64 }
-        ranks.push(Ranked { rank, downloads_desc: std.u64.MAX - row.mod.downloads, index: i })
+        result.total+=1u64
+        keep_rank(mut ranks,FOUND,Ranked { rank, downloads_desc: std.u64.MAX - row.mod.downloads, index: i })
     }
-    ranks.sort()
-    result.total = ranks.len()
-    let cap = std.num.min<u64>(FOUND,ranks.len())
-    for i in 0..cap { result.mods.push(row_for_page(f.mods[ranks[i].index].mod)) }
+    let selected=std.BinaryHeap.into_sorted_vec(move ranks)
+    for row in selected { result.mods.push(row_for_page(f.mods[row.index].mod)) }
     move result
 }
 
@@ -101,17 +108,16 @@ pub struct SurveyPage {
 }
 
 fn sorted_group(s: Survey, verdict: str) -> Vec<SurveyMod> {
-    let ranks = Vec.new<Ranked>()
+    let ranks:std.BinaryHeap<Ranked>=std.BinaryHeap.with_capacity(READY)
     for i in 0..s.mods.len() {
         let m = s.mods[i]
         if m.verdict != verdict { continue }
         let rank = if verdict == "partial" { m.unknown.to_u64() + (m.unknown_mixins ?? 0u32).to_u64() } else { 0u64 }
-        ranks.push(Ranked { rank, downloads_desc: std.u64.MAX - m.downloads, index: i })
+        keep_rank(mut ranks,READY,Ranked { rank, downloads_desc: std.u64.MAX - m.downloads, index: i })
     }
-    ranks.sort()
+    let selected=std.BinaryHeap.into_sorted_vec(move ranks)
     let out = Vec.new<SurveyMod>()
-    let cap = std.num.min<u64>(READY,ranks.len())
-    for i in 0..cap { out.push(row_for_page(s.mods[ranks[i].index])) }
+    for row in selected { out.push(row_for_page(s.mods[row.index])) }
     move out
 }
 

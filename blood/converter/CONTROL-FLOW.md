@@ -150,3 +150,11 @@ formatting must be verified again; standalone evidence is not automatically
 an integrated artifact test.
 
 No network, actual game execution, or remote publication occurred.
+
+## Straight-line primitive compound mutations
+
+See [LINEAR-INT-UPDATES.md](LINEAR-INT-UPDATES.md) for the conservative
+legacy literal-int update proof and actual JVM/generated Rust execution
+evidence. This resolves the three-statement supplemental callback's
+local-coverage gap without turning the unsupported method into executable
+code. The structural loop proof itself remains unchanged.

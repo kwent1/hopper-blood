@@ -19,6 +19,16 @@ pub fn checked_with_version(p: hopper.modrinth.Project,v: hopper.modrinth.Versio
     CheckedFile {slug:p.slug.clone(),title:p.title.clone(),icon_url:p.icon_url.clone(),version:.Some(v.number.clone()),
         file:.Some(v.file_name.clone()),games:v.games.clone(),report:as_upstream_report(r)}
 }
+/// Native local counterpart of mod_page::report. All actual checker and
+/// embedded-license safeguards are retained; no network or hash claim is made
+/// by this function itself. Captured inputs bind bytes before calling it.
+pub fn checked_report(library:Library,p:hopper.modrinth.Project,v:hopper.modrinth.Version,jar:[u8],private_requested:bool,input:JarInput=.PublishedArchive)->CheckedFile
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    let l=hopper_metadata.license.check(p.license)
+    let private_port=l.verdict is .Stop&&private_requested&&l.private
+    let r=report_for_bytes(library,jar,p.license,private_port,input)?
+    checked_with_version(p,v,r)
+}
 pub fn verify_captured(v: hopper.modrinth.Version, bytes: [u8]) fails { ScanError } {
     let .Some(expected) = v.sha512 else { fail ScanError { message:"the selected file has no SHA-512 digest; cannot bind it to a local JAR" } }
     if expected.len != 128u64 || !std.text.is_ascii(expected) || expected.ascii_lower_str() != std.enc.hex_str(std.crypto.sha512(bytes)) {
@@ -49,9 +59,7 @@ pub fn run_captured_check(root: str,path: str,source: str,private_requested: boo
     let usable = hopper.modrinth.plan(raw,p,input.get("versions") ?? .Null,game,200u64 << 20)?
     let bytes = std.sys.Fs.read_regular_bounded(path,200u64 << 20)?
     verify_captured(usable.version,bytes)?
-    let l = hopper_metadata.license.check(p.license)
-    let private_port = private_requested && l.verdict is .Stop && l.private
-    let result = report_for_bytes(load_library(root)?,bytes,p.license,private_port)?
-    std.sys.Stdio.write_out("${std.json.encode(checked_with_version(p,usable.version,result))}\n")?
+    let result=checked_report(load_library(root)?,p,usable.version,bytes,private_requested)?
+    std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
     0u8
 }

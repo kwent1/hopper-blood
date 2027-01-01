@@ -136,11 +136,11 @@ priv fn rich_client(name:str,ctx:Context)->bool{
     ctx.client!=""&&name==ctx.client||ctx.client_singleton!=""&&name==ctx.client_singleton||ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance()"||name=="MinecraftClient.getInstance()")
 }
 priv fn rich_player(name:str,ctx:Context)->bool{
-    ctx.client!=""&&name=="${ctx.client}.player"||ctx.client_singleton!=""&&name=="${ctx.client_singleton}.player"||ctx.player_alias!=""&&name==ctx.player_alias||ctx.shape.mixin_player&&(name=="player"||name=="this.player")||
+    ctx.client!=""&&name=="${ctx.client}.player"||ctx.client_singleton!=""&&name=="${ctx.client_singleton}.player"||role_player(ctx,name)||ctx.shape.mixin_player&&(name=="player"||name=="this.player")||
         ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().player"||name=="MinecraftClient.getInstance().player")
 }
 priv fn rich_level(name:str,ctx:Context)->bool{
-    ctx.client!=""&&(name=="${ctx.client}.level"||name=="${ctx.client}.world")||ctx.client_singleton!=""&&(name=="${ctx.client_singleton}.level"||name=="${ctx.client_singleton}.world")||ctx.level_alias!=""&&name==ctx.level_alias||
+    ctx.client!=""&&(name=="${ctx.client}.level"||name=="${ctx.client}.world")||ctx.client_singleton!=""&&(name=="${ctx.client_singleton}.level"||name=="${ctx.client_singleton}.world")||role_level(ctx,name)||
         ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().level"||name=="MinecraftClient.getInstance().world")
 }
 priv fn rich_font(name:str,ctx:Context)->bool{
@@ -237,15 +237,26 @@ priv fn rich_connection(receiver:str,ctx:Context)->bool{
         if !rich_client(root,ctx){continue}
         if receiver=="$root.getConnection()"||receiver=="$root.getNetworkHandler()"||receiver=="$root.player.connection"||receiver=="$root.player.networkHandler"{return true}
     }
-    ctx.player_alias!=""&&(receiver=="${ctx.player_alias}.connection"||receiver=="${ctx.player_alias}.networkHandler")
+    for name in role_names(ctx){if role_player(ctx,name)&&(receiver=="$name.connection"||receiver=="$name.networkHandler"){return true}}
+    false
 }
 priv fn rich_effect_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,ctx:Context)->Option<str>{
     if hook_log_stmt(ts,receiver,method,args,ctx) is .Some(line){return .Some(line)}
     if read_only(ctx)||!rich_client_hook(ctx){return .None}
-    if method=="setScreen"&&args.len()==1u64&&compact(ts,args[0].a,args[0].b)=="null"{
-        if rich_client(receiver,ctx){return .Some("host.close_screen();")}
+    if method=="setScreen"&&args.len()==1u64{
+        let client=rich_client(receiver,ctx)
         for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
-            if rich_client(root,ctx)&&receiver=="$root.gui"{return .Some("host.close_screen();")}
+            if rich_client(root,ctx)&&receiver=="$root.gui"{client=true}
+        }
+        if !client{return .None}
+        let screen=args[0]
+        if compact(ts,screen.a,screen.b)=="null"{return .Some("host.close_screen();")}
+        // Only a recognized settings screen constructor with no evaluated argument or a null
+        // parent is safe to replace. The generated settings page must actually contain options.
+        if !ctx.sunrise&&ctx.has_config&&screen.b>=screen.a+4u64&&t(ts,screen.a)=="new"&&ident(t(ts,screen.a+1))&&t(ts,screen.a+2)=="("&&ts[screen.a+2].pair==screen.b-1u64{
+            let name=t(ts,screen.a+1)
+            let parent=compact(ts,screen.a+3,screen.b-1)
+            if (name=="ConfigScreen"||name=="SettingsScreen")&&(parent==""||parent=="null"){return .Some("host.open_mod_settings(ID);")}
         }
     }
     if rich_player(receiver,ctx){
@@ -266,7 +277,7 @@ priv fn rich_effect_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,c
     }
     if !ctx.sunrise&&method=="setOverlayMessage"&&args.len()==2u64&&compact(ts,args[1].a,args[1].b)=="false"{
         for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
-            if rich_client(root,ctx)&&receiver=="$root.gui"{
+            if rich_client(root,ctx)&&(receiver=="$root.gui"||receiver=="$root.gui.hud"||receiver=="$root.inGameHud"){
                 let v=text_expr(ts,args[0],ctx)?
                 return .Some("let _ = host.show_action_bar($v);")
             }
@@ -338,4 +349,31 @@ priv fn rich_mentions_local(line:str,name:str)->bool {
         if same{return true}
     }
     false
+}
+
+
+// Hopper drops production Java assertions. Only a side-effect-free literal
+// or the exact admitted client/local-player non-null test is safe to omit.
+// Unknown assertion bodies remain explicit TODOs: no call or mutation erased.
+priv fn rich_assert_noop(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->bool{
+    if a>=b{return false}
+    let r=Range{a,b}
+    for _ in 0u64..24u64{
+        if r.b<=r.a+2u64||t(ts,r.a)!="("||ts[r.a].pair!=r.b-1u64{break}
+        r.a+=1u64;r.b-=1u64
+    }
+    if r.b==r.a+1u64&&t(ts,r.a)=="true"{return true}
+    if !rich_client_hook(ctx){return false}
+    let split=r.a
+    for i in r.a..r.b{
+        if t(ts,i)=="!="{
+            if split!=r.a{return false};split=i
+        }
+    }
+    if split<=r.a||split+1u64>=r.b{return false}
+    let known=""
+    if split+2u64==r.b&&t(ts,split+1u64)=="null"{known=compact(ts,r.a,split)}
+    else if split==r.a+1u64&&t(ts,r.a)=="null"{known=compact(ts,split+1u64,r.b)}
+    else{return false}
+    rich_client(known,ctx)||rich_player(known,ctx)
 }

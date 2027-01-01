@@ -51,6 +51,16 @@ test "invalid range, unknown config annotation and final options remain out" {
     }"#,"")
     assert c.settings.len()==0
 }
+test "config any guards settings-screen routing" {
+    let c=config_test("class ModConfig implements ConfigData { boolean enabled=true; }","c.setScreen(new ConfigScreen(null));")
+    assert c.settings.len()==1&&tick_lines(c)==["host.open_mod_settings(ID);"]
+    let sun=c.sunrise.get_cloned("client_tick_post")??[]
+    assert sun.len()==1&&sun[0].lines[0].starts_with("// TODO (Java):")
+    let empty=config_test("class ModConfig implements ConfigData { int unbounded=7; }","c.setScreen(new ConfigScreen(null));")
+    assert empty.settings.is_empty()&&empty.converted==0&&tick_lines(empty)[0].starts_with("// TODO (Java):")
+    let side=config_test("class ModConfig implements ConfigData { boolean enabled=true; }","c.setScreen(new ConfigScreen(getParent()));")
+    assert side.converted==0&&tick_lines(side)[0].starts_with("// TODO (Java):")
+}
 test "old config removed and duplicates retain labels" {
     let c=convert([
       JavaFile{path:"ModConfig.java",text:"class ModConfig implements ConfigData { boolean enabled=true; }"},

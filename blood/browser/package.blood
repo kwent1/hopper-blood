@@ -2,7 +2,7 @@ Package {
     name: "hopper.browser"
     version: "0.1.0"
     entry: "hopper.browser.main"
-    ffi: Ffi { symbols: ["hopper_browser_request", "hopper_browser_check"] }
+    ffi: Ffi { symbols: ["hopper_browser_request", "hopper_browser_check", "hopper_browser_library_open", "hopper_browser_library_close", "hopper_browser_check_cached"] }
     deps: [
         Dep { name: "hopper.source", source: .Path { path: "../source" } },
         Dep { name: "hopper.projectgen", source: .Path { path: "../projectgen" } },

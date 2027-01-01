@@ -4,19 +4,20 @@ namespace hopper.server
 // No route constructs a filesystem path, and a later edit cannot change an
 // already-versioned response. A restart adopts the new complete snapshot.
 struct SiteSnapshot {
-    pages:Map<str,str>,style:Vec<u8>,logo:Vec<u8>,og:Vec<u8>,security:Vec<u8>,builds:str
+    pages:Map<str,str>,style:Vec<u8>,logo:Vec<u8>,og:Vec<u8>,security:Vec<u8>,builds:str,original:Option<OriginalPages>=.None
 }
-fn SiteSnapshot.load(root:str,road:hopper.server_data.Page,web:WebAssets,mode:BrowserMode)->SiteSnapshot
+fn SiteSnapshot.load(root:str,road:hopper.server_data.Page,web:WebAssets,mode:BrowserMode,original_layout:bool=false)->SiteSnapshot
     needs {std.sys.Fs} fails {std.sys.IoError,std.Malformed,InvalidWeb,std.json.Bad}{
     let dir=std.path.join(root,"server/static")
     let nav=read_page(dir,"nav.html")?
     let footer=read_page(dir,"footer.html")?
     let pages=Map.new<str,str>()
-    for (name,file) in [("check","index.html"),("docs","docs.html"),("auto-porter","auto-porter.html"),("library","library.html"),("survey","survey.html"),("roadmap","roadmap.html"),("not-found","not-found.html")]{
+    let original:Option<OriginalPages>=.None
+    if original_layout{original=.Some(OriginalPages.load(dir,road,web,nav,footer)?)}else{for (name,file) in [("check","index.html"),("docs","docs.html"),("auto-porter","auto-porter.html"),("library","library.html"),("survey","survey.html"),("roadmap","roadmap.html"),("not-found","not-found.html")]{
         let body=read_page(dir,file)?
         let layout=render_layout(PageTemplate{body,nav:nav.clone(),footer:footer.clone(),current:name.clone()},road,web,mode)
         pages.insert(name.clone(),layout)
-    }
+    }}
     let css=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(dir,"site.css"),2097152u64)?
     let og=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"assets/og.png"),8388608u64)?
     // Refuse a trusted checkout edited concurrently during startup rather than
@@ -26,11 +27,19 @@ fn SiteSnapshot.load(root:str,road:hopper.server_data.Page,web:WebAssets,mode:Br
     }
     let logo=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"assets/logo.png"),8388608u64)?
     let security=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(dir,"security.txt"),1048576u64)?
-    SiteSnapshot{pages,style:css.into_vec(),logo:logo.into_vec(),og:og.into_vec(),security:security.into_vec(),builds:sorted_json(builds_json())?}
+    SiteSnapshot{pages,style:css.into_vec(),logo:logo.into_vec(),og:og.into_vec(),security:security.into_vec(),builds:sorted_json(builds_json())?,original}
 }
 fn page(site:SiteSnapshot,current:str)->http.Response{
+    if site.original is .Some(p){return match current{
+        "check"=>original_check_page(p),"docs"=>original_docs_page(p),"auto-porter"=>original_auto_porter_page(p),"library"=>original_library_page(p),"survey"=>original_survey_page(p),"roadmap"=>original_roadmap_page(p),_=>original_not_found(p,"/")
+    }}
     let body=site.pages.get_cloned_str(current)??""
     http.Response.text(if current=="not-found"{404u16}else{200u16},body).with_content_type("text/html; charset=utf-8")
+}
+fn not_found_page(site:SiteSnapshot,path:str)->http.Response{
+    if site.original is .Some(p){return original_not_found(p,path)}
+    if path.starts_with("/api/"){return api_error(404u16,"there is nothing at this address")}
+    page(site,"not-found")
 }
 
 // Rust's serde_json::json! map serialization uses lexicographic object key

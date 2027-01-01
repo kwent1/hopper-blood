@@ -94,12 +94,9 @@ priv fn fitted_sources_from_scan(ready:ReadyRemote,request:SourceFitRequest,scan
     let game=source_game(ready.version.games,request.target_game)
     if classes.len()==0u64{fail net_error(.BadResponse,"the mod has no code of its own")}
     let loader=if scan.info.loader=="neoforge" {hopper_metadata.meta.Loader.NeoForge}else{hopper_metadata.meta.Loader.Fabric}
-    let refs=try github_refs(ready,request.verified_source_license)
+    let refs=github_refs_maybe(ready,request.verified_source_license)?
     let at:Option<hopper.modrinth.Ref>=.None
-    match refs {
-        .Ok(list)=>{at=fitting_ref(list,scan.info.version,game,loader)},
-        .Err(e)=>{if !fallback_eligible(e){fail e}},
-    }
+    if refs is .Some(list){at=fitting_ref(list,scan.info.version,game,loader)}
     if at is .Some(ref){
         let result=try select_ref_source(ready,request,at,classes,game,loader)
         match result {

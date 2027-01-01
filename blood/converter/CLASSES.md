@@ -52,6 +52,46 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   assignment, increments, compound arithmetic, if/else, while, canonical
   increasing for loops, break and continue. The loop shape is rejected when
   changing loop bounds or the counter cannot be represented by the Rust range.
+* Typed Java `switch` value expressions with single-expression arrow arms:
+  integral byte/short/int or proven non-null String selectors, decimal case
+  literals (including negative values), literal String alternatives, and one
+  explicit default. It emits a Rust `match`, evaluates the selector once,
+  preserves selected-arm evaluation and the scalar type of every arm, and
+  rejects duplicate/out-of-range labels. Mixed numeric result types, null
+  labels, patterns, guards, colon groups, fallthrough and block `yield`
+  remain explicit whole-method refusals. This is a subset of the original
+  class switch writer, not full Java switch coverage. The [native
+  differential](classes-switch-differential-results.json) compiled and
+  ran both original and Blood-emitted Rust for seven cases (25 scalar
+  observations), including UTF-8 case text, f32 bits and exactly-once
+  selector/lazy arm evaluation; seven unsupported cases remained unported.
+* Class-level `switch` statements with arrow arms use the same bounded
+  selector and literal-label rules. A single typed effect or a supported
+  braced body is emitted as a Rust match arm. Existing assignment, list/map/
+  array mutation, known method call, and return analysis preserve local scope
+  and the receiver's mutation requirements. An absent default is a no-op
+  wildcard; all-return analysis requires an explicit default and every arm
+  returning. Nested switches are admitted, but in arrow arms every `break`,
+  `continue`, `yield`, unknown side effect, and non-effect expression remains
+  a whole-method refusal. The same differential compiled and executed
+  seven additional statement fixtures with 21 exact observations, including
+  mutable instance fields, a reassigned owned String selector, nested switches
+  and exactly-once selector/selected-call side effects.
+* Colon-style statement groups share the same literal selector and label
+  rules, including stacked empty labels, a default co-label, and a final
+  empty group. A group must finish with an unconditional, unlabeled
+  switch-local `break;` or a proven return, except for the final group
+  which may reach the switch end. A terminal `break;` is consumed rather
+  than incorrectly targeting a surrounding Rust loop. Locals are permitted
+  in a sole explicit Java block; unbraced local declarations could have
+  switch-wide scope, so are refused. Actual cross-group fallthrough,
+  mixed arrow/colon styles, conditional, nested, or labelled jumps,
+  and `continue`/`yield` remain refusals. The [combined differential](classes-switch-differential-results.json) now contains 22 executable
+  fixtures, all matched against original Hopper output (71 independent
+  scalar observations, 25 from the new colon fixtures), and 23 safe
+  whole-method refusals. The loop fixture explicitly verifies that a
+  switch-local break does not exit the enclosing loop. This does not
+  claim general Java switch parity.
 * Decimal literals, Java integer promotion, explicit numeric casts, checked
   narrow constants, binary precedence, signed/unsigned shifts, boolean logic,
   integer wrapping operations (including MIN/-1), selected integral Math

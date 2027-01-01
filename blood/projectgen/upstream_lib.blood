@@ -94,8 +94,19 @@ struct UpRange {min:f64,max:f64,step:f64,default:f64}
 @derive(std.Json)
 struct UpChoice {options:Vec<str>,default:u64}
 fn up_float(v:f64)->str {
-    let s=std.json.encode(v)
-    if s.contains(".")||s.contains("e")||s.contains("E"){s}else{"$s.0"}
+    // Upstream SettingKind::Range uses Rust Debug, not serde_json's JSON
+    // spelling. Blood's shortest display matches the Debug exponent windows,
+    // omits the positive exponent sign and preserves signed zero.
+    "$v"
+}
+test "original setting range formats Rust debug floats" {
+    assert up_float(-0.0)=="-0.0"
+    assert up_float(0.0001)=="0.0001"
+    assert up_float(0.00001)=="1e-5"
+    assert up_float(1e15)=="1000000000000000.0"
+    assert up_float(1e16)=="1e16"
+    assert up_float(std.f64.from_bits(1u64))=="5e-324"
+    assert up_float(std.f64.from_bits(0x7fef_ffff_ffff_ffffu64))=="1.7976931348623157e308"
 }
 fn up_setting(value:std.json.Value,named:Vec<str>)->str fails {std.json.Bad,Invalid}{
     let s=std.json.decode<UpSetting>(std.json.encode(value))?

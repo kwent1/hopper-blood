@@ -17,7 +17,7 @@ This package is a focused port of the pure and local-archive parts of Hopper's `
 - A slim analysis ZIP is never a playable mod, nor is it intended for distribution. The public CLI emits its class names, retained paths and size only. It does not emit class bytes. Kept entries preserve compressed payload bytes; discarded asset files leave empty folder markers. Owned compatible nested bundles retain code opaque for later analysis; other bundles retain metadata only, with broken/excluded entries left empty. License and private-port checks run before reading local archives; Java source retrieval is refused for private or stopped licenses.
 - The original JAR contents and third-party license notices are not rewritten. No class method instructions are interpreted, no Java decompilation takes place, no external archives are executed, and no network requests are dispatched.
 - Blood's first-party ZIP package accepts a bounded full in-memory archive. It is not a streaming ZIP reader accepting Rust's Read+Seek interface. The port can parse and slim a bounded already-downloaded JAR, but does not reproduce Rust's sparse network downloading of a large JAR. The pure remote state machine can be wired to an explicit Rust range transport later. Its `request` returns a half-open byte range or none on EOF/cache hit; `supply` verifies that request and exact response size; `read_cached` returns a short read or refuses a cache miss. Missing/short responses set the sticky failed state; stale/mismatched responses are rejected without silently replacing the cache. Integer overflow and negative seeks are checked, including i64.MIN and u64.MAX. No unaudited Blood TLS is used.
-- `java_files` receives source ZIP bytes after an upstream source license/provenance check. It also verifies the declared license via the metadata package, rejects a private port, requires a bounded archive smaller than both the requested cap and 200 MiB, and accepts only selected valid UTF-8 Java files up to 1 MiB each. Repository-root paths, test/tests folders, other-loader folders, traversal and symlinks are checked. It returns source text only to authorized caller code; the CLI reports file paths and byte counts rather than showing source text.
+- `java_files` receives source ZIP bytes after an upstream source license/provenance check. It also verifies the declared license via the metadata package, rejects a private port, refuses explicitly all-rights-reserved repository-root LICENSE/LICENCE/COPYING files (UTF-8 or BOM-marked UTF-16), and bounds license inspection to 512 KiB per file and 2 MiB total. It requires a bounded archive smaller than both the requested cap and 200 MiB, and accepts only selected valid UTF-8 Java files up to 1 MiB each. Repository-root paths, test/tests folders, other-loader folders, traversal and symlinks are checked. It returns source text only to authorized caller code; the CLI reports file paths and byte counts rather than showing source text.
 - Differences versus upstream Rust: Blood ZIP validates more structure up front (including UTF-8 names and duplicate entries); malformed/unsafe entry paths can be refused where Rust read them without extracting. Source archive filtering is central-directory based, not a streaming local-header reader; global limits are stricter than merely streaming the HTTP response cap. Slim ZIP headers need not be byte-identical to Rust-generated ZIP headers, even when retained compressed payloads match. Do not reuse a Rust slim-cache entry as if it were a validated Blood slim output; use a distinct cache key/format provenance. The pinned upstream SLIM_VERSION constant is 4, but this port does not manage that cache.
 - For upstream callers, integration remains explicit; no hidden network download, no generated mod or game test.
 
@@ -68,3 +68,21 @@ legacy format. A matching FNV trailer is **not original JAR authentication**;
 native publication verification continues to use its separate full-file
 SHA-512 cache and never trusts a legacy slim blob as an original JAR.
 See qa/checksum-differential-results.json.
+
+### Loader selection and archive license contradiction proof
+
+Run the actual native source CLI against the original Rust loader predicate using
+synthetic source archives and the Rust toolchain:
+
+```sh
+python3 blood/source/qa/loader_selection_differential.py --repo . \
+  --binary ./blood/hopper-source --rustc rustc \
+  --out blood/source/qa/loader-selection-differential-results.json
+```
+
+This compares both loaders across 42 folder names, including exact names,
+case variants, Unicode and lookalikes, and checks exact selected paths/lengths.
+The binary also refuses a contradictory UTF-16 root license even when the
+caller supplied MIT. The separate license gate is intentionally stricter than
+Rust's streaming Java reader; it neither establishes a missing license nor
+claims that Blood implements the original streaming archive semantics.

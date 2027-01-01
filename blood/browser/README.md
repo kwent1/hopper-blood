@@ -2,7 +2,7 @@
 
 Blood 0.0.29 builds actual freestanding `wasm32-unknown-unknown` with `--emit cdylib`. The WASM module has zero imports, no process, filesystem or network effects. It reuses native Modrinth selection policy, metadata/license checks, SHA-512, the JAR classifier and original-shaped report projection. JavaScript owns transport; the standalone API consumes only explicit metadata and byte buffers.
 
-The caller-owned ABI has two exports: `hopper_browser_request` (policy JSON, output bytes) and `hopper_browser_check` (request JSON, JAR bytes, output bytes). The latter handles check and starter requests. The JS adapter loads WASM from an explicitly selected same-origin asset, allocates bounded buffers with `blood_alloc`/`blood_free`, refreshes memory views after allocation, and discards an instance after a trap. Bounds: 16 MiB request/response JSON, 200 MiB checker JAR, 64 MiB starter JAR, 1 MiB each for copied English lang and license files, 256 key labels. These are not a guarantee of memory use under adversarial compressed archives.
+The caller-owned ABI has two stateless exports: `hopper_browser_request` (policy JSON, output bytes) and `hopper_browser_check` (request JSON, JAR bytes, output bytes). The latter handles check and starter requests. Three additional exports open, use and release a retained parsed library for normal Checker instances. The JS adapter loads WASM from an explicitly selected same-origin asset, allocates bounded buffers with `blood_alloc`/`blood_free`, refreshes memory views after allocation, and discards an instance after a trap. Bounds: 16 MiB request/response JSON, 200 MiB checker JAR, 64 MiB starter JAR, 1 MiB each for copied English lang and license files, 256 key labels. These are not a guarantee of memory use under adversarial compressed archives.
 
 ## Build and verify
 
@@ -75,3 +75,121 @@ The hopper_metadata.lang.plain_lang function is shared with the original-format 
 The actual browser compatibility Checker.port now runs the same pure projectgen renderer as the native original CLI (no Fs/FFI/network, zero WASM imports). The standalone strict developer port method remains available for historical profile comparisons. The generic original method consumes the verified JAR, original mapping library and exact embedded build catalog generated from the original data. It supports original NeoForge/mixin/part and full mapping TODO starter output; no original Java source is translated in the browser.
 
 Actual imported release WASM compared all 27 original web fixture starter projects across three pinned builds, 222/222 extracted member bytes exact, including NeoForge, mixins and the entire mapping-name fixture. The separate 16 public/private/open/empty and four refusals again match the original web flow. Actual served original worker bridge passed. Current data sync 22eef516 independently repeated the 27 full web and native generator comparisons with all 6,343 mappings. See [full proof](full-starter-parity.json), [full private proof](full-private-starter-parity.json), [HTTP proof](full-worker-bridge-results.json), and full-catalog-receipts.json. All source starters remain unfinished.
+
+## Retained mapping index and stateless original picker
+
+The original Rust `Checker` holds a parsed `Library` for its lifetime. The
+Blood browser adapter now does the same: `hopper_browser_library_open` parses
+and indexes the complete JSON once, returns an opaque generation-tagged handle,
+and `hopper_browser_check_cached` uses that retained library for both scanning
+and starter generation. Requests no longer resend or reparse the full mapping
+library. The existing `hopper_browser_check` stateless ABI remains available
+for differential checks; no other backend changes. `Checker.free()` releases
+its handle; use after close is rejected. Finalization is only a best-effort
+cleanup fallback. Short output buffers do not leak newly opened handles, and
+trapped instances remain unusable. Keep matched WASM and JS artifacts together.
+
+Original `Checker.pick` is stateless **metadata selection**, not a download or
+authorization. It can be repeated or called without a previous `start`, even
+with overlapping private and public project metadata. The unchanged worker
+still invokes license-gated `start` before fetching a file. Strict developer
+`BloodChecker.pick` retains its license gate; actual `check` and both `port`
+methods retain their license, SHA-512 and other existing guards. No closed-license content is copied or
+published. Parallel JS initialization shares the pending same-origin WASM load.
+
+Reproduce the actual release-WASM regression using the unchanged Rust
+`mod_page::read_project` + `plan` picker oracle from the original web checker:
+
+```sh
+./build_browser.sh /absolute/output
+python3 make_fixture.py /tmp/browser-fixture.jar
+cargo build --locked --manifest-path proof-rust/Cargo.toml --bin browser-pick-oracle
+node verify_retained_library.mjs /absolute/output/hopper_web_bg.wasm \
+    /tmp/browser-fixture.jar /path/to/hopper/library \
+    proof-rust/target/debug/browser-pick-oracle
+```
+
+The test compares 14 original Rust picker cases against both the direct WASM
+operation and the compatibility bridge, validates stale-handle failure and
+independent checkers, matches original stateless report and Horizon/Sunrise
+starter bytes, and tests the unchanged restrictive license/digest path. It
+also measures seven alternating warm samples with a synthetic resource-only
+326-byte JAR and the full 6,343-entry mapping library. In the [first run](retained-library-first-run.json),
+the legacy stateless median was about 167 ms and the retained median about
+0.28 ms; opening the full retained index took about 225 ms once. In the
+second archived run, the respective medians were about 281 ms and 0.29 ms,
+and one-time opening took about 363 ms. Other compilation/test processes
+were active on the cloud computer, so these are not isolated throughput
+benchmarks. Serialized
+per-check request data shrank from 5,419,629 bytes to 913 bytes. These
+numbers isolate repeated mapping parse and transfer overhead in Node's WASM
+engine, not a claimed language-wide speedup, normal download latency, end-user
+native compilation time or in-game performance. See
+[raw proof](retained-library-proof.json) for one local run. Both target outputs
+remain ordinary unfinished Rust-source starters for the stock SDK/launcher.
+
+The existing strict browser WASM smoke test passed with all 6,343 mappings.
+The original private/public starter differential was also repeated through
+the new retained path (`verify_private_starter.py --full`): 16 successful
+ZIPs, 136 exact extracted members against unchanged Rust, and all 4 expected
+refusals. The [fresh regression output](retained-library-private-regression.json)
+was byte-identical to the historical `full-private-starter-parity.json`.
+Native and VM browser package tests passed 5/5 each; browser lint reported zero findings.
+
+## Original Modrinth JSON input and complete browser report differential
+
+The original worker supplies JSON strings, not already parsed objects. The
+compatibility adapter now passes those library/project/version strings to
+Blood without a redundant JavaScript parse/stringify. The raw Modrinth-answer
+parser gives the original `Modrinth's answer wasn't readable` diagnostic on
+malformed JSON and parses each answer when needed. In particular, `start`
+validates the game before deserializing project data, and `pick` validates
+the project before deserializing versions. Explicit developer object requests
+continue unchanged. Check and starter requests still enforce the existing
+stricter license, size and SHA-512 checks; no safety gate is relaxed to match
+the original Rust web frontend.
+
+The [new checked-report matrix](checked-corpus-parity.json) compares the **actual
+import-free release WASM** and the compatibility `Checker` call shape directly
+with the unchanged Rust `Library::from_json`, `mod_page::read_project`, `plan`,
+`stopped`, `slim` and `report` functions. Both use the exact same 6,343-entry
+library JSON. The fixture set is local and synthetic, including Fabric and
+NeoForge metadata, data-only mods, known/unmapped references, mixins, nested
+JARs, private-license choices, old/invalid metadata, archive errors, license
+conflicts, integrity failures, optional game filters, and malformed raw
+Modrinth JSON. It never downloads or executes a JAR.
+
+- All 60 Rust `start` results match exactly, and all 60 compatibility bridge
+  start/check outcomes match the direct developer/native path.
+- 36 full `Checked` report JSON values match exactly; no field normalization.
+- Nine check refusals have identical diagnostics; four more refuse the same
+  malformed JARs with documented parser/limit-message differences.
+- Four license stops return before JAR processing; two invalid start requests
+  refuse. These are included in the exact start count, not additional ports.
+- Two embedded-license conflicts and three missing/wrong digest/size cases
+  retain intentionally stronger native refusals. The original web checker
+  would return a report for those local bytes.
+- Five raw JSON picker cases and three raw malformed-metadata starter refusals
+  match the original diagnostic/result exactly, including error precedence.
+
+Reproduce with the actual local Rust oracle and a fresh module:
+
+```sh
+./build_browser.sh /absolute/output
+cargo build --offline --locked --manifest-path proof-rust/Cargo.toml \
+  --bin browser-pick-oracle --bin browser-report-oracle
+node verify_checked_corpus.mjs /absolute/output/hopper_web_bg.wasm \
+  /path/to/hopper/library /path/to/browser-pick-oracle \
+  /path/to/browser-report-oracle checked-corpus-parity.json
+```
+
+Full `blood --frozen --all-errors check browser`, the focused native original
+JSON validation-order test, and browser lint (zero findings) passed. Fresh
+regressions on the same WASM build also repeated all 14 original picker cases,
+both stateless/retained starter target byte comparisons, handle lifetime and
+digest/license guards ([retained regression](checked-corpus-retained-regression.json)),
+and the full private/open starter suite: 16 exact ZIPs, 136 exact members and
+four original refusals ([private regression](checked-corpus-private-regression.json)).
+This is
+fixture-bounded static report and frontend input parity, not a real game port,
+all-input serde equivalence, or a production browser deployment claim.

@@ -53,7 +53,8 @@ priv fn loop_iterations(from:i64,to:i64,op:str)->Option<u64>{
     .Some(n)
 }
 priv fn flow_name_free(ctx:Context,name:str,rust:str)->bool{
-    if ctx.client==name||ctx.draw==name||ctx.event==name||ctx.callback==name||ctx.overlay==name||ctx.message==name||ctx.player_alias==name||ctx.level_alias==name{return false}
+    if ctx.local_blocked.contains(name){return false}
+    if ctx.client==name||ctx.draw==name||ctx.event==name||ctx.callback==name||ctx.overlay==name||ctx.message==name||role_player(ctx,name)||role_level(ctx,name){return false}
     if ctx.ints.get_cloned(name) is .Some(_)||ctx.bools.get_cloned(name) is .Some(_){return false}
     for k in ctx.ints.keys_cloned(){if ctx.ints.get_cloned(k)==.Some(rust.clone()){return false}}
     for k in ctx.bools.keys_cloned(){if ctx.bools.get_cloned(k)==.Some(rust.clone()){return false}}

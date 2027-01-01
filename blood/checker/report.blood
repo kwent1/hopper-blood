@@ -60,6 +60,21 @@ pub fn as_upstream_report(r: JarJson) -> UpstreamReport {
     UpstreamReport { license, scan, verdict: r.verdict.clone(), summary: r.summary.clone(), private: r.private, sunrise }
 }
 
+// Native counterparts of core/src/lib.rs::check and check_for. The no-JAR
+// license gate is useful to callers before downloading even one byte of a mod.
+pub fn check(library: Library, spdx: str, jar: Option<Vec<u8>>, input: JarInput = .PublishedArchive) -> UpstreamReport
+    fails { hopper.limits.LimitError, zip.Error, ScanError } {
+    check_for(library, spdx, jar, false, input)?
+}
+pub fn check_for(library: Library, spdx: str, jar: Option<Vec<u8>>, requested: bool, input: JarInput = .PublishedArchive) -> UpstreamReport
+    fails { hopper.limits.LimitError, zip.Error, ScanError } {
+    let license = hopper_metadata.license.check(spdx)
+    let private_port = license.verdict is .Stop && requested && license.private
+    if license.verdict is .Stop && !private_port { return as_upstream_report(refused_report(license)) }
+    let .Some(data) = jar else { fail ScanError { message: "the license allows porting, but no jar was given" } }
+    as_upstream_report(report_for_bytes(library, data, spdx, private_port, input)?)
+}
+
 // This capability is needed after a file-hash lookup misses without changing
 // the outcome of a dependency or unsupported-resource verdict.
 pub fn UpstreamReport.without_original_files(mut r: UpstreamReport) {
@@ -89,7 +104,9 @@ pub fn UpstreamReport.for_game(move r: UpstreamReport, target: Target) -> Upstre
 pub struct ReportOptions { upstream: bool = false, target: Option<Target> = .None, without_original: bool = false, input:JarInput=.PublishedArchive }
 pub fn report_text(report: JarJson, options: ReportOptions) -> str {
     if !options.upstream { return std.json.encode(report) }
-    let out = as_upstream_report(report)
+    upstream_report_text(as_upstream_report(report), options)
+}
+fn upstream_report_text(move out: UpstreamReport, options: ReportOptions) -> str {
     if options.without_original { out.without_original_files() }
     if options.target is .Some(target) { return std.json.encode(UpstreamReport.for_game(move out, target)) }
     std.json.encode(out)

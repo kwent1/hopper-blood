@@ -12,6 +12,7 @@ pub fn generation_metadata(data:[u8])->hopper_metadata.meta.Meta fails {ScanErro
             if text is .Some(b){f.add(name,std.text.from_utf8_lossy(b))}
         }
     }
+    limits.check()?
     match hopper_metadata.meta.read(f){.Ok(m)=>m.clone(),.Err(why)=>fail ScanError{message:why.clone()}}
 }
 fn project_license_rank(n:str)->u8 {
@@ -32,6 +33,10 @@ fn project_safe_notice_name(n:str)->str {
 pub struct ProjectLicenseFile {source:str,name:str,bytes:Vec<u8>}
 pub fn generation_license_files(data:[u8])->Vec<ProjectLicenseFile> fails {hopper.limits.LimitError,zip.Error}{
     let limits=hopper.limits.Limits.default();let ar=hopper.limits.open(data,mut limits)?
+    generation_license_files_within(ar,mut limits)?
+}
+/// Notices in an already opened archive, sharing the caller's resource budget.
+pub fn generation_license_files_within(ar:zip.Archive,mut limits:hopper.limits.Limits)->Vec<ProjectLicenseFile> fails {hopper.limits.LimitError,zip.Error}{
     let names:Vec<str>=[]
     for e in ar.entries(){if is_license_file(e.path){names.push(e.path.clone())}}
     names.sort_by_key {n=>(project_license_rank(n),n.clone())}
@@ -45,6 +50,7 @@ pub fn generation_license_files(data:[u8])->Vec<ProjectLicenseFile> fails {hoppe
         let _=used.insert(std.text.ascii_lower_str(dest))
         out.push(ProjectLicenseFile{source:n.clone(),name:dest,bytes:b.clone()})
     }
+    limits.check()?
     out
 }
 @derive(std.Json)
@@ -67,7 +73,11 @@ pub fn project_inputs(data:[u8],spdx:str,private:bool)->ProjectInputs fails {Sca
     if local_license_conflict(j.info,spdx) is .Some((_,why)){return ProjectInputs{meta:.None,notices:[],refused:true,reason:.Some(why.clone()),private:false}}
     let notices:Vec<ProjectNoticeJson>=[]
     if !private_port{
-        for f in generation_license_files(data)?{notices.push(ProjectNoticeJson{source:f.source.clone(),name:f.name.clone(),bytes:f.bytes.len(),sha512:std.enc.hex_str(std.crypto.sha512(f.bytes))})}
+        let limits=hopper.limits.Limits.default()
+        let ar=hopper.limits.open(data,mut limits)?
+        let files=generation_license_files_within(ar,mut limits)?
+        if files.is_empty(){files=upstream_bundle_license_files_at(ar,j.bundled_at,mut limits)?}
+        for f in files{notices.push(ProjectNoticeJson{source:f.source.clone(),name:f.name.clone(),bytes:f.bytes.len(),sha512:std.enc.hex_str(std.crypto.sha512(f.bytes))})}
     }
     ProjectInputs{meta:.Some(project_meta_json(m)),notices,refused:false,reason:.None,private:private_port}
 }

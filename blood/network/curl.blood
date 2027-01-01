@@ -101,12 +101,15 @@ fn perform(request: Request, dir: std.test.TempDir) -> Response
     needs { std.sys.Process, std.sys.Fs } fails { NetworkError } {
     let cwd = dir.path()
     require_curl(cwd)?
-    let body_path = checked_path(dir,"body")?
-    // Pre-create a private empty regular file, even for bodyless HTTP responses.
-    try { std.sys.Fs.write(body_path,[]) ? } catch { _ => fail net_error(.Transport,"Could not create response storage") }
+    let body=DownloadTemp.new(dir,"body")?
+    defer {let _=body.close()}
+    let body_path=body.path.clone()
     let payload_path: Option<str> = .None
+    let payload_temp:Option<DownloadTemp>=.None
+    defer {if payload_temp is .Some(t){let _=t.close()}}
     if request.purpose is .GitRefs {
-        let path = checked_path(dir,"request")?
+        let t=DownloadTemp.new(dir,"request")?
+        let path=t.path.clone();payload_temp=.Some(move t)
         let payload: Vec<u8> = []
         payload.push_bytes(hopper.modrinth.git_refs_request())
         try { std.sys.Fs.write(path,payload)? } catch { _ => fail net_error(.Transport,"Could not create Git protocol request storage") }

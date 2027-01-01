@@ -847,9 +847,86 @@ priv fn ct_conditional_expr(ts:Vec<Token>,a:u64,b:u64,q:u64,col:u64,e:CEnv,depth
     let right=if ct_numeric(ty){ct_typed_conditional(y,ty)?}else{ce_owned(y,ty)?}
     .Some(CE{code:ct_cat(["if ",cond.code.clone()," { ",left," } else { ",right," }"]),ty,p:0,busy:true})
 }
+// A switch is admitted only when its selector is a supported non-null scalar,
+// every case is a literal, every arm is one expression, and the default is
+// explicit. Do not approximate Java fallthrough, guards, patterns, yield,
+// null, or contextual mixed numeric arm types with a Rust match.
+priv fn ct_switch_pattern(ts:Vec<Token>,r:Range,ty:CT,e:CEnv,depth:u64)->Option<(str,str)>{
+    if ty==.Str{
+        let q=literal(ts,r)?
+        return .Some((q.clone(),q))
+    }
+    if !(r.b==r.a+1||(r.b==r.a+2&&t(ts,r.a)=="-")){return .None}
+    let n=ct_expr(ts,r.a,r.b,e,depth+1)?
+    if !n.lit||n.ty!=.Int{return .None}
+    let v=ce_cast(n,ty,false)?
+    let parsed:Option<i64>=try std.num.parse_i64(v.code)
+    // Canonicalize -0 as zero before checking duplicate cases.
+    let key=std.text.show(parsed?)
+    .Some((key.clone(),key))
+}
+priv fn ct_switch_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
+    if a+5>=b||t(ts,a)!="switch"||t(ts,a+1)!="("{return .None}
+    let close=ts[a+1].pair
+    let open=close+1
+    if open>=b||t(ts,open)!="{"||ts[open].pair!=b-1{return .None}
+    let selector=ct_expr(ts,a+2,close,e,depth+1)?
+    if !(selector.ty==.Byte||selector.ty==.Short||selector.ty==.Int||selector.ty==.Str){return .None}
+    // String may be represented as String, &String or &str. Slicing borrows
+    // all three as &str and evaluates the selector exactly once.
+    let scrutinee=if selector.ty==.Str{ct_cat(["&(",selector.code.clone(),")[..]"])}else{selector.code.clone()}
+    let seen=Set.new<str>()
+    let cases:Vec<str>=[]
+    let otherwise:Option<str>=.None
+    let result:Option<CT>=.None
+    let i=open+1
+    while i<b-1{
+        if cases.len()>=128{return .None}
+        let label=t(ts,i)
+        let is_default=label=="default"
+        if !is_default&&label!="case"{return .None}
+        i+=1
+        let patterns:Vec<str>=[]
+        if !is_default{
+            let marker=i
+            while marker<b-1&&t(ts,marker)!="->"{
+                if ct_in([";","{","}",":","case","default"],t(ts,marker)){return .None}
+                marker+=1
+            }
+            if marker>=b-1||marker==i{return .None}
+            for r in split_args(ts,i,marker){
+                let (pattern,key)=ct_switch_pattern(ts,r,selector.ty,e,depth+1)?
+                if seen.contains(key)||seen.len()>=256{return .None}
+                seen.insert(key)
+                patterns.push(pattern)
+            }
+            i=marker
+        }
+        if t(ts,i)!="->"||i+1>=b-1||t(ts,i+1)=="{"{return .None}
+        let end=ct_end_stmt(ts,i+1,b-1)?
+        let x=ct_expr(ts,i+1,end,e,depth+1)?
+        if !(ct_numeric(x.ty)||x.ty==.Bool||x.ty==.Str){return .None}
+        if result is .Some(ty){if ty!=x.ty{return .None}}else{result=.Some(x.ty)}
+        let value=if ct_numeric(x.ty){ct_typed_conditional(x,x.ty)?}else{ce_owned(x,x.ty)?}
+        if is_default{
+            if otherwise is .Some{return .None}
+            otherwise=.Some(value)
+        }else{
+            cases.push(ct_cat([std.text.join(patterns," | ")," => ",value,","]))
+        }
+        i=end+1
+    }
+    let default_value=otherwise?
+    cases.push(ct_cat(["_ => ",default_value,","]))
+    .Some(CE{code:ct_cat(["match ",scrutinee," {\n",ct_indent(std.text.join(cases,"\n")),"\n}"]),ty:result?,p:0,busy:true})
+}
 priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
     if a>=b||depth>=64||b-a>1024{return .None}
     if t(ts,a)=="("&&ts[a].pair==b-1{return ct_expr(ts,a+1,b-1,e,depth+1)}
+    if t(ts,a)=="switch"&&t(ts,a+1)=="("{
+        let open=ts[a+1].pair+1
+        if open<b&&t(ts,open)=="{"&&ts[open].pair==b-1{return ct_switch_expr(ts,a,b,e,depth+1)}
+    }
     if ct_ternary(ts,a,b) is .Some((q,col)){return ct_conditional_expr(ts,a,b,q,col,e,depth)}
     let best:Option<(u64,str,u64,u64)>=.None
     let i=a
@@ -1314,6 +1391,13 @@ priv fn ct_end_stmt(ts:Vec<Token>,a:u64,b:u64)->Option<u64>{
         if s=="{"{
             // A brace initializer in an array declaration or expression is a paired value.
             if i>a&&(t(ts,i-1)=="="||t(ts,i-1)=="]")&&ts[i].pair<b{i=ts[i].pair+1;continue}
+            // Only a brace immediately following a complete switch header is
+            // a possible switch expression; the typed expression parser will
+            // still refuse unsupported labels, arms, statements and control flow.
+            if i>a&&t(ts,i-1)==")"&&ts[i].pair<b{
+                let head=ts[i-1].pair
+                if head>a&&t(ts,head-1)=="switch"{i=ts[i].pair+1;continue}
+            }
             return .None
         }
         if s=="}"{return .None};i+=1
@@ -1323,6 +1407,12 @@ priv fn ct_end_stmt(ts:Vec<Token>,a:u64,b:u64)->Option<u64>{
 priv fn ct_body_range(ts:Vec<Token>,start:u64,b:u64)->Option<(Range,u64)>{
     if start>=b{return .None}
     if t(ts,start)=="{"{let close=ts[start].pair;if close>=b{return .None};return .Some((Range{a:start+1,b:close},close+1))}
+    if t(ts,start)=="switch"&&t(ts,start+1)=="("{
+        let open=ts[start+1].pair+1
+        if open>=b||t(ts,open)!="{"||ts[open].pair>=b{return .None}
+        let end=ts[open].pair+1
+        return .Some((Range{a:start,b:end},end))
+    }
     let end=ct_end_stmt(ts,start,b)?
     .Some((Range{a:start,b:end+1},end+1))
 }
@@ -1453,6 +1543,147 @@ priv fn ct_call_statement(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<str>{
     let call=class_method_call(t(ts,at),ce_args(ts,at+2,b-1,e,0)?,e,receiver,true)?
     .Some(ct_cat([call.code.clone(),";"]))
 }
+// Unbraced arrow arms must be Java statement expressions, not declarations,
+// arbitrary value expressions, or control flow. Reuse the writer's existing
+// typed effect recognizers and preserve the field mutation flag.
+priv fn ct_switch_effect(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<Body>{
+    if ct_assignment(ts,a,b,e) is .Some((line,mut_self)){
+        return .Some(Body{lines:[line],statements:1,busy:true,mut_self})
+    }
+    if ct_list_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
+    if ct_map_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
+    if ct_array_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
+    let call=ct_call_statement(ts,a,b,e)?
+    .Some(Body{lines:[call],statements:1,busy:true})
+}
+// A colon group may end with one unconditional switch-local break (which is
+// consumed, not emitted into an enclosing loop) or a proven return. Only the
+// final group can run normally to the switch end. Java's unbraced declarations
+// have shared switch scope; refuse these instead of inventing Rust arm-local
+// scope. A sole explicit Java block has the same local scope as a Rust arm.
+priv fn ct_switch_group(ts:Vec<Token>,a:u64,b:u64,last:bool,e:CEnv,ret:CT,root:Range,level:u64)->Option<Body>{
+    let start=a
+    let end=b
+    let scoped=a<b&&t(ts,a)=="{"&&ts[a].pair==b-1
+    if scoped{start+=1;end-=1}
+    let terminal_break=end>=start+2&&t(ts,end-2)=="break"&&t(ts,end-1)==";"
+    if terminal_break{end-=2}
+    // Do not misdirect a conditional/nested/labelled break or continue to
+    // an outer Rust loop. ct_body must also parse the complete prefix; a
+    // stripped unbraced conditional break leaves it incomplete and refused.
+    for j in start..end{
+        if ct_in(["break","continue","yield"],t(ts,j)){return .None}
+    }
+    let branch=ct_body(ts,start,end,e,ret,root,level+1,false)?
+    if !scoped{
+        for line in branch.lines{if line.starts_with("let "){return .None}}
+    }
+    if terminal_break&&branch.returns{return .None}
+    if !last&&!terminal_break&&!branch.returns{return .None}
+    .Some(branch)
+}
+priv fn ct_switch_stmt(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64)->Option<Body>{
+    if level>=24||a+4>=b||t(ts,a)!="switch"||t(ts,a+1)!="("{return .None}
+    let close=ts[a+1].pair
+    let open=close+1
+    if open>=b||t(ts,open)!="{"||ts[open].pair!=b-1{return .None}
+    let selector=ct_expr(ts,a+2,close,e,0)?
+    if !(selector.ty==.Byte||selector.ty==.Short||selector.ty==.Int||selector.ty==.Str){return .None}
+    let scrutinee=if selector.ty==.Str{ct_cat(["&(",selector.code.clone(),")[..]"])}else{selector.code.clone()}
+    let seen=Set.new<str>()
+    let lines:Vec<str>=[ct_cat(["match ",scrutinee," {"])]
+    let otherwise:Option<Body>=.None
+    let all_return=true
+    let body=Body{lines:[],statements:1,busy:true}
+    let i=open+1
+    let labels:u64=0
+    let colon:Option<bool>=.None
+    let patterns:Vec<str>=[]
+    let pending_default=false
+    let saw_default=false
+    while i<b-1{
+        if labels>=128||lines.len()>4096{return .None}
+        labels+=1
+        let label=t(ts,i)
+        let is_default=label=="default"
+        if !is_default&&label!="case"{return .None}
+        i+=1
+        if is_default{
+            if saw_default{return .None}
+            saw_default=true;pending_default=true
+        }else{
+            let marker=i
+            while marker<b-1&&!ct_in(["->",":"],t(ts,marker)){
+                if ct_in([";","{","}","case","default"],t(ts,marker)){return .None}
+                marker+=1
+            }
+            if marker>=b-1||marker==i{return .None}
+            for r in split_args(ts,i,marker){
+                let (pattern,key)=ct_switch_pattern(ts,r,selector.ty,e,0)?
+                if seen.contains(key)||seen.len()>=256{return .None}
+                seen.insert(key)
+                patterns.push(pattern)
+            }
+            i=marker
+        }
+        let separator=t(ts,i)
+        if !ct_in(["->",":"],separator){return .None}
+        let group=separator==":"
+        if colon is .Some(was_group){if group!=was_group{return .None}}else{colon=.Some(group)}
+        let start=i+1
+        let branch:Body=Body{lines:[]}
+        let after=start
+        if group{
+            // Find the next top-level label, never a nested switch's label.
+            let end=start
+            while end<b-1&&!ct_in(["case","default"],t(ts,end)){
+                if ct_in(["(","[","{"],t(ts,end)){
+                    let pair=ts[end].pair
+                    if pair<=end||pair>=b-1{return .None}
+                    end=pair+1
+                }else{end+=1}
+            }
+            // Consecutive empty labels share the next actual body, including
+            // default. The wildcard covers its named alternatives too.
+            if end==start&&end<b-1{i=end;continue}
+            branch=ct_switch_group(ts,start,end,end==b-1,e,ret,root,level)?
+            after=end
+        }else{
+            if start>=b-1{return .None}
+            let end=if t(ts,start)=="{"{ts[start].pair}else{ct_end_stmt(ts,start,b-1)?}
+            if end>=b-1||end<start{return .None}
+            for j in start..end{
+                if ct_in(["break","continue","yield"],t(ts,j)){return .None}
+            }
+            branch=if t(ts,start)=="{"{
+                ct_body(ts,start+1,end,e,ret,root,level+1,false)?
+            }else{ct_switch_effect(ts,start,end,e)?}
+            after=end+1
+        }
+        body.statements+=branch.statements
+        body.mut_self=body.mut_self||branch.mut_self
+        all_return=all_return&&branch.returns
+        if pending_default{
+            otherwise=.Some(branch)
+        }else{
+            lines.push(ct_cat(["    ",std.text.join(patterns," | ")," => {"]))
+            for line in branch.lines{lines.push(ct_indent(ct_indent(line)))}
+            lines.push("    },")
+        }
+        patterns=[];pending_default=false
+        i=after
+    }
+    if labels==0{return .None}
+    if otherwise is .Some(fallback){
+        lines.push("    _ => {")
+        for line in fallback.lines{lines.push(ct_indent(ct_indent(line)))}
+        lines.push("    },")
+        body.returns=all_return
+    }else{lines.push("    _ => {},")}
+    lines.push("}")
+    body.lines.push(std.text.join(lines,"\n"))
+    .Some(body)
+}
 priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_loop:bool)->Option<Body>{
     if level>=24||b-a>20000{return .None}
     let body=Body{lines:[]}
@@ -1461,6 +1692,20 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
     while i<b{
         if body.lines.len()>4096||body.returns{return .None}
         let first=t(ts,i)
+        if first=="switch"{
+            if t(ts,i+1)!="("{return .None}
+            let open=ts[i+1].pair+1
+            if open>=b||t(ts,open)!="{"||ts[open].pair>=b{return .None}
+            let end=ts[open].pair+1
+            let inner=ct_switch_stmt(ts,i,end,env,ret,root,level+1)?
+            for line in inner.lines{body.lines.push(line.clone())}
+            body.mut_self=body.mut_self||inner.mut_self
+            body.statements+=inner.statements
+            body.returns=inner.returns
+            body.busy=true
+            i=end
+            continue
+        }
         if first=="if"||first=="while"{
             if t(ts,i+1)!="("{return .None}
             let close=ts[i+1].pair

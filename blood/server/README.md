@@ -77,6 +77,52 @@ An optional warm loopback benchmark alternates 21 requests per implementation an
 
 Different build profiles, data precomputation and scheduler load confound these numbers; no same-workload optimized Rust speedup is established.
 
+### Read-only survey query behavior and bounded ranking
+
+The read-only `/api/survey/find` handler now decodes form fields like the original
+Axum query deserializer: valid percent escapes that decode to invalid UTF-8 get
+replacement characters, unknown fields are ignored, and duplicate `q` values
+are rejected. The pinned HTTP parser still rejects syntactically malformed percent
+escapes before routing, so those requests can intentionally differ from Rust.
+This change does not relax the `/api/check` query parser, outbound URL constraints,
+or transport settings. Ranking retains only the best 20 result rows and best 300
+rows per page group while counting all matches and preserving source-index ties.
+
+The dedicated loopback proof compares two native Blood release binaries (before and
+after these changes), and the unchanged original Rust HTTP server. Build each from
+the appropriate source revision using the same Blood compiler and identical pinned
+survey and library data; run from the checkout:
+
+```sh
+python3 blood/server/smoke_survey_query.py /path/to/server-before \
+  /path/to/server-after /path/to/rust/hopper-server /path/to/checkout \
+  --out blood/server/survey-http-parity-results.json
+```
+
+The script runs private loopback listeners in `--no-cache` mode, checks actual
+JSON, status and cache headers, compares the entire survey page, and alternates
+11 warmed timings per Blood executable for broad queries. The focused native
+handler and bounded-ranking regression tests passed; `blood lint server-data
+server` reported zero findings.
+
+The recorded run in `survey-http-parity-results.json` covers all 17,404 survey
+entries via the complete page response, plus 64 search requests. It restored
+six previously mismatched requests (54/64 to 60/64 exact JSON/status/cache
+header matches). The remaining four requests contain syntactically invalid
+percent escapes and keep the original Blood parser's 400 response rather than
+the Rust server's 200. The full survey page matched exactly for both Blood
+releases. The warmed native release-to-release results were mixed:
+
+| Query | Matching rows | Before p50 | After p50 |
+|---|---:|---:|---:|
+| `a` | 12,428 | 1.158 ms | 1.134 ms |
+| `e` | 13,969 | 1.538 ms | 0.889 ms |
+| `mod` | 925 | 1.341 ms | 1.571 ms |
+
+The raw samples include scheduler contention from other builds in the cloud;
+these short loopback timings do not establish a uniform throughput improvement.
+The algorithmic bound on ranking memory holds regardless of these timings.
+
 ## Browser boundary and remaining work
 
 The pinned upstream `web/src/lib.rs` exposes `slug`, `project_url`, a stateful `Checker` with constructor, `entries`, `start`, `pick`, `check`, and `port`, plus `Starter` getters for file name and byte array. It uses wasm-bindgen's JavaScript string/array/exception/handle ABI; `scripts/build_web.sh` builds Rust for `wasm32-unknown-unknown` and runs wasm-bindgen-cli 0.2.100. `server/build.rs` embeds those two output files; if absent, upstream serves 404. The Rust artifact adapter does not generate them. The original artifacts were not present in the local pinned checkout; synthetic header and JavaScript byte fixtures verified their route admission. Separately, `../browser` now builds actual native Blood WASM with zero imports and a bounded JS↔Blood memory ABI, actual library loading, SHA-512 verification, JAR analysis and original-shaped checks. Its explicit compatibility shim was served by this server and exercised in Node’s WebAssembly engine against the full library. It has no browser starter packaging; keep the existing Rust browser build for the starter workflow. See the browser README for direct Rust differential and worker call-shape verification.

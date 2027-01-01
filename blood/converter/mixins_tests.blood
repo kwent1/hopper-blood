@@ -60,7 +60,8 @@ test "mixin uncertain shift, slice, or noncancellable callback never executes" {
 }
 test "mixin multiple targets or conflicting callback import never translates" {
     let c=mixin_test("@Mixin({Minecraft.class,Hud.class})",r#"@Inject(method="tick", at=@At("HEAD")) private void demo(CallbackInfo ci){return;}"#)
-    assert c.hooks.len()==0 && c.converted==0 && c.warnings.len()>0
+    assert c.converted==0 && c.warnings.len()>0
+    for block in c.hooks.get_cloned("client_tick_pre")??[]{assert block.lines[1].starts_with("// TODO (Java):")}
     let r=convert([JavaFile{path:"Demo.java",text:r#"import other.Mixin;
 import net.minecraft.client.Minecraft;
 @Mixin(Minecraft.class) class Demo { @Inject(method="tick",at=@At("HEAD")) void demo(CallbackInfo ci){return;} }"#}])

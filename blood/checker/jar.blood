@@ -15,11 +15,16 @@ pub struct JarInfo {
     declared_licenses: Vec<StatedLicense>, closed_license_file: Option<str>, r#requires: Vec<RequiredMod>,
     other_code: Vec<OtherCode>, optional_code: Vec<OtherCode>, limitations: Vec<str>,
 }
-pub struct JarScan { info: JarInfo, classification: Classification }
+pub struct JarScan { info: JarInfo, classification: Classification, bundled_at:Vec<u64>=[] }
 pub struct Reading {
     classes: u64 = 0, mixins: u64 = 0, works: bool = false, short_names: u64 = 0,
-    refs: Vec<Ref> = [], mixin_targets: Vec<str> = [], own: Vec<str> = [],
-    other: Vec<str> = [], forge_dist: Map<str,str> = Map.new(),
+    // Like the Rust scanner's BTreeSets, these keys are ordered, deduplicated
+    // and logarithmic to query even for large JARs with repeated references.
+    refs: std.BTreeMap<Ref,bool> = std.BTreeMap.new<Ref,bool>(),
+    mixin_targets: std.BTreeMap<str,bool> = std.BTreeMap.new<str,bool>(),
+    own: std.BTreeMap<str,bool> = std.BTreeMap.new<str,bool>(),
+    other: std.BTreeMap<str,bool> = std.BTreeMap.new<str,bool>(),
+    forge_dist: Map<str,str> = Map.new(),
     bundled: Vec<str> = [], bundled_read: Vec<str> = [],
     unread: bool = false, requires_ids: Vec<str> = [], bundle_ids: Vec<str> = [],
     stated: Vec<StatedLicense> = [],
@@ -99,13 +104,14 @@ pub fn package_name(class: str) -> str {
         if out.len() >= 3u64 { break }
         let upper = false
         for c in part.chars() {
-            upper = std.text.upper_char(c) == c && std.text.lower_char(c) != c
+            upper = rust_package_upper(c)
             break
         }
         if upper { break }
         out.push(part.clone())
     }
-    if out.len() > 0u64 { std.text.join(out, ".") } else { class.clone() }
+    let pkg=std.text.join(out,".")
+    if pkg!="" {pkg}else{class.clone()}
 }
 fn has_class_file(name: str) -> bool { name.ends_with(".class") }
 fn own_name(name: str) -> str { let stem: str = name[0u64..name.len - 6u64].clone(); std.text.replace(stem, "/", ".") }
@@ -117,7 +123,7 @@ fn own_classes(ar: zip.Archive, mut read: Reading) {
     for item in ar.entries() {
         if has_class_file(item.path) {
             let n = own_name(item.path)
-            if !read.own.contains(n) { read.own.push(n) }
+            if !read.own.contains(n) { read.own.insert(move n, true) }
         }
     }
 }
@@ -141,7 +147,7 @@ fn note_class(library: Library, mut read: Reading, cls: hopper.classfile.ClassIn
                 let name=if method=="" {target.clone()} else {"$target#$method"}
                 if !read.mixin_targets.contains(name) {
                     if !limits.report(target.len+method.len) {return}
-                    read.mixin_targets.push(move name)
+                    read.mixin_targets.insert(move name, true)
                 }
             }
         }
@@ -169,11 +175,11 @@ fn note_class(library: Library, mut read: Reading, cls: hopper.classfile.ClassIn
             if !read.refs.contains(rr) {
                 let length = r.class.len + (if r.member is .Some(m) { m.len } else { 0u64 })
                 if !limits.report(length) { return }
-                read.refs.push(rr)
+                read.refs.insert(move rr, true)
             }
         } else if !patch && !own && other_code_class(r.class) && !read.other.contains(r.class) {
             if !limits.report(r.class.len) { return }
-            read.other.push(r.class.clone())
+            read.other.insert(r.class.clone(), true)
         }
     }
     for t in cls.texts {
@@ -312,7 +318,7 @@ fn read_bundle_ids(loader: hopper_metadata.meta.Loader, ar: zip.Archive, text: s
 }
 fn grouped_other(read: Reading, neoforge: bool) -> Vec<OtherCode> {
     let groups: Map<str, Vec<str>> = Map.new()
-    for c in read.other {
+    for c in read.other.keys_cloned() {
         if read.own.contains(c) || !other_code_class(c, neoforge) { continue }
         let pkg = package_name(c)
         let classes: Vec<str> = groups.lookup(pkg) ?? []
@@ -330,8 +336,8 @@ fn grouped_other(read: Reading, neoforge: bool) -> Vec<OtherCode> {
 }
 fn leave_out_old_names(mut read: Reading) -> Option<str> {
     let names: Vec<str> = []
-    for r in read.refs { names.push(r.class.clone()) }
-    for m in read.mixin_targets { names.push(split_key(m).class.clone()) }
+    for r in read.refs.keys_cloned() { names.push(r.class.clone()) }
+    for m in read.mixin_targets.keys_cloned() { names.push(split_key(m).class.clone()) }
     let old: Vec<str> = []
     let newer = false
     for c in names {
@@ -345,13 +351,47 @@ fn leave_out_old_names(mut read: Reading) -> Option<str> {
         old.sort()
         return .Some(short_file(old[0].replace(".", "/")))
     }
-    let refs: Vec<Ref> = []
-    for r in read.refs { if !old_name(r.class) { refs.push(r.clone()) } }
-    read.refs = refs
-    let mixins: Vec<str> = []
-    for m in read.mixin_targets { if !old_name(split_key(m).class) { mixins.push(m.clone()) } }
-    read.mixin_targets = mixins
+    for r in read.refs.keys_cloned() {
+        if old_name(r.class) { let _ = read.refs.remove(r) }
+    }
+    for m in read.mixin_targets.keys_cloned() {
+        if old_name(split_key(m).class) { let _ = read.mixin_targets.remove(m) }
+    }
     .None
+}
+
+// The bundle's bytes are already unpacked by the outer reader. The nested
+// directory, metadata, classes and additional licenses all share its limit.
+fn read_bundled_mod(library:Library,short:str,bytes:[u8],loader:hopper_metadata.meta.Loader,parts:hopper_metadata.meta.Parts,mut read:Reading,mut limits:hopper.limits.Limits)->bool
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    let primary=loader.metadata_file()
+    let opened:Option<zip.Archive>=try hopper.limits.open(bytes,mut limits)
+    let .Some(inner)=opened else {read.unread=true;return false}
+    let main=bundle_meta(inner,primary,mut limits)
+    read_bundle_ids(loader,inner,main ?? "",2u64,mut read,mut limits)
+    let .Some(metadata)=main else {read.unread=true;return false}
+    for id in hopper_metadata.meta.bundled_ids(loader,metadata) {
+        if !read.bundle_ids.contains(id) {read.bundle_ids.push(id.clone())}
+    }
+    let admitted=parts.read(short,metadata)
+    let .Some(part)=admitted else {
+        if !hopper_metadata.meta.fabric_api(metadata){read.unread=true}
+        return false
+    }
+    for id in part.r#requires {if !read.requires_ids.contains(id){read.requires_ids.push(id.clone())}}
+    let inner_files=hopper_metadata.meta.Files.new()
+    for other in ["fabric.mod.json","META-INF/neoforge.mods.toml","META-INF/mods.toml"]{
+        if other!=primary&&bundle_meta(inner,other,mut limits) is .Some(value){inner_files.add(other,value.clone())}
+    }
+    inner_files.add(primary,metadata.clone())
+    for license in inner_files.licenses(){read.stated.push(StatedLicense{file:"$short's ${license.file}",license:license.license.clone()})}
+    if read.closed_license_file is .None{
+        if closed_in(inner,mut limits)? is .Some(file){read.closed_license_file=.Some("$short's $file")}
+    }
+    starts(inner_files,inner,mut read,mut limits)
+    own_classes(inner,mut read)
+    for i in 0..inner.entries().len(){read_class_or_service(library,inner,i,true,mut read,mut limits)?}
+    true
 }
 
 // A published ZIP's empty directory carries no original game resource. The upstream
@@ -360,7 +400,14 @@ fn leave_out_old_names(mut read: Reading) -> Option<str> {
 pub enum JarInput { PublishedArchive, AlreadySlimmed }
 pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:JarInput=.PublishedArchive) -> JarScan
     fails { hopper.limits.LimitError, zip.Error, ScanError } {
-    let limits = hopper.limits.Limits.default()
+    let limits=hopper.limits.Limits.default()
+    scan_jar_within(library,data,private_port,input,mut limits)?
+}
+
+/// Callers that scan several related local archives can maintain one actual
+/// budget for the complete operation instead of resetting it for each scan.
+pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->JarScan
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
     // A record is at least 22 bytes. Do not assign this message to larger
     // malformed ZIP structures whose specific cause was not proven.
     if data.len()<22u64 {fail ScanError {message:"not a jar: invalid Zip archive: Could not find EOCD"}}
@@ -396,35 +443,14 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:
     read.closed_license_file=closed_in(ar,mut limits)?
     let own_code_here=own_code(ar)
     let parts=hopper_metadata.meta.Parts.of(loader,own_code_here,text)
+    let bundled_at:Vec<u64>=[]
     for i in nested {
         let short=short_file(ar.entries()[i].path)
         let bytes=named_bytes(ar,i,short,false,std.u64.MAX,mut limits)?
-        let opened:Option<zip.Archive>=try hopper.limits.open(bytes,mut limits)
-        let .Some(inner)=opened else {read.unread=true;continue}
-        let main=bundle_meta(inner,primary,mut limits)
-        read_bundle_ids(loader,inner,main ?? "",2u64,mut read,mut limits)
-        let .Some(metadata)=main else {read.unread=true;continue}
-        for id in hopper_metadata.meta.bundled_ids(loader,metadata) {
-            if !read.bundle_ids.contains(id) {read.bundle_ids.push(id.clone())}
+        if read_bundled_mod(library,short,bytes,loader,parts,mut read,mut limits)?{
+            read.bundled_read.push(short.clone())
+            bundled_at.push(i)
         }
-        if parts.read(short, metadata) is .Some(part) {
-            for id in part.r#requires { if !read.requires_ids.contains(id) { read.requires_ids.push(id.clone()) } }
-            let inner_files=hopper_metadata.meta.Files.new()
-            for other in ["fabric.mod.json","META-INF/neoforge.mods.toml","META-INF/mods.toml"] {
-                if other!=primary && bundle_meta(inner,other,mut limits) is .Some(value) {inner_files.add(other,value.clone())}
-            }
-            inner_files.add(primary,metadata.clone())
-            for license in inner_files.licenses() {
-                read.stated.push(StatedLicense { file: "$short's ${license.file}", license: license.license.clone() })
-            }
-            if read.closed_license_file is .None {
-                if closed_in(inner, mut limits)? is .Some(file) { read.closed_license_file = .Some("$short's $file") }
-            }
-            starts(inner_files, inner, mut read, mut limits)
-            own_classes(inner,mut read)
-            for ix in 0u64..inner.entries().len() {read_class_or_service(library,inner,ix,true,mut read,mut limits)?}
-            read.bundled_read.push(short)
-        } else if !hopper_metadata.meta.fabric_api(metadata) { read.unread = true }
     }
     starts(files, ar, mut read, mut limits)
     if read.forge && !read.forge_starts { read.links.give_up() }
@@ -450,7 +476,7 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:
     let other = grouped_other(read, files.neoforge is .Some)
     let outside: Vec<str> = []
     for group in other { for class in group.classes { outside.push(class.clone()) } }
-    let optional = alone && read.links.only_optional(outside, read.own, read.unread)
+    let optional = alone && read.links.only_optional(outside, read.own.keys_cloned(), read.unread)
     let optional_code = if optional { other.clone() } else { [] }
     if optional { other = [] }
     let only_files = !read.works && read.bundled.len() == 0u64 && resource_folders(names).len() > 0u64
@@ -461,7 +487,7 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:
 
     let env = if meta.loader is .NeoForge { read.forge_dist.lookup(meta.id) ?? "*" } else { meta.environment.clone() }
     let input = Input {
-        refs: read.refs.clone(), own_classes: read.own.clone(), mixin_targets: read.mixin_targets.clone(),
+        refs: read.refs.keys_cloned(), own_classes: read.own.keys_cloned(), mixin_targets: read.mixin_targets.keys_cloned(),
         obfuscated, only_files, no_original: private_port || !can_name(meta.id, meta.version),
         other_files: extra.clone(), r#requires: required.clone(), other_code: other.clone(),
     }
@@ -478,5 +504,5 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:
         bundled: read.bundled, bundled_read: read.bundled_read, bundled_maybe: maybe, other_files: extra,
         declared_licenses: read.stated, closed_license_file: read.closed_license_file, r#requires: required, other_code: other, optional_code, limitations: notes,
     }
-    JarScan { info, classification }
+    JarScan { info, classification, bundled_at }
 }

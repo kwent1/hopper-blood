@@ -87,7 +87,7 @@ fn cache_root(path:str)->Option<str> needs {std.sys.Fs} {
     if current=="/"{.None}else{.Some(move current)}
 }
 fn owns(path:str)->bool needs { std.sys.Fs } {
-    if !directory(path) {return false}
+    if !existing_directory_chain(path) {return false}
     let marker=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(path,OWNER),128u64) catch {std.sys.IoError{..}=>{return false}}
     (marker.to_str()??"")==OWNER_CONTENTS
 }
@@ -118,22 +118,11 @@ fn prune(root:str,current:str,now:i64) needs {std.sys.Fs} {
     for e in entries{
         if !stamp_name(e.name)||e.name==current{continue}
         let p=std.path.join(root,e.name)
-        if owns(p)&&plain_tree(p){std.sys.Fs.remove_tree(p)??()}
+        if owns(p)&&plain_tree(p){prune_reports(p,now,true)}
     }
     let generation=std.path.join(root,current)
     if !owns(generation){return}
-    let todo:Vec<str>=[generation.clone()]
-    while todo.len()>0u64{
-        let d=todo.pop()??""
-        for e in std.sys.Fs.list(d)??[]{
-            if d==generation && e.name==OWNER{continue}
-            let path=std.path.join(d,e.name)
-            if (try std.sys.Fs.stat(path)) is .Ok(st){
-                if st.kind==.Dir{todo.push(path)}
-                else if st.kind==.File && expired(now,st.modified.ns){std.sys.Fs.remove(path)??()}
-            }
-        }
-    }
+    prune_reports(generation,now,false)
 }
 
 pub struct MemoryRecord { serial:u64, body:str }
@@ -162,7 +151,19 @@ pub fn MemoryCache.remember(mut m:MemoryCache,key:str,body:str){
 pub struct Cache {
     disk:Option<str>,memory:MemoryCache
 }
+// Injected owner creation is the original cache's transaction seam. Its
+// production writer remains a native atomic file write. A failed marker
+// publication must never recursively delete a directory, even when this
+// startup created it; only its own regular marker and an empty directory
+// may be removed to permit a subsequent retry.
+service CacheOwnerWriter {fn write(path:str) fails {std.sys.IoError}}
+layer NativeCacheOwnerWriter:CacheOwnerWriter needs {std.sys.Fs}{
+    fn write(path:str) fails {std.sys.IoError}{std.sys.Fs.write_atomic(path,OWNER_CONTENTS)?}
+}
 pub fn Cache.open(root:Option<str>,generation:str,now:i64)->Cache needs {std.sys.Fs}{
+    provide {NativeCacheOwnerWriter}{Cache.open_with_owner(root,generation,now)}
+}
+fn Cache.open_with_owner(root:Option<str>,generation:str,now:i64)->Cache needs {std.sys.Fs,CacheOwnerWriter}{
     let disk:Option<str>=.None
     if root is .Some(r) {
         // Absolute, explicit, trusted root. Preserve unrelated files and reject links.
@@ -171,7 +172,12 @@ pub fn Cache.open(root:Option<str>,generation:str,now:i64)->Cache needs {std.sys
                 let g=std.path.join(base,generation)
                 if (try std.sys.Fs.create_dir_mode(g,448u32)) is .Ok {
                     let marker=std.path.join(g,OWNER)
-                    if (try std.sys.Fs.write_atomic(marker,OWNER_CONTENTS)) is .Err {std.sys.Fs.remove_tree(g)??()}
+                    if (try CacheOwnerWriter.write(marker)) is .Err {
+                        if (try std.sys.Fs.stat(marker)) is .Ok(st){if st.kind==.File{std.sys.Fs.remove(marker)??()}}
+                        // POSIX remove is non-recursive: a foreign child is
+                        // preserved and the generation remains unwritable.
+                        std.sys.Fs.remove(g)??()
+                    }
                 }
                 // Prune only within the explicit cache root and after establishing ownership.
                 if owns(g){prune(base,generation,now);disk=.Some(g)}
@@ -186,7 +192,7 @@ pub fn Cache.open(root:Option<str>,generation:str,now:i64)->Cache needs {std.sys
 fn disk_path(c:Cache,key:str,create:bool)->Option<str> needs {std.sys.Fs}{
     if !valid_cache_key(key){return .None}
     let .Some(gen)=c.disk else{return .None}
-    if !owns(gen){return .None}
+    if !existing_directory_chain(gen)||!owns(gen){return .None}
     let parts=std.text.split(key,"/")
     let path=gen.clone()
     for i in 0..parts.len()-1u64{
@@ -197,6 +203,7 @@ fn disk_path(c:Cache,key:str,create:bool)->Option<str> needs {std.sys.Fs}{
     .Some(std.path.join(path,"check.json"))
 }
 pub fn Cache.get(mut c:Cache,key:str)->Option<str> needs {std.sys.Fs}{
+    if !valid_cache_key(key){return .None}
     if c.memory.get(key) is .Some(body){return .Some(body)}
     let .Some(path)=disk_path(c,key,false) else{return .None}
     let bytes=std.sys.Fs.read_regular_bounded_nofollow(path,MAX_BODY) catch {std.sys.IoError{..}=>{return .None}}
@@ -209,8 +216,8 @@ pub fn Cache.put(mut c:Cache,key:str,body:str) needs {std.sys.Fs}{
     if !valid_cache_key(key)||body.len()>MAX_BODY{return}
     if disk_path(c,key,true) is .Some(path){
         // Atomic rename; do not follow a previous final symlink.
-        if (try std.sys.Fs.stat(path)) is .Ok(st){if st.kind!=.File{return}}
-        std.sys.Fs.write_atomic(path,body)??()
+        let writable=match try std.sys.Fs.stat(path){.Ok(st)=>st.kind==.File,.Err(e)=>e.kind==.NotFound}
+        if writable{std.sys.Fs.write_atomic(path,body)??()}
     }
     c.memory.remember(key,body)
 }

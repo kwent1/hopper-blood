@@ -120,6 +120,21 @@ test "full JSON list preserves IDs and treats null as an optional field" {
     assert (try Library.from_json("{}")) is .Err
 }
 
+test "library JSON matches serde defaults and rejects invalid surrogate strings" {
+    let text = r#"[{"id":"a","from":{"loader":"fabric","class":"a.X"},"to":{"hook":null},"info":{"status":"direct","notes":"x","since_api":"0.2"},"sunrise":null}]"#
+    assert (try Library.from_json(text)) is .Ok
+    assert (try Library.from_json(text.replace(r#""class":"a.X""#, r#""class":"a.X","aliases":null"#))) is .Err
+    assert (try Library.from_json(text.replace(r#""notes":"x""#, r#""notes":"x","minor":null"#))) is .Err
+    assert (try Library.from_json(text.replace(r#""notes":"x""#, r#""notes":"x","seen_in":null"#))) is .Err
+    assert (try Library.from_json(text.replace(r#""notes":"x""#, r#""notes":"\uD800""#))) is .Err
+    assert (try Library.from_json("${text} []")) is .Err
+    let extra = text.replace(r#""from":{"loader":"fabric""#, r#""extra":[null],"from":{"future":{"testing":[null]},"loader":"fabric""#)
+    assert (try Library.from_json(extra)) is .Ok
+    let unexpected_id = text.replace(r#""id":"a""#, r#""id":[null]"#)
+    assert Library.from_json(unexpected_id)?.entries[0].id == ""
+
+}
+
 test "mapping rows, unknown members, and compatibility mixins" {
     let one = entry("one", "net.minecraft.Abc", .Some("real"), [], .Direct)
     let two = entry("two", "net.minecraft.Abc", .None, [], .Partial)
@@ -215,4 +230,25 @@ test "file loading is recursive, excludes unrelated files, and sorts by ID" {
         std.sys.write_text("/maps/bad.toml", "invalid")?
         assert (try Library.load("/maps")) is .Err
     }
+}
+
+
+test "Rust JSON library positional structs require all non-default slots" {
+    let text=r#"[[["fabric","a.X",null],[null,null,"example.api",null,null],["direct","notes","0.1"]]]"#
+    let l=Library.from_json(text)?
+    assert l.entries.len()==1u64 && l.entries[0].id==""
+    assert l.entries[0].from.member==.None && l.entries[0].from.aliases==[]
+    assert l.entries[0].info.minor==false && l.entries[0].info.seen_in==[]
+    assert l.entries[0].target()=="example.api"
+    let mixed=r#"[{"id":"test","from":["fabric","a.X","main",["a.Y#alias"]],"to":{"api":"old"},"info":["partial","notes","1",true,["proof"]],"sunrise":[null,null,"new",null,"new notes","direct"]}]"#
+    let m=Library.from_json(mixed)?
+    assert m.entries[0].id=="test" && m.entries[0].info.minor
+    assert m.find("a.Y",.Some("alias"))[0].on(.Sunrise).shown=="new"
+    assert (try Library.from_json(text.replace(r#""a.X",null"#,r#""a.X"#))) is .Err
+    assert (try Library.from_json(text.replace(r#""example.api",null,null"#,r#""example.api",null"#))) is .Err
+    assert (try Library.from_json(text.replace(r#""notes","0.1"#,r#""notes","0.1",null"#))) is .Err
+    assert (try Library.from_json(mixed.replace(r#""new notes","direct"#,r#""new notes"#))) is .Err
+    let duplicate=r#"[{"id":"first","id":"last","from":{"loader":"fabric","class":"A","class":"B"},"to":{},"info":{"status":"direct","notes":"x","since_api":"1"}}]"#
+    let d=Library.from_json(duplicate)?
+    assert d.entries[0].id=="last" && d.entries[0].from.class=="B"
 }

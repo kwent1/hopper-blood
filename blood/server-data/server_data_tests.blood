@@ -78,3 +78,19 @@ test "survey page filters and stable partial ranks" {
     assert easy.get("loader")?.is_null()
     assert page_data("!",k) == "{}"
 }
+test "bounded survey ranks match stable full ordering across caps and ties" {
+    for cap in [0u64,1u64,20u64,300u64,5001u64]{
+        let full:Vec<Ranked>=[]
+        let bounded:std.BinaryHeap<Ranked>=std.BinaryHeap.with_capacity(cap)
+        for i in 0..5000u64{
+            let r=Ranked{rank:(i*11u64)%3u64,downloads_desc:(i*31u64)%19u64,index:i}
+            full.push(r)
+            keep_rank(mut bounded,cap,r)
+            assert bounded.len()<=cap
+        }
+        full.sort()
+        let best=std.BinaryHeap.into_sorted_vec(move bounded)
+        assert best.len()==std.num.min(cap,full.len())
+        for j in 0..best.len(){assert best[j]==full[j]}
+    }
+}

@@ -81,8 +81,8 @@ pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.c
     limits.check()?
     let licenses:Vec<hopper.checker.ProjectLicenseFile>=[]
     if !private_port{
-        licenses=hopper.checker.generation_license_files(jar)?
-        if licenses.is_empty(){licenses=hopper.checker.upstream_bundle_license_files(jar)?}
+        licenses=hopper.checker.generation_license_files_within(ar,mut limits)?
+        if licenses.is_empty(){licenses=hopper.checker.upstream_bundle_license_files_at(ar,j.bundled_at,mut limits)?}
     }
     let id=horizon_id(meta.id)
     let name=if meta.name==""{c.source.title.clone()}else{meta.name.clone()}

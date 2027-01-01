@@ -105,12 +105,12 @@ test "scanner: limits charge all JVM target/method pairs, including duplicates a
     let before=l.report_left
     let a=hopper.classfile.ClassInfo {mixin:.Some(hopper.classfile.MixinInfo {targets:["game.Class","game.Class"]})}
     note_class(library,mut r,a,mut l)
-    assert r.mixin_targets==["game.Class"]
+    assert r.mixin_targets.keys_cloned()==["game.Class"]
     assert start-l.names==2u64*(64u64+10u64+64u64)
     assert before-l.report_left==74u64
     let b=hopper.classfile.ClassInfo {mixin:.Some(hopper.classfile.MixinInfo {targets:["game.Class"],methods:["eat","eat"]})}
     note_class(library,mut r,b,mut l)
-    assert r.mixin_targets==["game.Class","game.Class#eat"]
+    assert r.mixin_targets.keys_cloned()==["game.Class","game.Class#eat"]
     assert before-l.report_left==74u64+77u64
 }
 
@@ -137,4 +137,24 @@ test "scanner: empty published directories and prepared resource markers mean di
     ar.put("data/demo/empty_custom/","",.Stored)?
     let mixed=scan_jar(l,ar.to_bytes())?
     assert mixed.info.only_files && mixed.info.other_files.len()==0u64
+}
+
+test "scanner: ordered name sets deduplicate repeat JVM references and preserve accounting" {
+    let r = Reading {}
+    let limits = hopper.limits.Limits.default()
+    let library = Library.new([])
+    let refs: Vec<hopper.classfile.Ref> = []
+    for n in 0u64..256u64 {
+        refs.push(hopper.classfile.Ref {class:"net.minecraft.Sample$n", member:.Some("tick")})
+        refs.push(hopper.classfile.Ref {class:"example.External$n", member:.None})
+    }
+    let class_info = hopper.classfile.ClassInfo {name:"example.Mod", refs}
+    r.own.insert("example.Mod",true)
+    note_class(library,mut r,class_info,mut limits)
+    assert r.refs.len()==256u64 && r.other.len()==256u64
+    let before=limits.report_left
+    note_class(library,mut r,class_info,mut limits)
+    assert r.refs.len()==256u64 && r.other.len()==256u64 && limits.report_left==before
+    assert r.refs.contains(Ref {class:"net.minecraft.Sample255",member:.Some("tick")})
+    assert r.other.contains("example.External255")
 }

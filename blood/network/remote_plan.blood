@@ -26,17 +26,7 @@ fn ensure_policy(p: hopper.modrinth.Project, private_port: bool) fails { Network
     }
 }
 fn fetch_json(url: str) -> std.json.Value needs { Transport } fails { NetworkError } {
-    let response = fetch(Request { purpose:.ModrinthApi,url:url.clone(),limit:MAX_JSON })?
-    if response.status != 200u16 {
-        let kind: ErrorKind = if response.status == 429u16 { .RateLimited } else { .BadResponse }
-        fail net_error(kind,hopper.modrinth.get_error(response.status))
-    }
-    let body = try { std.text.from_utf8_slice(response.body)? } catch {
-        _ => fail net_error(.BadResponse,"Modrinth returned invalid UTF-8")
-    }
-    try { hopper.modrinth.parse_response(body)? } catch {
-        hopper.modrinth.Error { message } => fail net_error(.BadResponse,message),
-    }
+    modrinth_json(url)?
 }
 pub fn resolve(target: str, game: Option<str>, max_jar: u64, private_requested: bool) -> RemotePlan
     needs { Transport } fails { NetworkError } {
@@ -127,6 +117,16 @@ pub fn github_refs(ready: ReadyRemote, source_license: str) -> hopper.modrinth.R
     let body = expect_ok(answer,"GitHub")?
     hopper.modrinth.read_refs(body)
 }
+// Original refs() is optional on an unavailable source lookup. Keep that
+// contract for fitting only, while never turning a policy, 429, integrity or
+// unsafe URL failure into permission to make another request.
+pub fn github_refs_maybe(ready:ReadyRemote,source_license:str)->Option<hopper.modrinth.Refs>
+    needs {Transport} fails {NetworkError}{
+    match try github_refs(ready,source_license){
+        .Ok(refs)=>.Some(refs),
+        .Err(e)=>{if fallback_eligible(e){.None}else{fail e}},
+    }
+}
 /// Keep bounded root license and NOTICE files alongside selected sources for review.
 /// No root notice is inferred when absent. Explicitly closed license text is a hard refusal.
 fn license_notices(body:Vec<u8>,source:bool)->Vec<ResourceEntry> fails {NetworkError} {
@@ -165,6 +165,18 @@ pub fn source_files(ready:ReadyRemote,selection:SourceSelection)->Vec<hopper.sou
     needs {Transport} fails {NetworkError} {source_contents(ready,selection)?.files}
 priv fn source_contents(ready: ReadyRemote, selection: SourceSelection) -> SourceContents
     needs { Transport } fails { NetworkError } {
+    let body=java_sources_archive(ready,selection)?
+    let notices=license_notices(body,true)?
+    let files=try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
+        hopper.source.archive.SourceError { message } => fail net_error(.BadResponse,message),
+        _ => fail net_error(.BadResponse,"Cannot read the source archive"),
+    }
+    SourceContents{files,notices}
+}
+// Real source download boundary with the original user-facing status
+// distinctions. Source permission and bounds must pass before the request.
+pub fn java_sources_archive(ready:ReadyRemote,selection:SourceSelection)->Vec<u8>
+    needs {Transport} fails {NetworkError}{
     // Caller must independently verify the repository's license. The Modrinth project license
     // alone does not establish copyright permission for this GitHub repository or branch.
     source_policy(ready,selection.verified_source_license)?
@@ -175,12 +187,10 @@ priv fn source_contents(ready: ReadyRemote, selection: SourceSelection) -> Sourc
     let url = try { hopper.modrinth.source_archive_url(source,selection.ref_value)? } catch {
         hopper.modrinth.Error { message } => fail net_error(.InvalidRequest,message),
     }
-    let response = fetch(Request { purpose:.SourceArchive,url,limit:selection.max })?
-    let body = expect_ok(response,"GitHub")?
-    let notices=license_notices(body,true)?
-    let files=try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
-        hopper.source.archive.SourceError { message } => fail net_error(.BadResponse,message),
-        _ => fail net_error(.BadResponse,"Cannot read the source archive"),
+    let response=fetch(Request{purpose:.SourceArchive,url,limit:selection.max}) catch {
+        NetworkError{kind,message}=>{if kind is .Transport{fail net_error(kind,"couldn't download the source: no answer from GitHub")};fail net_error(kind,message)}
     }
-    SourceContents{files,notices}
+    if response.status==404u16{fail net_error(.BadResponse,"the repository the mod links isn't on GitHub")}
+    if response.status!=200u16{fail net_error(if response.status==429u16{.RateLimited}else{.BadResponse},"couldn't download the source: GitHub answered ${response.status}")}
+    response.body.clone()
 }

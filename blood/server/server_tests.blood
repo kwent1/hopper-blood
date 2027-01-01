@@ -146,6 +146,19 @@ test "browser cache token and versioned paths" {
     assert !tags.contains("application/ld+json")
     assert preview_tags("<title>Hopper</title>","check","42").contains("application/ld+json")
 }
+test "survey form decoding matches lossy original query without loosening mod query" {
+    assert one_query("q","q")==.Some("")
+    assert one_query("q=abc%ZZ","q")==.Some("abc%ZZ")
+    assert one_query("unused=%FF&%71=sodium","q")==.Some("sodium")
+    assert one_query("q=%FF","q")==.Some("�")
+    assert one_query("q=%E2%82","q")==.Some("�")
+    assert one_query("q=mod+menu","q")==.Some("mod menu")
+    assert one_query("q=mod%2Bmenu","q")==.Some("mod+menu")
+    assert one_query("q=x&%71=y","q") is .None
+    assert one_query("q=x&unused=%FF&unused=%ZZ","q")==.Some("x")
+    assert one_query("Q=sodium","q") is .None
+    assert parse_check("mod=sodium&unused=%FF") is .Err
+}
 test "explicit browser files validate and serve without external fetch" {
     provide {std.sys.MemFs}{
         std.sys.Fs.make_dir_all("/up/server/static")?
@@ -215,7 +228,7 @@ test "live check compatibility and evidence with bounded injected transport" {
     provide {std.sys.MemFs,std.sys.Clock.Fixed,LiveTestTransport}{
         let state=std.sync.Mutex.new(Runtime.new(.None,Cache.open(.None,"",0i64),true))
         let library=std.sync.Mutex.new(hopper.checker.Library.new([]))
-        let gate=std.sync.Mutex.new(Set.new<str>())
+        let gate=std.sync.Mutex.new(FlightQueue.new())
         let turns=std.sync.Semaphore.new(AT_ONCE)
         provide {std.tasks.PoolTasks}{
             let first=check_live_concurrent(state,library,gate,turns,bytes("mod=small"),0u64,.Checked,"local")

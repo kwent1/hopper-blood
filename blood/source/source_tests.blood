@@ -202,3 +202,23 @@ test "source ZIP rejects a symlink and an unsafe path rather than extracting" {
     let traversal:Option<Vec<hopper.source.archive.JavaFile>>=try hopper.source.archive.java_files(b.to_bytes(),.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)
     assert traversal==.None
 }
+
+
+test "source archive rejects contradictory root licences before returning Java" {
+    for notice in [std.bytes.of_str("All rights reserved. No copying."),[255u8,254u8,65u8,0u8,108u8,0u8,108u8,0u8,32u8,0u8,114u8,0u8,105u8,0u8,103u8,0u8,104u8,0u8,116u8,0u8,115u8,0u8,32u8,0u8,114u8,0u8,101u8,0u8,115u8,0u8,101u8,0u8,114u8,0u8,118u8,0u8,101u8,0u8,100u8,0u8]] {
+        let a=zip.Archive.new()
+        a.put("repo/common/Main.java","class Main {}",.Stored)?
+        a.put("repo/LICENCE.txt",notice,.Deflated)?
+        let denied:Option<Vec<hopper.source.archive.JavaFile>>=try hopper.source.archive.java_files(a.to_bytes(),.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)
+        assert denied==.None
+    }
+    let oversized=zip.Archive.new()
+    oversized.put("repo/Main.java","class Main {}",.Stored)?
+    oversized.put("repo/LICENSE",Vec.filled<u8>((512u64<<10)+1,65u8),.Deflated)?
+    let too_big:Option<Vec<hopper.source.archive.JavaFile>>=try hopper.source.archive.java_files(oversized.to_bytes(),.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)
+    assert too_big==.None
+    let valid=zip.Archive.new()
+    valid.put("repo/Main.java","class Main {}",.Stored)?
+    valid.put("repo/LICENSE","MIT fixture",.Stored)?
+    assert hopper.source.archive.java_files(valid.to_bytes(),.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)?.len()==1
+}

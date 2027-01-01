@@ -35,9 +35,18 @@ hook fragments and metadata, and `complete` remains false.
   Sunrise settings remain Java TODO, since there is no verified equivalent
   mapping. Getter chains, already-supported simple getter bodies and lexical
   class/field resolution are bounded; this is not general Java identity or
-  reflection analysis. NeoForge ConfigSpec holders, nested configuration
-  objects, arbitrary Gson/AutoConfig discovery, save/persistence methods,
-  custom annotations, and arbitrary setting assignments are not implemented.
+  reflection analysis. A later bounded client-only NeoForge ConfigSpec holder
+  implementation is described in [CONFIG-SPEC.md](CONFIG-SPEC.md). Nested
+  configuration objects, arbitrary Gson/AutoConfig discovery, save/persistence
+  methods, custom annotations, and arbitrary setting assignments still remain
+  outside this implementation.
+- A generated settings page can now open from a writable client hook when
+  options were actually admitted and the Java call names `new ConfigScreen`
+  or `new SettingsScreen` with no argument or a null parent. Unknown or
+  side-effectful constructor arguments, empty settings sets and Sunrise
+  remain TODO. This is a bounded implementation of the original
+  `Config::any`/`sets_screen` path, not arbitrary screen conversion. The native
+  `config any guards settings-screen routing` fixture verifies those guards.
 
 ## Keys and a remaining baseline positive
 
@@ -69,8 +78,12 @@ admitted actions. Builder chains may have disjoint literal branches, nested
 argument chains, and explicitly imported static `ClientCommands.literal` or
 `argument` names. Unqualified calls without the verified explicit static
 import, competing static imports, ambiguous/overlapping argument branches,
-permissions (`.requires`), redirects, custom types and unknown actions stay
-in Java.
+unresolved permissions (`.requires`), redirects, custom types and unknown
+actions stay in Java. Literal `source -> true` and
+`source -> { return true; }` on a verified Fabric ClientCommands builder do
+not change command availability and are converted without a guard. Unknown
+predicates, `false`, duplicate requirements and Fabric's `attended`
+user-intent check remain inert; an operator level is not a substitute.
 
 Unlike the original Rust CLI's generated TODO-only argument restrictions,
 the generated Horizon command code checks:
@@ -85,8 +98,15 @@ the generated Horizon command code checks:
   tokens or quoted text. Greedy strings require a nonempty remaining suffix.
   Quoted `string()` branches remain Java as before.
 - `bool()` uses the typed Rust boolean parser. Unbounded float/double arguments
-  admit only decimal numeric lexemes and finite values. Float/double text
-  interpolation remains unsupported because Java and Rust formatting differ.
+  admit only decimal numeric lexemes and finite values. A verified
+  `DoubleArgumentType.doubleArg(min[,max])` literal range now generates
+  additional finite f64 comparisons in both runtime handlers; integral Java
+  literals and exact f32-widening literals are supported, while unproved,
+  reversed or non-finite bounds are refused. The registered stock `number`
+  usage stays unbounded, so an explicit TODO and incomplete conversion count
+  preserve the missing Brigadier registration/availability semantics.
+  Bounded float arguments and float/double text interpolation remain
+  unsupported (the latter because Java and Rust formatting differ).
 - Command argument names that are Rust reserved identifiers receive a safe
   Rust binding while retaining the original external argument name.
 
@@ -172,3 +192,30 @@ python3 config_generated_rust.py --rustc /path/to/rustc --report config-command-
 
 The evidence JSONs additionally retain the prior CLI, Mixin and state suites.
 No test invokes Minecraft, performs network calls, or publishes remote changes.
+
+## Later guarded and bounded command evidence
+
+On pinned Blood 0.0.29, all 11 command-filtered tests passed separately in VM
+and native execution; targeted command lint reported zero findings. A built
+optimized `hopper.apps.converter.main` and the independent original Rust
+oracle against Hopper `1b56e8e4c828aed9278654a4b96b7e7e9021c1de` produced
+three passing differential cases. Constant true generates the same command
+fragments after removing the original TODO, decimal-bounded doubles now
+generate guarded partial output where the original converter refused the
+registration, and `attended` remains entirely inert rather than reproducing
+the original unresolved-permission registration.
+
+The actual Blood-emitted bounded-double Rust fragments were compiled and run
+against local type-compatible stubs: 15 Horizon raw-line and 11 Sunrise
+invocation tests passed, including exact min/max, adjacent out-of-range floats,
+invalid lexemes, NaN and infinities. This does not prove stock game dispatcher
+availability, forwarding, in-game behavior or full Brigadier parity.
+
+Raw proof: [commands-bounds-differential-results.json](commands-bounds-differential-results.json).
+Reproduce with:
+
+```sh
+blood --frozen build hopper.apps.converter.main --release -o /tmp/hopper-converter
+python3 converter/commands_bounds_differential.py \
+  --blood /tmp/hopper-converter --oracle /tmp/hopper-config-oracle --rustc "$(command -v rustc)"
+```

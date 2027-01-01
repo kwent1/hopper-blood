@@ -324,15 +324,68 @@ fn json_as_toml(v: std.json.Value) -> toml.Value fails { LibraryError } {
         .Null => fail bad("null"),
     }
 }
+// serde_json::from_value accepts both object and positional sequence forms for
+// structs. A sequence must supply every non-default field, including Option
+// fields; only #[serde(default)] trailing positions may be omitted. The JSON
+// API normally emits objects, but the original public Library::from_json also
+// accepts these sequence representations. Keep this normalization confined to
+// the JSON adapter; TOML parsing continues to require tables.
+fn struct_fields(v:std.json.Value, names:Vec<str>, minimum:u64, label:str)->Vec<(str,std.json.Value)> fails {LibraryError} {
+    let checked:Vec<(str,std.json.Value)>=[]
+    if v.is_object() {
+        for key in names {
+            if (try v.get(key)) is .Ok(field) {checked.push((key.clone(),field.clone()))}
+        }
+    }else if v.is_array() {
+        if v.len()<minimum || v.len()>names.len(){fail bad(label)}
+        for at in 0u64..v.len() {
+            let field=v.at(at) ?? std.json.Value.Null
+            checked.push((names[at].clone(),field))
+        }
+    }else{fail bad(label)}
+    checked
+}
+// Ignore unknown fields before conversion, even if their subtree cannot be
+// represented by TOML; serde_json Value uses the last occurrence of each key.
+fn mapping_json_as_toml(v: std.json.Value) -> toml.Value fails { LibraryError } {
+    let sections: Vec<toml.Entry> = []
+    for (section,table) in struct_fields(v,["from","to","info","sunrise"],3u64,"entry")? {
+        if table.is_null() {continue}
+        let allowed:Vec<str> = match section {
+            "from" => ["loader", "class", "member", "aliases"],
+            "to" => ["hook", "host", "api", "rust", "missing"],
+            "info" => ["status", "notes", "since_api", "minor", "seen_in"],
+            _ => ["hook", "host", "api", "rust", "notes", "status"],
+        }
+        let minimum=match section {"from"|"info"=>3u64,"to"=>5u64,_=>6u64}
+        let fields: Vec<toml.Entry> = []
+        for (key,field) in struct_fields(table,allowed,minimum,section)? {
+            if field.is_null() {
+                // Missing aliases/seen_in/minor default; explicit null is not
+                // their default value. Required fields will fail the table reader.
+                if (section=="from" && key=="aliases") || (section=="info" && (key=="minor" || key=="seen_in")){fail bad(key)}
+                continue
+            }
+            fields.push(toml.Entry {key:key.clone(),value:json_as_toml(field)?})
+        }
+        sections.push(toml.Entry {key:section.clone(),value:.Table{entries:fields}})
+    }
+    .Table { entries: sections }
+}
 pub fn Library.from_json(text: str) -> Library fails { LibraryError } {
-    let value = try { std.json.Value.parse(text)? } catch { _ => fail bad("JSON") }
+    // serde_json rejects isolated UTF-16 surrogates and trailing JSON content.
+    let parser = std.json.Pull.with_surrogates(text, .Reject)
+    let value = try { parser.decode<std.json.Value>()? } catch { _ => fail bad("JSON") }
+    if !parser.at_end() { fail bad("JSON") }
     if value is .List { items } {
         let entries: Vec<Entry> = []
         for i in 0u64..items.len() {
             let v = items[i]
             let id: str = ""
             if (try v.get("id")) is .Ok(raw) { id = raw.as_str() ?? "" }
-            let entry = try { parse_entry_table(json_as_toml(v)?, id)? } catch {
+            let entry = try {
+                parse_entry_table(mapping_json_as_toml(v)?, id)?
+            } catch {
                 LibraryError { message, .. } => fail LibraryError { path: id.clone(), message: message.clone() },
             }
             entries.push(entry)

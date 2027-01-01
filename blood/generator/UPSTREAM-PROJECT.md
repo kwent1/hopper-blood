@@ -73,3 +73,56 @@ results (including all failed converter-side file diffs) are in
 projects are asserted to compile or work in game as-is. Source templates are
 the original Hopper MIT-licensed templates, included unchanged. No protected
 third-party game assets or original JAR/class bytes are included in this slice.
+
+## Setting registration and numeric rendering regression
+
+The native renderer now formats range bounds/defaults with Blood's shortest
+floating-point display, rather than JSON number text. Rust's original
+`SettingKind::Range` uses `Debug`: for example, it emits `1e-5`, not
+`0.00001`, and `1e16`, not `1e+16`. The new differential drives the **actual
+unchanged** original `hopper_core::generate::generate`, with `generate.rs`
+SHA-256 `213391960bd0cc585aca7287443df379accd120474e5caad974bd87f3700f707`.
+The Rust test-only driver builds typed settings values and passes the same values
+to Blood by the normal generator request. It does not predict output itself.
+
+Nine full projects cover the three real build pins, client named/fallback
+language labels and server-only suppression. The typed projection includes toggle
+and choice defaults, escaped and Unicode labels/options, exact and suffix language
+matching, and ranges with signed zero, fixed/scientific format boundaries,
+subnormals, extrema and 1,024 deterministic finite binary64 patterns. Before the
+fix, only 3/9 projects and 81/87 members matched; 1,452 setting lines differed.
+Afterward, **9/9 projects, 87/87 members, 1,614/1,614 registrations and every
+one of the 6,336 repeated floating-point values match byte-for-byte**. The
+direct native edge-case unit test also passed. Four malformed projection inputs (null range bound, quoted NaN, numeric overflow, unknown setting kind) were rejected without writing a ZIP. This measures the renderer with
+typed valid JSON; some deliberate numeric probes are not meaningful settings,
+and neither Java config discovery nor SDK acceptance of every probe is asserted.
+
+The newly built Blood generator also passed the existing 27-project starter
+oracle with **27/27 exact inventories and 228/228 exact member contents** on
+the current mapping library. It re-emitted both previously stock-admitted guard
+source candidates with identical complete archive bytes (not just equivalent
+Rust text); each nine original source/manifest/notice members is still identical
+to the corresponding earlier stock-verified .hmod/.smod. No additional SDK
+compilation was performed in this regression, nor is gameplay claimed.
+
+Reproduce from a disposable copy of the pinned upstream tree (the Rust binary
+is an independent test oracle, not a production dependency):
+
+```sh
+cp blood/generator/proof/setting_oracle.rs "$UPSTREAM_COPY/core/examples/setting_oracle.rs"
+(cd "$UPSTREAM_COPY" && cargo build --locked -p hopper-core --example setting_oracle)
+(cd blood/generator && blood build generator.main --release -o "$WORK/hopper-generator")
+python3 blood/generator/proof/setting_renderer.py "$WORK/hopper-generator" \
+  "$UPSTREAM_COPY/target/debug/examples/setting_oracle" "$WORK/settings-results"
+# Optional regression using the original starter fixture oracle:
+python3 blood/generator/proof/upstream_projects.py "$WORK/hopper-generator" \
+  "$UPSTREAM_COPY" "$WORK/original-starter-fixtures" "$WORK/starter-regression"
+# Optional stock-source archive regression: inputs are the previous package-current
+# QA private output and stock archives, not downloaded game data.
+python3 blood/generator/proof/setting_stock_regression.py "$WORK/hopper-generator" \
+  "$WORK/current-proof" "$WORK/verified.hmod" "$WORK/verified.smod" "$WORK/package-regression"
+```
+
+Receipts: [settings](proof/setting-renderer-results.json),
+[full starter regression](proof/setting-starters-regression.json),
+[stock source archive regression](proof/setting-stock-regression.json).

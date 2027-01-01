@@ -145,14 +145,20 @@ pub fn verify_digest(expected: Option<str>, response: Response) fails { NetworkE
         fail net_error(.Integrity,"The downloaded file's SHA-512 does not match Modrinth")
     }
 }
-priv fn fetch_range(version: hopper.modrinth.Version, start: u64, end: u64) -> Vec<u8>
+// Original `part` distinguishes a valid returned part from an unsuitable range
+// response. Keep that Option boundary without confusing HTTP 429 or a transport
+// refusal with a usable body; callers may choose the safe whole-file fallback.
+priv fn modrinth_part(version:hopper.modrinth.Version,start:u64,end:u64)->Option<Vec<u8>>
     needs { Transport } fails { NetworkError } {
     if end <= start || end > version.size { fail net_error(.InvalidRequest,"Invalid range boundaries") }
     let response = fetch(Request { purpose:.ModrinthFile,url:version.file_url.clone(),limit:end-start,
         span:.Some(ByteRange {start,end,total:version.size}) })?
     if response.status == 429u16 { fail net_error(.RateLimited,"Modrinth answered 429") }
-    if response.status != 206u16 || !hopper.modrinth.accepts_content_range(response.content_range,start,end,version.size,response.body.len()) {
-        fail net_error(.BadResponse,"The server did not return the exact requested byte range")
-    }
-    response.body.clone()
+    if response.status!=206u16||!hopper.modrinth.accepts_content_range(response.content_range,start,end,version.size,response.body.len()){return .None}
+    .Some(response.body.clone())
+}
+priv fn fetch_range(version: hopper.modrinth.Version, start: u64, end: u64) -> Vec<u8>
+    needs { Transport } fails { NetworkError } {
+    let .Some(bytes)=modrinth_part(version,start,end)? else{fail net_error(.BadResponse,"The server did not return the exact requested byte range")}
+    move bytes
 }

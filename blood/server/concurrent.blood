@@ -7,18 +7,21 @@ const AT_ONCE:u64=4u64
 const OFFLOAD_LIMIT:u64=64u64
 struct FlightFailure { code:u16, message:str }
 
-fn cached_body(state:view std.sync.Mutex<Runtime>,key:str)->Option<str> needs {std.sys.Fs}{
+fn cached_response(state:view std.sync.Mutex<Runtime>,key:str,mode:ReplyMode)->Option<http.Response> needs {std.sys.Fs}{
     state.with {mut r=>
         if r.cache.get(key) is .Some(encoded){
-            if decode_cached(encoded,true,.Checked) is .Some{return .Some(encoded)}
+            return decode_cached(encoded,true,mode)
         }
         .None
     }
 }
 
-fn lookup_plan(state:view std.sync.Mutex<Runtime>,parsed:ParsedCheck,now:u64,client:str)->Result<hopper.network.RemotePlan,FlightFailure>
+fn lookup_plan(state:view std.sync.Mutex<Runtime>,parsed:ParsedCheck,client:str)->Result<hopper.network.RemotePlan,FlightFailure>
     needs {std.sys.Clock,hopper.network.Transport}{
     let key="${std.text.ascii_lower_str(parsed.slug)}|${parsed.game??""}"
+    // Original expiry is evaluated when work starts, not when a request first
+    // entered the bounded worker queue.
+    let now=std.sys.Clock.now()
     let cached:Option<hopper.network.RemotePlan>=state.with {mut r=>
         r.live_lookups.retain{_,x=>alive(now,x.at)}
         match r.live_lookups.get_view_str(key){
@@ -39,10 +42,10 @@ fn failed_flight(e:FlightFailure)->http.Response {
     if e.code==429u16{return too_many()}
     api_error(e.code,e.message)
 }
-fn check_live_concurrent(state:view std.sync.Mutex<Runtime>,library:view std.sync.Mutex<hopper.checker.Library>,gate:view std.sync.Mutex<Set<str>>,turns:view std.sync.Semaphore,raw:[u8],now:u64,mode:ReplyMode,client:str)->http.Response
+fn check_live_concurrent(state:view std.sync.Mutex<Runtime>,library:view std.sync.Mutex<hopper.checker.Library>,gate:view std.sync.Mutex<FlightQueue>,turns:view std.sync.Semaphore,raw:[u8],_now:u64,mode:ReplyMode,client:str)->http.Response
     needs {std.sys.Fs,std.sys.Clock,hopper.network.Transport,std.tasks.Tasks}{
     let parsed=match parse_check(raw){.Ok(q)=>move q,.Err(r)=>{return move r}}
-    let plan=match lookup_plan(state,parsed,now,client){.Ok(p)=>move p,.Err(e)=>{return failed_flight(e)}}
+    let plan=match lookup_plan(state,parsed,client){.Ok(p)=>move p,.Err(e)=>{return failed_flight(e)}}
     if plan is .Stopped{
         let l=library.with{lib=>lib.clone()}
         let c=hopper.network.checked_compat(l,plan) catch {hopper.network.NetworkError{kind,message}=>{return network_error(hopper.network.NetworkError{kind,message})}}
@@ -50,17 +53,17 @@ fn check_live_concurrent(state:view std.sync.Mutex<Runtime>,library:view std.syn
     }
     let .Ready(ready)=plan else{return api_error(500u16,"Invalid native plan")}
     let .Some(key)=report_key(ready.project,ready.version) else{return api_error(422u16,"The selected version has no safe cache identity.")}
-    if cached_body(state,key) is .Some(body){if decode_cached(body,true,mode) is .Some(r){return r}}
+    if cached_response(state,key,mode) is .Some(r){return r}
     // Own this exact key until the report succeeds or fails. A different
     // key is never held by a waiting request; only the short claim/remove
     // operations share the map. Waiting lends the task's slot rather than spinning.
+    let .Some(ticket)=gate.with{mut flights=>flights.once(key)} else{return api_error(503u16,"Hopper is shutting down.")}
+    defer {gate.with{mut flights=>flights.release(key,ticket)}}
     loop {
-        let claimed=gate.with{mut keys=>keys.insert(key.clone())}
-        if claimed{break}
+        if (gate.with{flights=>flights.ready(key,ticket)}){break}
         std.tasks.sleep(std.time.millis(2)) catch {std.tasks.Cancelled{..}=>{return api_error(503u16,"Hopper is shutting down.")}}
     }
-    defer {gate.with{mut keys=>{let _=keys.remove(key)}}}
-    if cached_body(state,key) is .Some(body){if decode_cached(body,true,mode) is .Some(r){return r}}
+    if cached_response(state,key,mode) is .Some(r){return r}
     if !(state.with{mut r=>r.limiter.allow_at(client,std.sys.Clock.now())}){return too_many()}
     turns.acquire(1u64)
     defer turns.release(1u64)
@@ -85,7 +88,7 @@ fn trusted_client(req:http.Request,enabled:bool)->str {
 
 // Local fixture checks are cheap and remain atomic within state. Real remote
 // lookup/download/analysis runs outside the state lock on the dedicated pool.
-layer CheckWorker(move state:std.sync.Mutex<Runtime>,move library:std.sync.Mutex<hopper.checker.Library>,move gate:std.sync.Mutex<Set<str>>,move turns:std.sync.Semaphore,trusted_proxy:bool):http.WorkerHandler
+layer CheckWorker(move state:std.sync.Mutex<Runtime>,move library:std.sync.Mutex<hopper.checker.Library>,move gate:std.sync.Mutex<FlightQueue>,move turns:std.sync.Semaphore,trusted_proxy:bool):http.WorkerHandler
     needs {std.sys.Clock,std.sys.Fs,hopper.network.Transport,std.tasks.Tasks}{
     fn handle(meta:http.RequestMeta,mut req:http.Request,_body:http.CompletedBody)->http.Outcome{
         if canonical_redirect(req) is .Some(r){return .Reply(secure(r))}

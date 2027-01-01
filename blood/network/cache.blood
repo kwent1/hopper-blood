@@ -108,25 +108,31 @@ priv fn cache_put(policy:CachePolicy,ready:ReadyRemote,bytes:Vec<u8>)->bool
 }
 pub fn checked_cached(library:hopper.checker.Library,p:RemotePlan,policy:CachePolicy)->CachedEnvelope
     needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError} {
+    let result=fetch_cached_plan(library,p,policy,false)?
+    CachedEnvelope{checked:result.fetched.report.checked.clone(),evidence:result.fetched.report.evidence.clone(),cache:result.cache.clone()}
+}
+pub struct CachedFetched {fetched:NativeFetched,cache:str}
+pub fn download_once(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->CachedFetched
+    needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError}{
+    fetch_cached_plan(library,RemotePlan.Ready(ready.clone()),policy,true)?
+}
+pub fn fetch_cached_plan(library:hopper.checker.Library,p:RemotePlan,policy:CachePolicy,retain:bool)->CachedFetched
+    needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError}{
     if p is .Stopped {
-        let result=checked_compat(library,p)?
-        return CachedEnvelope {checked:result.checked,evidence:result.evidence,cache:"disabled_by_license"}
+        return CachedFetched{fetched:fetch_whole_plan(library,p,false)?,cache:"disabled_by_license"}
     }
     let .Ready(ready)=p else {fail net_error(.BadResponse,"Invalid remote plan")}
     if !public_cache_allowed(ready) {
-        let result=checked_ranged(library,p)?
-        return CachedEnvelope {checked:result.checked,evidence:result.evidence,cache:"disabled_by_license"}
+        return CachedFetched{fetched:fetch_range_plan(library,p,false)?,cache:"disabled_by_license"}
     }
     // Validate once before either using or writing the user-selected directory.
     let _=cache_directory(policy)?
     if cache_get(policy,ready)? is .Some(bytes) {
-        let result=check_from_scan(ready,scan_downloaded(library,ready,bytes)?)
-        let env=compatibility(result,"cache_full_verified",0u64,0u64)
-        return CachedEnvelope {checked:env.checked,evidence:env.evidence,cache:"hit"}
+        let got=Downloaded{body:bytes.clone(),mode:"cache_full_verified",range_bytes:0u64,range_requests:0u64}
+        return CachedFetched{fetched:fetched_download(library,ready,got,retain)?,cache:"hit"}
     }
     let downloaded=download_prefer_ranges(ready)?
-    let checked=check_from_scan(ready,scan_downloaded(library,ready,downloaded.body)?)
+    let fetched=fetched_download(library,ready,downloaded,retain)?
     let saved=cache_put(policy,ready,downloaded.body)?
-    let env=compatibility(checked,downloaded.mode,downloaded.range_bytes,downloaded.range_requests)
-    CachedEnvelope {checked:env.checked,evidence:env.evidence,cache:if saved {"stored"}else{"miss_not_stored"}}
+    CachedFetched{fetched,cache:if saved{"stored"}else{"miss_not_stored"}}
 }

@@ -81,7 +81,7 @@ priv fn published_pin(a:Args,catalog:hopper.checker.BuildCatalog,games:Vec<str>)
     if pin.commit!=b.commit||pin.date!=b.date||pin.game!=b.game||pin.target!=game_id(a.for_game){fail front_error("Pinned generator and CLI build catalogues differ")}
     pin.clone()
 }
-priv fn run_native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio,hopper.network.Transport}
+priv fn run_native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio,hopper.network.Transport,java_ast.ParserC}
     fails {FrontError,hopper.modrinth.Error,hopper.network.NetworkError,hopper.checker.ScanError,hopper.checker.LibraryError,hopper.limits.LimitError,zip.Error,hopper.source.archive.SourceError,std.sys.IoError,std.Malformed}{
     let library=cli_library_dir(a.library)
     let lib=hopper.checker.Library.load(library)?
@@ -91,23 +91,34 @@ priv fn run_native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.
     if unused_game(a.target,a.game) is .Some(msg){std.sys.Stdio.write_out("$msg\n\n")?}
     let input=published_port_input(a,lib)?
     let private=input.report.private??false
-    if !private&&input.project.source_url is .Some{fail front_error("This published project links source code. Native source-linked original porting requires a separately verified source license and selection workflow; use the explicit Rust compatibility command for now.")}
     let root=port_core_dir()?
     let catalog=port_catalog(root,a.for_game)?
     let pin=published_pin(a,catalog,input.games)?
     let url="https://modrinth.com/mod/${input.project.slug}"
+    if a.source_archive is .Some{
+        if private||input.project.source_url is .None{fail front_error("A source-backed published port requires a public linked source project")}
+        let meta=hopper.checker.generation_metadata(input.data)?
+        let external=published_external_manifest(input,pin,meta,false)?
+        let project=generated_source_starter(a,lib,catalog,pin,published_generator_view(input.data)?,input.project.title,url,input.project.license,input.sha512,input.project.source_url,input.games,external)?
+        if input.from_local{
+            std.sys.Stdio.write_out("Modrinth has this exact file, so Hopper ports it as from $url\n\n")?
+            if a.license is .Some{std.sys.Stdio.write_out("--license isn't used for it: the license on Modrinth counts.\n\n")?}
+        }
+        write_original_project(out,project)?
+        let target:hopper.checker.Target=if a.for_game is .Horizon{.Horizon}else{.Sunrise}
+        let report=hopper.checker.UpstreamReport.for_game(input.report.clone(),target)
+        let rendered=print_report(input.project.title,.Some(input.file.clone()),report,a.for_game,false)
+        let mismatch=if pin.fits(input.games){""}else{"The mod's file is for Minecraft ${std.text.join(input.games,", ")}: some of its code may not match that build.\n"}
+        std.sys.Stdio.write_out("$rendered\nSource-backed native Rust-source starter, not a complete verified port. No source repository request or SDK compile performed.\nThe project is for ${game_name(a.for_game)} ${pin.label()}, which plays Minecraft ${pin.game}.\n${mismatch}Wrote ${project.id} (${project.files.len()} files) to $out. Start with its README.md.\n")?
+        return 0u8
+    }
+    if !private&&input.project.source_url is .Some{fail front_error("This published project links source code. Supply an independently verified source ZIP with --source-archive, --source-sha512, --source-license MIT and --source-url; no automatic source acquisition or Rust fallback.")}
     let note=if private{"A private port: Hopper didn't read the mod's source code."}else{"The mod links no source code on Modrinth, so nothing was converted."}
-    let request=PublishedProjectRequest{target:pin.target.clone(),build:pin.commit.clone(),title:input.project.title.clone(),url:url.clone(),license:input.project.license.clone(),unconverted:.Some(note.clone()),private,source_code:input.project.source_url.clone(),sha512:.Some(input.sha512.clone())}
+    let request=projectgen.UpstreamSource{target:pin.target.clone(),build:pin.commit.clone(),title:input.project.title.clone(),url:url.clone(),license:input.project.license.clone(),unconverted:.Some(note.clone()),private,source_code:input.project.source_url.clone(),sha512:.Some(input.sha512.clone())}
     let meta=hopper.checker.generation_metadata(input.data)?
     let external=published_external_manifest(input,pin,meta,private)?
-    let tmp=std.test.TempDir.with_prefix("hopper-published-project")?;defer std.test.TempDir.close_quiet(move tmp)
-    let req_path=std.path.join(tmp.path(),"request.json");let jar_path=std.path.join(tmp.path(),"original.jar");let archive_path=std.path.join(tmp.path(),"project.zip")
-    std.sys.write_text(req_path,std.json.encode(request))?;std.sys.Fs.write(jar_path,published_generator_view(input.data)?)?
-    let argv:Vec<std.bytes.Bytes>=[]
-    for v in ["upstream-project",library,root,req_path,jar_path,archive_path.clone()]{let x=std.bytes.Bytes.new();x.push_str(v);argv.push(move x)}
-    let rc=launch("HOPPER_BLOOD_GENERATOR_BIN",argv,false,false,true,true)
-    if rc!=0u8{return rc}
-    let zip=std.sys.Fs.read_regular_bounded_nofollow(archive_path,64u64<<20)?
+    let .Some(index)=catalog.find(pin.commit) else{fail front_error("Pinned generator build missing")}
+    let zip=render_verified_starter(lib,catalog,index,request,published_generator_view(input.data)?)?
     let project=parse_local_project(zip,pin,input.report.license.id,private,original_project_id(meta.id),if meta.name==""{input.project.title.clone()}else{meta.name.clone()},input.project.title,url,external)?
     // The original published route uses the registry license and no unverified
     // local consent. This acknowledgement appears only after generation.
@@ -123,7 +134,7 @@ priv fn run_native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.
     std.sys.Stdio.write_out("$rendered\n$note\nThe project is for ${game_name(a.for_game)} ${pin.label()}, which plays Minecraft ${pin.game}.\n${mismatch}Wrote ${project.id} (${project.files.len()} files) to $out. Start with its README.md.\n")?
     0u8
 }
-fn native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio}{
+fn native_published_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio,java_ast.ParserC}{
     try{provide {hopper.network.SystemCurl}{run_native_published_port(a)?}}catch{
         FrontError{message}=>{std.sys.Stdio.eprintln(message);1u8},
         hopper.modrinth.Error{message}=>{std.sys.Stdio.eprintln(message);1u8},

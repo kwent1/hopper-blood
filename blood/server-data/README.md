@@ -77,6 +77,15 @@ truncation; regression tests pass. Search ties preserve source order using the o
 as the final sorting key. The JSON decoder normalizes optional zero counters to the upstream
 omitted representation while preserving `loader:null`.
 
+The survey now retains only the best 20 search ranks and best 300 ranks per page group in
+a bounded max-heap, instead of sorting every matching row. It counts all matches, retains the
+same rank/download/source-index key, and sorts the retained rows before output. Ranking
+storage is O(K) and rank-selection time is O(N log K) rather than sorting O(N) retained
+matches. This does not change the full survey scanning or title normalization work. A focused
+native regression compares all retained rows with a full stable sort over 5,000 candidates
+with ties and caps of zero, one, 20, 300 and above the candidate count. See the sibling
+server's `smoke_survey_query.py` for actual HTTP-level differential coverage.
+
 ## Remaining integration and security boundaries
 
 The original Rust server owns HTTP request parsing, trusted-proxy configuration, its

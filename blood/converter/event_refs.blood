@@ -12,7 +12,7 @@ priv fn class_sites(ts:Vec<Token>)->Vec<ClassSite>{
     let result:Vec<ClassSite>=[]
     let pkg=java_package(ts)
     for i in 0..ts.len(){
-        if ts[i].braces!=0||t(ts,i)!="class"||!ident(t(ts,i+1)){continue}
+        if ts[i].braces!=0||(t(ts,i)!="class"&&t(ts,i)!="interface"&&t(ts,i)!="enum"&&t(ts,i)!="record")||!ident(t(ts,i+1)){continue}
         if i>0&&t(ts,i-1)=="."{continue}
         let j=i+2
         while j<ts.len()&&t(ts,j)!="{"&&t(ts,j)!=";"{j+=1}
@@ -172,7 +172,8 @@ priv fn event_hud_shape(ts:Vec<Token>,name:str,args:Vec<Range>,imp:std.BTreeMap<
     if name=="addFirst"&&args.len()==2{return .Some(Shape{hook:"gui_layer_pre",roles:["draw","other"],flow:true,guard:"event.layer.ends_with(\"crosshair\")"})}
     if (name!="attachElementBefore"&&name!="attachElementAfter")||args.len()!=3{return .None}
     let layer=compact(ts,args[0].a,args[0].b)
-    let valid=(layer.starts_with("VanillaHudElements.")&&(imp.get_cloned("VanillaHudElements")??"")=="net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements")||layer.starts_with("net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.")
+    let owner="net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements"
+    let valid=(layer.starts_with("VanillaHudElements.")&&(imp.get_cloned("VanillaHudElements")??"")==owner)||layer.starts_with("$owner.")||(ident(layer)&&explicit_static_event(ts,layer)==.Some(owner))
     if !valid{return .None}
     let key=last_part(layer,".")
     let h=hud_layer(key,false)?;let s=hud_layer(key,true)?

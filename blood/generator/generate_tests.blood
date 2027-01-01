@@ -244,6 +244,27 @@ test "signed integer overflow literals, wrong intrinsic types and arbitrary cast
     ] {assert generator.typed_codegen.emit(src) is .None}
 }
 
+test "typed i32 emits fixed-width signed checked arithmetic and arrays" {
+    let src="namespace t pub fn offset(x:i32,y:i32)->i32 { let sum:i32=x+y if sum<0i32 {-sum}else{sum} } pub fn bounds(x:i32)->[i32;2] {[x,2147483647i32]} pub fn hex()->i32 {0x7fffffffi32}"
+    let result=generator.typed_codegen.emit(src) ?? ""
+    assert result.contains("x: i32")
+    assert result.contains("-> i32")
+    assert result.contains("-> [i32; 2]")
+    assert result.contains(".checked_add(")
+    assert result.contains(".checked_neg()")
+    assert result.contains("Blood checked signed arithmetic")
+    assert result.contains("0x7fffffffi32")
+}
+test "typed i32 rejects overflow, incompatible operands and wrong signatures" {
+    for src in [
+        "namespace t pub fn f()->i32 {2147483648i32}",
+        "namespace t pub fn f()->i32 {0x80000000i32}",
+        "namespace t pub fn f(x:i32,y:u32)->i32 {x+y}",
+        "namespace t pub fn f(x:i32)->i64 {x}",
+        "namespace t pub fn f(x:i32)->u64 {std.i64.unsigned_abs(x)}"
+    ] {assert generator.typed_codegen.emit(src) is .None}
+}
+
 test "explicit resource policy validates isolated PNG, language, model and item-definition mappings" {
     let paths=Set.new<str>()
     paths.insert("assets/demo/textures/item/apple.png")

@@ -18,6 +18,22 @@ pub fn upstream_agents(id:str,name:str,url:str,source_code:Option<str>,license:s
     generation_agents(GenerationQuery{op:"agents",id:id.clone(),name:name.clone(),url:url.clone(),source_code:source_code.clone(),license:license.clone(),private:private_port},target,build)
 }
 
+// Use indices from the actual scan of this exact archive. Never guess by a
+// repeated basename and never reset the budget when opening each nested JAR.
+pub fn upstream_bundle_license_files_at(ar:zip.Archive,selected:Vec<u64>,mut limits:hopper.limits.Limits)->Vec<ProjectLicenseFile> fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    for i in selected{
+        if i>=ar.entries().len(){fail ScanError{message:"Selected bundle index is outside the archive"}}
+        let bytes:Option<Vec<u8>>=try hopper.limits.extract(ar,i,mut limits,std.u64.MAX)
+        limits.check()?
+        let .Some(jar)=bytes else{continue}
+        let inner=hopper.limits.open(jar,mut limits)?
+        let found=generation_license_files_within(inner,mut limits)?
+        if !found.is_empty(){return found}
+    }
+    limits.check()?
+    []
+}
+
 // Original generator uses the first license-bearing bundled JAR whose code
 // the scan selected, not an arbitrary nested archive with a matching basename.
 pub fn upstream_bundle_license_files(data:[u8])->Vec<ProjectLicenseFile> fails {hopper.limits.LimitError,zip.Error,ScanError} {
@@ -37,7 +53,7 @@ pub fn upstream_bundle_license_files(data:[u8])->Vec<ProjectLicenseFile> fails {
         let .Some(inner)=opened else{continue}
         let .Some(metadata)=bundle_meta(inner,primary,mut limits) else{continue}
         if parts.read(short,metadata) is .None {continue}
-        let found=generation_license_files(bytes)?
+        let found=generation_license_files_within(inner,mut limits)?
         if !found.is_empty(){limits.check()?;return found}
     }
     limits.check()?

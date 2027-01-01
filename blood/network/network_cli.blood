@@ -32,6 +32,8 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-network --check-remote LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-compat LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-range LIBRARY TARGET [GAME|-] [--private]")
+    std.sys.Stdio.eprintln("hopper-network --fetch-remote-index LIBRARY TARGET [GAME|-] [--private]")
+    std.sys.Stdio.eprintln("hopper-network --fetch-remote-cache-index CACHE_DIR LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-cache CACHE_DIR LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --export-remote PRIVATE_DIR FILE.zip LIBRARY TARGET horizon|sunrise BUILD_DATE GAME|- [VERIFIED_SOURCE_SPDX TARGET_GAME]")
     std.sys.Stdio.eprintln("hopper-network --export-local PRIVATE_DIR FILE.zip LIBRARY ORIGINAL.jar TRUSTED_JAR_SHA512 SOURCE.zip TRUSTED_SOURCE_SHA512 CAPTURE.json TRUSTED_CAPTURE_SHA512 horizon|sunrise BUILD_DATE GAME")
@@ -57,7 +59,7 @@ fn args_game(start:u64) -> (Option<str>,bool) needs { std.sys.Env } fails { Netw
     (game,private)
 }
 pub fn is_network_command(arg:str)->bool {
-    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--export-local" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
+    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--fetch-remote-index" || arg=="--fetch-remote-cache-index" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--export-local" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
 }
 pub fn run_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,std.sys.Process } {
     try {
@@ -201,7 +203,7 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
         }
         return 0u8
     }
-    if mode == "--check-remote-cache" {
+    if mode == "--check-remote-cache" || mode=="--fetch-remote-cache-index" {
         let .Some(dir)=std.sys.Env.arg(1u64) else {usage();return 2u8}
         let .Some(root)=std.sys.Env.arg(2u64) else {usage();return 2u8}
         let .Some(target)=std.sys.Env.arg(3u64) else {usage();return 2u8}
@@ -212,10 +214,14 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
                 hopper.checker.LibraryError {path,message}=>fail net_error(.InvalidRequest,"$path: $message"),
             }
         }
-        out(checked_cached(library,p,CachePolicy{directory:dir,capacity:DEFAULT_CACHE_CAP})?)?
+        let policy=CachePolicy{directory:dir,capacity:DEFAULT_CACHE_CAP}
+        if mode=="--fetch-remote-cache-index"{
+            let result=if p is .Ready(ready){download_once(library,ready,policy)?}else{fetch_cached_plan(library,p,policy,true)?}
+            out(FetchedCacheIndex{fetched:FetchedIndex.of(result.fetched),cache:result.cache.clone()})?
+        }else{out(checked_cached(library,p,policy)?)?}
         return 0u8
     }
-    if mode == "--check-remote" || mode == "--check-remote-compat" || mode == "--check-remote-range" {
+    if mode == "--check-remote" || mode == "--check-remote-compat" || mode == "--check-remote-range" || mode=="--fetch-remote-index" {
         let .Some(root) = std.sys.Env.arg(1u64) else { usage(); return 2u8 }
         let .Some(target) = std.sys.Env.arg(2u64) else { usage(); return 2u8 }
         let (game,private) = args_game(3u64)?
@@ -226,7 +232,8 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
                 hopper.checker.LibraryError { path,message } => fail net_error(.InvalidRequest,"$path: $message"),
             }
         }
-        if mode == "--check-remote-range" {out(checked_ranged(library,p)?)?}
+        if mode=="--fetch-remote-index"{out(FetchedIndex.of(fetch_range_plan(library,p,true)?))?}
+        else if mode == "--check-remote-range" {out(checked_ranged(library,p)?)?}
         else if mode == "--check-remote-compat" {out(checked_compat(library,p)?)?}
         else {out(checked_json(library,p)?)?}
         return 0u8
@@ -268,6 +275,8 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
     out(paths)?
     0u8
 }
+@derive(std.Json)
+pub struct FetchedCacheIndex {fetched:FetchedIndex,cache:str}
 
 
 @derive(std.Json)

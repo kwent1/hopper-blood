@@ -184,15 +184,8 @@ priv fn run_native_local_port(a:Args)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.
     let private=c.report.private??false
     let note=if private{"A private port: Hopper didn't read the mod's source code."}else{"Hopper had only the mod's jar, so nothing was converted."}
     let source_license=a.license??c.report.license.id
-    let request=LocalProjectRequest{target:pin.target.clone(),build:pin.commit.clone(),title:c.title.clone(),url:"",license:source_license.clone(),unconverted:.Some(note.clone()),private}
-    let tmp=std.test.TempDir.with_prefix("hopper-local-project")?;defer std.test.TempDir.close_quiet(move tmp)
-    let request_path=std.path.join(tmp.path(),"request.json");let jar_path=std.path.join(tmp.path(),"original.jar");let archive_path=std.path.join(tmp.path(),"project.zip")
-    std.sys.write_text(request_path,std.json.encode(request))?;std.sys.Fs.write(jar_path,data.view_of().to_vec())?
-    let argv:Vec<std.bytes.Bytes>=[]
-    for v in ["upstream-project",library_path,root,request_path,jar_path,archive_path.clone()]{let x=std.bytes.Bytes.new();x.push_str(v);argv.push(move x)}
-    let rc=launch("HOPPER_BLOOD_GENERATOR_BIN",argv,false,false,true,true)
-    if rc!=0u8{return rc}
-    let archive=std.sys.Fs.read_regular_bounded_nofollow(archive_path,64u64<<20)?
+    let request=projectgen.UpstreamSource{target:pin.target.clone(),build:pin.commit.clone(),title:c.title.clone(),url:"",license:source_license.clone(),unconverted:.Some(note.clone()),private}
+    let archive=render_verified_starter(lib,catalog,index,request,data)?
     let metadata=hopper.checker.generation_metadata(data)?
     let project=parse_local_project(archive,pin,c.report.license.id,private,original_project_id(metadata.id),if metadata.name==""{c.title.clone()}else{metadata.name.clone()},c.title)?
     // Match original ordering: complete the preview generation privately,

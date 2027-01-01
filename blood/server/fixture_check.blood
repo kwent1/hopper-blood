@@ -40,10 +40,27 @@ fn query_text(raw:[u8])->Option<str> {
 }
 pub fn one_query(raw:[u8],key:str)->Option<str>{
     let .Some(q)=query_text(raw)else{return .None}
-    let params=std.url.QueryParams.parse(q)catch{std.Malformed{..}=>{return .None}}
-    let all=params.get_all(key)
-    if all.len()!=1u64{return .None}
-    all.get_cloned(0u64)
+    // The original Axum Form/Query deserializer is lossy: malformed % escapes
+    // stay literal, invalid decoded UTF-8 is replaced, and unknown form keys
+    // do not invalidate the requested value. Only this read-only survey query
+    // uses that behavior; remote mod checks retain strict input validation.
+    // The HTTP parser separately rejects malformed escape syntax before routing.
+    let found:Option<str>=.None
+    for field in std.text.split(q,"&"){
+        if field==""{continue}
+        let (name,value)=match try std.text.split_once(field,"="){
+            .Ok(parts)=>(parts.before.clone(),parts.after.clone()),
+            .Err(_)=>(field.clone(),"")
+        }
+        let decoded_name=""
+        std.enc.push_percent_decode_form_lossy(mut decoded_name,name)
+        if decoded_name!=key{continue}
+        if found is .Some{return .None}
+        let decoded_value=""
+        std.enc.push_percent_decode_form_lossy(mut decoded_value,value)
+        found=.Some(move decoded_value)
+    }
+    found
 }
 
 pub fn Runtime.check(mut rt:Runtime,raw:[u8],now:u64)->http.Response needs{std.sys.Fs}{

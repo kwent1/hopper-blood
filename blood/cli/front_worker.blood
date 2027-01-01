@@ -7,7 +7,7 @@ const MAX_JOB_NS:u64=300u64*1000000000u64
 
 fn worker_native_requested()->bool needs {std.sys.Env}{
     let mode=std.sys.Env.var("HOPPER_BLOOD_NATIVE_WORKER")
-    mode!=.Some("rust")&&(mode==.Some("online")||(std.os.target() is .Linux&&std.sys.Env.var("HOPPER_BLOOD_WORKER_REPORT_DIR") is .Some))
+    mode!=.Some("rust")
 }
 fn worker_capacity()->u64 needs {std.sys.Env} fails {FrontError}{
     let .Some(text)=std.sys.Env.var("HOPPER_BLOOD_WORKER_CACHE_BYTES") else{return hopper.network.DEFAULT_CACHE_CAP}

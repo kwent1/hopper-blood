@@ -27,16 +27,23 @@ fn network_error(e:hopper.network.NetworkError)->http.Response{
 }
 fn native_answer(c:hopper.network.CompatEnvelope,hit:bool,mode:ReplyMode)->http.Response{
     let body=if mode is .Envelope{std.json.encode(c)}else{std.json.encode(c.checked)}
-    let r=http.Response.text(200u16,body).with_content_type("application/json")
+    answer_encoded(body,hit,c.evidence.sha512_verified)
+}
+// Return the already validated representation without another typed report
+// encode, as the original Rust answer(body,hit) did. Native evidence headers
+// remain separate and are never inferred from a caller's request.
+fn answer_encoded(body:str,hit:bool,verified:bool)->http.Response{
+    let r=http.Response.text(200u16,body.clone()).with_content_type("application/json")
     let r=r.with_header("X-Hopper-Cache",if hit{"hit"}else{"miss"})
     let r=r.with_header("X-Hopper-Backend","native-blood")
-    let r=r.with_header("X-Hopper-SHA512",if c.evidence.sha512_verified{"verified"}else{"not-downloaded"})
+    let r=r.with_header("X-Hopper-SHA512",if verified{"verified"}else{"not-downloaded"})
     let r=r.with_header("X-Hopper-Port-Verified","false")
     r.with_header("X-Hopper-Evidence","/api/check-native")
 }
 fn decode_cached(encoded:str,hit:bool,mode:ReplyMode)->Option<http.Response>{
     let c=std.json.decode<hopper.network.CompatEnvelope>(encoded) catch {std.json.Bad{..}=>{return .None}}
     if !c.evidence.sha512_verified||c.evidence.port_verified{return .None}
+    if mode is .Envelope{return .Some(answer_encoded(encoded,hit,true))}
     .Some(native_answer(c,hit,mode))
 }
 
