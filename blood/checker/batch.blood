@@ -18,7 +18,7 @@ fn batch_name(name:str) -> bool {
 }
 
 fn batch_project(q:BatchCase,move r:JarJson) -> UpstreamReport {
-    let report = as_upstream_report(r)
+    let report = as_upstream_report_owned(move r)
     if q.target is .Some(s) && parse_target(s) is .Some(g) { return UpstreamReport.for_game(move report,g) }
     move report
 }

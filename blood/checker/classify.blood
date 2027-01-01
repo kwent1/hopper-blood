@@ -174,10 +174,18 @@ fn dedup_text(items: Vec<str>) -> Vec<str> {
     seen
 }
 pub fn classify(l: Library, input: Input) -> Classification {
-    let refs = input.refs.clone()
     let refs_sorted=true
-    for i in 1u64..refs.len(){if refs[i-1u64].cmp(refs[i]) is .Greater{refs_sorted=false;break}}
-    if !refs_sorted{refs.sort()}
+    for i in 1u64..input.refs.len(){if input.refs[i-1u64].cmp(input.refs[i]) is .Greater{refs_sorted=false;break}}
+    let own_sorted=true
+    for i in 1u64..input.own_classes.len(){if input.own_classes[i-1u64].cmp(input.own_classes[i]) is .Greater{own_sorted=false;break}}
+    // JAR scanner BTree keys already arrive in exact original order. Borrow
+    // both vectors rather than allocating a second full set of owned strings.
+    if refs_sorted&&own_sorted{return classify_ordered(l,input,input.refs,input.own_classes)}
+    let refs=input.refs.clone();if !refs_sorted{refs.sort()}
+    let own=input.own_classes.clone();if !own_sorted{own.sort()}
+    classify_ordered(l,input,refs,own)
+}
+fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classification {
     let matched = std.Set.new<str>()
     for r in refs {
         if r.member is .Some && l.find_indices(r.class, r.member).len() > 0u64 {
@@ -186,10 +194,6 @@ pub fn classify(l: Library, input: Input) -> Classification {
     }
     let rows: Vec<Mapped> = []
     let seen_rows=std.Set.new<str>()
-    let own=input.own_classes.clone()
-    let own_sorted=true
-    for i in 1u64..own.len(){if own[i-1u64].cmp(own[i]) is .Greater{own_sorted=false;break}}
-    if !own_sorted{own.sort()}
     // Scanner inputs are ordered Ref keys. Group unknown classes without a
     // second hash table and without cloning member vectors into output.
     let unknown_rows:Vec<Unknown>=[]

@@ -62,7 +62,9 @@ pub fn resource_folders(names: Vec<str>) -> Vec<str> {
     out
 }
 pub fn for_others(names: Vec<str>) -> Vec<str> {
-    let folders = resource_folders(names)
+    other_folders(resource_folders(names))
+}
+fn other_folders(folders:Vec<str>)->Vec<str>{
     let asset: Vec<str> = ["atlases", "blockstates", "equipment", "font", "items", "lang", "models",
         "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style"]
     let data: Vec<str> = ["advancement","banner_pattern","block_transformer","cat_sound_variant","cat_variant",
@@ -320,44 +322,44 @@ fn read_bundle_ids(loader: hopper_metadata.meta.Loader, ar: zip.Archive, text: s
 }
 fn grouped_other(read: Reading, neoforge: bool) -> Vec<OtherCode> {
     let groups: Map<str, Vec<str>> = Map.new()
-    for c in read.other.keys_cloned() {
-        if read.own.contains(c) || !other_code_class(c, neoforge) { continue }
-        let pkg = package_name(c)
-        // read.other is a unique ordered key set; no per-package repeated
-        // vector copy or linear duplicate scan is needed.
-        groups.push_entry(move pkg,c.clone())
-    }
-    let out: Vec<OtherCode> = []
-    // Classes were appended in ordered read.other key order.
-    groups.for_each(|pkg:str,classes:Vec<str>| -> (){
-        out.push(OtherCode{package:pkg.clone(),classes:classes.clone()})
+    read.other.for_each(|c:str,_value:bool| -> (){
+        if !read.own.contains(c)&&other_code_class(c,neoforge){
+            groups.push_entry(package_name(c),c.clone())
+        }
     })
+    let out:Vec<OtherCode>=Vec.with_capacity(groups.len())
+    // Borrowed ordered iteration above preserves class order; take ownership
+    // of grouped vectors rather than cloning each vector a second time.
+    for pair in move Map.into_entries(move groups){out.push(OtherCode{package:move pair.0,classes:move pair.1})}
     out.sort_by_key { c => c.package.clone() }
     out
 }
+fn note_old_name(c:str,mut earliest:Option<str>,mut newer:bool){
+    if !c.starts_with("net.minecraft.")||c=="net.minecraft.server.MinecraftServer"||c=="net.minecraft.server.Main"||c=="net.minecraft.client.main.Main"{return}
+    if old_name(c){
+        if earliest is .None||(earliest is .Some(x)&&c.cmp(x) is .Less){earliest=.Some(c.clone())}
+    }else{newer=true}
+}
 fn leave_out_old_names(mut read: Reading) -> Option<str> {
-    let names: Vec<str> = []
-    for r in read.refs.keys_cloned() { names.push(r.class.clone()) }
-    for m in read.mixin_targets.keys_cloned() { names.push(split_key(m).class.clone()) }
-    let old: Vec<str> = []
-    let newer = false
-    for c in names {
-        if !c.starts_with("net.minecraft.") ||
-            c == "net.minecraft.server.MinecraftServer" || c == "net.minecraft.server.Main" ||
-            c == "net.minecraft.client.main.Main" { continue }
-        if old_name(c) { old.push(c.clone()) } else { newer = true }
-    }
+    // Only the lexicographically first legacy name is observed by the
+    // refusal; no need for a temporary Vec of every Ref/class or old name.
+    let earliest:Option<str>=.None
+    let newer=false
+    read.refs.for_each(|r:Ref,_value:bool| -> (){note_old_name(r.class,mut earliest,mut newer)})
+    read.mixin_targets.for_each(|m:str,_value:bool| -> (){note_old_name(split_key(m).class,mut earliest,mut newer)})
     if !newer {
-        if old.len() == 0u64 { return .None }
-        old.sort()
-        return .Some(short_file(old[0].replace(".", "/")))
+        if earliest is .Some(old){return .Some(short_file(old.replace(".","/")))}
+        return .None
     }
-    for r in read.refs.keys_cloned() {
-        if old_name(r.class) { let _ = read.refs.remove(r) }
-    }
-    for m in read.mixin_targets.keys_cloned() {
-        if old_name(split_key(m).class) { let _ = read.mixin_targets.remove(m) }
-    }
+    if earliest is .None{return .None}
+    // Collect only actual legacy keys before mutation; every other key remains
+    // in place and all original filters/refusal outcomes are unchanged.
+    let old_refs:Vec<Ref>=[]
+    read.refs.for_each(|r:Ref,_value:bool| -> (){if old_name(r.class){old_refs.push(r.clone())}})
+    for r in old_refs{let _=read.refs.remove(r)}
+    let old_mixins:Vec<str>=[]
+    read.mixin_targets.for_each(|m:str,_value:bool| -> (){if old_name(split_key(m).class){old_mixins.push(m.clone())}})
+    for m in old_mixins{let _=read.mixin_targets.remove(m)}
     .None
 }
 
@@ -412,6 +414,7 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
     // A record is at least 22 bytes. Do not assign this message to larger
     // malformed ZIP structures whose specific cause was not proven.
     if data.len()<22u64 {fail ScanError {message:"not a jar: invalid Zip archive: Could not find EOCD"}}
+    let (info,classification_input,bundled_at)={
     let ar = hopper.limits.open(data, mut limits)?
     let files=hopper_metadata.meta.Files.new()
     let loader:hopper_metadata.meta.Loader=if ar.find("fabric.mod.json") is .None && ar.find("META-INF/neoforge.mods.toml") is .Some {.NeoForge} else {.Fabric}
@@ -424,12 +427,10 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
     let bundles=hopper_metadata.meta.BundlePaths.new(loader,text)
     let read = Reading {}
     own_classes(ar,mut read)
-    let names: Vec<str> = []
     let nested: Vec<u64> = []
     for i in 0u64..ar.entries().len() {
         let entry=ar.entries()[i]
         let name=entry.path
-        if input is .AlreadySlimmed || !name.ends_with("/") {names.push(name.clone())}
         if name==primary && files.of(loader) is .Some {continue}
         if hopper_metadata.meta.Files.wants(name) {
             let bytes=named_bytes(ar,i,name,true,hopper.limits.MAX_METADATA,mut limits)?
@@ -478,10 +479,21 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
     let outside: Vec<str> = []
     for group in other { for class in group.classes { outside.push(class.clone()) } }
     let optional = alone && read.links.only_optional(outside, read.own.keys_cloned(), read.unread)
-    let optional_code = if optional { other.clone() } else { [] }
-    if optional { other = [] }
-    let only_files = !read.works && read.bundled.len() == 0u64 && resource_folders(names).len() > 0u64
-    let extra = if only_files { for_others(names) } else { [] }
+    let (other,optional_code):(Vec<OtherCode>,Vec<OtherCode>)=if optional{([],move other)}else{(move other,[])}
+    // Code-bearing JARs never consult the resource names. For the files-only
+    // route inspect the already validated ZIP directory once, without retaining
+    // an owned second copy of every class/path or rebuilding the folder list.
+    let folders:Vec<str>=[]
+    if !read.works&&read.bundled.len()==0u64{
+        for entry in ar.entries(){
+            if input is .AlreadySlimmed||!entry.path.ends_with("/"){
+                if folder(entry.path) is .Some(f)&&!folders.contains(f){folders.push(f)}
+            }
+        }
+        folders.sort()
+    }
+    let only_files=folders.len()>0u64
+    let extra=if only_files{other_folders(folders)}else{[]}
     let obfuscated = read.classes >= 10u64 && read.short_names * 2u64 > read.classes
     let notes: Vec<str> = []
     if read.unread { notes.push("Some bundled JARs were not read; the classification is incomplete.") }
@@ -498,12 +510,16 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
             if hopper_metadata.meta.maybe_part_of(meta.id, meta.name, name) { maybe.push(name.clone()) }
         }
     }
-    let classification = classify(library, input)
     let info = JarInfo {
         loader: std.text.lower(meta.loader.name()), mod_id: meta.id.clone(), name: meta.name.clone(), version: meta.version.clone(),
         environment: env, classes: read.classes, mixins: read.mixins, obfuscated, only_files,
-        bundled: read.bundled, bundled_read: read.bundled_read, bundled_maybe: maybe, other_files: extra,
-        declared_licenses: read.stated, closed_license_file: read.closed_license_file, r#requires: required, other_code: other, optional_code, limitations: notes,
+        bundled:move read.bundled,bundled_read:move read.bundled_read,bundled_maybe:maybe,other_files:extra,
+        declared_licenses:move read.stated,closed_license_file:move read.closed_license_file, r#requires: required, other_code: other, optional_code, limitations: notes,
     }
-    JarScan { info, classification, bundled_at }
+    (move info,move input,move bundled_at)
+    }
+    // Archive, class metadata, reachability maps and read-key arenas are no
+    // longer live while the mapping/report projection allocates output.
+    let classification=classify(library,classification_input)
+    JarScan{info,classification,bundled_at}
 }

@@ -27,7 +27,8 @@ pub fn checked_report(library:Library,p:hopper.modrinth.Project,v:hopper.modrint
     let l=hopper_metadata.license.check(p.license)
     let private_port=l.verdict is .Stop&&private_requested&&l.private
     let r=report_for_bytes(library,jar,p.license,private_port,input)?
-    checked_with_version(p,v,r)
+    CheckedFile {slug:p.slug.clone(),title:p.title.clone(),icon_url:p.icon_url.clone(),version:.Some(v.number.clone()),
+        file:.Some(v.file_name.clone()),games:v.games.clone(),report:as_upstream_report_owned(move r)}
 }
 pub fn verify_captured(v: hopper.modrinth.Version, bytes: [u8]) fails { ScanError } {
     let .Some(expected) = v.sha512 else { fail ScanError { message:"the selected file has no SHA-512 digest; cannot bind it to a local JAR" } }

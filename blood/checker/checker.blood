@@ -37,6 +37,27 @@ pub fn classification_wire(c: Classification) -> ClassificationJson {
     }
 }
 
+// Ownership-aware variant for freshly scanned results. Keep the borrowed
+// public projection for callers that still need the original classification.
+pub fn row_json_owned(move row:Mapped)->RowJson {
+    RowJson {entry:move row.entry,fabric:move row.fabric,horizon:move row.horizon,
+        status:status_text(row.status),minor:if row.minor{.Some(true)}else{.None},
+        notes:move row.notes,via:move row.via,seen_in:move row.seen_in}
+}
+pub fn classification_wire_owned(move c:Classification)->ClassificationJson {
+    let mapped:Vec<RowJson>=Vec.with_capacity(c.mapped.len())
+    let sun:Vec<RowJson>=Vec.with_capacity(c.sunrise_mapped.len())
+    for row in move c.mapped {mapped.push(row_json_owned(move row))}
+    for row in move c.sunrise_mapped {sun.push(row_json_owned(move row))}
+    ClassificationJson {
+        verdict:overall_text(c.verdict.overall),summary:move c.verdict.summary,
+        basis:"upstream_hopper_theoretical_mapping",port_verified:false,
+        note:"The verdict evaluates the original APIs and resources using Hopper’s rules; no actual port has been generated or tested in the game.",note_ru:"The verdict evaluates the original APIs and resources using Hopper’s rules; no actual port has been generated or tested in the game.",
+        mapped,unknown:move c.unknown,unknown_mixins:move c.unknown_mixins,compat_mixins:move c.compat_mixins,
+        sunrise:SunriseJson {verdict:overall_text(c.sunrise_verdict.overall),summary:move c.sunrise_verdict.summary,
+            mapped:sun,unknown_mixins:move c.sunrise_unknown_mixins},
+    }
+}
 pub fn classification_json(c: Classification) -> str { std.json.encode(classification_wire(c)) }
 
 fn usage() needs { std.sys.Stdio } {
@@ -232,10 +253,11 @@ pub fn report_for_bytes(l: Library, data: [u8], spdx: str, private_port: bool, i
         }
         return move report
     }
-    let v = scanned.classification.verdict
-    let report = JarJson { license: license_wire(license), scan: .Some(scanned.info.clone()),
-        classification: .Some(classification_wire(scanned.classification)),
-        verdict: overall_text(v.overall), summary: v.summary.clone(),
+    let verdict=overall_text(scanned.classification.verdict.overall)
+    let summary=scanned.classification.verdict.summary.clone()
+    let report = JarJson { license: license_wire(license), scan: .Some(move scanned.info),
+        classification: .Some(classification_wire_owned(move scanned.classification)),
+        verdict, summary,
         basis: "upstream_hopper_theoretical_mapping", port_verified: false,
         note: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", note_ru: "This is only a theoretical assessment of the original JAR’s portability under Hopper’s rules. Even fully_portable does not confirm that every file was generated, that the port builds, or that it works in the game.", private: if private_port { .Some(true) } else { .None } }
     move report
