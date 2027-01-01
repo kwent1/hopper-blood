@@ -1,6 +1,8 @@
 //! Closed aggregate drafts: resolve actual named records, algebraic enum
 //! variants, and their local/imported methods. No dynamic calls or trait guesses.
 use super::*;
+#[path = "name_shapes.rs"]
+mod name_shapes;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum A {
@@ -183,14 +185,24 @@ fn lifetime_impl(im: &ItemImpl, own: &str) -> bool {
         _ => false,
     }
 }
-fn receiver_graph_scan(body: &Block) -> Option<(BTreeSet<String>, BTreeSet<String>)> {
+fn receiver_graph_scan(body: &Block, allow_mutable: bool) -> Option<(BTreeSet<String>, BTreeSet<String>, BTreeSet<String>)> {
     struct Scan {
         ok: bool,
         fields: BTreeSet<String>,
         calls: BTreeSet<String>,
+        mutated: BTreeSet<String>,
     }
     impl<'a> Visit<'a> for Scan {
         fn visit_expr_method_call(&mut self, m: &'a ExprMethodCall) {
+            if ["insert", "extend", "get_mut"].contains(&m.method.to_string().as_str()) {
+                if let Expr::Field(f) = m.receiver.as_ref() {
+                    if matches!(f.base.as_ref(),Expr::Path(p) if p.path.is_ident("self")) {
+                        if let Member::Named(n) = &f.member {
+                            self.mutated.insert(n.to_string());
+                        }
+                    }
+                }
+            }
             if matches!(m.receiver.as_ref(),Expr::Path(p) if p.path.is_ident("self")) {
                 self.calls.insert(m.method.to_string());
                 for a in &m.args {
@@ -236,9 +248,10 @@ fn receiver_graph_scan(body: &Block) -> Option<(BTreeSet<String>, BTreeSet<Strin
             }
         }
     }
-    let mut scan = Scan { ok: true, fields: BTreeSet::new(), calls: BTreeSet::new() };
+    let mut scan = Scan { ok: true, fields: BTreeSet::new(), calls: BTreeSet::new(), mutated: BTreeSet::new() };
     scan.visit_block(body);
-    (scan.ok && (scan.calls.is_empty() || scan.fields.is_empty())).then_some((scan.fields, scan.calls))
+    (scan.ok && (allow_mutable || scan.mutated.is_empty()) && (allow_mutable || scan.calls.is_empty() || scan.fields.is_empty()))
+        .then_some((scan.fields, scan.calls, scan.mutated))
 }
 // Cheap fail-closed structural preflight prevents unsupported large Writer
 // methods from repeatedly reparsing an entire source module.
@@ -269,6 +282,7 @@ fn closed_expr_subset(body: &Block) -> bool {
                     | Expr::Try(_)
                     | Expr::Closure(_)
                     | Expr::Let(_)
+                    | Expr::ForLoop(_)
             ) {
                 self.0 = false;
                 return;
@@ -328,6 +342,8 @@ struct R {
     context_owner: Option<String>,
     context_fields: BTreeMap<String, A>,
     context_methods: BTreeMap<String, (String, BTreeSet<String>)>,
+    context_mutations: BTreeMap<String, BTreeSet<String>>,
+    mutable_mode: bool,
     evidence: BTreeMap<(String, String), Evidence>,
     helpers: BTreeMap<String, String>,
 }
@@ -505,6 +521,10 @@ impl R {
     fn kind(&mut self, module: &str, t: &Type, owner: Option<&str>) -> Option<A> {
         match t {
             Type::Reference(r) if r.mutability.is_none() => self.kind(module, &r.elem, owner),
+            Type::Reference(r) if self.mutable_mode => {
+                let k = self.kind(module, &r.elem, owner)?;
+                matches!(k, A::Vec(_) | A::Map(..) | A::Set(..)).then_some(k)
+            }
             Type::Slice(t) => Some(A::Slice(Box::new(self.kind(module, &t.elem, owner)?))),
             Type::Tuple(t) if t.elems.is_empty() => Some(A::Unit),
             Type::Tuple(t) if t.elems.len() >= 2 => {
@@ -882,7 +902,7 @@ impl R {
     }
     fn context_graph(&mut self, root_module: &str, owner_module: &str, own: &str, name: &str) -> Option<BTreeSet<String>> {
         let modules = BTreeSet::from([root_module.to_string(), owner_module.to_string()]);
-        let mut methods: BTreeMap<String, (String, BTreeSet<String>, BTreeSet<String>)> = BTreeMap::new();
+        let mut methods: BTreeMap<String, (String, BTreeSet<String>, BTreeSet<String>, BTreeSet<String>, bool)> = BTreeMap::new();
         let mut work = vec![name.to_string()];
         while let Some(n) = work.pop() {
             if methods.contains_key(&n) {
@@ -913,29 +933,31 @@ impl R {
                 return None;
             }
             let (path, f) = found.pop()?;
+            let mut_receiver = matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.mutability.is_some());
             if !f.attrs.iter().all(doc)
                 || f.sig.asyncness.is_some()
                 || f.sig.unsafety.is_some()
                 || f.sig.abi.is_some()
                 || !f.sig.generics.params.is_empty()
-                || !matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&r.mutability.is_none()&&r.colon_token.is_none())
+                || !matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&(self.mutable_mode||r.mutability.is_none())&&r.colon_token.is_none())
                 || !closed_expr_subset(&f.block)
             {
                 return None;
             }
-            let (fields, calls) = receiver_graph_scan(&f.block)?;
+            let (fields, calls, mutated) = receiver_graph_scan(&f.block, self.mutable_mode && mut_receiver)?;
             work.extend(calls.iter().cloned());
-            methods.insert(n, (path, fields, calls));
+            methods.insert(n, (path, fields, calls, mutated, mut_receiver));
         }
         if methods.get(name)?.0 != root_module {
             return None;
         }
         // Monotone finite union: recursion and repeated call sites share one
         // immutable projection; helper signatures retain only fields they use.
-        let mut fields = methods.iter().map(|(n, (_, fs, _))| (n.clone(), fs.clone())).collect::<BTreeMap<_, _>>();
+        let mut fields = methods.iter().map(|(n, (_, fs, _, _, _))| (n.clone(), fs.clone())).collect::<BTreeMap<_, _>>();
+        let mut mutations = methods.iter().map(|(n, (_, _, _, ms, _))| (n.clone(), ms.clone())).collect::<BTreeMap<_, _>>();
         loop {
             let mut changed = false;
-            for (n, (_, _, calls)) in &methods {
+            for (n, (_, _, calls, _, _)) in &methods {
                 let union = calls
                     .iter()
                     .map(|c| fields.get(c))
@@ -947,14 +969,33 @@ impl R {
                 let before = f.len();
                 f.extend(union);
                 changed |= f.len() != before;
+                let union = calls
+                    .iter()
+                    .map(|c| mutations.get(c))
+                    .collect::<Option<Vec<_>>>()?
+                    .into_iter()
+                    .flat_map(|s| s.iter().cloned())
+                    .collect::<BTreeSet<_>>();
+                let ms = mutations.get_mut(n)?;
+                let before = ms.len();
+                ms.extend(union);
+                changed |= ms.len() != before;
             }
             if !changed {
                 break;
             }
         }
         let all = fields.get(name)?.clone();
-        for (n, (path, _, _)) in methods {
+        for (n, (path, _, _, _, mut_receiver)) in methods {
+            let m = mutations.remove(&n)?;
+            if !mut_receiver && !m.is_empty() {
+                return None;
+            }
+            self.context_mutations.insert(n.clone(), m);
             self.context_methods.insert(n.clone(), (path, fields.remove(&n)?));
+        }
+        if self.mutable_mode && self.context_mutations.get(name)?.is_empty() {
+            return None;
         }
         Some(all)
     }
@@ -1064,13 +1105,18 @@ impl R {
             }
             for n in fields {
                 let k = self.context_fields.get(n)?;
-                params.push(Param { n: format!("hopper_field_{n}"), k: k.clone(), by_move: false, mutable: false })
+                params.push(Param {
+                    n: format!("hopper_field_{n}"),
+                    k: k.clone(),
+                    by_move: false,
+                    mutable: self.context_mutations.get(name)?.contains(n),
+                })
             }
         }
         for p in &sig.inputs {
             match p {
                 FnArg::Receiver(r) if context => {
-                    if r.colon_token.is_some() || r.reference.is_none() || r.mutability.is_some() {
+                    if r.colon_token.is_some() || r.reference.is_none() || (r.mutability.is_some() && !self.mutable_mode) {
                         return None;
                     }
                 }
@@ -1094,7 +1140,7 @@ impl R {
                         n: p.ident.to_string(),
                         k,
                         by_move: !matches!(t.ty.as_ref(), Type::Reference(_)),
-                        mutable: p.mutability.is_some(),
+                        mutable: p.mutability.is_some() || matches!(t.ty.as_ref(),Type::Reference(r) if r.mutability.is_some()),
                     })
                 }
                 _ => return None,
@@ -1185,7 +1231,12 @@ impl<'a> L<'a> {
             if v.k != p.k {
                 return None;
             }
-            let prefix = if p.by_move && !self.r.copy(&p.k) {
+            let prefix = if !p.by_move && p.mutable {
+                if !self.env.values().any(|b| b.mutable && b.code == v.code) {
+                    return None;
+                }
+                "mut "
+            } else if p.by_move && !self.r.copy(&p.k) {
                 if !v.owned {
                     return None;
                 };
@@ -1322,8 +1373,134 @@ impl<'a> L<'a> {
         }
         Some(self.read(e, &A::Bool)?.code)
     }
+    fn filtered_map_loop(&mut self, loop_: &ExprForLoop) -> Option<V> {
+        if !self.r.mutable_mode || loop_.label.is_some() {
+            return None;
+        }
+        let Pat::Ident(binding) = loop_.pat.as_ref() else { return None };
+        if binding.by_ref.is_some() || binding.mutability.is_some() || binding.subpat.is_some() {
+            return None;
+        }
+        let loop_name = binding.ident.to_string();
+        if self.env.contains_key(&loop_name) || loop_name.starts_with("hopper_") {
+            return None;
+        }
+        let list = self.expr(&loop_.expr, None)?;
+        let A::Slice(key) = list.k else { return None };
+        // No generic iterator or mutable borrowed reference guessed here:
+        // exact for/slice -> get_mut(key).filter(pred) -> assignment -> push.
+        let [Stmt::Expr(Expr::If(cond), None)] = loop_.body.stmts.as_slice() else { return None };
+        if cond.else_branch.is_some() {
+            return None;
+        }
+        let Expr::Let(let_) = cond.cond.as_ref() else { return None };
+        let Pat::TupleStruct(p) = let_.pat.as_ref() else { return None };
+        if !p.path.is_ident("Some") || p.elems.len() != 1 {
+            return None;
+        }
+        let Pat::Ident(bound) = p.elems.first()? else { return None };
+        if bound.by_ref.is_some() || bound.mutability.is_some() || bound.subpat.is_some() {
+            return None;
+        }
+        let bound_name = bound.ident.to_string();
+        if self.env.contains_key(&bound_name) || bound_name.starts_with("hopper_") || bound_name == loop_name {
+            return None;
+        }
+        let Expr::MethodCall(filter) = let_.expr.as_ref() else { return None };
+        if filter.method != "filter" || filter.turbofish.is_some() || filter.args.len() != 1 {
+            return None;
+        }
+        let Expr::MethodCall(get) = filter.receiver.as_ref() else { return None };
+        if get.method != "get_mut"
+            || get.turbofish.is_some()
+            || get.args.len() != 1
+            || !matches!(get.args.first()?,Expr::Path(p) if p.path.is_ident(&binding.ident))
+        {
+            return None;
+        }
+        let map = self.expr(&get.receiver, None)?;
+        let A::Map(k, val) = map.k else { return None };
+        if *k != *key || !self.env.values().any(|b| b.mutable && b.code == map.code) {
+            return None;
+        }
+        let A::Named(record) = val.as_ref() else { return None };
+        let Shape::Record(layout) = self.r.schemas.get(record)?.shape.clone() else { return None };
+        // Clone a real, derived, non-Drop value because Blood BTreeMap has
+        // no mutable entry view. Reinsert only when the predicate succeeds.
+        let Expr::Closure(pred) = filter.args.first()? else { return None };
+        if !readonly_closure(&pred.body)
+            || pred.inputs.len() != 1
+            || pred.capture.is_some()
+            || pred.asyncness.is_some()
+            || pred.constness.is_some()
+            || pred.movability.is_some()
+            || pred.lifetimes.is_some()
+            || !matches!(pred.output, ReturnType::Default)
+        {
+            return None;
+        }
+        let Pat::Ident(p) = pred.inputs.first()? else { return None };
+        if p.by_ref.is_some() || p.mutability.is_some() || p.subpat.is_some() {
+            return None;
+        }
+        let predname = p.ident.to_string();
+        if self.env.contains_key(&predname) || predname.starts_with("hopper_") || predname == loop_name {
+            return None;
+        }
+        let [Stmt::Expr(Expr::Assign(assignment), Some(_)), Stmt::Expr(Expr::MethodCall(push), Some(_))] =
+            cond.then_branch.stmts.as_slice()
+        else {
+            return None;
+        };
+        let Expr::Field(f) = assignment.left.as_ref() else { return None };
+        if !matches!(f.base.as_ref(),Expr::Path(p) if p.path.is_ident(&bound.ident)) {
+            return None;
+        }
+        let Member::Named(field) = &f.member else { return None };
+        let field_kind = layout.get(&field.to_string())?.clone();
+        if !self.r.copy(&field_kind) {
+            return None;
+        }
+        // RHS must be a literal copy field value; this avoids reordered
+        // effects or hidden aliases in the explicit reinsert boundary.
+        if !matches!(assignment.right.as_ref(), Expr::Lit(_)) {
+            return None;
+        }
+        if push.method != "push"
+            || push.turbofish.is_some()
+            || push.args.len() != 1
+            || !matches!(push.args.first()?,Expr::Unary(u) if matches!(u.op,UnOp::Deref(_))&&matches!(u.expr.as_ref(),Expr::Path(p) if p.path.is_ident(&binding.ident)))
+        {
+            return None;
+        }
+        let output = self.expr(&push.receiver, None)?;
+        if output.k != A::Vec(key.clone()) || !self.env.values().any(|b| b.mutable && b.code == output.code) {
+            return None;
+        }
+        let id = self.serial;
+        self.serial += 1;
+        let kcode = format!("hopper_entry_key_{id}");
+        let vcode = format!("hopper_entry_value_{id}");
+        let old = self.env.clone();
+        self.env.insert(loop_name, Binding { k: *key.clone(), owned: false, mutable: false, code: kcode.clone() });
+        self.env.insert(predname, Binding { k: *val.clone(), owned: false, mutable: false, code: vcode.clone() });
+        let condition = self.read(&pred.body, &A::Bool)?.code;
+        self.env = old.clone();
+        let rhs = self.read(&assignment.right, &field_kind)?.code;
+        self.env = old;
+        let map = map.code;
+        let out = output.code;
+        Some(V::new(
+            format!(
+                "for {kcode} in {}{{if {map}.get_cloned({kcode}) is .Some({vcode}){{if {condition}{{{vcode}.{field}={rhs};{map}.insert({kcode}.clone(),move {vcode});{out}.push({kcode}.clone())}}}}}}",
+                list.code
+            ),
+            A::Unit,
+        ))
+    }
     fn expr(&mut self, e: &Expr, expected: Option<&A>) -> Option<V> {
         match e {
+            Expr::ForLoop(loop_) => self.filtered_map_loop(loop_),
             Expr::Tuple(t) if t.elems.len() >= 2 => {
                 let kinds = match expected {
                     Some(A::Tuple(xs)) if xs.len() == t.elems.len() => Some(xs),
@@ -1443,12 +1620,18 @@ impl<'a> L<'a> {
                             {
                                 return None;
                             }
-                            let Pat::Type(typed) = closure.inputs.first()? else { return None };
-                            let t = self.r.kind(&self.f.module, &typed.ty, self.f.owner.as_deref())?;
-                            if t != A::Tuple(vec![*key.clone(), *value.clone()]) {
-                                return None;
-                            }
-                            let Pat::Tuple(p) = typed.pat.as_ref() else { return None };
+                            let p = match closure.inputs.first()? {
+                                Pat::Type(typed) => {
+                                    let t = self.r.kind(&self.f.module, &typed.ty, self.f.owner.as_deref())?;
+                                    if t != A::Tuple(vec![*key.clone(), *value.clone()]) {
+                                        return None;
+                                    }
+                                    let Pat::Tuple(p) = typed.pat.as_ref() else { return None };
+                                    p
+                                }
+                                Pat::Tuple(p) if self.r.mutable_mode => p,
+                                _ => return None,
+                            };
                             if p.elems.len() != 2 {
                                 return None;
                             }
@@ -1585,6 +1768,50 @@ impl<'a> L<'a> {
                         let a = self.read(m.args.first()?, k)?;
                         return Some(V::new(format!("{}.contains({})", v.code, a.code), A::Bool));
                     }
+                    ("insert", A::Map(key, val), 2) if self.r.mutable_mode => {
+                        if !self.env.values().any(|b| b.mutable && b.code == v.code) {
+                            return None;
+                        }
+                        let k = self.read(&m.args[0], key)?;
+                        let value = self.read(&m.args[1], val)?;
+                        if !value.owned && !self.r.copy(val) {
+                            return None;
+                        }
+                        let key = if self.r.copy(key) || k.owned { k.code } else { format!("{}.clone()", k.code) };
+                        let move_prefix =
+                            if !self.r.copy(val) && value.code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                                "move "
+                            } else {
+                                ""
+                            };
+                        return Some(V::new(format!("{}.insert({key},{move_prefix}{})", v.code, value.code), A::Unit));
+                    }
+                    ("extend", A::Set(key), 1) if self.r.mutable_mode => {
+                        if !self.env.values().any(|b| b.mutable && b.code == v.code) {
+                            return None;
+                        }
+                        let other = self.read(m.args.first()?, &A::Set(key.clone()))?;
+                        let name = format!("hopper_extend_{}", self.serial);
+                        self.serial += 1;
+                        return Some(V::new(
+                            format!("{{for {name} in {}.to_vec_cloned(){{{}.insert({name}.clone())}}}}", other.code, v.code),
+                            A::Unit,
+                        ));
+                    }
+                    ("push", A::Vec(k), 1) if self.r.mutable_mode => {
+                        if !self.env.values().any(|b| b.mutable && b.code == v.code) {
+                            return None;
+                        }
+                        let item = self.read(m.args.first()?, k)?;
+                        let code = if item.owned || self.r.copy(k) {
+                            item.code
+                        } else if **k == A::Text {
+                            format!("{}.clone()", item.code)
+                        } else {
+                            return None;
+                        };
+                        return Some(V::new(format!("{}.push({code})", v.code), A::Unit));
+                    }
                     ("join", A::Vec(k), 1) if **k == A::Text => {
                         let sep = self.read(m.args.first()?, &A::Text)?;
                         return Some(V::new(format!("std.text.join({},{})", v.code, sep.code), A::Text));
@@ -1610,11 +1837,28 @@ impl<'a> L<'a> {
                 if s.iter().any(|s| !s.arguments.is_none()) {
                     return None;
                 }
+                if self.r.mutable_mode && s.len() == 2 && s[0].ident == "Vec" && s[1].ident == "new" && c.args.is_empty() {
+                    self.r.unshadowed(&self.f.module, "Vec")?;
+                    let k = if let Some(A::Vec(k)) = expected {
+                        k.clone()
+                    } else if let A::Vec(k) = &self.f.ret {
+                        k.clone()
+                    } else {
+                        return None;
+                    };
+                    return Some(V::new(format!("[]"), A::Vec(k)));
+                }
                 if s.len() == 2 && s[0].ident == "String" && s[1].ident == "new" && c.args.is_empty() {
                     self.r.unshadowed(&self.f.module, "String")?;
                     return Some(V::new("\"\"", A::Text));
                 }
                 if s.len() == 1 && c.args.len() == 1 {
+                    if self.r.mutable_mode {
+                        if let Some(helper) = name_shapes::emit(self.r, &self.f.module, &s[0].ident.to_string()) {
+                            let a = self.read(c.args.first()?, &A::Text)?;
+                            return Some(V::new(format!("{helper}({})", a.code), A::Text));
+                        }
+                    }
                     let variant = s[0].ident.to_string();
                     let k = match (variant.as_str(), expected) {
                         ("Ok", Some(A::Result(a, _))) => Some((a.as_ref(), "Result")),
@@ -2105,7 +2349,11 @@ impl<'a> L<'a> {
                             n.clone(),
                             Binding { k: v.k.clone(), owned: true, mutable: p.mutability.is_some(), code: code.clone() },
                         );
-                        out.push(format!("let {} = {}", code, v.code));
+                        if v.code == "[]" && matches!(v.k, A::Vec(_)) {
+                            out.push(format!("let {}:{} = []", code, v.k.blood()))
+                        } else {
+                            out.push(format!("let {} = {}", code, v.code));
+                        }
                     } else if let Pat::Tuple(p) = &l.pat {
                         if init.diverge.is_some() {
                             return None;
@@ -2151,7 +2399,9 @@ impl<'a> L<'a> {
                 }
                 Stmt::Expr(e, semi) => {
                     let k = if last && semi.is_none() { expected } else { &A::Unit };
-                    let v = self.read(e, k)?;
+                    let v = self.read(e, k).or_else(|| {
+                        if self.r.mutable_mode && semi.is_some() && matches!(e, Expr::Try(_)) { self.expr(e, None) } else { None }
+                    })?;
                     if last && semi.is_none() && k != &A::Unit && !v.owned && !self.r.copy(k) {
                         return None;
                     }
@@ -2191,10 +2441,13 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
     if !record && !closed_expr_subset(f.body.as_ref()?) {
         return None;
     }
-    let (mut planned, _) = if context { receiver_graph_scan(f.body.as_ref()?)? } else { (BTreeSet::new(), BTreeSet::new()) };
-    if context
-        && (!matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&r.mutability.is_none()&&r.colon_token.is_none()))
-    {
+    let mutable_mode = context && matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.mutability.is_some());
+    let (mut planned, _, _) = if context {
+        receiver_graph_scan(f.body.as_ref()?, mutable_mode)?
+    } else {
+        (BTreeSet::new(), BTreeSet::new(), BTreeSet::new())
+    };
+    if context && (!matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&r.colon_token.is_none())) {
         return None;
     }
     // Avoid repeatedly attempting primitive-only roots already owned by the
@@ -2213,6 +2466,8 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
         context_owner: if context { owner.map(str::to_string) } else { None },
         context_fields: BTreeMap::new(),
         context_methods: BTreeMap::new(),
+        context_mutations: BTreeMap::new(),
+        mutable_mode,
         evidence: BTreeMap::new(),
         helpers: BTreeMap::new(),
     };
@@ -2288,7 +2543,9 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
         });
     }
     if r.context_owner.is_some() {
-        if r.context_fields.is_empty() {
+        if r.mutable_mode {
+            code.push_str(&format!("// Mutable receiver projection: exact fields {}; read-only/mutable signatures track original reachable effects. Other owner state is untouched.\n",r.context_fields.keys().cloned().collect::<Vec<_>>().join(", ")));
+        } else if r.context_fields.is_empty() {
             code.push_str("// Receiver-free adapter: original immutable self is not accessed, including transitive calls.\n")
         } else {
             code.push_str(&format!(
@@ -2489,6 +2746,51 @@ mod tests {
             impl Owner{fn show(&mut self,v:&Item)->Res<String>{Ok(v.code.clone())}fn a(&self,values:&[Item])->Res<String>{Ok(values.iter().map(|v|self.show(v)).collect::<Res<Many<_>>>()?.join(", "))}}"#,
         ] {
             assert!(fixture(src, "Owner::a").is_none(), "accepted unsupported {src}")
+        }
+    }
+    #[test]
+    fn mutable_set_and_filtered_owned_record_update() {
+        let src = r#"use std::collections::{BTreeMap,BTreeSet};
+            #[derive(Clone)] enum Ty{Plain,Maybe}
+            use Ty::Maybe;
+            #[derive(Clone)] struct Var{ty:Ty,there:bool}
+            type Vars<'a>=BTreeMap<&'a str,Var>;
+            struct Owner<'a>{vars:Vars<'a>,assigned:BTreeSet<&'a str>}
+            impl<'a> Owner<'a>{
+                fn changing(&mut self,names:&BTreeSet<&'a str>){self.assigned.extend(names);}
+                fn there(&mut self,known:&[&'a str])->Vec<&'a str>{let mut new=Vec::new();for name in known{if let Some(var)=self.vars.get_mut(name).filter(|var|!var.there&&matches!(var.ty,Maybe)){var.there=true;new.push(*name);}}new}
+            }"#;
+        let (s, _) = fixture(src, "Owner::changing").unwrap();
+        assert!(s.contains("mut hopper_field_assigned") && s.contains("to_vec_cloned"));
+        let (s, _) = fixture(src, "Owner::there").unwrap();
+        assert!(s.contains("mut hopper_field_vars") && s.contains("get_cloned") && s.contains("insert("));
+    }
+    #[test]
+    fn transitive_mutable_projection_and_external_vector() {
+        let src = r#"use std::collections::{BTreeMap,BTreeSet};type Res<T>=Result<T,String>;
+            #[derive(Clone)] struct V{rust:String}
+            struct Owner<'a>{vars:BTreeMap<&'a str,V>,assigned:BTreeSet<&'a str>}
+            impl<'a> Owner<'a>{
+                fn add(&mut self,n:&'a str)->Res<String>{self.vars.insert(n,V{rust:n.to_string()});Ok(n.to_string())}
+                fn param(&mut self,n:&'a str,lines:&mut Vec<String>)->Res<String>{let r=self.add(n)?;if self.assigned.contains(n){lines.push(r.clone());}Ok(r)}
+            }"#;
+        let (s, _) = fixture(src, "Owner::param").unwrap();
+        assert!(
+            s.contains("mut hopper_field_vars")
+                && s.contains("mut lines:Vec<str>")
+                && s.contains("hopper_owner_add(mut hopper_field_vars")
+        );
+    }
+    #[test]
+    fn mutation_refusals_are_effect_and_shape_sensitive() {
+        for src in [
+            r#"use std::collections::BTreeSet;struct Owner<'a>{assigned:BTreeSet<&'a str>}impl Owner<'_>{fn a(&mut self,n:&BTreeSet<&str>){self.assigned.clear();}}"#,
+            r#"use std::collections::BTreeMap;#[derive(Clone)]struct V{there:bool}struct Owner<'a>{vars:BTreeMap<&'a str,V>}impl<'a> Owner<'a>{fn a(&mut self,known:&[&'a str])->Vec<&'a str>{let mut new=Vec::new();for name in known{if let Some(v)=self.vars.get_mut(name).filter(|v|!v.there){new.push(*name);v.there=true;}}new}}"#,
+            r#"use std::collections::BTreeMap;#[derive(Clone)]struct V{value:String}struct Owner<'a>{vars:BTreeMap<&'a str,V>}impl<'a> Owner<'a>{fn a(&mut self,known:&[&'a str])->Vec<&'a str>{let mut new=Vec::new();for name in known{if let Some(v)=self.vars.get_mut(name).filter(|v|v.value.is_empty()){v.value="hi".into();new.push(*name);}}new}}"#,
+            r#"use std::collections::BTreeMap;#[derive(Clone)]struct V{there:bool}struct Owner<'a>{vars:BTreeMap<&'a str,V>}impl<'a> Owner<'a>{fn a(&mut self,known:&[&'a str])->Vec<&'a str>{let mut new=Vec::new();for name in known{if let Some(v)=self.vars.get_mut(name).filter(|v|!v.there){v.there=true;println!("effect");new.push(*name);}}new}}"#,
+            r#"use std::collections::BTreeSet;struct Owner<'a>{assigned:BTreeSet<&'a str>}impl<'a> Owner<'a>{fn a(&mut self,n:&'a str,callback:impl FnOnce(&mut Self)){self.assigned.insert(n);callback(self);}}"#,
+        ] {
+            assert!(fixture(src, "Owner::a").is_none(), "accepted unsupported mutation {src}")
         }
     }
 }

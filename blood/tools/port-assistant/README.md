@@ -897,3 +897,97 @@ original crate dependencies must be cached for this offline proof.
 See [proof/translator-wave12-proof-summary.json](proof/translator-wave12-proof-summary.json)
 for the exact recorded original methods, layouts, aliases,
 transitive source provenance, vectors and compiler receipts.
+
+### Mutable retained Writer fields and error-side effects (wave 13)
+
+The next aggregate module family handles audited **mutable** receiver
+projections and per-helper transitive effects. A mutation passes a
+real mutable field to a resolved method, rather than cloning the
+entire owner or silently changing an immutable argument. The current
+supported stored collection operations are explicit ordered set
+extension, map insertion, and the narrow original filtered
+map-entry update in a borrowed-slice loop. For the last operation
+Blood's `BTreeMap` has no mutable entry view: the adapter gets a
+cloned original-shaped derived value, checks its exact predicate,
+updates the proven copy field, reinserts it at the same key, and
+appends the owned key to the original ordered output. It refuses
+unresolved mutable references, arbitrary callbacks, unsupported
+mutation order, custom record effects, and foreign collection
+layouts. Borrowed Rust string keys become owned Blood strings; set
+extension and explicit replacement may copy keys/values, so these
+are semantic rather than performance claims.
+
+New actual original mutable families and their integration boundaries:
+
+- `Writer::changing` → `changing(mut assigned, names)`.
+- `Writer::there` → `there(mut vars, known)`. Only previously
+  unknown nullable variables are marked, and the returned names
+  preserve first-seen input order.
+- `Writer::declare` → `declare(mut vars, java, move ty, form)`.
+  The original name-collision check precedes the insertion.
+- `Writer::param` →
+  `param(assigned, mut vars, java, ty, mut lines)`.
+  This uses the actual transitive declaration and borrowing/type
+  formatting dependency graph and preserves the original mutations
+  and line emission even on error. In particular, a later error
+  from an assigned non-copy value does **not** undo a preceding
+  successful declaration.
+
+The module `name_shapes.rs` admits narrowly proven complete AST
+shapes of the original class acronym-aware snake conversion, Java
+per-uppercase conversion, keyword escaping and wrapper composition.
+It resolves the actual imported Java module and original helper
+sources and extracts the exact reserved identifiers from the
+original local constant AST. Changed shapes, names with unavailable
+dependencies or different effect/keyword contracts are refused.
+Both ASCII-only case rules and preservation of other Unicode scalar
+values are covered by the Rust differential.
+
+**Production bridge:** pass the actual live mutable fields at the
+original call boundary, including the separate mutable output-line
+vector where applicable. The emitted `Var`, recursive `Ty` and
+`Form` are source-derived nominal layouts; unify or explicitly map
+them with the already generated coercion graph from wave 12 before
+integration. Do not replace mutable arguments with temporary cloned
+contexts, nor add rollback to the error path. Higher-order
+`Writer::with` remains refused: arbitrary callback access to the
+whole original owner is not proven by this field subset. Apply the
+same compiler/original differential gates as earlier waves; there is
+no production parity promotion.
+
+The complete original core workspace and lock are copied privately,
+and original `Own`, `Writer`, Java parser and state declarations
+are compiled unchanged with a test-only driver. Its **722 sequential
+actual-original operations and 33,038 complete-state/result
+comparison assertions** passed every one of 52 Blood VM and 52
+Blood native test groups. Tests check full variable record state
+(name, type, form and null knowledge), assigned set, emitted lines,
+every returned result and ordered name list after each operation,
+including errors and repeated/colliding names. All 36 Rust unit
+tests passed, including five new effect/shape refusal cases; all
+54 prior negative/reference/compiler checks also passed. All 83
+previous actual draft sources and all four new compiler-tested
+sources remained byte-identical. The pinned ledger had 476 exact
+pending matches, 66 draftable (+4), 410 refused and no unmatched
+rows. Original declaration results include 161 successes/49
+errors; original parameter results include 163 successes/125
+errors.
+
+Reproduce with pinned Rust/Blood/LLVM:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/mutation_graph_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/mutation-proof-new
+```
+
+The optional `--target` reuses a pinned Cargo build cache; original
+crate dependencies must be cached for the offline full-core proof.
+See [proof/translator-wave13-proof-summary.json](proof/translator-wave13-proof-summary.json)
+for original source provenance, actual input sequences and entire
+expected state after every operation, compiler and differential
+receipts.
