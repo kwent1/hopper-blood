@@ -54,7 +54,8 @@ priv fn bc_player(mut r:BCReader,code:[u8],pool:[BCConst]) fails {Invalid} {
     r.op(code,0x2au64)? // aload_0
     bc_member_op(mut r,code,pool,0xb4u64,9u64,"net/minecraft/client/Minecraft","player","Lnet/minecraft/client/player/LocalPlayer;")?
 }
-priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,required_locals:u64,frames:u64)->Vec<u8> fails {Invalid} {
+struct BCMethodData {code:Vec<u8>,stackmap:Option<Vec<u8>>}
+priv fn bc_read_method(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,required_locals:u64)->BCMethodData fails {Invalid} {
     if r.u2(data)?!=1u64 || bc_utf(pool,r.u2(data)?)?!="Code" {fail Invalid{message:"Unexpected method attributes in certified class"}}
     let length=r.u4(data)?;let offset=r.span(length)?
     let a=BCReader{at:offset,end:offset+length}
@@ -73,28 +74,35 @@ priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u6
     if a.u2(data)?!=0 {fail Invalid{message:"Exception handlers outside certified Java subset"}}
     let attr_count=a.u2(data)?;if attr_count>4 {fail Invalid{message:"Unexpected code metadata"}}
     let seen=Set.new<str>()
+    let stackmap:Option<Vec<u8>>=.None
     for _ in 0..attr_count {
         let name=bc_utf(pool,a.u2(data)?)?
         if !(name=="StackMapTable" || name=="LineNumberTable" || name=="LocalVariableTable" || name=="LocalVariableTypeTable") || !seen.insert(name.clone()) {fail Invalid{message:"Unsupported method metadata attribute"}}
         let size=a.u4(data)?;let at=a.span(size)?
-        // exact post-guard target and, for key loop, exact return target.
-        if name=="StackMapTable" {
-            let table=data[at..at+size]
-            if frames==1 {
-                if table!=[0u8,1u8,8u8] {fail Invalid{message:"Unexpected verifier stack map in certified method"}}
-            }else if frames==2 {
-                if code_len<=10 {fail Invalid{message:"Invalid loop verifier frame offset"}}
-                let delta=code_len-10u64
-                if delta<=63 {
-                    if table!=[0u8,2u8,8u8,delta.to_u8()] {fail Invalid{message:"Unexpected verifier stack map in certified two-branch method"}}
-                }else{
-                    if table!=[0u8,2u8,8u8,251u8,(delta>>8u64).to_u8(),(delta&255u64).to_u8()] {fail Invalid{message:"Unexpected extended verifier stack map in certified two-branch method"}}
-                }
-            }else{fail Invalid{message:"Unexpected verifier frame in nonbranching certified method"}}
-        }
+        if name=="StackMapTable" {stackmap=.Some(data[at..at+size].to_vec())}
     }
-    if a.at!=a.end || seen.contains("StackMapTable")!=(frames!=0) {fail Invalid{message:"Trailing code attribute bytes or missing certified verifier frame"}}
-    code
+    if a.at!=a.end {fail Invalid{message:"Trailing code attribute bytes"}}
+    BCMethodData{code,stackmap}
+}
+// Preserve the exact previous unbranched, guard and two-branch profiles;
+// the window profile additionally consumes the raw verifier frame table.
+priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,required_locals:u64,frames:u64)->Vec<u8> fails {Invalid} {
+    let method=bc_read_method(data,pool,mut r,required_stack,required_locals)?
+    let code_len=method.code.len()
+    if method.stackmap is .Some(table) {
+        if frames==1 {
+            if table!=[0u8,1u8,8u8] {fail Invalid{message:"Unexpected verifier stack map in certified method"}}
+        }else if frames==2 {
+            if code_len<=10 {fail Invalid{message:"Invalid loop verifier frame offset"}}
+            let delta=code_len-10u64
+            if delta<=63 {
+                if table!=[0u8,2u8,8u8,delta.to_u8()] {fail Invalid{message:"Unexpected verifier stack map in certified two-branch method"}}
+            }else{
+                if table!=[0u8,2u8,8u8,251u8,(delta>>8u64).to_u8(),(delta&255u64).to_u8()] {fail Invalid{message:"Unexpected extended verifier stack map in certified two-branch method"}}
+            }
+        }else{fail Invalid{message:"Unexpected verifier frame in nonbranching certified method"}}
+    }else if frames!=0 {fail Invalid{message:"Missing certified verifier frame"}}
+    method.code.clone()
 }
 priv fn bc_constructor(code:[u8],pool:[BCConst]) fails {Invalid} {
     let c=BCReader{end:code.len()}
@@ -382,9 +390,9 @@ priv fn bc_counter_lambda(code:[u8],pool:[BCConst],class_path:str,field_name:str
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra executable counter callback behavior"}}
 }
-/// Exact JVM static int state, initialization, wrapping increment, equality, literal chat, reset.
-pub fn certify_counter_class(data:[u8],class_path:str,field_name:str,initial:i64,threshold:i64,reset:i64,messages:[str]) fails {Invalid} {
-    if data.len()<10 || data.len()>1_048_576 || initial!=0 || threshold<1 || threshold>2147483647 || reset!=0 || messages.len()==0 || messages.len()>16 {fail Invalid{message:"Invalid exact static counter source or class budget"}}
+struct StaticTickPattern {window:bool,low:u64,high:u64}
+priv fn certify_static_i32_class(data:[u8],class_path:str,field_name:str,pattern:StaticTickPattern,messages:[str]) fails {Invalid} {
+    if data.len()<10 || data.len()>1_048_576 || messages.len()==0 || messages.len()>16 {fail Invalid{message:"Invalid exact static tick source or class budget"}}
     bc_check_class_layout(data,class_path,4)?
     let r=BCReader{end:data.len()}
     if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
@@ -405,10 +413,116 @@ pub fn certify_counter_class(data:[u8],class_path:str,field_name:str,initial:i64
         }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
             let code=bc_method_code(data,pool,mut r,2,1,0)?;bc_initializer(code,pool,entry_cert)?
         }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
-            let code=bc_method_code(data,pool,mut r,2,1,2)?;bc_counter_lambda(code,pool,class_path,field_name,threshold.to_u64(),messages)?
+            if pattern.window {
+                let method=bc_read_method(data,pool,mut r,2,3)?
+                let .Some(table)=method.stackmap else {fail Invalid{message:"Missing certified local/boolean window verifier frames"}}
+                bc_window_lambda(method.code,table,pool,class_path,field_name,pattern.low,pattern.high,messages)?
+            }else{
+                let code=bc_method_code(data,pool,mut r,2,1,2)?;bc_counter_lambda(code,pool,class_path,field_name,pattern.low,messages)?
+            }
         }else if name=="<clinit>" && flags==0x0008 && desc=="()V" {
             let code=bc_method_code(data,pool,mut r,1,0,0)?;bc_counter_clinit(code,pool,class_path,field_name)?
         }else{fail Invalid{message:"Unaccounted executable counter JVM method: $name"}}
     }
     bc_static_tick_attributes(data,pool,mut r,class_path,class_path,"lambda$$onInitializeClient$$0",true)?
+}
+
+
+/// Exact JVM static int state, initialization, wrapping increment, equality, literal chat, reset.
+pub fn certify_counter_class(data:[u8],class_path:str,field_name:str,initial:i64,threshold:i64,reset:i64,messages:[str]) fails {Invalid} {
+    if initial!=0 || threshold<1 || threshold>2147483647 || reset!=0 {fail Invalid{message:"Invalid exact static counter values"}}
+    certify_static_i32_class(data,class_path,field_name,StaticTickPattern{window:false,low:threshold.to_u64(),high:threshold.to_u64()},messages)?
+}
+/// Exact JVM static int state with wrapping local add, short-circuit inclusive window and ordered else store.
+pub fn certify_window_class(data:[u8],class_path:str,field_name:str,initial:i64,low:i64,high:i64,reset:i64,messages:[str]) fails {Invalid} {
+    if initial!=0 || low<1 || high<low || high>2147483647 || reset!=0 {fail Invalid{message:"Invalid exact typed int32 window values"}}
+    certify_static_i32_class(data,class_path,field_name,StaticTickPattern{window:true,low:low.to_u64(),high:high.to_u64()},messages)?
+}
+
+// Exact branch-target arithmetic derived from the original decoded instruction
+// offsets, not fixture offsets. All expected local verifier types and joins
+// are checked, including boolean materialization and the else branch.
+priv fn bc_expect_forward(branch_at:u64,relative:u64,target:u64) fails {Invalid} {
+    if target<=branch_at || target-branch_at>=32768 || relative!=target-branch_at {fail Invalid{message:"Unexpected certified typed local/boolean branch target"}}
+}
+priv fn bc_window_frames(table:[u8],guard:u64,false_at:u64,bool_join:u64,else_at:u64,return_at:u64) fails {Invalid} {
+    if !(guard<false_at && false_at<bool_join && bool_join<else_at && else_at<return_at) {fail Invalid{message:"Invalid certified local/boolean frame ordering"}}
+    let a=BCReader{end:table.len()}
+    if a.u2(table)?!=5 {fail Invalid{message:"Unexpected local/boolean verifier frame count"}}
+    // same_frame after null guard; initial frame locals [Minecraft].
+    a.op(table,guard)?
+    // append int local next at false target; short-circuit comparisons merge.
+    a.op(table,252)?
+    if a.u2(table)?!=false_at-guard-1u64 {fail Invalid{message:"Unexpected int local verifier frame offset"}}
+    a.op(table,1)? // ITEM_Integer
+    // boolean materializes as JVM integer on the stack; keep int local next.
+    let delta=bool_join-false_at-1u64
+    if delta>63 {fail Invalid{message:"Unexpected boolean join verifier frame offset"}}
+    a.op(table,64u64+delta)?;a.op(table,1)?
+    // append boolean local reached (JVM verification int) at the else target.
+    a.op(table,252)?
+    if a.u2(table)?!=else_at-bool_join-1u64 {fail Invalid{message:"Unexpected boolean local verifier frame offset"}}
+    a.op(table,1)?
+    let last=return_at-else_at-1u64
+    if last>63 {fail Invalid{message:"Unexpected final local/boolean verifier frame offset"}}
+    a.op(table,last)?
+    if a.at!=a.end {fail Invalid{message:"Trailing local/boolean verifier frame data"}}
+}
+priv fn bc_window_lambda(code:[u8],stackmap:[u8],pool:[BCConst],class_path:str,field_name:str,low:u64,high:u64,messages:[str]) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_player(mut c,code,pool)?
+    c.op(code,0xc7)?
+    if c.u2(code)?!=4 {fail Invalid{message:"Unexpected typed window local-player guard control flow"}}
+    c.op(code,0xb1)?
+    let guard=c.at
+    // int next = ticks + 1; no field store yet.
+    bc_counter_field(mut c,code,pool,0xb2,class_path,field_name)?
+    bc_counter_integer(mut c,code,pool,1)?
+    c.op(code,0x60)? // Java iadd wraps signed 32-bit
+    c.op(code,0x3c)? // istore_1 (next)
+    c.op(code,0x1b)? // iload_1
+    bc_counter_integer(mut c,code,pool,low)?
+    let lower_at=c.at
+    c.op(code,0xa1)? // if_icmplt -> false, short-circuit upper comparison
+    let lower_edge=c.u2(code)?
+    c.op(code,0x1b)?
+    bc_counter_integer(mut c,code,pool,high)?
+    let upper_at=c.at
+    c.op(code,0xa3)? // if_icmpgt -> false
+    let upper_edge=c.u2(code)?
+    bc_counter_integer(mut c,code,pool,1)? // true
+    let true_at=c.at
+    c.op(code,0xa7)? // goto boolean join
+    let true_edge=c.u2(code)?
+    let false_at=c.at
+    bc_expect_forward(lower_at,lower_edge,false_at)?
+    bc_expect_forward(upper_at,upper_edge,false_at)?
+    bc_counter_integer(mut c,code,pool,0)? // false
+    let bool_join=c.at
+    bc_expect_forward(true_at,true_edge,bool_join)?
+    c.op(code,0x3d)? // istore_2 (reached)
+    c.op(code,0x1c)? // iload_2
+    let condition_at=c.at
+    c.op(code,0x99)? // ifeq -> else
+    let else_edge=c.u2(code)?
+    for message in messages {
+        bc_player(mut c,code,pool)?
+        bc_string(mut c,code,pool,message)?
+        bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
+        bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+    }
+    bc_counter_integer(mut c,code,pool,0)?
+    bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
+    let taken_at=c.at
+    c.op(code,0xa7)?
+    let taken_edge=c.u2(code)?
+    let else_at=c.at
+    bc_expect_forward(condition_at,else_edge,else_at)?
+    c.op(code,0x1b)? // exact local next
+    bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
+    let return_at=c.at
+    bc_expect_forward(taken_at,taken_edge,return_at)?
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra executable typed local/boolean window behavior"}}
+    bc_window_frames(stackmap,guard,false_at,bool_join,else_at,return_at)?
 }

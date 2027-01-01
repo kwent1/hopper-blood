@@ -48,3 +48,16 @@ Three additional counter variants per target are now stock-verified: exact stati
 | [counter-sunrise.smod](counter-sunrise.smod) | 7420 | `0d497fbe5c2c43a32c38f651fbe87f706203d0c8cc3cb918a773485b6f480ef5` |
 
 See [counter certificate](../../../generator/AUTOPORT-COUNTER.md), [original JVM and actual SDK trace proof](../../../qa/autoport-stateful/README.md), [stock command](../../../cli/AUTOPORT-STATEFUL.md).
+
+## Stateful local arithmetic / Boolean window
+
+Two further variants per target: checked wrapping arithmetic, local integer/Boolean bindings, short-circuit comparisons and explicit else state. The four actual signed SDK macro/dispatcher traces matched all 272 original Java recording events; the same source archives passed both official stock tools check/build/fit. No in-game claim.
+
+| Archive | Bytes | SHA-256 |
+|---|---:|---|
+| [typed-horizon.hmod](typed-horizon.hmod) | 10289 | `e7751b58a2a4122f6fc2c599f9470b86860d175ff0e2463b4779730f1594b3c9` |
+| [typed-multi-horizon.hmod](typed-multi-horizon.hmod) | 10330 | `56cc12687308612ab3145d865260abc04352ff12115895d320dc6b7e4d579641` |
+| [typed-multi-sunrise.smod](typed-multi-sunrise.smod) | 7552 | `899d73dd95cc2d7300f09ccfa0bc403bb4e3046512bd43c828fbdf25d1931a90` |
+| [typed-sunrise.smod](typed-sunrise.smod) | 7514 | `9237f0a2b4df145bb491dc21b1ac874cbe57eb3637ff9b177a17c0f67aac2a87` |
+
+[Profile](../../../generator/AUTOPORT-WINDOW.md) · [Original JVM and signed-SDK trace](../../../qa/autoport-typed/README.md) · [Stock frontend](../../../cli/AUTOPORT-WINDOW.md).

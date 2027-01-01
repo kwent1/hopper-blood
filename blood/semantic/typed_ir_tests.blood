@@ -93,7 +93,7 @@ test "Unproved instance state, volatile fields, class reflection and unknown ari
         }
         let .Ok(reflect)=emit_sources(state_source("private static int ticks=0;",tick,"void unknown(){Unknown.inspect(Main.class);}")) else{assert false;return}
         assert reflect.emitted==0&&reflect.gaps.len()==1
-        let .Ok(div)=emit_sources(state_source("private static int ticks=0;","ClientTickEvents.END_CLIENT_TICK.register(c->{ticks=ticks/2;});")) else{assert false;return}
+        let .Ok(div)=emit_sources(state_source("private static int ticks=0;","ClientTickEvents.END_CLIENT_TICK.register(c->{ticks=ticks/ticks;});")) else{assert false;return}
         assert div.emitted==0&&div.gaps.len()==1
     }
 }

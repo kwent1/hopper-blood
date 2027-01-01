@@ -36,14 +36,16 @@ pub fn certificate_matches(c:AutoportCertificate,p:AutoportPin,jar_hash:str,mod_
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
     let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"
-    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross&&!state)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
+    let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
+    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross&&!state&&!window)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
     if key&&c.converter_statements<4u64{return false}
     if cross&&(c.source_files.len()!=2u64||c.converter_statements<3u64){return false}
     if state&&(c.source_files.len()!=1u64||c.converter_statements<6u64||c.converter_statements>21u64){return false}
+    if window&&(c.source_files.len()!=1u64||c.converter_statements<8u64||c.converter_statements>23u64){return false}
     if c.converter_kept!=0u64||c.converter_converted==0u64||c.converter_statements!=c.converter_converted||!c.missing.is_empty()||c.source_class==""||c.source_files.is_empty(){return false}
     let paths=Set.new<str>()
     for f in c.source_files{if !hopper.network.portable_export_path(f)||!f.ends_with(".java")||!paths.insert(f.lower()){return false}}
-    if cross||state{
+    if cross||state||window{
         // The complete source certificate records entry (and, for cross-file, helper) source paths.
         // Bind the first source path to the entry class owner.
         // The cross-file source certificate records the two distinct files in

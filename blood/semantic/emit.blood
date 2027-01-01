@@ -25,6 +25,7 @@ pub struct SemanticEmit {
     pub statements:u64=0,pub converted:u64=0,pub kept:u64=0,
     pub keys:Vec<str>=[],pub key_defaults:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_ids:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_bindings:Vec<KeyBinding>=[],pub hud_bindings:Vec<HudBinding>=[],pub callback_bindings:Vec<CallbackBinding>=[],
     pub typed_callbacks:Vec<TypedCallback>=[],pub state_variables:Vec<StateVariable>=[],pub variables:Vec<(str,str)>=[],
+    pub tick_dispatch:std.BTreeMap<str,Vec<str>>=std.BTreeMap.new<str,Vec<str>>(),pub sunrise_tick_dispatch:std.BTreeMap<str,Vec<str>>=std.BTreeMap.new<str,Vec<str>>(),
     pub recognized:u64=0,pub emitted:u64=0,pub gaps:Vec<EmitGap>=[],pub source_game:str="",pub complete:bool=false
 }
 priv struct RegistryId {namespace_:str,path:str}
@@ -542,6 +543,13 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
     for hook in differs.items_view(){if all_sunrise.get_cloned(hook) is .Some(blocks){result.sunrise.insert(hook.clone(),blocks)}}
     result.state_variables=ordered_states(g,result.state_variables)
     for state in result.state_variables{result.variables.push((state.rust_name.clone(),state.rust_declaration.clone()))}
+    for hook in ["client_tick_pre","client_tick_post"]{
+        if result.hooks.get_cloned(hook) is .Some(blocks){
+            result.tick_dispatch.insert(hook.clone(),tick_dispatch_projection(blocks))
+            let alternate=result.sunrise.get_cloned(hook)??blocks
+            result.sunrise_tick_dispatch.insert(hook.clone(),tick_dispatch_projection(alternate))
+        }
+    }
     result
 }
 pub fn emit_graph(g:SemanticGraph)->SemanticEmit{emit_graph_for_game(g,"")}

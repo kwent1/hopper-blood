@@ -69,7 +69,7 @@ priv fn comment(n: java_ast.AstNode) -> bool {
 priv fn role_ok(role: str) -> bool {
     role == "structure" || role == "package" || role == "import" || role == "declaration" ||
     role == "annotation" || role == "binding" || role == "type" || role == "control" ||
-    role == "invocation" || role == "mutation" || role == "reference" || role == "literal" || role == "token" || role == "trivia"
+    role == "invocation" || role == "expression" || role == "mutation" || role == "reference" || role == "literal" || role == "token" || role == "trivia"
 }
 priv fn role_matches(n: java_ast.AstNode, role:str)->bool {
     // Keep major semantic families honest in the reusable inventory. The

@@ -32,7 +32,7 @@ priv fn quoted_value(s:str)->bool{
     }
     true
 }
-priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool)->(str,str,str) fails {FrontError}{
+priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool,window:bool)->(str,str,str) fails {FrontError}{
     if !checked_autoport_manifest(meta,p){fail front_error("Candidate manifest does not pin the certified target")}
     let lines=meta.lines().filter { s => s.trim()!="" }
     let keys:Vec<str>=["id","name","version","description","authors","license","credits","api","side","capabilities","[native]","game",p.target.clone(),"mixins"]
@@ -48,7 +48,7 @@ priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool)->(str,str,str) fail
     if !quoted_value(values[0])||!quoted_value(values[1])||!quoted_value(values[2])||!quoted_value(values[3])||!quoted_value(values[6]){
         fail front_error("Invalid canonical manifest string")
     }
-    let description=if state{"\"Automatically converted certified static i32 client-tick counter source. SDK build and gameplay are separate.\""}else{"\"Automatically converted certified guarded client-tick chat source. SDK build and gameplay are separate.\""}
+    let description=if window{"\"Automatically converted certified typed local/boolean window source. SDK build and gameplay are separate.\""}else if state{"\"Automatically converted certified static i32 client-tick counter source. SDK build and gameplay are separate.\""}else{"\"Automatically converted certified guarded client-tick chat source. SDK build and gameplay are separate.\""}
     if values[3]!=description||values[5]!="\"MIT\""||values[7]!="\"0.2\""||values[8]!="\"client\""||values[9]!="[\"registries\"]"{
         fail front_error("Unexpected non-certified manifest fields")
     }
@@ -193,6 +193,78 @@ pub fn stock_counter_body_certified(code:str,p:AutoportPin,count:u64,source_clas
     }
     messages>0u64&&count==messages+5u64
 }
+priv fn window_binding(name:str)->bool{
+    if !name.starts_with("local_")||name.len<=6u64||name.len>26u64{return false}
+    let suffix=name[6u64..]
+    for c in std.bytes.of_str(suffix){if !std.text.is_ascii_digit(c){return false}}
+    let n:Option<u64>=try std.num.parse_u64(suffix)
+    if n is .Some(value){return suffix=="$value"}
+    false
+}
+priv fn positive_i32_literal(s:str)->Option<i64>{
+    let n:Option<i64>=try std.num.parse_i64(s)
+    if n is .Some(value)&&value>=1i64&&value<=2147483647i64&&s=="$value"{return .Some(value)}
+    .None
+}
+pub fn stock_window_body_certified(code:str,p:AutoportPin,count:u64,source_class:str)->bool{
+    let pieces=source_class.split(".")
+    if pieces.is_empty(){return false}
+    for part in pieces{if !java_simple_identifier(part){return false}}
+    let cls=pieces[pieces.len()-1u64]
+    let mark=std.text.from_utf8_slice([96u8])??""
+    let prefix="// Automatically emitted from fully certified Java static i32 local/boolean client-tick source via the local typed semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\nuse std::sync::atomic::{AtomicI32, Ordering::Relaxed};\n\n/// $mark$cls."
+    if !code.starts_with(prefix){return false}
+    let rest=code[prefix.len..]
+    let boundary:Option<u64>=try std.text.find(rest,"$mark in the original.\n")
+    let .Some(stop)=boundary else{return false}
+    let field=rest[..stop].clone()
+    let .Some(symbol)=certified_counter_symbol(field) else{return false}
+    let head="$prefix$field$mark in the original.\nstatic $symbol: AtomicI32 = AtomicI32::new(0);\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n"
+    if !code.starts_with(head){return false}
+    let lines=code[head.len..].lines()
+    if lines.len()<9u64{return false}
+    let first_prefix=if lines[0].starts_with("        let mut "){"        let mut "}else{"        let "}
+    let int_tail=": i32 = (($symbol.load(Relaxed)) as i32).wrapping_add(1);"
+    if !lines[0].starts_with(first_prefix)||!lines[0].ends_with(int_tail)||lines[0].len<=first_prefix.len+int_tail.len{return false}
+    let next=lines[0][first_prefix.len..lines[0].len-int_tail.len].clone()
+    if !window_binding(next){return false}
+    let second_prefix=if lines[1].starts_with("        let mut "){"        let mut "}else{"        let "}
+    let mid1=": bool = ($next >= "
+    if !lines[1].starts_with(second_prefix)||!lines[1].ends_with(");"){return false}
+    let part=lines[1][second_prefix.len..]
+    let split1:Option<u64>=try std.text.find(part,mid1)
+    let .Some(a)=split1 else{return false}
+    let reached=part[..a].clone()
+    if !window_binding(reached)||reached==next{return false}
+    let range=part[a+mid1.len..]
+    let mid2=") && ($next <= "
+    let split2:Option<u64>=try std.text.find(range,mid2)
+    let .Some(b)=split2 else{return false}
+    if range.len<b+mid2.len+2u64{return false}
+    let low_text=range[..b].clone()
+    let high_text=range[b+mid2.len..range.len-2u64].clone()
+    let .Some(low)=positive_i32_literal(low_text) else{return false}
+    let .Some(high)=positive_i32_literal(high_text) else{return false}
+    if high<low{return false}
+    // Every declaration, binding role, wrapping operation, comparison,
+    // short-circuit, null guard, reset and else write is reconstructed.
+    let start="$head$first_prefix$next$int_tail\n$second_prefix$reached: bool = ($next >= $low) && ($next <= $high);\n        if $reached {\n"
+    let tail="            $symbol.store(0, Relaxed);\n        } else {\n            $symbol.store($next, Relaxed);\n        }\n    }\n}\n"
+    if !code.starts_with(start)||!code.ends_with(tail)||code.len<=start.len+tail.len{return false}
+    let middle=code[start.len..code.len-tail.len].clone()
+    let messages=0u64
+    for line in middle.lines(){
+        let call="            let _ = host.chat_line(Text::literal(\""
+        let close="\"));"
+        if !line.starts_with(call)||!line.ends_with(close)||line.len<call.len+close.len{return false}
+        let text=line[call.len..line.len-close.len]
+        if text.len>256u64{return false}
+        for i in 0u64..text.len{let c=text.byte(i);if c<32u8||c>=127u8||c==34u8||c==92u8{return false}}
+        messages+=1u64
+        if messages>16u64{return false}
+    }
+    messages>0u64&&count==messages+7u64
+}
 priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
     fails {FrontError,hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
     let limits=hopper.limits.Limits.default();let a=hopper.limits.open(data,mut limits)?
@@ -211,12 +283,13 @@ priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
         fail front_error("Missing or invalid strict source provenance certificate")
     }
     let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"
-    let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state)?
+    let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
+    let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state,window)?
     if !stock_cargo_exact(stock_text(files,"Cargo.toml")?,p,id,name,version){fail front_error("Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)")}
     let code=stock_text(files,"src/lib.rs")?
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class)}else{stock_body_certified(code,p,c.converter_statements)}
+    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else{stock_body_certified(code,p,c.converter_statements)}
     if !admitted{fail front_error("Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler")}
     StockCandidate{id,files,key}
 }

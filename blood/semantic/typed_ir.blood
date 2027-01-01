@@ -20,9 +20,14 @@ pub struct TypedStatement {
     pub body:Vec<u64>=[],pub otherwise:Vec<u64>=[]
 }
 @derive(std.Json, std.Eq)
+pub struct TypedLocal {
+    pub binding_id:u64,pub owner_method:u64,pub declaration:Ref,pub scope:Ref,
+    pub name:str,pub ty:str,pub visible_start:u64,pub visible_end:u64,pub mutable_:bool
+}
+@derive(std.Json, std.Eq)
 pub struct TypedCallback {
     pub registration:Ref,pub body:Ref,pub hook:str,pub callback_file:str,pub callback_method:Option<u64>,
-    pub expressions:Vec<TypedExpr>=[],pub statements:Vec<TypedStatement>=[],pub roots:Vec<u64>=[],pub state_fields:Vec<u64>=[]
+    pub expressions:Vec<TypedExpr>=[],pub statements:Vec<TypedStatement>=[],pub roots:Vec<u64>=[],pub state_fields:Vec<u64>=[],pub locals:Vec<TypedLocal>=[]
 }
 priv struct TypedContext {ir:TypedCallback,locals:Vec<u64>=[],states:Vec<StateVariable>,env:EmitEnv}
 priv struct TypedPlan {ir:TypedCallback,body:Body,states:Vec<StateVariable>}
@@ -41,6 +46,7 @@ priv fn i32_literal(g:SemanticGraph,r:Ref,depth:u64)->Option<i64>{
         let value=i32_literal(g,operand,depth+1)?
         return .Some(if value == -2147483648i64{-2147483648i64}else{-value})
     }
+    if one_of(["hex_integer_literal","octal_integer_literal","binary_integer_literal"],kind){return literal_base_i32(ast_text(g.files,r))}
     if kind!="decimal_integer_literal"{return .None}
     let code=ast_text(g.files,r)
     if code.len()==0||code.len()>10||(code.len()>1&&code.starts_with("0")){return .None}
@@ -177,19 +183,26 @@ priv fn typed_expr(g:SemanticGraph,r:Ref,mut c:TypedContext,depth:u64)->Option<u
         let b=typed_expr(g,right,mut c,depth+1)?
         let ta=c.ir.expressions[a].ty;let tb=c.ir.expressions[b].ty
         if ta!=tb{return .None}
-        let out=if op=="=="||op=="!="{if ta!="i32"&&ta!="bool"{return .None};"bool"}
-            else if one_of(["<","<=",">",">="],op)&&ta=="i32"{"bool"}
-            else if one_of(["+","-","*"],op)&&ta=="i32"{"i32"}
-            else if one_of(["&&","||"],op)&&ta=="bool"{"bool"}
-            else{return .None}
-        let code=match op{"=="=>"eq","!="=>"ne","<"=>"lt","<="=>"le",">"=>"gt",">="=>"ge","+"=>"add","-"=>"sub","*"=>"mul","&&"=>"and","||"=>"or",_=>""}
+        let (code,out)=binary_op(op,ta)?
+        if !valid_binary_rhs(c.ir,code,b){return .None}
         return expr_add(mut c,TypedExpr{at:r,ty:out,op:code,args:[a,b]})
+    }
+    if kind=="assignment_expression"||kind=="update_expression"{return mutation_expr(g,r,mut c,depth+1)}
+    if kind=="ternary_expression"{
+        let cond=typed_expr(g,ast_field(g.files,r,"condition")?,mut c,depth+1)?
+        if c.ir.expressions[cond].ty!="bool"{return .None}
+        let yes=typed_expr(g,ast_field(g.files,r,"consequence")?,mut c,depth+1)?
+        let no=typed_expr(g,ast_field(g.files,r,"alternative")?,mut c,depth+1)?
+        let ty=c.ir.expressions[yes].ty
+        if ty!=c.ir.expressions[no].ty||!one_of(["i32","bool","text"],ty){return .None}
+        return expr_add(mut c,TypedExpr{at:r,ty:ty.clone(),op:"select",args:[cond,yes,no]})
     }
     if kind=="unary_expression"{
         let a=typed_expr(g,ast_field(g.files,r,"operand")?,mut c,depth+1)?
         let op=named(g,r,"operator");let ty=c.ir.expressions[a].ty
         if op=="!"&&ty=="bool"{return expr_add(mut c,TypedExpr{at:r,ty:"bool",op:"not",args:[a]})}
         if op=="-"&&ty=="i32"{return expr_add(mut c,TypedExpr{at:r,ty:"i32",op:"neg",args:[a]})}
+        if op=="~"&&ty=="i32"{return expr_add(mut c,TypedExpr{at:r,ty:"i32",op:"bit_not",args:[a]})}
     }
     if kind=="method_invocation"&&named(g,r,"name")=="literal"{
         let obj=object_of(g,r)?;let args=args_of(g,r)
@@ -228,32 +241,42 @@ priv fn typed_statement(g:SemanticGraph,r:Ref,mut c:TypedContext,depth:u64)->Opt
     if kind=="local_variable_declaration"{
         let ds:Vec<Ref>=[]
         for child in ast_named(g.files,r){if ast_kind(g.files,child)=="variable_declarator"{ds.push(child)}}
-        if ds.len()!=1{return .None}
-        let d=ds[0];let name=ast_field(g.files,d,"name")?
-        let id=visible_binding(g,name,ast_text(g.files,name))?
-        let b=g.bindings[id]
-        if b.at!=d||b.kind!="local"||b.ty.dimensions!=0||!b.ty.primitive||!one_of(["int","boolean"],b.ty.canonical){return .None}
-        let e=typed_expr(g,ast_field(g.files,d,"value")?,mut c,depth+1)?
-        let t=if b.ty.canonical=="int"{"i32"}else{"bool"}
-        if c.ir.expressions[e].ty!=t{return .None}
-        c.locals.push(id)
-        return stmt_add(mut c,TypedStatement{at:r,op:"local_decl",binding_id:.Some(id),expr:.Some(e)})
+        if ds.len()==0||ds.len()>32{return .None}
+        let local_roots:Vec<u64>=[]
+        for d in ds{
+            let name=ast_field(g.files,d,"name")?
+            let id=visible_binding(g,name,ast_text(g.files,name))?
+            let b=g.bindings[id]
+            if b.at!=d||b.kind!="local"||b.ty.dimensions!=0||!b.ty.primitive||!one_of(["int","boolean"],b.ty.canonical){return .None}
+            let e=typed_expr(g,ast_field(g.files,d,"value")?,mut c,depth+1)?
+            let t=if b.ty.canonical=="int"{"i32"}else{"bool"}
+            if c.ir.expressions[e].ty!=t{return .None}
+            c.locals.push(id)
+            c.ir.locals.push(TypedLocal{binding_id:id,owner_method:b.owner_method,declaration:d,scope:b.scope,name:b.name.clone(),ty:t.clone(),visible_start:b.visible_start,visible_end:b.visible_end,mutable_:target_writeable(g,TypedTarget{ty:t.clone(),binding_id:.Some(id)})})
+            let at=if ds.len()==1{r}else{d}
+            local_roots.push(stmt_add(mut c,TypedStatement{at,op:"local_decl",binding_id:.Some(id),expr:.Some(e)})?)
+        }
+        if local_roots.len()==1{return .Some(local_roots[0])}
+        return stmt_add(mut c,TypedStatement{at:r,op:"local_group",body:local_roots})
     }
     let ex=if kind=="expression_statement"{let a=ast_named(g.files,r);if a.len()!=1{return .None};a[0]}else{r}
     let k=ast_kind(g.files,ex)
     if k=="assignment_expression"||k=="update_expression"{
         let dest=if k=="assignment_expression"{ast_field(g.files,ex,"left")?}else{let a=ast_named(g.files,ex);if a.len()!=1{return .None};a[0]}
         let t=target_of(g,dest,c)?
-        let op=if k=="assignment_expression"{named(g,ex,"operator")}else{
-            let found="";for child in g.files[ex.file].nodes[ex.node].children{let k2=g.files[ex.file].nodes[child].kind;if k2=="++"{found="+="}else if k2=="--"{found="-="}}
-            found
+        if !target_writeable(g,t){return .None}
+        let prefix=mutation_prefix(t)
+        if t.field_id is .Some(id){note_field(mut c,id)}
+        let action=if k=="assignment_expression"{compound_action(named(g,ex,"operator"),t.ty)?}else{
+            if t.ty!="i32"{return .None}
+            if update_kind(g,ex)?.ends_with("inc"){"add"}else{"sub"}
         }
-        if !one_of(["=","+=","-=","*="],op)||op!="="&&t.ty!="i32"{return .None}
-        if t.field_id is .Some(id){note_field(mut c,id);if op=="*="{return .None}}
         let value=if k=="update_expression"{expr_add(mut c,TypedExpr{at:ex,ty:"i32",op:"int_literal",integer:1})?}else{typed_expr(g,ast_field(g.files,ex,"right")?,mut c,depth+1)?}
-        if c.ir.expressions[value].ty!=t.ty{return .None}
-        let prefix=if t.field_id is .Some(_){"field"}else{"local"}
-        let action=match op{"="=>"store","+="=>"add","-="=>"sub","*="=>"mul",_=>""}
+        if c.ir.expressions[value].ty!=t.ty||!valid_binary_rhs(c.ir,action,value){return .None}
+        if action!="store"&&expression_effectful(c.ir,value,0){
+            let e=expr_add(mut c,TypedExpr{at:ex,ty:t.ty.clone(),op:"${prefix}_${action}_value",args:[value],field_id:t.field_id,binding_id:t.binding_id})?
+            return stmt_add(mut c,TypedStatement{at:r,op:"expression",expr:.Some(e)})
+        }
         return stmt_add(mut c,TypedStatement{at:r,op:"${prefix}_$action",field_id:t.field_id,binding_id:t.binding_id,expr:.Some(value)})
     }
     if k=="method_invocation"&&named(g,ex,"name")=="sendSystemMessage"{
@@ -275,16 +298,27 @@ priv fn expr_rust(ir:TypedCallback,states:Vec<StateVariable>,id:u64,depth:u64)->
     if e.op=="player_present"{return .Some("host.local_player().is_some()")}
     if e.op=="field_read"{return .Some("${state_slot(states,e.field_id?)?.rust_name}.load(Relaxed)")}
     if e.op=="local_read"{return .Some("local_${e.binding_id?}")}
+    if e.op.ends_with("_value")||one_of(["field_pre_inc","field_pre_dec","field_post_inc","field_post_dec","local_pre_inc","local_pre_dec","local_post_inc","local_post_dec"],e.op){
+        return value_mutation_rust(ir,states,id,depth+1)
+    }
+    if e.op=="select"{
+        if e.args.len()!=3{return .None}
+        let cond=expr_rust(ir,states,e.args[0],depth+1)?
+        let yes=expr_rust(ir,states,e.args[1],depth+1)?
+        let no=expr_rust(ir,states,e.args[2],depth+1)?
+        return .Some("(if $cond { $yes } else { $no })")
+    }
     if e.args.len()==1{
         let a=expr_rust(ir,states,e.args[0],depth+1)?
         if e.op=="not"{return .Some("!($a)")}
         if e.op=="neg"{return .Some("(($a) as i32).wrapping_neg()")}
+        if e.op=="bit_not"{return .Some("!(($a) as i32)")}
         return .None
     }
     if e.args.len()!=2{return .None}
     let a=expr_rust(ir,states,e.args[0],depth+1)?
     let b=expr_rust(ir,states,e.args[1],depth+1)?
-    if one_of(["add","sub","mul"],e.op){return .Some("(($a) as i32).wrapping_${e.op}($b)")}
+    if primitive_rust(e.op,e.ty,a,b) is .Some(code){return .Some(code)}
     let op=match e.op{"eq"=>"==","ne"=>"!=","lt"=>"<","le"=>"<=","gt"=>">","ge"=>">=","and"=>"&&","or"=>"||",_=>""}
     if op==""{return .None}
     if e.op=="and"||e.op=="or"{return .Some("($a) $op ($b)")}
@@ -306,6 +340,7 @@ priv fn stmt_rust(ir:TypedCallback,states:Vec<StateVariable>,id:u64,depth:u64)->
     if depth>=32||id>=ir.statements.len(){return .None}
     let s=ir.statements[id]
     if s.op=="return"{return .Some(Body{lines:["return;"],count:1,leaves:true})}
+    if s.op=="local_group"{return block_rust(ir,states,s.body,depth+1)}
     if s.op=="block"{
         let nested=block_rust(ir,states,s.body,depth+1)?
         let lines:Vec<str>=["{"]
@@ -329,22 +364,32 @@ priv fn stmt_rust(ir:TypedCallback,states:Vec<StateVariable>,id:u64,depth:u64)->
         return .Some(Body{lines,count,leaves})
     }
     if s.op=="chat"{return .Some(Body{lines:["let _ = host.chat_line($value);"],count:1})}
+    if s.op=="expression"{return .Some(Body{lines:["let _ = $value;"],count:1})}
     if s.op=="local_decl"{
         let name="local_${s.binding_id?}";let ty=ir.expressions[s.expr?].ty
         return .Some(Body{lines:["let mut $name: $ty = $value;"],count:1})
     }
     if s.field_id is .Some(fid){
         let field=state_slot(states,fid)?
+        let name=field.rust_name
         let op=match s.op{"field_add"=>"fetch_add","field_sub"=>"fetch_sub","field_store"=>"store",_=>""}
-        if op==""{return .None}
-        return .Some(Body{lines:["${field.rust_name}.$op($value, Relaxed);"],count:1})
+        if op!=""{return .Some(Body{lines:["$name.$op($value, Relaxed);"],count:1})}
+        if !s.op.starts_with("field_"){return .None}
+        let action=s.op[6..].clone()
+        let read="$name.load(Relaxed)"
+        let changed=primitive_rust(action,field.ty,read,value)?
+        return .Some(Body{lines:["$name.store($changed, Relaxed);"],count:1})
     }
     if s.binding_id is .Some(bid){
         let local="local_$bid"
         if s.op=="local_store"{return .Some(Body{lines:["$local = $value;"],count:1})}
         let op=match s.op{"local_add"=>"add","local_sub"=>"sub","local_mul"=>"mul",_=>""}
-        if op==""{return .None}
-        return .Some(Body{lines:["$local = $local.wrapping_$op($value);"],count:1})
+        if op!=""{return .Some(Body{lines:["$local = $local.wrapping_$op($value);"],count:1})}
+        if !s.op.starts_with("local_"){return .None}
+        let action=s.op[6..].clone()
+        let ty=ir.expressions[s.expr?].ty
+        let changed=primitive_rust(action,ty,local,value)?
+        return .Some(Body{lines:["$local = $changed;"],count:1})
     }
     .None
 }
@@ -412,12 +457,16 @@ priv fn typed_preflight(g:SemanticGraph,source_game:str)->TypedPreflight{
             if registry_kind(g,r)!="tick"{continue}
             if route_of(g,r,"tick") is .Some(route){
                 if listener(g,route,source_game) is .Some(cb){
-                    if !requires_typed(g,cb.body){continue}
-                    if result.candidates.len()>=64{result.plans=[];return result}
-                    result.candidates.push(r)
+                    if requires_typed(g,cb.body){
+                        if result.candidates.len()>=64{result.plans=[];return result}
+                        result.candidates.push(r)
+                    }
                     if route_keys(g,r,source_game) is .Some(keys){
                         if keys.len()==0{
-                            if typed_plan(g,route,cb,states) is .Some(plan){result.plans.push(plan.clone())}
+                            if typed_plan(g,route,cb,states) is .Some(plan){
+                                if result.plans.len()>=64{result.plans=[];return result}
+                                result.plans.push(plan.clone())
+                            }
                         }
                     }
                 }
