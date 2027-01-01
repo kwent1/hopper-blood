@@ -134,10 +134,35 @@ priv fn command_helper_actions(ts:Vec<Token>,u:Usage)->Option<Action>{
     // No recursive call here. Only the preexisting direct feedback/typed
     // getter/action grammar can translate the helper; an unknown statement
     // rejects the entire registration, before any generated Rust is emitted.
-    let inner=actions_direct(ts,local)?
+    let inner=if actions_direct(ts,local) is .Some(action){action}else{command_rich_actions(ts,local)?}
     if inner.lines.is_empty()||inner.lines[inner.lines.len()-1u64]!="return Flow::Cancel;"{return .None}
     let lines:Vec<str>=["// ${compact(ts,start,finish)}:","{"]
     for i in 0u64..inner.lines.len()-1u64{lines.push("    ${inner.lines[i]}")}
     lines.push("}");lines.push("return Flow::Cancel;")
-    .Some(Action{lines,used:inner.used.clone(),seen:inner.seen+1u64})
+    .Some(Action{lines,used:inner.used.clone(),seen:inner.seen+1u64,typed_route:inner.typed_route})
+}
+
+// A Java method-reference builder has exactly one receiver and a method
+// name. Preserve unknown references as usages, so a missing branch does
+// not expose a sibling. Only a closed, same-owner handler can execute.
+priv fn command_reference_shape(ts:Vec<Token>,r:Range)->bool{
+    r.b==r.a+3u64&&ident(t(ts,r.a))&&t(ts,r.a+1u64)=="::"&&ident(t(ts,r.a+2u64))
+}
+priv fn command_reference_actions(ts:Vec<Token>,u:Usage)->Option<Action>{
+    let r=u.method_ref?
+    if !command_reference_shape(ts,r)||!cmd_alias_authority(ts,u){return .None}
+    let recv=t(ts,r.a);let name=t(ts,r.a+2u64)
+    let site=enclosing_class(ts,r.a)?
+    if recv!="this"&&recv!=site.name{return .None}
+    let made=helper_method(ts,site,name)?
+    if recv=="this"{
+        if made.static_method||!helper_instance_context(ts,site,r.a){return .None}
+    }else if !made.static_method||receiver_shadowed(ts,site.name){return .None}
+    if !helper_terminal_return(ts,made.listener)||!helper_body_types(ts,made.listener){return .None}
+    let local=u.clone();local.exec=made.listener.clone();local.method_ref=.None
+    let inner=if actions_direct(ts,local) is .Some(action){action}else{command_rich_actions(ts,local)?}
+    if inner.lines.is_empty()||inner.lines[inner.lines.len()-1u64]!="return Flow::Cancel;"{return .None}
+    let lines:Vec<str>=["// Java $recv::$name:"]
+    for line in inner.lines{lines.push(line.clone())}
+    .Some(Action{lines,used:inner.used.clone(),seen:inner.seen,typed_route:true})
 }

@@ -145,3 +145,8 @@ events matching. The exact Horizon stock project check and build also succeeded,
 fit passed. Stock Horizon preserved all 9 candidate entries, adding Cargo.lock
 and uses.json schema 1. Separate tool/trace proof reports identify the stock
 packages; neither claim is gameplay.
+
+A distinct [certified START_CLIENT_TICK guarded literal-chat profile](AUTOPORT-START.md)
+now maps the exact independent original START JVM registration to the pinned
+native `client_tick_pre` hook. The original END-only source/key/stateful
+profiles remain separate, and unsupported/multiple callbacks refuse.

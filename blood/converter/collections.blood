@@ -159,3 +159,10 @@ priv fn collection_string(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     for f in ctx.collections{if t(ts,r.a)==f.java{if bounded_collection_call(f,r,"String") is .Some(code){return .Some(code)}}}
     .None
 }
+
+// Deliberately separate from collection_string: callers cannot use an absent
+// map key as an ordinary Java String without the nullable local source proof.
+priv fn collection_nullable_string(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
+    for f in ctx.collections{if t(ts,r.a)==f.java{if bounded_collection_call(f,r,"NullableString") is .Some(code){return .Some(code)}}}
+    .None
+}

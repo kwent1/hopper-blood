@@ -3,7 +3,7 @@ namespace converter
 // A small structural Brigadier translator. The parser must consume the entire registration
 // and every action before emitting runnable Rust. Unknown branches are not executed.
 priv struct CmdPart {name:str, kind:str="",java_type:str="",lo:Option<str>=.None,hi:Option<str>=.None,bound_source:str="",trusted:bool=false}
-priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0}
+priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0,method_ref:Option<Range>=.None}
 priv struct CmdCode {register:Vec<str>=[],run:Vec<str>=[],sunrise:Vec<str>=[],seen:u64=0,done:u64=0}
 priv fn valid_word(w:str)->bool{
     if w.len()==0{return false}
@@ -224,6 +224,11 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Opti
                 // Preserve the full builder chain so a trailing requires is not lost.
                 let finish=if local_requirement{b}else{item.2}
                 found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:finish},requires_player:requirement,requires_true:true_count})
+            }else if command_reference_shape(ts,item.1){
+                let finish=if local_requirement{b}else{item.2}
+                // Even an unresolved reference reserves its original usage.
+                // Action resolution happens before routing and omissions.
+                found.push(Usage{parts:parts.clone(),exec:Listener{params:[],a:item.1.a,b:item.1.b},original:Range{a,b:finish},requires_player:requirement,requires_true:true_count,method_ref:.Some(item.1)})
             }else{return false}
         }
     }
@@ -291,10 +296,12 @@ priv fn command_text(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>,
     if values.len()==1{return .Some("Text::literal(${values[0]})")}
     .Some("Text::literal(format!(\"$formatstr\", ${std.text.join(values,", ")}))")
 }
-priv struct Action {lines:Vec<str>,used:Vec<str>,seen:u64}
+priv struct Action {lines:Vec<str>,used:Vec<str>,seen:u64,typed_route:bool=false}
 priv fn actions(ts:Vec<Token>,u:Usage)->Option<Action>{
+    if u.method_ref is .Some{return command_reference_actions(ts,u)}
     if command_helper_actions(ts,u) is .Some(action){return .Some(action)}
-    actions_direct(ts,u)
+    if actions_direct(ts,u) is .Some(action){return .Some(action)}
+    command_rich_actions(ts,u)
 }
 priv fn actions_direct(ts:Vec<Token>,u:Usage)->Option<Action>{
     let parameter=u.exec.params[0]
@@ -411,7 +418,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
     }
     if found.len()==0{return .None}
     let typed=command_typed_routes(ts,found)
-    let (blocked,sunrise_overlap)=command_blocked(ts,found)
+    let (blocked,sunrise_overlap)=command_blocked(ts,found,typed)
     let sunrise_case_roots=command_sunrise_case_roots(found)
     // Keep the complete original registration and its surrounding authority
     // when no path can execute; do not fragment a wholly omitted callback.

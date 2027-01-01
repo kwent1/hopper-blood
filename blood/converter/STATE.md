@@ -106,3 +106,5 @@ write a remote repository, or enable unsupported converter paths.
 See the subsequent [owned live enhanced collection iteration](LIVE-COLLECTIONS.md) checkpoint for the proven fixed-index live array writes and exact-bound nonstructural ArrayList.set exception to the historical nested-write refusal.
 
 See [source-ordered owned collection calls](BOUNDED-COLLECTION-CALLS.md) for the subsequent fresh List/Map/Set linear proof, exact per-use bounds and non-null literal key membership, and runtime-verified default/mutation semantics. The prior live iteration proof remains separate.
+
+See the [source-proven nullable hook String](NULLABLE-HOOK-STRING.md) checkpoint for exact local identity and conditional non-null reads, guarded nullable map lookups, short-circuit and direct early-return dominance. The existing whole-listener refusal and sibling-scope proof remain distinct.

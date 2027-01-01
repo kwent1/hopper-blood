@@ -119,10 +119,13 @@ priv fn bc_initializer(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {In
         bc_member_op(mut c,code,pool,0xb8,10,"net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper","registerKeyMapping","(Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;")?
         c.op(code,0x57)? // the Java method's returned mapping is intentionally discarded
     }
-    bc_member_op(mut c,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents","END_CLIENT_TICK","Lnet/fabricmc/fabric/api/event/Event;")?
+    let event=if cert.start {"START_CLIENT_TICK"}else{"END_CLIENT_TICK"}
+    let method=if cert.start {"onStartTick"}else{"onEndTick"}
+    let sam=if cert.start {"()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$StartTick;"}else{"()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick;"}
+    bc_member_op(mut c,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents",event,"Lnet/fabricmc/fabric/api/event/Event;")?
     c.op(code,0xba)? // invokedynamic
     let dyn=bc_get(pool,c.u2(code)?,18)?
-    if dyn.a!=0 || !bc_name_desc(pool,dyn.b,"onEndTick","()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick;")? || c.u2(code)?!=0 {fail Invalid{message:"Unexpected callback bootstrap invocation"}}
+    if dyn.a!=0 || !bc_name_desc(pool,dyn.b,method,sam)? || c.u2(code)?!=0 {fail Invalid{message:"Unexpected callback bootstrap invocation"}}
     bc_member_op(mut c,code,pool,0xb6,10,"net/fabricmc/fabric/api/event/Event","register","(Ljava/lang/Object;)V")?
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra initializer behavior in certified class"}}
@@ -197,6 +200,7 @@ priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fai
 /// Certify the actual JVM executable against the complete source grammar, not just
 /// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
 pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
+    if cert.start && cert.key is .Some {fail Invalid{message:"START tick key profile is not certified"}}
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
     bc_check_class_layout(data,cert.class_path,if cert.key is .Some {4u64}else{3u64})?
     let r=BCReader{end:data.len()}
@@ -244,7 +248,8 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
             // Only references to known library inner classes; own nested classes are not admitted.
             for _ in 0..count {
                 let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
-                if !(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents" && short=="EndTick") && !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup") && !(cert.key is .Some && inner=="com/mojang/blaze3d/platform/InputConstants$$Type" && outer=="com/mojang/blaze3d/platform/InputConstants" && short=="Type") && !(cert.key is .Some && inner=="net/minecraft/client/KeyMapping$$Category" && outer=="net/minecraft/client/KeyMapping" && short=="Category") {fail Invalid{message:"Unaccounted inner class metadata"}}
+                let callback_inner=if cert.start {inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$StartTick" && short=="StartTick"}else{inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && short=="EndTick"}
+                if !(callback_inner && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents") && !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup") && !(cert.key is .Some && inner=="com/mojang/blaze3d/platform/InputConstants$$Type" && outer=="com/mojang/blaze3d/platform/InputConstants" && short=="Type") && !(cert.key is .Some && inner=="net/minecraft/client/KeyMapping$$Category" && outer=="net/minecraft/client/KeyMapping" && short=="Category") {fail Invalid{message:"Unaccounted inner class metadata"}}
             }
         }else{fail Invalid{message:"Unsupported class-level attribute: $name"}}
     }

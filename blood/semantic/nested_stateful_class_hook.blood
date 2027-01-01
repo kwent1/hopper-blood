@@ -6,7 +6,7 @@ namespace semantic
 // unknown external invocations cannot silently mutate the state between ticks.
 pub struct NestedStatefulHookProof{
     pub file:str,pub hook:str,pub steps:Vec<ClosedClassStep>,pub barriers:Vec<u64>,
-    pub emission:StatefulClassEmission,pub used:Vec<u64>,
+    pub modules:Vec<(str,str)>,pub methods:u64,pub statements:u64,pub keeps:bool,pub used:Vec<u64>,
 }
 
 priv fn nested_stateful_signatures(g:SemanticGraph,c:ClassInfo)->bool{
@@ -41,6 +41,7 @@ priv fn nested_stateful_installer(g:SemanticGraph,owner:ClassInfo,classes:Vec<Cl
         owner.fields.len()!=0||owner.methods.len()!=1||owner.superclass!=""||owner.annotations.len()!=0||
         owner.interfaces.len()!=1||
         ast_field(g.files,owner.at,"type_parameters") is .Some(_){return false}
+    for i in g.file_infos[owner.at.file].imports{if i.wildcard{return false}}
     let interface=resolve_type(g,owner.at.file,.Some(owner.id),owner.interfaces[0])
     if interface.class_id is .Some(_)||interface.canonical!="net.fabricmc.api.ClientModInitializer"{return false}
     let installer=g.methods[owner.methods[0]]
@@ -72,12 +73,40 @@ priv fn nested_stateful_bound(g:SemanticGraph,r:Ref,proofs:Vec<StatefulClassProo
     if call.kind!="method_invocation"||call.proof!="static method"||call.receiver_kind!="class"{return .None}
     let id=call.method?
     let m=g.methods[id]
+    if !s_foreign_class_call(g,r,m){return .None}
     let found:Option<StatefulClassProof>=.None
     for p in proofs{if p.owner==m.owner{found=.Some(p.clone());break}}
     let p=found?
     let method=s_method_signature(p.info,m.at.node)?
     let path="classes::${p.emission.module}::${p.name}::${method.rust}"
     .Some(java_ast.CWBoundCall{node:r.node,path,method,item:id})
+}
+
+// Unlike a runtime helper, this public carrier is only a namespace for
+// nested class declarations. It contributes no Rust object or initialization.
+priv fn nested_stateful_carrier(g:SemanticGraph,c:ClassInfo)->bool{
+    if c.parent is .Some(_)||c.kind!="class_declaration"||c.open||c.mixin||c.main||c.interface_||
+        !c.modifiers.contains("public")||c.fields.len()!=0||c.methods.len()!=0||
+        c.superclass!=""||c.interfaces.len()!=0||c.annotations.len()!=0||
+        ast_field(g.files,c.at,"type_parameters") is .Some(_){return false}
+    let parts=g.files[c.at.file].path.split("/")
+    if parts.len()==0||parts[parts.len()-1]!="${c.name}.java"{return false}
+    let nested=false
+    for r in ast_named(g.files,c.body){
+        let k=ast_kind(g.files,r)
+        if k=="class_declaration"&&ast_mod(g.files,r,"static")&&ast_mod(g.files,r,"public"){nested=true}
+        else if k!="line_comment"&&k!="block_comment"{return false}
+    }
+    nested
+}
+priv fn nested_stateful_class_scope(g:SemanticGraph,owner:ClassInfo,c:ClassInfo)->bool{
+    if !c.modifiers.contains("static")||c.name==owner.name||ast_field(g.files,c.at,"type_parameters") is .Some(_){return false}
+    if c.at.file==owner.at.file{
+        return c.parent==.Some(owner.id)&&!c.modifiers.contains("public")&&!c.modifiers.contains("protected")
+    }
+    let .Some(id)=c.parent else{return false}
+    let carrier=g.classes[id]
+    c.modifiers.contains("public")&&carrier.at.file==c.at.file&&nested_stateful_carrier(g,carrier)
 }
 
 priv fn nested_stateful_proof(g:SemanticGraph,route:Route,owner:ClassInfo,classes:Vec<ClassInfo>,calls:Vec<CallInfo>,uses:Vec<FieldUse>)->Option<NestedStatefulHookProof>{
@@ -88,15 +117,15 @@ priv fn nested_stateful_proof(g:SemanticGraph,route:Route,owner:ClassInfo,classe
     let plans:Vec<StatefulClassPlan>=[]
     let targets:Vec<StatefulTarget>=[]
     let names=Set.new<str>()
+    let modules_by_file=std.BTreeMap.new<str,u64>()
     let keeps=false
     for c in classes{
-        if c.parent!=.Some(owner.id)||c.at.file!=owner.at.file||!c.modifiers.contains("static")||
-            c.modifiers.contains("public")||c.modifiers.contains("protected")||
-            c.name==owner.name||ast_field(g.files,c.at,"type_parameters") is .Some(_)||
-            !nested_stateful_signatures(g,c){return .None}
+        if !nested_stateful_class_scope(g,owner,c)||!nested_stateful_signatures(g,c){return .None}
         for id in c.fields{if state_reflective(g,id){return .None}}
         let p=s_prepare_class(g,c,uses,classes.len()>1u64)?
         if p.name=="Math"||p.name=="Objects"||names.contains(p.name){return .None}
+        if modules_by_file.get_cloned(p.module) is .Some(f)&&f!=c.at.file{return .None}
+        modules_by_file.insert(p.module.clone(),c.at.file)
         names.insert(p.name.clone())
         for id in c.methods{all_methods.push(id)}
         targets.push(StatefulTarget{owner:c.id,name:p.name.clone(),info:p.info.clone()})
@@ -180,45 +209,78 @@ priv fn nested_stateful_proof(g:SemanticGraph,route:Route,owner:ClassInfo,classe
     }
     if wanted.len()!=classes.len(){return .None}
     used.sort()
-    let bodies:Vec<str>=[]
-    let module=proofs[0].emission.module.clone()
+    // For each exact emitted class's complete methods, resolve every used
+    // foreign ID back to its actual module. Only those source-proven imports
+    // are written, in stable original module order and sorted import order.
+    let modules:Vec<(str,str)>=[]
     let methods=0u64
     let statements=0u64
     let bytes=0u64
-    for p in proofs{
-        if p.emission.module!=module||p.body.len()>java_ast.ORIGINAL_MAX_CODE-bytes{return .None}
-        bytes+=p.body.len();methods+=p.emission.methods;statements+=p.emission.statements
-        bodies.push(p.body.clone())
+    for f in 0..g.files.len(){
+        let bodies:Vec<str>=[]
+        let imports=Set.new<str>()
+        let module=""
+        for p in proofs{
+            if g.classes[p.owner].at.file!=f{continue}
+            module=p.emission.module.clone()
+            for m in p.methods{
+                for dep in m.used{
+                    let target=g.methods[dep].owner
+                    if g.classes[target].at.file==f{continue}
+                    let found:Option<StatefulClassProof>=.None
+                    for q in proofs{if q.owner==target{found=.Some(q.clone());break}}
+                    let q=found?
+                    imports.insert("use super::${q.emission.module}::${q.name};")
+                }
+            }
+            methods+=p.emission.methods;statements+=p.emission.statements
+            bodies.push(p.body.clone())
+        }
+        if bodies.len()==0{continue}
+        let lines:Vec<str>=[]
+        for line in imports.items_view(){lines.push(line.clone())}
+        lines.sort()
+        let prefix=if lines.len()==0{""}else{"${std.text.join(lines,"\n")}\n\n"}
+        let body="$prefix${std.text.join(bodies,"\n")}"
+        if body.len()>=java_ast.ORIGINAL_MAX_CODE-bytes{return .None}
+        bytes+=body.len()
+        modules.push((module.clone(),"//! Converted from ${g.files[f].path} by Hopper's rules: check it.\n\n$body"))
     }
-    let body=std.text.join(bodies,"\n")
-    if body.len()>=java_ast.ORIGINAL_MAX_CODE{return .None}
-    let emission=StatefulClassEmission{module:module.clone(),code:"//! Converted from ${file.path} by Hopper's rules: check it.\n\n$body",methods,statements,keeps}
-    .Some(NestedStatefulHookProof{file:file.path.clone(),hook:route.hook.clone(),steps,barriers,emission,used})
+    if modules.len()==0{return .None}
+    .Some(NestedStatefulHookProof{file:file.path.clone(),hook:route.hook.clone(),steps,barriers,modules,methods,statements,keeps,used})
 }
 
 pub fn nested_stateful_hook_proofs(g:SemanticGraph)->Vec<NestedStatefulHookProof>{
     let out:Vec<NestedStatefulHookProof>=[]
-    if !g.complete_sources||g.files.len()!=1u64||g.classes.len()<2u64||g.classes.len()>5u64{return out}
+    if !g.complete_sources||g.files.len()==0||g.files.len()>4u64||g.classes.len()<2u64||g.classes.len()>9u64{return out}
     let calls=collect_calls(g);let uses=collect_field_uses(g)
     let inventory=java_ast.original_classes(g.files)
-    for n in 0..g.files[0].nodes.len(){
-        let r=Ref{file:0u64,node:n}
-        if registry_kind(g,r)!="tick"{continue}
-        let .Some(route)=route_of(g,r,"tick") else{continue}
-        let .Some(oid)=context(g,r).class_id else{continue}
-        let owner=g.classes[oid]
-        let classes:Vec<ClassInfo>=[]
-        // Preserve the original reverse nested class declaration order in
-        // the single emitted module; identity lookup never uses that order.
-        for orig in inventory{
-            for c in g.classes{
-                if c.at.file==orig.file&&c.at.node==orig.node&&c.parent==.Some(owner.id){
-                    classes.push(c.clone());break
+    for f in 0..g.files.len(){
+        for n in 0..g.files[f].nodes.len(){
+            let r=Ref{file:f,node:n}
+            if registry_kind(g,r)!="tick"{continue}
+            let .Some(route)=route_of(g,r,"tick") else{continue}
+            let .Some(oid)=context(g,r).class_id else{continue}
+            let owner=g.classes[oid]
+            let classes:Vec<ClassInfo>=[]
+            let carriers=Set.new<u64>()
+            let files=Set.new<u64>()
+            files.insert(f)
+            // Preserve original nested declaration ordering within each
+            // source module. Foreign class candidates must belong to
+            // separately supplied, fully inert public namespace carriers.
+            for orig in inventory{
+                for c in g.classes{
+                    if c.at.file!=orig.file||c.at.node!=orig.node||!nested_stateful_class_scope(g,owner,c){continue}
+                    classes.push(c.clone());files.insert(c.at.file)
+                    if c.at.file!=f{if c.parent is .Some(id){carriers.insert(id)}}
+                    break
                 }
             }
+            if classes.len()==0||classes.len()>4u64||files.len()!=g.files.len()||
+                classes.len()+carriers.len()+1u64!=g.classes.len(){continue}
+            if nested_stateful_proof(g,route,owner,classes,calls,uses) is .Some(p){out.push(p)}
         }
-        if classes.len()+1u64!=g.classes.len(){continue}
-        if nested_stateful_proof(g,route,owner,classes,calls,uses) is .Some(p){out.push(p)}
     }
     out
 }

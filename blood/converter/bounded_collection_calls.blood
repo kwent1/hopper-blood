@@ -96,7 +96,13 @@ priv fn bounded_collection_read(ts:Vec<Token>,a:u64,limit:u64,f:CollectionLocal,
         }
         if method=="get"&&args.len()==1u64{
             let key=literal(ts,args[0])?
-            if !keys.contains(key){return .None}
+            if !keys.contains(key){
+                if k!="string_map"{return .None}
+                // A missing String key has an explicit nullable result, never
+                // a fabricated non-null String or indexing panic. Only a
+                // source-certified direct String initializer may consume it.
+                return .Some(CollectionCall{at:a,end:call.next_at,kind:"NullableString",code:"$rust.get($key).cloned()"})
+            }
             let code=if k=="int_map"{"$rust[$key]"}else{"$rust[$key].clone()"}
             return .Some(CollectionCall{at:a,end:call.next_at,kind:if k=="int_map"{"boxed_int"}else{"String"},code})
         }
@@ -213,6 +219,7 @@ priv fn bounded_collection_plan(ts:Vec<Token>,l:Listener,f:CollectionLocal)->Opt
                 if ts[i].braces!=level||t(ts,i-1u64)=="."||ident(t(ts,i-1u64)){return .None}
                 let call=bounded_collection_read(ts,i,end,out,keys)?
                 if call.kind=="boxed_int"&&!bounded_unboxing(ts,at,end,call){return .None}
+                if call.kind=="NullableString"&&!(t(ts,at)=="String"&&ident(t(ts,at+1u64))&&t(ts,at+2u64)=="="&&call.at==at+3u64&&call.end==end-1u64&&t(ts,end-1u64)==";"){return .None}
                 // A boxed call is safe as a scalar only after the proven
                 // unboxing check; it must not masquerade as a reference.
                 if call.kind=="boxed_int"{call.kind="int"}

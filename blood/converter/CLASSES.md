@@ -588,3 +588,41 @@ bounds), eighteen refusal variants and identical native folder/backend
 class output. The [69 original class replay](enum-consumer-original-regression-results.json)
 retains every prior exact module and public method, with one improved
 capture and 102 to 103 reported methods.
+
+
+### Unique fresh MutableComponent locals in class methods
+
+The [owned class Text rule](class_owned_text.blood) now ports the original
+class fixture that creates a fresh MutableComponent, conditionally appends,
+and returns it. This is separate from the listener-owned Text route.
+The exact imported Mojang MutableComponent and Component identities,
+an independently fresh literal/empty factory, every source occurrence of
+the local, bounded standalone append/style chains, and one direct final
+return are checked before the lexical class writer grants exclusive local
+ownership. The already typed class value and style writers render each
+operation, using the SDK's consuming append and an explicit reassignment;
+returning the unique owner moves the value instead of cloning a mutable
+reference. Imported-name/declared-type shadowing, shared arguments,
+parameters, aliases, reassignments, unknown styles, derived-copy calls,
+and other escapes remain refused.
+
+The actual captured original class emits children.push and is correct for
+this proven case. The [differential driver](class_owned_text_differential.py)
+also checks a valid instance constructor and field-dependent branch using
+sequential append, against the actual original converter's generated
+Rust. A chained local style+append variant is an explicit extension: the
+original converter leaves render as a TODO and Blood's output is checked
+against Java source semantics separately, not called original parity for
+that previously refused case. The Java recording adapter models only
+the real imported Text calls used here and the independent Rust recording
+model executes the unmodified generated methods. Both pinned Horizon and
+Sunrise SDKs typecheck those actual generated methods. This does not claim
+game integration or shared mutable Text support.
+
+The [integrated differential receipt](class-owned-text-differential-results.json)
+records 17 matching Java/original-Rust/Blood observations, 12 additional
+Java/Blood style-chain observations, thirteen explicit refusal variants,
+exact generated method typechecking on both pinned SDKs, and all three
+native folder outputs equal to the app backend. The
+[69 original class capture replay](class-owned-text-original-regression-results.json)
+checks retention of all earlier public methods and exact module lists.

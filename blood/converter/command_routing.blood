@@ -52,12 +52,16 @@ priv fn ordered_terminal_siblings(a:Usage,b:Usage,ready_a:bool,ready_b:bool)->bo
 // of executable terminal alternatives. An omitted branch cannot expose a
 // different handler. Sunrise retains overlapping alternatives inert until its
 // dispatch semantics are separately established.
-priv fn command_blocked(ts:Vec<Token>,found:Vec<Usage>)->(Vec<bool>,Vec<bool>){
+priv fn command_blocked(ts:Vec<Token>,found:Vec<Usage>,typed:Vec<bool>)->(Vec<bool>,Vec<bool>){
     let blocked:Vec<bool>=[];let ready:Vec<bool>=[];let sunrise:Vec<bool>=[]
-    for u in found{
+    for index in 0u64..found.len(){
+        let u=found[index]
         let text=for p in u.parts{if p.kind=="text"{break true}}else{false}
         let plain=for p in u.parts{if p.kind!=""&&p.kind!="text"{break false}}else{true}
-        let executable=actions(ts,u) is .Some
+        // Rich actions and direct method references depend on an actual
+        // parsed invocation. Never silently expose them via the legacy raw
+        // matcher when their complete root cannot use the typed route.
+        let executable=if actions(ts,u) is .Some(action){!action.typed_route||typed[index]}else{false}
         ready.push(executable)
         blocked.push(command_has_quoted(u.parts)||text&&!plain||!executable)
         sunrise.push(false)

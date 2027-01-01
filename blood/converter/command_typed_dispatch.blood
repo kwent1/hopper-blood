@@ -88,6 +88,7 @@ priv fn command_typed_routes(ts:Vec<Token>,found:Vec<Usage>)->Vec<bool>{
             let v=found[j]
             if !cmd_typed_ready(ts,v){safe=false;break}
             advanced=advanced||cmd_typed_advanced(v)
+            if actions(ts,v) is .Some(action){advanced=advanced||action.typed_route}
             // Literal bounds are implemented in actual registration, not
             // only a runtime comparison. Preserve existing legacy source
             // shape for overlapping terminal branches unless advanced.

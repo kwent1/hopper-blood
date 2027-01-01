@@ -308,15 +308,15 @@ priv fn ce_binary(a:CE,b:CE,op:str,p:u64)->Option<CE>{
     .Some(CE{code:ct_cat([ce_operand(x,if op=="<"&&x.p==14{15}else{p}), " ",op.clone()," ",ce_operand(y,p+1)]),ty:result,p,busy:true})
 }
 
-priv struct CV {java:str,rust:str,ty:CT,borrowed:bool=false,field:bool=false,kept:bool=false,constant:bool=false,owned_list:bool=false,record_component:bool=false,fixed:bool=false}
+priv struct CV {java:str,rust:str,ty:CT,borrowed:bool=false,field:bool=false,kept:bool=false,constant:bool=false,owned_list:bool=false,record_component:bool=false,fixed:bool=false,text_owner:bool=false}
 priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,dispatch_final:bool=false,private_:bool=false,public_:bool=false,params:Vec<CV>,body:Range}
 priv struct CF {java:str,rust:str,ty:CT,static_:bool,fixed:bool,private_:bool,value:Option<Range>,record_component:bool=false,public_:bool=false}
 priv fn cf_kept(f:CF)->bool{f.static_&&(!f.fixed||ct_container(f.ty))}
 priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_container(f.ty)}
-priv struct CClass {extended_values:bool=true,string_static:bool=false,argb_static:bool=false,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
+priv struct CClass {extended_values:bool=true,string_static:bool=false,argb_static:bool=false,text_locals:bool=false,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
 priv struct CSeed {name:str,module:str,path:str,slot:u64,pkg:str,public_:bool,may_value:bool}
 priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
-priv struct CEnv { screen_draw_java:str="",screen_draw_rust:str="",extended_values:bool=true,string_static:bool=false,argb_static:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
+priv struct CEnv { screen_draw_java:str="",screen_draw_rust:str="",extended_values:bool=true,string_static:bool=false,argb_static:bool=false,text_locals:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
     for i in 0..e.vars.len(){let v=e.vars[e.vars.len()-1-i];if v.java==name{return .Some(v.clone())}}
     .None
@@ -1560,6 +1560,7 @@ priv fn ct_switch_effect(ts:Vec<Token>,a:u64,b:u64,e:CEnv)->Option<Body>{
     if ct_assignment(ts,a,b,e) is .Some((line,mut_self)){
         return .Some(Body{lines:[line],statements:1,busy:true,mut_self})
     }
+    if ct_owned_text_effect(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
     if ct_list_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
     if ct_map_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
     if ct_array_update(ts,a,b,e) is .Some(line){return .Some(Body{lines:[line],statements:1,busy:true})}
@@ -1801,7 +1802,9 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
                 if semi!=i+1{return .None}
                 body.lines.push("return;")
             }else{
-                if ct_container(ret)&&ct_container_init(ts,Range{a:i+1,b:semi},ret,env,false) is .Some(made){
+                if ret==.Text&&semi==i+2&&cv_find(env,t(ts,i+1)) is .Some(owner)&&owner.text_owner{
+                    body.lines.push(ct_cat(["return ",owner.rust.clone(),";"]));body.busy=true
+                }else if ct_container(ret)&&ct_container_init(ts,Range{a:i+1,b:semi},ret,env,false) is .Some(made){
                     body.lines.push(ct_cat(["return ",made.code.clone(),";"]));body.busy=true
                 }else{
                     let x=ct_expr(ts,i+1,semi,env,0)?
@@ -1831,16 +1834,18 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
             let actual:CT=if ty==.Str&&(x.ty==.OptStr||x.ty==.Null){.OptStr}else{ty}
             if (ty==.SelfObj||ct_foreign(ty))&&(x.borrowed||!x.busy){return .None}
             let val=ce_owned(x,actual)?
-            let mutable=ct_writes(ts,semi+1,root.b,name)
+            let text_owner=ct_owned_text_local(ts,i,semi,root,env,x,ret)
+            let mutable=text_owner||ct_writes(ts,semi+1,root.b,name)
             let prefix=if mutable{"let mut "}else{"let "}
             // Explicit annotation keeps Java literal types and coercion stable in Rust.
             body.lines.push(ct_cat([prefix,rust.clone(),": ",ct_rust(actual)," = ",val,";"]))
-            env.vars.push(CV{java:name,rust,ty:actual})
+            env.vars.push(CV{java:name,rust,ty:actual,text_owner})
             body.busy=body.busy||x.busy
         }else{
             if ct_assignment(ts,i,semi,env) is .Some(result){
                 body.lines.push(result.0);body.mut_self=body.mut_self||result.1;body.busy=true
-            }else if ct_list_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
+            }else if ct_owned_text_effect(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
+            else if ct_list_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else if ct_map_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else if ct_array_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else if env.screen_draw_rust!=""&&ci_draw_stmt(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
@@ -1914,7 +1919,7 @@ priv fn ct_method(c:CClass,m:CM,vars:Vec<CV>,ready:Vec<str>,ready_mut:Vec<str>,i
     if (m.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,m.ty){return .None}
     for p in m.params{if (p.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,p.ty){return .None}}
     let receiver=if m.constructor{"hopper_this"}else{"self"}
-    let e=CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
+    let e=CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,text_locals:c.text_locals,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
     let sig:Vec<str>=[]
     let prologue:Vec<str>=[]
     for p in m.params{
@@ -2151,7 +2156,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
     let file_refs:Vec<CFileRefs>=[]
     let inputs:Vec<CInput>=[]
     let seeds:Vec<CSeed>=[]
-    let no_string_static=false;let no_argb_static=false
+    let no_string_static=false;let no_argb_static=false;let no_owned_text=false
     for i in 0..files.len(){
         let f=files[i]
         total+=f.text.len()
@@ -2164,6 +2169,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
                 if ct_in(["class","interface","enum","record"],token){
                     if t(ts,j+1)=="String"{no_string_static=true}
                     if t(ts,j+1)=="ARGB"{no_argb_static=true}
+                    if ct_in(["Component","MutableComponent","ChatFormatting"],t(ts,j+1)){no_owned_text=true}
                 }
                 if ident(token){
                     names.insert(token.clone())
@@ -2180,6 +2186,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
             // An unparsed source may hide a competing definition.
             if f.text.contains("String"){no_string_static=true}
             if f.text.contains("ARGB"){no_argb_static=true}
+            if f.text.contains("Component")||f.text.contains("ChatFormatting"){no_owned_text=true}
             file_refs.push(CFileRefs{path:f.path.clone(),known:false,qualified:qualifications,names,index:i})
         }
     }
@@ -2199,6 +2206,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
         c.extended_values=extended_values
         c.string_static=extended_values&&!no_string_static&&ct_static_provider_file(c.ts,"String","java.lang.String")
         c.argb_static=extended_values&&!no_argb_static&&ct_static_provider_file(c.ts,"ARGB","net.minecraft.util.ARGB")
+        c.text_locals=extended_values&&!no_owned_text
         let unsafe_kept=false
         let referenced=false
         for other in file_refs{

@@ -145,6 +145,28 @@ priv fn s_method_signature(info:java_ast.CWClass,at:u64)->Option<java_ast.CWSign
     for m in info.methods{if m.node==at{return .Some(m.clone())}}
     .None
 }
+// A cross-file class call is admitted only through the exact explicitly
+// imported simple class identity and public method, under a public top-level
+// carrier with a public static nested declaration. Java same-package/private
+// or wildcard inference must not accidentally grant foreign visibility.
+priv fn s_foreign_class_call(g:SemanticGraph,r:Ref,m:MethodInfo)->bool{
+    if r.file==m.at.file{return true}
+    let c=g.classes[m.owner]
+    let .Some(outer)=c.parent else{return false}
+    let carrier=g.classes[outer]
+    if carrier.parent is .Some(_)||!carrier.modifiers.contains("public")||
+        !c.modifiers.contains("public")||!c.modifiers.contains("static")||!m.modifiers.contains("public"){return false}
+    let .Some(receiver)=object_of(g,r) else{return false}
+    if ast_kind(g.files,receiver)!="identifier"||ast_text(g.files,receiver)!=c.name{return false}
+    let matches=0u64
+    for i in g.file_infos[r.file].imports{
+        if i.static_||i.wildcard||i.name!=c.name{continue}
+        if i.full!=c.qualified{return false}
+        matches+=1
+    }
+    matches==1u64
+}
+
 priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass,m:MethodInfo,uses:Vec<FieldUse>,calls:Vec<CallInfo>,targets:Vec<StatefulTarget>)->Option<java_ast.CWMethodEmission>{
     let body=m.body?
     let file=g.files[body.file]
@@ -203,7 +225,7 @@ priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass
             // resolved class receiver and prevalidated method signature.
             // No instance evaluation, null/borrowed String or collection
             // reference is erased at a cross-class call.
-            if call.receiver_kind!="class"{return .None}
+            if call.receiver_kind!="class"||!s_foreign_class_call(g,r,to){return .None}
             let found:Option<StatefulTarget>=.None
             for cand in targets{if cand.owner==to.owner{found=.Some(cand.clone());break}}
             let dest=found?

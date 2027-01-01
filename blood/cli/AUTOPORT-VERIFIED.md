@@ -54,3 +54,12 @@ Minecraft/Fabric JDK25 classpaths. Both comparator profiles passed actual
 stock Horizon check/build/fit, and all five representative ordered cases passed
 actual Sunrise stock check/build/fit. See the profile receipt for exact
 source-only artifacts. No arbitrary source acceptance or gameplay claim.
+
+The separate [START_CLIENT_TICK guarded literal-chat certificate](../generator/AUTOPORT-START.md)
+uses the actual certified pre-hook/event type and requires the official SDK
+`hook:client_tick_pre` uses entry (not the END/post hook). Whole-source/JVM
+and phase-specific JDK25 official classpath proof is independent from stock
+fit or gameplay evidence. Actual Horizon START multi and all three Sunrise
+START representative fixtures passed official stock check/build/fit with the
+pre hook and no post hook in the generated uses metadata; see the actual
+[source-only artifacts](../artifacts/autoport-start/README.md).

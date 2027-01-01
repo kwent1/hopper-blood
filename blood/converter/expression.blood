@@ -4,7 +4,7 @@ namespace converter
 // No arbitrary method/cast, reference equality, boxing, Java text blocks, unresolved
 // names or mutable new locals are inferred. A failed expression leaves the statement Java.
 priv struct HookValue {rust:str,kind:str,owned:bool=false,whole:Option<i64>=.None,level:u64=8u64,repeatable:bool=true,text_fresh:bool=false}
-priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false,unique_text:bool=false}
+priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false,unique_text:bool=false,nullable_reads:Vec<u64>=[],nullable_checks:Vec<Range>=[]}
 priv fn hvalue(rust:str,kind:str)->HookValue{HookValue{rust:rust.clone(),kind:kind.clone()}}
 priv fn hnumeric(v:HookValue)->bool{v.kind=="int"||v.kind=="long"||v.kind=="double"||v.kind=="float"}
 priv fn hwrap(v:HookValue,level:u64)->str{if v.level<level{"(${v.rust})"}else{v.rust.clone()}}
@@ -353,7 +353,14 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
 priv fn hook_expression(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64,concat:bool=true)->Option<HookValue>{
     if r.a>=r.b||r.b>ts.len()||r.b-r.a>192u64||depth>24u64{return .None}
     if hgame(ts,r,ctx) is .Some(v){return .Some(v.clone())}
-    if hlocal(ts,r,ctx) is .Some(l){return .Some(HookValue{rust:l.rust.clone(),kind:l.kind.clone(),owned:l.owned,whole:if l.mutable{.None}else{l.whole}})}
+    if nullable_string_condition(ts,r,ctx) is .Some(value){return .Some(value)}
+    if hlocal(ts,r,ctx) is .Some(l){
+        if l.kind=="NullableString"{
+            if !l.nullable_reads.contains(r.a){return .None}
+            return .Some(hvalue("${l.rust}.as_deref().unwrap()","String"))
+        }
+        return .Some(HookValue{rust:l.rust.clone(),kind:l.kind.clone(),owned:l.owned,whole:if l.mutable{.None}else{l.whole}})
+    }
     if hstring_literal(ts,r) is .Some(s){return .Some(hvalue(s,"String"))}
     if whole_hook_literal(ts,r) is .Some(v){return .Some(v)}
     if hdecimal(ts,r) is .Some(v){return .Some(v.clone())}
@@ -484,6 +491,10 @@ priv fn hook_local_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     let local:Option<HookLocal>=.None
     for l in ctx.hook_locals{if l.java==name&&l.at==a+1u64{local=.Some(l.clone());break}}
     let l=local?
+    if l.kind=="NullableString"{
+        let value=nullable_string_initializer(ts,Range{a:a+3,b},ctx)?
+        return .Some("let ${l.rust}: Option<String> = $value;")
+    }
     let value=hook_decl_kind(t(ts,a),hook_expression(ts,Range{a:a+3,b},ctx)?)?
     if value.kind!=l.kind||value.owned!=l.owned&&!(l.mutable&&l.kind=="String"&&l.owned){return .None}
     // Inferred Rust float literals default to f64. An explicit type is necessary for
@@ -525,6 +536,16 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         if bad||uses==0u64||changed&&(ctx.ints.contains(name)||!(ty=="int"||ty=="long"||ty=="boolean"||ty=="String"||ty=="float"||ty=="double")){i=e;continue}
         let r=Range{a:i+3,b:e-1}
         active.hook_locals=locals.clone();active.sunrise=false
+        if ty=="String"&&!changed{
+            if nullable_string_plan(ts,l,name,i,e,active) is .Some(plan)&&nullable_string_initializer(ts,r,active) is .Some(_){
+                active.sunrise=true
+                if nullable_string_initializer(ts,r,active) is .Some(_){
+                    locals.push(HookLocal{java:name.clone(),rust,kind:"NullableString",owned:true,whole:.None,at:i+1u64,read_again:uses>1u64,nullable_reads:plan.reads.clone(),nullable_checks:plan.checks.clone()})
+                    i=e;continue
+                }
+                active.sunrise=false
+            }
+        }
         if hook_expression(ts,r,active) is .Some(v)&&hook_decl_kind(ty,v) is .Some(value){
             active.sunrise=true
             if hook_expression(ts,r,active) is .Some(sv)&&hook_decl_kind(ty,sv) is .Some(sun)&&sun.kind==value.kind&&sun.owned==value.owned{

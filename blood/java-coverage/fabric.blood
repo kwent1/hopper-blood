@@ -164,14 +164,15 @@ priv fn chat(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str)->str fail
     message
 }
 
-priv fn register(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->Vec<str> fails {CoverageError} {
-    let r="fabric.tick.register-lambda.v1"
+priv fn register(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,start:bool=false)->Vec<str> fails {CoverageError} {
+    let r=if start {"fabric.tick.register-start-lambda.v1"}else{"fabric.tick.register-lambda.v1"}
     let c=shape(f,mut slots,id,"expression_statement",.None,"invocation",r)?
     arity(f,id,c,2)?
     token(f,mut slots,c[1],";",.None,r)?
     let call=shape(f,mut slots,c[0],"method_invocation",.None,"invocation",r)?
     arity(f,c[0],call,4)?
-    member(f,mut slots,call[0],.Some("object"),"ClientTickEvents","END_CLIENT_TICK",r)?
+    let event=if start {"START_CLIENT_TICK"}else{"END_CLIENT_TICK"}
+    member(f,mut slots,call[0],.Some("object"),"ClientTickEvents",event,r)?
     token(f,mut slots,call[1],".",.None,r)?
     let _=ident(f,mut slots,call[2],"identifier",.Some("name"),.Some("register"),"reference",r)?
     let a=shape(f,mut slots,call[3],"argument_list",.Some("arguments"),"invocation",r)?
@@ -193,7 +194,7 @@ priv fn register(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->Vec<str> fails 
     messages
 }
 
-priv fn initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->Vec<str> fails {CoverageError} {
+priv fn initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,start:bool=false)->Vec<str> fails {CoverageError} {
     let r="fabric.client-initializer.v1"
     let c=shape(f,mut slots,id,"method_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -213,13 +214,13 @@ priv fn initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->Vec<str> fai
     let b=shape(f,mut slots,c[4],"block",.Some("body"),"structure",r)?
     arity(f,c[4],b,3)?
     token(f,mut slots,b[0],"{",.None,r)?
-    let messages=register(f,mut slots,b[1])?
+    let messages=register(f,mut slots,b[1],start)?
     token(f,mut slots,b[2],"}",.None,r)?
     messages
 }
 
 struct ClassResult {name:str,messages:Vec<str>}
-priv fn class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->ClassResult fails {CoverageError} {
+priv fn class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,start:bool=false)->ClassResult fails {CoverageError} {
     let r="fabric.final-client-class.v1"
     let c=shape(f,mut slots,id,"class_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -239,17 +240,17 @@ priv fn class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->ClassResult 
     let b=shape(f,mut slots,c[4],"class_body",.Some("body"),"structure",r)?
     arity(f,c[4],b,3)?
     token(f,mut slots,b[0],"{",.None,r)?
-    let messages=initializer(f,mut slots,b[1])?
+    let messages=initializer(f,mut slots,b[1],start)?
     token(f,mut slots,b[2],"}",.None,r)?
     ClassResult{name,messages}
 }
 
-priv fn fabric_ast(project:java_ast.AstProject)->FabricCertificate fails {CoverageError} {
+priv fn fabric_ast(project:java_ast.AstProject,start:bool=false)->FabricCertificate fails {CoverageError} {
     if project.files.len()!=1 {fail source_error("","Certified guarded client initializer requires exactly one Java source file")}
     let f=project.files[0]
     if f.text.len()>16384 || f.nodes.len()>8192 {fail source_error(f.path,"Certified Java source exceeds strict profile budget")}
     let slots=start_slots(f)?
-    let r="fabric.guarded-literal-chat.v1"
+    let r=if start {"fabric.start-guarded-literal-chat.v1"}else{"fabric.guarded-literal-chat.v1"}
     let children=shape(f,mut slots,0,"program",.None,"structure",r)?
     arity(f,0,children,5)?
     let package=package_name(f,mut slots,children[0])?
@@ -261,7 +262,7 @@ priv fn fabric_ast(project:java_ast.AstProject)->FabricCertificate fails {Covera
         }
         seen.insert(name.clone())
     }
-    let class=class_shape(f,mut slots,children[4])?
+    let class=class_shape(f,mut slots,children[4],start)?
     let class_path="${package.replace(".","/")}/${class.name}"
     if f.path!="src/main/java/$class_path.java" {fail source_error(f.path,"Source path does not exactly match certified Java type")}
     let claims=output_claims(f,slots,0)?
@@ -283,6 +284,15 @@ pub fn certify_fabric_ast(project:java_ast.AstProject)->Result<FabricCertificate
 pub fn certify_fabric(files:[java_ast.SourceFile])->Result<FabricCertificate,CoverageError> needs {java_ast.ParserC} {
     match java_ast.parse_project(files) {
         .Ok(project)=>certify_fabric_ast(project),
+        .Err(e)=>.Err(source_error("",e)),
+    }
+}
+
+/// A separate strict certificate for START_CLIENT_TICK. The original
+/// END-only entry does not admit any start event or multiple callback.
+pub fn certify_fabric_start(files:[java_ast.SourceFile])->Result<FabricCertificate,CoverageError> needs {java_ast.ParserC} {
+    match java_ast.parse_project(files) {
+        .Ok(project)=>try fabric_ast(project,true),
         .Err(e)=>.Err(source_error("",e)),
     }
 }
