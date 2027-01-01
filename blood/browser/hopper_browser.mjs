@@ -58,9 +58,10 @@ export class BrowserBlood {
     if (jar && jar.length > MAX_JAR) throw new Error("Browser JAR exceeds limit");
     const e = this.e;
     const allocations = [];
-    const allocate = (bytes, size) => {
+    const allocate = (bytes, size, allowUnavailable=false) => {
       const n = Math.max(1, size);
       const p = e.blood_alloc(n, 16) >>> 0;
+      if (!p && allowUnavailable) return 0;
       if (!p) throw new Error("Blood WASM allocation failed");
       allocations.push([p,n]);
       // Creating views after allocation is mandatory: allocation may grow linear memory.
@@ -72,8 +73,15 @@ export class BrowserBlood {
     try {
       const p = allocate(input,input.length);
       const j = jar === undefined ? 0 : allocate(jar,jar.length);
-      let size = 1 << 20;
-      let out = allocate(null,size);
+      // Caller-owned scratch only: accepting the full bounded JAR reply on its
+      // first call avoids repeating a complete scan/digest/ZIP. No retained
+      // result, global token, new export or cross-call content cache exists.
+      let size = jar === undefined ? 1 << 20 : MAX_OUTPUT;
+      let out = allocate(null,size,size>(1<<20));
+      // The published allocator answers 0 for an ordinary unavailable buffer.
+      // Keep prior low-memory behavior if the larger scratch cannot be acquired.
+      // A trapped export still follows the existing discard-instance policy.
+      if (!out) {size=1<<20;out=allocate(null,size);}
       const invoke = () => callExport(p,input.length,j,jar?.length??0,out,size);
       let n = invoke();
       if (n < 0) {
