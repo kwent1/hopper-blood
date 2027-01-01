@@ -19,15 +19,15 @@ struct WireEntry {
 }
 
 @derive(std.Json, Eq)
-struct Side { to: str, status: str, notes: str }
+struct Side { notes: str, status: str, to: str }
 @derive(std.Json)
 struct EntrySummary {
-    id: str, loader: str, names: Vec<str>, horizon: Side,
-    @std.Json(omit_empty: true) sunrise: Option<Side>,
-    @std.Json(omit_empty: true) seen_in: Vec<str>
+    horizon: Side, id: str, loader: str, names: Vec<str>,
+    @std.Json(omit_empty: true) seen_in: Vec<str>,
+    @std.Json(omit_empty: true) sunrise: Option<Side>
 }
 @derive(std.Json, Copy)
-struct LibraryStats { entries: u64, mods_checked: u64, direct: u64, partial: u64, missing: u64 }
+struct LibraryStats { direct: u64, entries: u64, missing: u64, mods_checked: u64, partial: u64 }
 
 pub struct PublicData {
     stats: str, entries_json: str, full_json: str, survey_json: str,
@@ -65,14 +65,6 @@ fn summary(e: hopper.checker.Entry) -> EntrySummary {
         sunrise:move sun,seen_in:e.info.seen_in.clone()}
 }
 
-fn survey_count(survey: str) -> u64 {
-    let parsed = std.json.Value.parse(survey) ?? .Null
-    let counts = parsed.get("verdicts") ?? .Null
-    let values = std.json.decode<Map<str,u64>>(counts.encode()) ?? Map.new<str,u64>()
-    let total:u64=0
-    for value in values.values_view() { total += value }
-    total
-}
 
 pub fn PublicData.load(root: str) -> PublicData needs { std.sys.Fs } fails { hopper.checker.LibraryError, std.sys.IoError, std.Malformed, std.json.Bad } {
     PublicData.load_from(root,std.path.join(root,"library"))?
@@ -88,6 +80,7 @@ pub fn PublicData.load_from(root:str,library_path:str)->PublicData needs {std.sy
 pub fn PublicData.from_library(l: hopper.checker.Library,survey:str,road:str) -> PublicData fails { std.json.Bad } {
     let full:Vec<WireEntry>=[]
     let summaries:Vec<EntrySummary>=[]
+    let known_entries:Vec<hopper.server_data.LibraryEntry>=[]
     let direct:u64=0
     let partial:u64=0
     let missing:u64=0
@@ -95,11 +88,15 @@ pub fn PublicData.from_library(l: hopper.checker.Library,survey:str,road:str) ->
         match e.info.status { .Direct=>{direct+=1u64},.Partial=>{partial+=1u64},.Missing=>{missing+=1u64} }
         full.push(wire_entry(e))
         summaries.push(summary(e))
+        known_entries.push(hopper.server_data.library_entry_fields(e.id,e.from.class,e.from.member,e.from.aliases,hopper.checker.status_text(e.info.status)))
     }
     let wire = std.json.encode(full)
-    let stats = sorted_json(std.json.encode(LibraryStats {entries:l.entries.len(),mods_checked:survey_count(survey),direct,partial,missing}))?
-    let summary_json = sorted_json(std.json.encode(summaries))?
-    let data = sorted_json(hopper.server_data.page_data_library(survey,wire)?)?
+    // Parse the exact survey once and build both projections from it. Avoid
+    // serializing and re-decoding all library entries just for the name index.
+    let (finder,page,count)=hopper.server_data.prepare_survey(survey,known_entries)
+    let stats = std.json.encode(LibraryStats {entries:l.entries.len(),mods_checked:count,direct,partial,missing})
+    let summary_json = std.json.encode(summaries)
+    let data = sorted_json(page)?
     PublicData {stats:move stats,entries_json:move summary_json,full_json:move wire,survey_json:move data,
-        finder:hopper.server_data.Finder.load(survey),roadmap:hopper.server_data.render(road),library:l.clone()}
+        finder:move finder,roadmap:hopper.server_data.render(road),library:l.clone()}
 }

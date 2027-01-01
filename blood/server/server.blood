@@ -57,6 +57,15 @@ fn json_body(body:str,cache:bool)->http.Response{
     let r=http.Response.text(200u16,body.clone()).with_content_type("application/json")
     if cache{r.with_header("Cache-Control","public, max-age=600")}else{move r}
 }
+// The immutable public JSON is fully encoded at startup. Known constant
+// headers already satisfy the HTTP parser; avoid repeated response-header
+// allocation/validation, and never clone a multi-megabyte payload for HEAD.
+fn public_json(body:str,cache:bool,head_only:bool)->http.Response {
+    let headers=if cache{"Cache-Control: public, max-age=600\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\n"}else{"X-Frame-Options: DENY\r\nContent-Security-Policy: frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\n"}
+    let payload=http.Body.SizedEmpty(body.len())
+    if !head_only{payload=http.Body.Text(body.clone())}
+    http.Response{status:200u16,content_type:"application/json",headers:move headers,body:move payload}.with_header("X-Hopper-Snapshot",SNAPSHOT)
+}
 fn sitemap()->http.Response{
     let out="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
     for path in ["","library","survey","docs","auto-porter","roadmap"]{
@@ -114,10 +123,17 @@ layer NativeApp(move site:SiteSnapshot, move data:PublicData, move web:WebAssets
             }
             return secure(move answer)
         }
+        let head_only=req.method()==.Head
+        match req.route_id {
+            2u32 => {return public_json(site.builds,false,head_only)},
+            3u32 => {return public_json(data.stats,false,head_only)},
+            18u32 => {return public_json(data.survey_json,true,head_only)},
+            20u32 => {return public_json(data.entries_json,true,head_only)},
+            21u32 => {return public_json(data.full_json,true,head_only)},
+            _ => {},
+        }
         let r = match req.route_id {
             1u32 => http.Response.text(200u16, "{\"status\":\"ok\",\"mode\":\"blood-preview\"}").with_content_type("application/json; charset=utf-8"),
-            2u32 => http.Response.text(200u16,site.builds.clone()).with_content_type("application/json"),
-            3u32 => json_body(data.stats,false),
             4u32 => page(site,"check"),
             5u32 => page(site,"docs"),
             6u32 => page(site,"auto-porter"),
@@ -133,15 +149,14 @@ layer NativeApp(move site:SiteSnapshot, move data:PublicData, move web:WebAssets
             22u32 => web.js_response(),
             23u32 => web.wasm_response(),
             16u32 => api_error(503u16,"The check worker is unavailable."),
-            18u32 => json_body(data.survey_json,true),
             19u32 => {
                 if one_query(req.query(),"q") is .Some(q){
-                    let json=sorted_json(std.json.encode(data.finder.find(q))) catch {std.json.Bad{..}=>{return secure(api_error(500u16,"Cannot encode survey results"))}}
-                    json_body(json,true)
+                    // SearchResult and nested SurveyMod emit the exact original
+                    // sorted map-key order directly, without JSON parse/sort/reencode.
+                    let json=std.json.encode(data.finder.find(q))
+                    return public_json(json,true,head_only)
                 }else{api_error(400u16,"Say what to look for, like /api/survey/find?q=sodium.")}
             },
-            20u32 => json_body(data.entries_json,true),
-            21u32 => json_body(data.full_json,true),
             24u32 => sitemap(),
             25u32 => api_error(503u16,"The check worker is unavailable."),
             _ => http.Response.status(404u16)

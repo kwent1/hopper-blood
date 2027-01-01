@@ -5,15 +5,18 @@ pub const WANTED: u64 = 100
 pub const FOUND: u64 = 20
 pub const MAX_QUERY: u64 = 80
 
+// Match upstream serde_json::Value's sorted map keys directly when emitting a
+// search result. The named fields and optional omission rules are unchanged.
 @derive(std.Json)
 pub struct SurveyMod {
-    slug: str, title: str, downloads: u64, verdict: str, loader: Option<str> = .None,
-    unknown: u32,
-    @std.Json(omit_empty: true) unknown_mixins: Option<u32> = .None,
     @std.Json(omit_empty: true) classes: Option<u32> = .None,
+    downloads: u64, loader: Option<str> = .None,
     @std.Json(omit_empty: true) missing: Option<u32> = .None,
     @std.Json(omit_empty: true) needs: Vec<str> = [],
+    slug: str, title: str, unknown: u32,
+    @std.Json(omit_empty: true) unknown_mixins: Option<u32> = .None,
     @std.Json(omit_empty: true) uses: Vec<str> = [],
+    verdict: str,
 }
 
 @derive(std.Json)
@@ -31,19 +34,44 @@ fn row_for_page(m: SurveyMod) -> SurveyMod {
 
 pub struct SearchRow { mod: SurveyMod, title_lower: str, slug_lower: str, hay: str }
 
-pub struct Finder { date: str, mods: Vec<SearchRow> }
+// Compact immutable per-row byte signatures. A true substring of the row
+// necessarily contributes every 2/3-byte gram of the query word. Hash collisions
+// only admit false positives; the original exact UTF-8 substring and stable
+// rank checks below still validate every candidate. No result/query cache.
+@derive(Copy,Eq)
+struct SearchSig {pairs:u64,grams:u64}
+fn search_sig(text:str)->SearchSig {
+    let bytes:[u8]=text
+    let pairs:u64=0u64;let grams:u64=0u64
+    if bytes.len()<2u64 {return SearchSig{pairs,grams}}
+    for i in 0u64..bytes.len()-1u64 {
+        let a=bytes[i].to_u64();let b=bytes[i+1u64].to_u64()
+        pairs |= 1u64 << ((a*53u64+b*37u64+(a>>2u64))&63u64)
+        if i+2u64<bytes.len(){let c=bytes[i+2u64].to_u64();grams |= 1u64 << ((a*53u64+b*37u64+c*29u64+(a>>2u64)+(c>>3u64))&63u64)}
+    }
+    SearchSig{pairs,grams}
+}
+fn search_sig_matches(row:SearchSig,need:SearchSig)->bool {(row.pairs&need.pairs)==need.pairs&&(row.grams&need.grams)==need.grams}
+pub struct Finder { date: str, mods: Vec<SearchRow>, signatures:Vec<SearchSig> }
 @derive(std.Json)
-pub struct SearchResult { date: str, total: u64, mods: Vec<SurveyMod> }
+pub struct SearchResult { date: str, mods: Vec<SurveyMod>, total: u64 }
 
-pub fn Finder.load(text: str) -> Finder {
-    let data = std.json.decode<Survey>(text) catch { std.json.Bad { .. } => { return Finder { date: "", mods: [] } } }
+pub fn Finder.empty()->Finder {Finder{date:"",mods:[],signatures:[]}}
+pub fn Finder.from_survey(data:Survey)->Finder {
     let rows = Vec.new<SearchRow>()
+    let signatures=Vec.with_capacity<SearchSig>(data.mods.len())
     for m in data.mods {
         let title = std.text.lower(m.title)
         let slug = std.text.lower(m.slug)
-        rows.push(SearchRow { mod: m.clone(), title_lower: title.clone(), slug_lower: slug.clone(), hay: "${title} ${slug}" })
+        let hay="${title} ${slug}"
+        signatures.push(search_sig(hay))
+        rows.push(SearchRow { mod: m.clone(), title_lower: title.clone(), slug_lower: slug.clone(), hay:move hay })
     }
-    Finder { date: data.date.clone(), mods: move rows }
+    Finder { date: data.date.clone(), mods: move rows,signatures:move signatures }
+}
+pub fn Finder.load(text: str) -> Finder {
+    let data = std.json.decode<Survey>(text) catch { std.json.Bad { .. } => { return Finder.empty() } }
+    Finder.from_survey(data)
 }
 
 fn query_limit(q: str) -> str {
@@ -75,7 +103,11 @@ pub fn Finder.find(f: Finder, query: str) -> SearchResult {
     let result = SearchResult { date: f.date.clone(), total: 0u64, mods: [] }
     if words.len() == 0u64 { return move result }
     let ranks:std.BinaryHeap<Ranked>=std.BinaryHeap.with_capacity(FOUND)
+    let need=SearchSig{pairs:0u64,grams:0u64}
+    for word in words {let sig=search_sig(word);need.pairs |= sig.pairs;need.grams |= sig.grams}
+    let use_sig=need.pairs!=0u64||need.grams!=0u64
     for i in 0..f.mods.len() {
+        if use_sig&&!search_sig_matches(f.signatures[i],need){continue}
         let row = f.mods[i]
         let ok = for word in words { if !row.hay.contains(word) { break false } } else { true }
         if !ok { continue }
