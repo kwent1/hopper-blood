@@ -25,3 +25,29 @@ test "immutable worker snapshot hashes actual mapping bytes and preserves librar
         assert (try Library.load_immutable_snapshot(d.path(),expected)) is .Err
     }
 }
+
+// One-shot admission must never replace the old live-loader error or
+// accept a custom/altered source merely because a known digest was supplied.
+test "one-shot known packed probe is conservative and leaves dynamic fallback" {
+    provide {std.sys.Host} {
+        let d=std.test.TempDir.with_prefix("hopper-one-shot-map-probe")?
+        defer std.test.TempDir.close_quiet(move d)
+        let path=d.join("example.toml")?
+        std.sys.write_text(path,sample())?
+        let original=Library.load(d.path())?
+        assert WorkerMapping.try_known_packed(d.path(),packed_source_sha256()) is .None
+        assert WorkerMapping.try_known_packed(d.path(),"0".repeat(64u64)) is .None
+        assert WorkerMapping.try_known_packed("missing-library", "invalid") is .None
+        assert Library.load(d.path())?.entries==original.entries
+        std.sys.write_text(path,"not valid TOML = [")?
+        assert WorkerMapping.try_known_packed(d.path(),packed_source_sha256()) is .None
+        assert (try Library.load(d.path())) is .Err
+        std.sys.Fs.remove(path)?
+        let outside=std.test.TempDir.with_prefix("hopper-one-shot-link")?
+        defer std.test.TempDir.close_quiet(move outside)
+        let real=outside.join("example.toml")?
+        std.sys.write_text(real,sample())?
+        std.sys.Fs.symlink(real,path)?
+        assert WorkerMapping.try_known_packed(d.path(),packed_source_sha256()) is .None
+    }
+}

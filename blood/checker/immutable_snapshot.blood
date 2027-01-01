@@ -86,10 +86,16 @@ pub fn Library.load_immutable_snapshot(dir:str,expected:str)->Library needs {std
 // Independently repeat the full original path/size/hash admission in each
 // worker. Any unknown identity or failed probe goes through the old full
 // parser, retaining its errors and never accepting unproven compiled data.
+// Probe-only admission for isolated one-shot. On any unknown identity,
+// invalid path, bounds, read error or mutation, do not substitute an
+// immutable-mode error for its original dynamic Library.load behavior.
+// Exact known fingerprint is independently authenticated in this child.
+pub fn WorkerMapping.try_known_packed(dir:str,expected:str)->Option<WorkerMapping> needs{std.sys.Fs}{
+    if expected!=PACK_SOURCE_SHA256{return .None}
+    let matched=try {let _=immutable_snapshot_entries(dir,expected,false)?;true} catch{_=>false}
+    if matched{.Some(WorkerMapping{full:.None})}else{.None}
+}
 pub fn WorkerMapping.load_immutable_snapshot(dir:str,expected:str)->WorkerMapping needs{std.sys.Fs} fails{LibraryError}{
-    if expected==PACK_SOURCE_SHA256{
-        let matched=try {let _=immutable_snapshot_entries(dir,expected,false)?;true} catch{_=>false}
-        if matched{return WorkerMapping{full:.None}}
-    }
+    if move WorkerMapping.try_known_packed(dir,expected) is .Some(known){return move known}
     WorkerMapping{full:.Some(Library.load_immutable_snapshot(dir,expected)?)}
 }

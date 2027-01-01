@@ -111,6 +111,34 @@ pub fn checked_cached(library:hopper.checker.Library,p:RemotePlan,policy:CachePo
     let result=fetch_cached_plan(library,p,policy,false)?
     CachedEnvelope{checked:result.fetched.report.checked.clone(),evidence:result.fetched.report.evidence.clone(),cache:result.cache.clone()}
 }
+// Exact one-shot worker target projection for an independently verified
+// known WorkerMapping. This worker only publishes Horizon; no source/slim
+// archive or compatibility envelope is requested. Preserve cache/transport
+// state-machine order, full SystemDigest supplied by caller, and faults.
+// Never probe cache a second time after a miss or change cache capacity.
+pub struct CachedWorkerReport {report:hopper.checker.UpstreamReport,cache:str}
+pub fn checked_cached_worker_report<L:hopper.checker.HorizonLookup>(library:L,ready:ReadyRemote,policy:CachePolicy)->CachedWorkerReport
+    needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError}{
+    if !public_cache_allowed(ready){
+        // Existing fetch_range_plan(Ready, retain=false) has the same
+        // verified download and policy, followed by scan, without cache.
+        let downloaded=download_prefer_ranges(ready)?
+        let scan=scan_downloaded_horizon(library,ready,downloaded.body)?
+        return CachedWorkerReport{report:hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port),cache:"disabled_by_license"}
+    }
+    let _=cache_directory(policy)?
+    if move cache_get(policy,ready)? is .Some(bytes){
+        let scan=scan_downloaded_horizon(library,ready,bytes)?
+        return CachedWorkerReport{report:hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port),cache:"hit"}
+    }
+    let downloaded=download_prefer_ranges(ready)?
+    let scan=scan_downloaded_horizon(library,ready,downloaded.body)?
+    // Produce actual complete typed report and verify embedded license before
+    // writing cache, exactly as fetched_download in the original path.
+    let report=hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port)
+    let saved=cache_put(policy,ready,downloaded.body)?
+    CachedWorkerReport{report:move report,cache:if saved{"stored"}else{"miss_not_stored"}}
+}
 pub struct CachedFetched {fetched:NativeFetched,cache:str}
 pub fn download_once(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->CachedFetched
     needs {std.sys.Fs,Transport,ByteDigest} fails {NetworkError}{

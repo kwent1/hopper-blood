@@ -94,12 +94,28 @@ fn worker_metadata(j:WorkerJob)->WorkerMetadata fails {hopper.modrinth.Error,std
     let hopper.modrinth.Ready{project,version}=move r
     .Ready(hopper.network.ReadyRemote{project:move project,version:move version,private_port:false,max_jar:hopper.network.MAX_FILE})
 }
-fn worker_answer(cache:str,root:str,library:str,j:WorkerJob,stage:Option<str>=.None,capacity:u64=hopper.network.DEFAULT_CACHE_CAP)->str needs {std.sys.Fs,hopper.network.Transport,hopper.network.ByteDigest}
+fn worker_answer(cache:str,root:str,library:str,j:WorkerJob,stage:Option<str>=.None,capacity:u64=hopper.network.DEFAULT_CACHE_CAP,immutable:Option<str>=.None)->str needs {std.sys.Fs,hopper.network.Transport,hopper.network.ByteDigest}
     fails {FrontError,hopper.checker.LibraryError,hopper.network.NetworkError,hopper.modrinth.Error,std.json.Bad}{
     let ready=match worker_metadata(j)?{
         .Reply(reply)=>return reply.clone(),
         .Stopped(report)=>return worker_save(root,j.report,report,stage)?,
         .Ready(r)=>r.clone(),
+    }
+    // Only the existing isolated one-shot child, explicitly opted in to the
+    // known immutable mapping, may use packed Horizon rows. The parent parse,
+    // Process timeout, SystemDigest and Transport providers are unchanged.
+    // No authority is conveyed by a fingerprint alone: validate exact source
+    // here, independently of parent/durable children. Unknown/invalid/live
+    // source retains original dynamic Library.load and first error order.
+    if std.os.linux()&&immutable is .Some(expected){
+        if move hopper.checker.WorkerMapping.try_known_packed(library,expected) is .Some(packed){
+            let sha=ready.version.sha512.clone()
+            let c=hopper.network.checked_cached_worker_report(packed,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})?
+            if c.cache=="hit"{
+                if sha is .Some(d)&&hopper.network.cache_name(d) is .Some(name){let _=worker_touch_cache(std.path.join(cache,name))}
+            }
+            return worker_save(root,j.report,c.report,stage)?
+        }
     }
     let lib=hopper.checker.Library.load(library)?
     let sha=ready.version.sha512.clone()
@@ -180,7 +196,11 @@ fn worker_one(cache:str,library:str,jobfile:str)->u8 needs {std.sys.Env,std.sys.
     let bytes=std.sys.Fs.read_regular_bounded_nofollow(jobfile,MAX_JOB_LINE)?
     let body=bytes.to_str() catch {_=>fail front_error("a job that can't be read: input is not UTF-8")}
     let j=std.json.decode<WorkerJob>(body) catch {e=>fail front_error("a job that can't be read: ${e.format()}")}
-    let response=try {worker_answer(cache,root,library,j,.Some(stage),capacity)?} catch{
+    // This is the same explicit immutable opt-in as the supervisor, but a
+    // direct internal one-shot invocation with any invalid value still falls
+    // back to its original dynamic loader rather than introducing a new error.
+    let immutable=std.sys.Env.var("HOPPER_BLOOD_WORKER_IMMUTABLE_LIBRARY_SHA256")
+    let response=try {worker_answer(cache,root,library,j,.Some(stage),capacity,immutable)?} catch{
         FrontError{message}=>"{\"error\":${std.json.encode(message)}}",
         hopper.checker.LibraryError{path,message}=>"{\"error\":${std.json.encode("$path: $message")}}",
         hopper.modrinth.Error{message}=>"{\"error\":${std.json.encode(message)}}",
