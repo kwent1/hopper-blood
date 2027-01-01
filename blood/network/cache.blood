@@ -136,3 +136,18 @@ pub fn fetch_cached_plan(library:hopper.checker.Library,p:RemotePlan,policy:Cach
     let saved=cache_put(policy,ready,downloaded.body)?
     CachedFetched{fetched,cache:if saved{"stored"}else{"miss_not_stored"}}
 }
+
+/// Cache-only worker admission. No transport provider is reachable here.
+/// Just as fetch_cached_plan's verified hit branch, recompute the full
+/// published SHA512 via ByteDigest and perform the actual scanner/embedded
+/// licence/report transformation on those exact bytes. A missing cache entry
+/// is explicitly NOT a successful report; the supervisor may use old one-shot.
+pub fn checked_cache_hit(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->Option<CachedEnvelope> needs {std.sys.Fs,ByteDigest} fails {NetworkError}{
+    ensure_policy(ready.project,ready.private_port)?
+    if !public_cache_allowed(ready){return .None}
+    let _=cache_directory(policy)?
+    let .Some(bytes)=cache_get(policy,ready)? else{return .None}
+    let got=Downloaded{body:bytes.clone(),mode:"cache_full_verified",range_bytes:0u64,range_requests:0u64}
+    let fetched=fetched_download(library,ready,got,false)?
+    .Some(CachedEnvelope{checked:fetched.report.checked.clone(),evidence:fetched.report.evidence.clone(),cache:"hit"})
+}

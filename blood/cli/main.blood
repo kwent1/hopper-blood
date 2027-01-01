@@ -290,7 +290,7 @@ priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo
     exit_code(result)
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock } {
     let raw = std.os.args_bytes()
     let words = Vec.new<str>()
     for b in raw {
@@ -299,6 +299,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         }
         words.push(move s)
     }
+    if words.len()>0u64&&words[0]=="--worker-native-cache-stream"{return provide {std.os.Libc,WorkerGuardC}{native_durable_child(words)}}
     // Internal supervised child: never enable network work by selecting a hidden verb alone.
     if words.len()>0u64 && words[0]=="--worker-native-one"{
         if !worker_native_requested() || words.len()!=4u64 {

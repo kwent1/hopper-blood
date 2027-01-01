@@ -122,8 +122,9 @@ fn worker_answer(cache:str,root:str,library:str,j:WorkerJob,stage:Option<str>=.N
 // network, filesystem access, Java parsing or JAR work.
 const MAX_INLINE_JOB_BYTES:u64=4096u64
 const MAX_INLINE_JOB_DEPTH:u64=12u64
-fn worker_inline_bounded(line:[u8])->bool{
-    if line.len()==0u64||line.len()>MAX_INLINE_JOB_BYTES{return false}
+fn worker_inline_bounded(line:[u8])->bool{worker_bounded(line,MAX_INLINE_JOB_BYTES,MAX_INLINE_JOB_DEPTH)}
+fn worker_bounded(line:[u8],max_bytes:u64,max_depth:u64)->bool{
+    if line.len()==0u64||line.len()>max_bytes{return false}
     let levels:Vec<u8>=[]
     let string=false;let escaped=false
     for ch in line{
@@ -134,7 +135,7 @@ fn worker_inline_bounded(line:[u8])->bool{
             if ch<32u8{return false}
         }else if ch==34u8{string=true}
         else if ch==123u8||ch==91u8{
-            if levels.len()>=MAX_INLINE_JOB_DEPTH{return false}
+            if levels.len()>=max_depth{return false}
             levels.push(ch)
         }else if ch==125u8||ch==93u8{
             let last=match try levels.pop(){.Ok(x)=>x,.Err(_)=>return false}
@@ -248,7 +249,7 @@ fn worker_job(child:WorkerChild,line:[u8],budget:u64)->u8 needs {std.sys.Fs,std.
     }
     supervised_job(child,line,budget)?
 }
-fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.tasks.Tasks} fails {FrontError,std.sys.IoError,hopper.network.NetworkError,hopper.checker.LibraryError}{
+fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,std.tasks.Tasks} fails {FrontError,std.sys.IoError,hopper.network.NetworkError,hopper.checker.LibraryError}{
     if args.len()<2u64{fail front_error("worker needs the folder for the jars it keeps")}
     let .Some(root)=std.sys.Env.var("HOPPER_BLOOD_WORKER_REPORT_DIR") else{fail front_error("Set HOPPER_BLOOD_WORKER_REPORT_DIR to an existing private output directory")}
     let lib=cli_library_dir(if args.len()>2u64{.Some(args[2].clone())}else{.None})
@@ -266,16 +267,20 @@ fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,
     let file=tmp.join("input.json") catch {_=>fail front_error("Could not prepare worker input storage")}
     let stage=tmp.join("report.json") catch {_=>fail front_error("Could not prepare worker report staging")}
     let child=WorkerChild{exe,cwd,cache,lib,file,stage,root:root.clone()}
+    let immutable=durable_identity()?
+    let durable=DurableState{}
+    defer durable_close(move durable)
+    let durable_dir=tmp.path()
     let line=std.bytes.Bytes.new()
     loop {
         let chunk=std.bytes.Bytes.new();let n=std.sys.Stdio.read_in(mut chunk)?
         if n==0u64{
-            if line.len()>0u64{return worker_job(child,line,MAX_JOB_NS)?}
+            if line.len()>0u64{return worker_stream_job(mut durable,child,durable_dir,immutable,line,MAX_JOB_NS)?}
             break
         }
         for b in chunk.view_of(){
             if b==10u8{
-                let status=worker_job(child,line,MAX_JOB_NS)?
+                let status=worker_stream_job(mut durable,child,durable_dir,immutable,line,MAX_JOB_NS)?
                 if status!=0u8{return status}
                 line=std.bytes.Bytes.new()
             }else{
@@ -286,7 +291,7 @@ fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,
     }
     0u8
 }
-fn native_worker(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.tasks.Tasks}{
+fn native_worker(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.sys.Clock,std.tasks.Tasks}{
     try {worker_stream(args)?}catch{
         FrontError{message}=>{std.sys.Stdio.eprintln(message);1u8},
         hopper.checker.LibraryError{path,message}=>{std.sys.Stdio.eprintln("$path: $message");1u8},

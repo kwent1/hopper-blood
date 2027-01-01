@@ -1,6 +1,16 @@
 namespace hopper.network
 
 pub service ByteDigest { fn sha512(bytes: [u8]) -> str fails { NetworkError } }
+// Worker-only in-process implementation, using the pinned standard library's
+// full SHA-512 primitive. Every input byte is still hashed. No temporary copy,
+// subprocess, network, or new caller authority is needed for this operation.
+// Keep the separate SystemDigest transport adapter for existing consumers.
+pub layer NativeDigest: ByteDigest {
+    fn sha512(bytes: [u8]) -> str fails { NetworkError } {
+        if bytes.len() > MAX_FILE { fail net_error(.TooLarge,"Digest input exceeds the JAR limit") }
+        std.enc.hex_str(std.crypto.sha512(bytes))
+    }
+}
 pub layer SystemDigest: ByteDigest needs { std.sys.Env,std.sys.Fs,std.sys.Process } {
     fn sha512(bytes: [u8]) -> str fails { NetworkError } {
         if bytes.len() > MAX_FILE { fail net_error(.TooLarge,"Digest input exceeds the JAR limit") }
