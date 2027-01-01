@@ -1,5 +1,7 @@
 # Whole-supplied-source primitive ownership and content copies
 
+See also [retained repeated helper calls and interface constants](RETAINED-FIELD-PARITY.md) for the subsequent checked ownership extension.
+
 This Blood 0.0.29 slice extends Hopper's structural converter, following the
 public Rust logic in `core/src/convert/{own.rs,state.rs,copies.rs}` where its
 restricted source model can establish the necessary ownership. It is not

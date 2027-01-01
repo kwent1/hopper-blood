@@ -222,3 +222,53 @@ test "source archive rejects contradictory root licences before returning Java" 
     valid.put("repo/LICENSE","MIT fixture",.Stored)?
     assert hopper.source.archive.java_files(valid.to_bytes(),.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)?.len()==1
 }
+
+test "reordered central records preserve physical Java source order for each loader" {
+    let original=zip.Archive.new()
+    original.put("repo/common/First.java","class First {}",.Stored)?
+    original.put("repo/fabric/Client.java","class Client {}",.Deflated)?
+    original.put("repo/neoforge/Client.java","class Neo {}",.Stored)?
+    original.put("repo/common/Last.java","class Last {}",.Deflated)?
+    let wire=original.to_bytes()
+    // Reorder only the directory of this known, comment-free classic test ZIP.
+    // Local offsets, names, compressed data and all validated lengths are intact.
+    let eocd=wire.len()-22u64
+    let cd=std.bytes.load_u32_le(wire,eocd+16u64).to_u64()
+    let at=cd
+    let records:Vec<Vec<u8>>=[]
+    for _ in 0u64..4u64 {
+        assert std.bytes.load_u32_le(wire,at)==0x02014b50u32
+        let end=at+46u64+std.bytes.load_u16_le(wire,at+28u64).to_u64()+std.bytes.load_u16_le(wire,at+30u64).to_u64()+std.bytes.load_u16_le(wire,at+32u64).to_u64()
+        records.push(wire[at..end].to_vec());at=end
+    }
+    assert at==eocd
+    let reversed:Vec<u8>=[]
+    reversed.push_bytes(wire[..cd])
+    for i in 0u64..4u64 {reversed.push_bytes(records[3u64-i])}
+    reversed.push_bytes(wire[eocd..])
+    let first=hopper.source.archive.JavaFile{path:"common/First.java",text:"class First {}"}
+    let last=hopper.source.archive.JavaFile{path:"common/Last.java",text:"class Last {}"}
+    let fabric=hopper.source.archive.java_files(reversed,.Fabric,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)?
+    let neo=hopper.source.archive.java_files(reversed,.NeoForge,"MIT",false,hopper.source.archive.MAX_DOWNLOAD)?
+    assert fabric==[first.clone(),hopper.source.archive.JavaFile{path:"fabric/Client.java",text:"class Client {}"},last.clone()]
+    assert neo==[first,hopper.source.archive.JavaFile{path:"neoforge/Client.java",text:"class Neo {}"},last]
+}
+
+test "indexed slim charges only retained payload bytes and leaves limits sticky" {
+    // These are synthetic opaque bytes. No class body is interpreted.
+    let a=zip.Archive.new()
+    a.put("assets/demo/textures/discard.bin",Vec.filled<u8>(4096u64,5u8),.Stored)?
+    a.put("demo/Main.class",[9u8,8u8,7u8],.Stored)?
+    let input=a.to_bytes()
+    let fits=hopper.limits.Limits.default()
+    fits.unpacked=3
+    let slim=hopper.source.archive.slim_for_analysis_within(input,"MIT",false,mut fits)?
+    assert fits.unpacked==0
+    let result=zip.Archive.from_bytes(slim)?
+    assert result.entries().len()==2 && result.find("assets/demo/textures/") is .Some
+    assert result.bytes("demo/Main.class",zip.Options{})?==[9u8,8u8,7u8]
+    let short=hopper.limits.Limits.default()
+    short.unpacked=2
+    let refused:Option<Vec<u8>>=try hopper.source.archive.slim_for_analysis_within(input,"MIT",false,mut short)
+    assert refused==.None && (try short.check()) is .Err
+}

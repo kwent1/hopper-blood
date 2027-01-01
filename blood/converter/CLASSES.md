@@ -49,9 +49,21 @@ generated native mod code is Rust and uses the pinned Horizon Rust SDK.
   Immutable value cloning does not preserve Java object identity. Public
   foreign class/method/constructor/field accessibility is checked, not inferred.
 * A whole-method writer for return, primitive and supported value declarations,
-  assignment, increments, compound arithmetic, if/else, while, canonical
-  increasing for loops, break and continue. The loop shape is rejected when
-  changing loop bounds or the counter cannot be represented by the Rust range.
+  assignment, increments, compound arithmetic, if/else, while, break and
+  continue. The [counted-loop rule](class_counted_loops.blood) emits a Rust range
+  for invariant ascending integer bounds. A changing local bound or a changed
+  counter uses a scoped `while` that retests the bound. It also admits descending
+  and inclusive comparisons with their matching unit update. A targeted
+  `continue` executes the update; a nested loop, `break` or `return` does not
+  execute that outer update. Field/call bounds, non-unit updates and labelled
+  jumps are outside this rule.
+* The [class String rule](class_string_values.blood) handles typed `contains`,
+  one-argument `startsWith` and `endsWith`, `concat`, `toString`, Java's
+  U+0020-and-below `trim`, and checked `repeat` on ordinary UTF-8-representable
+  Java strings. Literal nonempty String replacement is supported. Empty or
+  dynamic replacement targets are refused by this portable rule: Java's empty
+  target matches between UTF-16 code units even inside a supplementary character.
+  Default-locale case conversion is not inferred.
 * Typed Java `switch` value expressions with single-expression arrow arms:
   integral byte/short/int or proven non-null String selectors, decimal case
   literals (including negative values), literal String alternatives, and one
@@ -376,3 +388,26 @@ shared/stricter refusals, and the independently checked negative-size/index
 case. The complete function-level evidence map is described in
 `CLASSES-EVIDENCE.md` and its JSON/TSV companions. No individual
 bounded helper row implies complete upstream function parity.
+
+### Multi-file String and counted-loop checkpoint
+
+The [runtime differential](classes-strings-loops-differential-results.json)
+runs the actual Rust CLI and native Blood converter on the same two-file
+projects. Eight methods that the previous fork (`4162e3b`) omitted now emit;
+their 33 observations match **original Java 21**, the original Rust converter's
+compiled output, and Blood's compiled output. The first loop body is the
+upstream class test's changing-bound/continue case. Seven unsafe or outside-rule
+inputs remain explicit refusals, and a negative repeat count still fails even
+for an empty string. For each of the same eight singleton inputs the previous
+canonical native class output, including counters, stays unchanged. Reproduce
+with [classes_strings_loops_differential.py](classes_strings_loops_differential.py);
+use `--previous` to supply the earlier native converter.
+
+A separate [named native-writer audit](classes-native-named-differential-results.json)
+checks the preexisting AST methods `cw_color` and `cw_formatted`, not a new
+portable implementation. The real original and Blood-generated class modules
+are byte-identical for these two fixtures. The compiled Rust outputs agree on
+11 packed-color observations; four literal-format observations also agree with
+Java 21 using the root locale. A lookalike ARGB import and unsupported float
+precision remain unconverted by the tested Blood route. This is not evidence
+of game execution or every locale and format.

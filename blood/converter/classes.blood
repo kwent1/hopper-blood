@@ -313,10 +313,10 @@ priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,disp
 priv struct CF {java:str,rust:str,ty:CT,static_:bool,fixed:bool,private_:bool,value:Option<Range>,record_component:bool=false,public_:bool=false}
 priv fn cf_kept(f:CF)->bool{f.static_&&(!f.fixed||ct_container(f.ty))}
 priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_container(f.ty)}
-priv struct CClass {name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
+priv struct CClass {extended_values:bool=true,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
 priv struct CSeed {name:str,module:str,path:str,slot:u64,pkg:str,public_:bool,may_value:bool}
 priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
-priv struct CEnv { class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
+priv struct CEnv { extended_values:bool=true,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
     for i in 0..e.vars.len(){let v=e.vars[e.vars.len()-1-i];if v.java==name{return .Some(v.clone())}}
     .None
@@ -421,8 +421,8 @@ priv fn ct_container_receiver(x:CE,name:str)->(str,str){
     if x.owned_list&&x.busy{return (ct_cat(["let ",name.clone()," = ",x.code.clone(),"; "]),name.clone())}
     ("",ce_obj(x))
 }
-priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>{
-    if x.ty==.OptStr&&called{return game_member(ce_nonnull(x)?,name,args,called)}
+priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool,extended:bool=true)->Option<CE>{
+    if x.ty==.OptStr&&called{return game_member(ce_nonnull(x)?,name,args,called,extended)}
     let o=ce_obj(x)
     if ct_array(x.ty)&&!called&&name=="length"{return .Some(CE{code:ct_cat([o,".len() as i32"]),ty:.Int,p:14,busy:true})}
     if ct_map(x.ty)&&called{
@@ -570,6 +570,7 @@ priv fn game_member(x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>{
         if name=="equals"&&args.len()==1&&args[0].ty==.Str{return .Some(CE{code:ct_cat([ce_at(x,7)," == ",ce_at(args[0],8)]),ty:.Bool,p:7,busy:true})}
         if name=="isEmpty"&&args.len()==0{return .Some(ce(ct_cat([o,".is_empty()"]),.Bool))}
         if name=="length"&&args.len()==0{return .Some(CE{code:ct_cat([o,".encode_utf16().count() as i32"]),ty:.Int,p:14,busy:true})}
+        if extended{return ct_string_value_method(x,name,args)}
     }
     // Explicitly do not approximate shared Text mutation, arbitrary identifier/display formatting or object aliasing.
     .None
@@ -1049,9 +1050,9 @@ priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
             if out.ty==.SelfObj{out=ct_own_member(e,out,name,ce_args(ts,at+1,close,e,depth+1)?,true)?}
             else if ct_foreign(out.ty){out=ct_foreign_member(e,out,name,ce_args(ts,at+1,close,e,depth+1)?,true)?}
             else if name=="withStyle"{out=ct_styled_text(ts,at+1,close,e,out)?}
-            else{out=game_member(out,name,ce_args(ts,at+1,close,e,depth+1)?,true)?}
+            else{out=game_member(out,name,ce_args(ts,at+1,close,e,depth+1)?,true,e.extended_values)?}
             at=close+1
-        }else{out=if out.ty==.SelfObj{ct_own_member(e,out,name,[],false)?}else if ct_foreign(out.ty){ct_foreign_member(e,out,name,[],false)?}else{game_member(out,name,[],false)?}}
+        }else{out=if out.ty==.SelfObj{ct_own_member(e,out,name,[],false)?}else if ct_foreign(out.ty){ct_foreign_member(e,out,name,[],false)?}else{game_member(out,name,[],false,e.extended_values)?}}
         out.busy=true
     }
     if out.ty==.Void{return .None}
@@ -1324,8 +1325,8 @@ priv fn ct_container_init(ts:Vec<Token>,r:Range,ty:CT,e:CEnv,allow_braces:bool)-
 }
 priv fn ct_field(c:CClass,f:CF,vars:Vec<CV>,cross:Vec<CExternal>)->Option<(str,str)>{
     if ct_foreign(f.ty)&&(!ct_type_ready(cross,f.ty)||f.static_||!f.fixed){return .None}
-    let _=cv_find(CEnv{class_name:c.name.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:[],ready:[],static_:true},f.java)?
-    let e=CEnv{class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:[],methods:[],ready:[],static_:true}
+    let _=cv_find(CEnv{extended_values:c.extended_values,class_name:c.name.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:[],ready:[],static_:true},f.java)?
+    let e=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:[],methods:[],ready:[],static_:true}
     if f.record_component{return .Some((ct_cat(["    pub ",f.rust.clone(),": ",ct_rust(f.ty),","]),""))}
     // A blank final known immutable reference can be initialized by a proved constructor prefix.
     if !f.static_&&f.fixed&&f.value is .None&&c.constructor_declared&&ct_value_field(f.ty)&&ct_zero(f.ty) is .None{
@@ -1713,7 +1714,9 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
             let cond=ct_expr(ts,i+2,close,env,0)?
             if cond.ty!=.Bool{return .None}
             let (part,after)=ct_body_range(ts,close+1,b)?
-            let inner=ct_body(ts,part.a,part.b,env,ret,root,level+1,in_loop||first=="while")?
+            let loop_env=env.clone()
+            if first=="while"{loop_env.continue_step=""}
+            let inner=ct_body(ts,part.a,part.b,loop_env,ret,root,level+1,in_loop||first=="while")?
             let lines=std.text.join(inner.lines,"\n")
             let code=ct_cat([first.clone()," ",cond.code.clone()," {\n",ct_indent(lines),"\n}"])
             body.mut_self=body.mut_self||inner.mut_self
@@ -1751,6 +1754,7 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
                 for v in env.vars{if v.java==name||(!v.field&&v.rust==rust){return .None}}
                 if env.in_ctor&&rust==env.receiver{return .None}
                 let inner_env=env.clone()
+                inner_env.continue_step=""
                 inner_env.vars.push(CV{java:name.clone(),rust:rust.clone(),ty:elem})
                 let inner=ct_body(ts,part.a,part.b,inner_env,ret,root,level+1,true)?
                 let iter=if elem==.Str{".iter().cloned()"}else{".iter().copied()"}
@@ -1760,27 +1764,23 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
                 body.statements+=inner.statements+1;body.busy=true
                 i=after;continue
             }
-            if t(ts,j)!="int"||!ident(t(ts,j+1))||t(ts,j+2)!="="{return .None}
-            let name=t(ts,j+1)
-            let semi1=ct_end_stmt(ts,j+3,close)?
-            if t(ts,semi1+1)!=name||t(ts,semi1+2)!="<"{return .None}
-            let semi2=ct_end_stmt(ts,semi1+3,close)?
-            if semi2+3!=close||t(ts,semi2+1)!=name||t(ts,semi2+2)!="++"{return .None}
-            let lo=ct_expr(ts,j+3,semi1,env,0)?;let hi=ct_expr(ts,semi1+3,semi2,env,0)?
-            if lo.ty!=.Int||hi.ty!=.Int||hi.busy{return .None}
             let (part,after)=ct_body_range(ts,close+1,b)?
-            if ct_writes(ts,part.a,part.b,name){return .None}
-            // Do not hoist a changing bound or a reference to instance/static state.
-            if !hi.lit{
-                let bound_name=t(ts,semi1+3)
-                let v=cv_find(env,bound_name)?
-                if v.field||semi2!=semi1+4||ct_writes(ts,part.a,part.b,bound_name){return .None}
-            }
-            if cv_find(env,name) is .Some{return .None}
+            let plan=ct_counted_loop(ts,j,close,part,env)?
+            let rust=plan.rust
+            let update=plan.update
+            let ranged=plan.ranged
             let inner_env=env.clone()
-            let var=CV{java:name.clone(),rust:ct_snake(name),ty:.Int};if env.in_ctor&&var.rust==env.receiver{return .None};inner_env.vars.push(var.clone())
+            inner_env.continue_step=if ranged{""}else{update.clone()}
+            inner_env.vars.push(CV{java:plan.java.clone(),rust:rust.clone(),ty:.Int})
             let inner=ct_body(ts,part.a,part.b,inner_env,ret,root,level+1,true)?
-            body.lines.push(ct_cat(["for ",var.rust.clone()," in ",lo.code.clone(),"..",hi.code.clone()," {\n",ct_indent(std.text.join(inner.lines,"\n")),"\n}"]))
+            if ranged{
+                body.lines.push(ct_cat(["for ",rust," in ",plan.lo.code.clone(),"..",plan.hi.code.clone()," {\n",ct_indent(std.text.join(inner.lines,"\n")),"\n}"]))
+            }else{
+                // Never hoist a mutable bound. Java executes the update after a
+                // normal iteration and after a continue, not after break/return.
+                let while_=ct_cat(["while ",rust.clone()," ",plan.op.clone()," ",plan.hi.code.clone()," {\n",ct_indent(std.text.join(inner.lines,"\n")),"\n",ct_indent(update),"\n}"])
+                body.lines.push(ct_cat(["{\n",ct_indent(ct_cat(["let mut ",rust,": i32 = ",plan.lo.code.clone(),";"])),"\n",ct_indent(while_),"\n}"]))
+            }
             body.mut_self=body.mut_self||inner.mut_self
             body.statements+=inner.statements+1;body.busy=true
             i=after;continue
@@ -1803,6 +1803,7 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
             body.returns=true
         }else if first=="break"||first=="continue"{
             if !in_loop||semi!=i+1{return .None}
+            if first=="continue"&&env.continue_step!=""{body.lines.push(env.continue_step.clone())}
             body.lines.push(ct_cat([first,";"]))
          }else if ct_container_type(ts,i,env.imp) is .Some((ty,name_at))&&name_at+2<semi&&ident(t(ts,name_at))&&t(ts,name_at+1)=="="{
             let name=t(ts,name_at);let rust=ct_snake(name)
@@ -1871,7 +1872,7 @@ priv fn ct_ctor_prepare(c:CClass,m:CM,e:CEnv,vars:Vec<CV>,normal:Vec<str>,cross:
         }
         prep.values.push(ct_cat([f.rust.clone(),": ",tmp]))
     }
-    let init_env=CEnv{class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:m.params.clone(),methods:[],ready:[],static_:true,in_ctor:true}
+    let init_env=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:m.params.clone(),methods:[],ready:[],static_:true,in_ctor:true}
     let start=m.body.a
     while missing.len()>0{
         let at=start
@@ -1903,7 +1904,7 @@ priv fn ct_method(c:CClass,m:CM,vars:Vec<CV>,ready:Vec<str>,ready_mut:Vec<str>,i
     if (m.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,m.ty){return .None}
     for p in m.params{if (p.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,p.ty){return .None}}
     let receiver=if m.constructor{"hopper_this"}else{"self"}
-    let e=CEnv{class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
+    let e=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
     let sig:Vec<str>=[]
     let prologue:Vec<str>=[]
     for p in m.params{
@@ -2134,7 +2135,7 @@ priv fn ct_seed(ts:Vec<Token>,path:str,slot:u64)->Option<CSeed>{
 /// Typed class utility subset. Native generator retains Rust as the target language.
 priv struct CFileRefs{path:str,known:bool,qualified:Set<str>,names:Set<str>,index:u64}
 priv struct CInput{index:u64,ts:Vec<Token>}
-pub fn convert_classes(files:Vec<JavaFile>)->Classes{
+pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
     let total:u64=0
     let parsed:Vec<CClass>=[]
     let file_refs:Vec<CFileRefs>=[]
@@ -2175,6 +2176,7 @@ pub fn convert_classes(files:Vec<JavaFile>)->Classes{
     let classes:Vec<CClass>=[]
     let has_references=false
     for c in move parsed{
+        c.extended_values=extended_values
         let unsafe_kept=false
         let referenced=false
         for other in file_refs{

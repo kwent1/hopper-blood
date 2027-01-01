@@ -25,7 +25,7 @@ for src,line,symbol,kind in definitions:
     x=facts.get(key) or {'status':'unverified','blood_file':'','blood_symbol':'','evidence':'','notes':'No individually reviewed mapping yet; do not count as ported.'}
     if x['status'] not in ('implemented-tested','partial','not-ported','unverified'):raise ValueError(x)
     if x['blood_file'] and not (root/x['blood_file']).is_file():raise FileNotFoundError(x['blood_file'])
-    if x['blood_file'] and not re.search(r'\bfn\s+'+re.escape(x['blood_symbol'])+r'\s*\(', (root/x['blood_file']).read_text()):
+    if x['blood_file'] and not re.search(r'\bfn\s+'+re.escape(x['blood_symbol'])+r'(?:\s*<[^\n()]*>)?\s*\(', (root/x['blood_file']).read_text()):
         raise ValueError('missing native symbol: '+str(x))
     if x['evidence'] and not (root/x['evidence']).is_file():raise FileNotFoundError(x['evidence'])
     w.writerow([src,line,symbol,kind,*[x[k] for k in ('status','blood_file','blood_symbol','evidence','notes')]])

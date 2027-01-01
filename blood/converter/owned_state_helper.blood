@@ -1,6 +1,6 @@
 namespace converter
 
-// Closed one-call private void helper whose entire body must be proven state
+// Closed private void helper whose entire body must be proven state
 // writes. This is not a name-based replacement or general method interpreter.
 priv struct StateHelper {name:str,body:Range}
 priv fn state_helper_instance_context(ts:Vec<Token>,site:ClassSite,call:u64)->bool{
@@ -15,19 +15,46 @@ priv fn state_helper_instance_context(ts:Vec<Token>,site:ClassSite,call:u64)->bo
     }
     false
 }
+// A repeated call is safe only when every non-declaration occurrence is a
+// complete immediate statement of the same block. Counting tokens by brace
+// depth alone is not sufficient: the call may instead be an unbraced if body,
+// a method reference, a callback or a for-header expression. Walk complete
+// statements with the same boundaries the converter uses to replay the body.
+priv fn state_helper_closed_calls(ts:Vec<Token>,name:str,decl:u64,call:u64)->bool{
+    let uses=0u64
+    for k in 0..ts.len(){
+        if k!=decl&&t(ts,k)==name{uses+=1u64;if uses>16u64{return false}}
+    }
+    if uses==1u64{return true}
+    if uses==0u64{return false}
+    let block=call
+    while block>0u64{
+        block-=1u64
+        if t(ts,block)=="{"&&ts[block].pair>call{break}
+    }
+    if t(ts,block)!="{"||ts[block].pair<=call{return false}
+    let stop=ts[block].pair
+    if stop-block>4096u64{return false}
+    let at=block+1u64;let steps=0u64;let calls=0u64;let found=false
+    while at<stop&&steps<128u64{
+        let end=stmt_end(ts,at,stop,0u64)
+        if end<=at{return false}
+        if end==at+4u64&&t(ts,at)==name&&t(ts,at+1u64)=="("&&t(ts,at+2u64)==")"&&t(ts,at+3u64)==";"{
+            calls+=1u64;if at==call{found=true}
+        }
+        steps+=1u64;at=end
+    }
+    at==stop&&found&&calls==uses
+}
 priv fn state_helper_candidate(ts:Vec<Token>,a:u64,b:u64)->Option<StateHelper>{
     if ts.len()>20000u64||b!=a+4u64||!ident(t(ts,a))||t(ts,a+1u64)!="("||t(ts,a+2u64)!=")"||t(ts,a+3u64)!=";"{return .None}
     let name=t(ts,a)
     let site=enclosing_class(ts,a)?
     let m=method_at(ts,site,name,.Some(0u64))?
     if !m.private_method||m.public_method||m.listener.a>=m.listener.b||m.listener.b-m.listener.a>512u64{return .None}
-    // Exactly one direct call and one declaration. Method references, recursion,
-    // overloaded names, or an additional call anywhere in this source refuse.
-    let count:u64=0u64
-    for tok in ts{if tok.text==name{count+=1u64}}
-    if count!=2u64{return .None}
     let close=m.listener.a-2u64;let open=ts[close].pair
     if open<2u64||t(ts,open-2u64)!="void"||t(ts,open-1u64)!=name{return .None}
+    if !state_helper_closed_calls(ts,name,open-1u64,a){return .None}
     let at=open-2u64
     while at>site.a&&t(ts,at-1u64)!=";"&&t(ts,at-1u64)!="{"&&t(ts,at-1u64)!="}"{at-=1u64}
     for j in at..open-2u64{if !(t(ts,j)=="private"||t(ts,j)=="static"||t(ts,j)=="final"){return .None}}
@@ -43,7 +70,10 @@ priv fn state_helper_ranges(ts:Vec<Token>,l:Listener)->Vec<Range>{
     while at<l.b&&attempts<128u64{
         let end=stmt_end(ts,at,l.b,0u64)
         if end<=at{break}
-        if state_helper_candidate(ts,at,end) is .Some(h){out.push(h.body)}
+        if state_helper_candidate(ts,at,end) is .Some(h){
+            let seen=for r in out{if r.a==h.body.a&&r.b==h.body.b{break true}}else{false}
+            if !seen{out.push(h.body)}
+        }
         at=end;attempts+=1u64
     }
     out

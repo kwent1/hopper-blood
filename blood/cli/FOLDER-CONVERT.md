@@ -6,9 +6,9 @@ hopper convert-native /path/to/java/project
 HOPPER_BLOOD_NATIVE_CONVERT=native hopper convert /path/to/java/project --json
 ```
 
-The native command enumerates lowercase `.java` files recursively, sorts their relative forward-slash paths, loads the actual local Hopper mapping catalog (including aliases), calls Blood's converter in-process and produces the original CLI's six JSON fields or text report. There is no Rust converter subprocess on this opt-in route. Inherited original `convert` options and projection use the historical Horizon report; target-specific complete packaging is a separate guarded route.
+The native command enumerates lowercase `.java` files recursively, sorts their relative forward-slash paths, loads the actual local Hopper mapping catalog (including aliases), calls Blood's converter in-process and produces the original CLI's six JSON fields or text report. There is no Rust converter subprocess on this native route. It is the default for the original `convert` command on the verified Linux build. Inherited original `convert` options and projection use the historical Horizon report; target-specific complete packaging is a separate guarded route.
 
-This is a developer analysis command, not a claim that every Java statement is translated or a mod is ready. Supported and retained code is returned, converter warnings and the explicit analysis boundary go to stderr, and the ordinary `hopper convert` still delegates to its configured Rust backend unless the native environment opt-in is set. Native mode never retries Rust after processing.
+This is a developer analysis command, not a claim that every Java statement is translated or a mod is ready. Supported and retained code is returned, converter warnings and the explicit analysis boundary go to stderr, and the ordinary `hopper convert` uses the native path unless `HOPPER_BLOOD_NATIVE_CONVERT=rust` explicitly selects the original backend. Native mode never retries Rust after processing.
 
 Unlike the original unrestricted folder recursion, the native path rejects symlinks/nonregular entries, invalid UTF-8, source files above 1 MiB, more than 4,096 Java files, over 16 MiB aggregate Java text, more than 32,768 directory entries and nesting above 128. Nothing is written, downloaded, executed, or compiled from the supplied Java files.
 

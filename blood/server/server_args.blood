@@ -5,7 +5,7 @@ namespace hopper.server
 // until all option values and exclusion rules have been validated.
 struct ServerArgs {
     root:str,port:u64,cache_root:Option<str>,library_path:Option<str>,web_dir:Option<str>,
-    live:bool,trusted_proxy:bool,browser_mode:BrowserMode,original_pages:bool,fixture_path:Option<str>
+    embedded_site:bool,live:bool,trusted_proxy:bool,browser_mode:BrowserMode,original_pages:bool,fixture_path:Option<str>
 }
 struct ServerArgError {message:str}
 fn arg_error(message:str)->ServerArgError{ServerArgError{message:message.clone()}}
@@ -22,6 +22,7 @@ fn parse_server_args(args:[str])->ServerArgs fails {ServerArgError}{
     let cache_root:Option<str>=.None
     let library_path:Option<str>=.None
     let web_dir:Option<str>=.None
+    let embedded_site=false
     let live=false
     let trusted_proxy=false
     let original_pages=false
@@ -29,6 +30,7 @@ fn parse_server_args(args:[str])->ServerArgs fails {ServerArgError}{
     let fixture_path:Option<str>=.None
     while i<args.len(){
         let arg=args[i]
+        if arg=="--embedded-site"{embedded_site=true;i+=1u64;continue}
         if arg=="--live-modrinth"{live=true;i+=1u64;continue}
         if arg=="--trusted-cloudflare-proxy"{trusted_proxy=true;i+=1u64;continue}
         if arg=="--no-cache"{cache_root=.None;i+=1u64;continue}
@@ -57,5 +59,6 @@ fn parse_server_args(args:[str])->ServerArgs fails {ServerArgError}{
     }
     if live&&fixture_path is .Some{fail arg_error("--live-modrinth and --fixtures are mutually exclusive")}
     if original_pages&&(live||fixture_path is .Some||browser_mode!=.Stock){fail arg_error("--original-pages is a stock offline presentation mode, not a live or experimental browser backend")}
-    ServerArgs{root,port,cache_root,library_path,web_dir,live,trusted_proxy,browser_mode,original_pages,fixture_path}
+    if embedded_site&&web_dir is .Some{fail arg_error("Choose embedded or loose browser resources, not both")}
+    ServerArgs{embedded_site,root,port,cache_root,library_path,web_dir,live,trusted_proxy,browser_mode,original_pages,fixture_path}
 }

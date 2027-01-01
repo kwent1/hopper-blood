@@ -44,10 +44,59 @@ test "state helper refuses external calls overrides recursion and caller scope"{
         let c=state_test(members,"step();")
         assert c.converted==0u64&&c.variables.len()==0u64&&tick_lines(c)==["// TODO (Java): step();"]
     }
-    let multiple=state_test("static int n; private void step(){n++;}","step(); step();")
-    assert multiple.converted==0u64&&multiple.variables.len()==0u64
     let invalid=state_test("static int n; private void step(){n=caller;}","int caller=1; step();")
     assert invalid.variables.len()==0u64
     let statik=convert([JavaFile{path:"Test.java",text:"import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; class Main {static int n; private void step(){n++;} static void init(){ClientTickEvents.END_CLIENT_TICK.register(c->{step();});}}"}])
     assert statik.converted==0u64&&statik.variables.len()==0u64
+}
+
+test "repeated private helper replays writes and reads at each sibling call"{
+    let c=state_test("static int n; private void step(){n++;}","step(); n+=3; step();")
+    assert c.converted==5u64&&c.statements==5u64&&c.variables.len()==1u64
+    assert tick_lines(c)==["// step():","{","    N.fetch_add(1, Relaxed);","}","N.fetch_add(3, Relaxed);","// step():","{","    N.fetch_add(1, Relaxed);","}"]
+    let flip=state_test("static boolean on; private static void flip(){on=!on;}","flip(); flip(); flip();")
+    assert flip.converted==6u64&&flip.variables.len()==1u64
+    assert tick_lines(flip).len()==12u64
+    let cap=state_test("static int n; private void step(){n++;}","step();".repeat(16u64))
+    assert cap.variables.len()==1u64&&cap.converted==32u64&&cap.statements==32u64
+}
+
+test "repeated state helper never ignores a non-sibling occurrence or an incomplete body"{
+    for code in ["step(); if (true) step();","step(); if (true) {step();}","step(); other.run(()->{step();});",
+        "step(); keep(this::step);","step(); this.step();","step(); unknown(); step();","step();".repeat(17u64)]{
+        let c=state_test("static int n; private void step(){n++;}",code)
+        assert c.variables.len()==0u64
+        assert !std.text.join(tick_lines(c),"\n").contains("N.fetch_")
+    }
+    let ext=state_test("static int n; private void step(){n++;} void elsewhere(){step();}","step(); step();")
+    assert ext.variables.len()==0u64&&ext.converted==0u64
+    let recursion=state_test("static int n; private void step(){n++; step();}","step(); step();")
+    assert recursion.variables.len()==0u64&&recursion.converted==0u64
+    let unresolved=state_test("static int n; private void step(){n++; unknown();}","step(); step();")
+    assert unresolved.variables.len()==0u64&&unresolved.converted==0u64
+}
+
+test "implicit interface constants use the same source proof as explicit static finals"{
+    let limits=JavaFile{path:"Limits.java",text:"package config; public interface Limits { int WINDOW=20*3, OFFSET=2; boolean ON=true; }"}
+    let main=own_main("if (Limits.ON) n=Limits.WINDOW;","private static int n;","import config.Limits;")
+    let pos=convert([main,limits.clone()])
+    assert pos.variables.len()==1u64&&pos.statements==2u64&&pos.converted==2u64
+    assert tick_lines(pos)==["if true {","    N.store((20 * 3), Relaxed);","}"]
+    let imported=convert([own_main("n=OFFSET;","private static int n;","import static config.Limits.OFFSET;"),limits])
+    assert imported.variables.len()==1u64&&tick_lines(imported)==["N.store(2, Relaxed);"]
+    let local=convert([own_main("n=Limits.D;","private static int n;"),JavaFile{path:"Limits.java",text:"package demo; interface Limits { int D=7; }"}])
+    assert local.variables.len()==1u64&&tick_lines(local)==["N.store(7, Relaxed);"]
+}
+
+test "interface fields are not fabricated for inaccessible, unresolved, mutable or inherited inputs"{
+    for spec in ["interface Limits {int N=3;}","public interface Limits {int N=load();}",
+        "public interface Limits {int N;}","public interface Limits extends Unknown { }",
+        "public @interface Limits {int N=2;}","public class Limits {int N=3;}"]{
+        let out=convert([own_main("sum=Limits.N;","private static int sum;","import config.Limits;"),
+            JavaFile{path:"Limits.java",text:"package config; $spec"}])
+        assert out.variables.len()==0u64&&out.converted==0u64
+    }
+    let changed=convert([own_main("Limits.N=9; sum=Limits.N;","private static int sum;","import config.Limits;"),
+        JavaFile{path:"Limits.java",text:"package config; public interface Limits { int N=3; }"}])
+    assert changed.variables.len()==0u64&&changed.converted==0u64
 }

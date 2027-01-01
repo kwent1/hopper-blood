@@ -326,6 +326,7 @@ priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
     let v=hook_expression(ts,rcv,ctx,depth+1u64,true)?
     if v.kind=="Text"{return rich_text_method(ts,v,method,args,ctx,depth)}
     if v.kind!="String"{return .None}
+    if hook_java_string_method(ts,v,method,args,ctx,depth) is .Some(value){return .Some(value)}
     let recv=hwrap(v,8u64)
     if args.len()==0u64&&method=="isEmpty"{return .Some(hvalue("$recv.is_empty()","boolean"))}
     // Java no-argument case conversion uses the default Locale. Rust's
@@ -372,15 +373,25 @@ priv fn hook_expression(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64,concat:
         v.rust="(${v.rust})";v.level=8u64;return .Some(v)
     }
     // Ternary only for typed primitive/string branches with compatible move form.
-    let q=r.a;let colon=r.a;let i=r.a
+    let q=r.a;let colon=r.a;let nested:u64=0u64;let i=r.a
     while i<r.b{
         let x=t(ts,i)
         if x=="("||x=="["||x=="{"{i=ts[i].pair+1;continue}
-        if x=="?"{if q!=r.a{return .None};q=i}
-        if x==":"{if colon!=r.a{return .None};colon=i}
+        if x=="?"{
+            if i==r.a{return .None}
+            if q==r.a{q=i}else{nested+=1u64}
+        }else if x==":"{
+            if q==r.a{return .None}
+            // Only the colon paired with the outermost question mark splits
+            // this range. Recursing into each arm preserves right association
+            // and keeps the other arm unevaluated at run time.
+            if nested==0u64{colon=i;break}
+            nested-=1u64
+        }
         i+=1u64
     }
-    if q>r.a&&colon>q+1u64&&colon+1u64<r.b{
+    if q!=r.a{
+        if colon<=q+1u64||colon+1u64>=r.b{return .None}
         let c=hook_expression(ts,Range{a:r.a,b:q},ctx,depth+1u64,concat)?
         if c.kind!="boolean"{return .None}
         let a=hook_expression(ts,Range{a:q+1,b:colon},ctx,depth+1u64,concat)?
@@ -413,6 +424,13 @@ priv fn hook_expression(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64,concat:
         let op=t(ts,r.a);let v=hook_expression(ts,Range{a:r.a+1,b:r.b},ctx,depth+1u64,concat)?
         if op=="!"&&v.kind=="boolean"{return .Some(HookValue{rust:"!${hwrap(v,7u64)}",kind:"boolean",level:7u64,repeatable:v.repeatable})}
         if op=="-"&&(v.kind=="double"||v.kind=="float"){return .Some(HookValue{rust:"-${hwrap(v,7u64)}",kind:v.kind.clone(),level:7u64,repeatable:v.repeatable})}
+        if op=="-"&&(v.kind=="int"||v.kind=="long"){
+            let ty=if v.kind=="int"{"i32"}else{"i64"}
+            // Java MIN_VALUE negates to itself even with overflow checks on.
+            let whole:Option<i64>=.None
+            if v.whole is .Some(n){whole=.Some(if n==std.i64.MIN||v.kind=="int"&&n== -2147483648i64{n}else{-n})}
+            return .Some(HookValue{rust:"${ty}::wrapping_neg(${v.rust})",kind:v.kind.clone(),whole,repeatable:v.repeatable})
+        }
         return .None
     }
     // Explicit Java primitive cast: only exact/widening and Rust's matching saturating

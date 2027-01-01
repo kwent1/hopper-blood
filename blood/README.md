@@ -1,6 +1,6 @@
 # Hopper Blood — experimental migration
 
-> **Current validated native checkpoint (2027-01-01):** [755 passing tests, current workflow proof and limitations](reports/CURRENT-HOPPER-PORT-2027-01-01.md). This supersedes earlier readiness counts.
+> **Current validated native checkpoint (2027-01-01):** [883 passing native workspace tests and six-module parity wave](reports/PARITY-WAVE-2027-01-01-LATE.md). The earlier [755-test workflow checkpoint](reports/CURRENT-HOPPER-PORT-2027-01-01.md) records detailed native entry-point and stock SDK proofs; those are historical receipts, not reruns on the latest tree.
 
 
 > **2027-01-01 functional native checkpoint.** On the verified Linux build, the current default CLI check, convert, port, worker (with an explicitly admitted report directory), and server routes use Blood, not the original Hopper Rust executable. The server backend must be built and supplied through the normal run script; live Modrinth access remains explicit. Native source-bearing port now shares the admitted AST conversion path; custom library mappings retain their existing policy. Existing Rust compatibility is only an explicit escape hatch. See [functional checkpoint evidence](reports/FUNCTIONAL-CHECKPOINT-2027-01-01.md) for the actual fixture and stock-tool results and remaining limits. This is not universal Java conversion or complete runtime parity.
@@ -25,7 +25,7 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 | Original resources, source selection, archive and range-reader state | [source](source/README.md) | Offline source tools plus explicit bounded HTTPS source/resource index; live external DNS blocked in test environment |
 | Server data: roadmap, survey, rate limiter | [server-data](server-data/README.md) | Pure logic with Rust differential tests; not a production HTTP replacement |
 | Browser WASM | [browser](browser/README.md) | Actual Blood wasm32 checker and bounded source starter generation (resource-only, pinned-hook TODO scaffolds, key defaults, API gaps), loaded in Node and served over native HTTP; other starters retain Rust fallback |
-| CLI | [cli](cli/README.md) | Native check/worker/verified port routes opt-in, plus explicit upstream Rust fallback |
+| CLI | [cli](cli/README.md) | Native default check/convert/port/worker routes on verified Linux, plus explicit upstream Rust fallback |
 | HTTP preview | [server](server/README.md) | Native HTTP data, cache, rate policy and page routes; explicit opt-in live HTTPS and native browser check, verified local fixtures; external network and browser starter gaps remain |
 | Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
 
@@ -80,8 +80,8 @@ cargo build --locked -p hopper-cli -p hopper-server
 export HOPPER_RUST_BIN="$PWD/target/debug/hopper"
 export HOPPER_RUST_SERVER_BIN="$PWD/target/debug/hopper-server"
 HOPPER_BLOOD_NATIVE_CHECK=rust bash blood/run.sh check modrinth-slug --json
-bash blood/run.sh convert /path/to/public/java --json
-bash blood/run.sh port modrinth-slug --out /path/to/starter
+HOPPER_BLOOD_NATIVE_CONVERT=rust bash blood/run.sh convert /path/to/public/java --json
+HOPPER_BLOOD_NATIVE_PORT=rust bash blood/run.sh port modrinth-slug --out /path/to/starter
 ```
 
 These commands **explicitly** delegate to the original Rust implementation; they do not pretend to be a complete Blood port. Without a configured backend, the CLI refuses rather than fabricating a report or a finished mod.
@@ -93,11 +93,11 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 641 tests in the current original parity checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 641 tests in an earlier original parity checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 
-The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 352 implemented-tested, 460 partial, 19 not ported, no unreviewed declarations. It is not a completion percentage.
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 352 implemented-tested, 462 partial, 17 not ported, no unreviewed declarations. It is not a completion percentage.
 
 For optimized actual Hopper measurements, see [parity-gated benchmark harness and pilot](../benchmarks/hopper/README.md) and the [strict final benchmark](../benchmarks/hopper/strict-final/README.md). Results are workload-specific, not a blanket language speedup.
 

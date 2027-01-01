@@ -130,6 +130,13 @@ priv fn own_slots(sources:Vec<EventFile>)->Vec<OwnSlot>{
             let local:Vec<OwnSlot>=[]
             let i=site.a
             let singleton=singleton_initializer(sources,src,site)
+            // Java interface constants are implicitly public static final. Only
+            // a simple, directly named top-level interface is admitted here;
+            // annotations, inheritance and generic interface lookup are not
+            // inferred. A non-public interface cannot export a cross-package name.
+            let interface=site.a>=3u64&&t(ts,site.a-3u64)=="interface"&&
+                t(ts,site.a-2u64)==site.name&&(site.a==3u64||t(ts,site.a-4u64)!="@")
+            let exported=interface&&site.a>=4u64&&t(ts,site.a-4u64)=="public"
             while i<site.b{
                 if ts[i].braces!=1||(t(ts,i-1)!=";"&&t(ts,i-1)!="{"&&t(ts,i-1)!="}"){i+=1;continue}
                 let at=i;let static_field=false;let private_field=false;let public_field=false;let constant=false;let excluded=false
@@ -137,6 +144,10 @@ priv fn own_slots(sources:Vec<EventFile>)->Vec<OwnSlot>{
                     match t(ts,at){
                         "private"=>{private_field=true},"public"=>{public_field=true},"static"=>{static_field=true},"final"=>{constant=true},_=>{excluded=true}
                     };at+=1
+                }
+                if interface{
+                    if private_field{excluded=true}
+                    static_field=true;constant=true;public_field=exported
                 }
                 let kind=t(ts,at);let name=t(ts,at+1)
                 if excluded||!ident(name)||!(kind=="boolean"||kind=="int"||kind=="long"||(constant&&(kind=="String"||kind=="float"||kind=="double"))){i+=1;continue}

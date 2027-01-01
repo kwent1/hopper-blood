@@ -91,16 +91,22 @@ struct WebAssets {
 }
 struct InvalidWeb { message:str }
 
-fn WebAssets.load(root:str,dir:Option<str>,full_json:str)->WebAssets needs {std.sys.Fs} fails {std.sys.IoError,std.Malformed,InvalidWeb}{
-    let css=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"server/static/site.css"),2097152u64)?
-    let og=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"assets/og.png"),8388608u64)?
-    let worker=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"server/static/check-worker.js"),2097152u64)?
+fn WebAssets.load(root:str,dir:Option<str>,full_json:str,pack:Option<EmbeddedSite>=.None)->WebAssets needs {std.sys.Fs} fails {std.sys.IoError,std.Malformed,InvalidWeb}{
+    let css=site_read(pack,std.path.join(root,"server/static/site.css"),"server/static/site.css",2097152u64)?
+    let og=site_read(pack,std.path.join(root,"assets/og.png"),"assets/og.png",8388608u64)?
+    let worker=site_read(pack,std.path.join(root,"server/static/check-worker.js"),"server/static/check-worker.js",2097152u64)?
     let js=std.bytes.Bytes.new()
     let wasm=std.bytes.Bytes.new()
+    let has_embedded=if pack is .Some(p){p.browser is .Some}else{false}
     if dir is .Some(d){
         if !std.path.OsPath.from_str(d).is_absolute(){fail InvalidWeb{message:"Web directory must be absolute"}}
         js=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(d,"hopper_web.js"),8388608u64)?
         wasm=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(d,"hopper_web_bg.wasm"),67108864u64)?
+    }else if has_embedded{
+        js=site_read(pack,"","web/pkg/hopper_web.js",8388608u64)?
+        wasm=site_read(pack,"","web/pkg/hopper_web_bg.wasm",67108864u64)?
+    }
+    if dir is .Some||has_embedded{
         let js_text=js.to_str()?
         let wb=wasm.view_of()
         if js_text.trim()==""||wb.len()<8u64||wb[0]!=0u8||wb[1]!=97u8||wb[2]!=115u8||wb[3]!=109u8||wb[4]!=1u8||wb[5]!=0u8||wb[6]!=0u8||wb[7]!=0u8{

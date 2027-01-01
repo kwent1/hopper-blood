@@ -317,6 +317,10 @@ priv fn indexed_from_layout(move parsed:ParsedLayout,length:u64)->IndexedArchive
 }
 
 pub fn IndexedArchive.entries(ar: IndexedArchive) -> [IndexedEntry] { ar.items.view_of() }
+/// Start of the compressed payload in the index's current backing. For a full
+/// immutable archive these offsets preserve the original local-record order,
+/// even when central-directory order differs. Projected backings have new offsets.
+pub fn IndexedEntry.backing_start(e: IndexedEntry) -> u64 { e.payload_start }
 pub fn IndexedArchive.find(ar: IndexedArchive, path: str) -> Option<u64> {
     match name_index_find_indexed(ar.index, ar.items.view_of(), path, hash_name(path)) {
         .Some((_,i)) => .Some(i), .None => .None,

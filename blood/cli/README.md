@@ -8,7 +8,7 @@ Package `hopper.cli`, targeting Blood 0.0.29. Native commands:
 - `builds` lists Horizon/Sunrise builds from the original TOML files at the pinned upstream commit. Tests compare exact text, order, newest marks and JSON semantics.
 - `api-builds` returns the native JSON body matching upstream `GET /api/builds`, without HTTP.
 - `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Public library/survey/roadmap HTTP data is native. The original CLI check requests its usual Modrinth lookup and now uses Blood by default on verified Linux; experimental native Blood browser checks remain explicit opt-ins; the original Rust server and Rust browser starter path remain available.
-- The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. The original check route and survey worker are native on their verified routes. Full arbitrary project writing and general Java folder conversion still retain their explicit Rust compatibility backend until demonstrated.
+- The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. On verified Linux, the original check, convert, port and admitted worker routes now default to native Blood. The native starter and converter still cover a bounded subset; incomplete outputs are not certified mods. The original Rust compatibility backend is explicit, not an automatic retry.
 
 ## Build and test
 
@@ -34,9 +34,9 @@ When running within the package directory, use `./smoke_cli.py` instead. Keep Bl
 export HOPPER_RUST_BIN=/absolute/path/to/upstream/target/release/hopper
 export HOPPER_RUST_SERVER_BIN=/absolute/path/to/upstream/target/release/hopper-server
 HOPPER_BLOOD_NATIVE_CHECK=rust ./hopper-blood check sodium --json
-./hopper-blood port modrinth-slug --out ./new-port --target sunrise
-./hopper-blood convert ./java-source --json
-./hopper-blood server --listen 127.0.0.1:8080 --library ./library
+HOPPER_BLOOD_NATIVE_PORT=rust ./hopper-blood port modrinth-slug --out ./new-port --target sunrise
+HOPPER_BLOOD_NATIVE_CONVERT=rust ./hopper-blood convert ./java-source --json
+HOPPER_BLOOD_NATIVE_SERVER=rust ./hopper-blood server --listen 127.0.0.1:8080 --library ./library
 ```
 
 The backend inherits stdin, stdout, and stderr rather than capturing them, preserving interactive license questions, JSON output, NDJSON worker communication and long-lived servers. Delegation diagnostics go only to stderr. The launcher propagates child exit status; a signal is conventionally reported as 128 + signal. A backend path must be absolute; symbolic and hard links back to the launcher are refused. A missing or inaccessible backend returns status 69 and an error. Nothing is downloaded, no report is fabricated and no port files are written by the launcher on refusal.
@@ -82,8 +82,8 @@ python3 smoke_rust.py ./hopper-blood /path/to/rust/hopper /path/to/rust/hopper-s
 
 It verifies exact native `builds` text equality with Rust, semantic JSON equality for upstream and delegated `convert` on a tiny Java file, and JSON equality between native Blood and the real Rust server's loopback `GET /api/builds`. No Modrinth calls are made.
 
-### Automatic routing between the existing native port starters (opt-in)
+### Automatic routing between the existing native port starters
 
-Set `HOPPER_BLOOD_NATIVE_PORT=auto` to select the already implemented Blood route for an original `port` request. A remote Modrinth slug/link selects the published path. An explicit local JAR is first checked by its exact SHA-512 to distinguish a Modrinth-known publication from an unverified local file. The selected route independently revalidates the identity and license; an uncertain or failed lookup never switches to an unverified route or invokes Rust. Local automatic selection has an extra identity lookup compared with explicitly choosing `local` or `published`. The existing consent, digest, output-path checks, source-linked restrictions and unfinished-starter boundary remain unchanged. This is not an installable-mod generator. The default remains the explicit Rust compatibility route until native coverage is demonstrated for all original inputs.
+Set `HOPPER_BLOOD_NATIVE_PORT=auto` to select the already implemented Blood route for an original `port` request. A remote Modrinth slug/link selects the published path. An explicit local JAR is first checked by its exact SHA-512 to distinguish a Modrinth-known publication from an unverified local file. The selected route independently revalidates the identity and license; an uncertain or failed lookup never switches to an unverified route or invokes Rust. Local automatic selection has an extra identity lookup compared with explicitly choosing `local` or `published`. The existing consent, digest, output-path checks, source-linked restrictions and unfinished-starter boundary remain unchanged. This is not an installable-mod generator. This automatic native selection is the current default on the verified Linux build. Set `HOPPER_BLOOD_NATIVE_PORT=rust` only when explicitly comparing against the original implementation.
 
 To verify the dispatch and preflight independently of Modrinth, run `blood test --engine native -k 'native auto port'` in `blood/cli` (the tests provide explicit synthetic network responses) and `python3 blood/cli/smoke_native_port_route.py /absolute/path/to/built/hopper-blood` from the fork root. Neither exercises a complete successful source port or game launch.

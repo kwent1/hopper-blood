@@ -139,3 +139,8 @@ The production binary was exercised over real loopback TCP in both default and e
 Remaining production work: wider report and scanner corpus parity, load and memory-pressure/long-shutdown qualification, public ingress configuration and independently audited production TLS. The explicit original Rust backend remains available through the CLI. The actual www.usehopper.dev alias redirects with the original 301 Location and empty body; arbitrary untrusted Host destinations are not reflected. The optional live mode invokes only the bounded allowlisted network transport. No additional FFI capability or arbitrary dynamic code execution is enabled.
 
 The local Linux build and deployment-directory alternative, actual extracted archive/WASM proof, raw-byte HTTP parity and nested cache policy are documented in [Native local server package](SERVER-BUNDLE.md).
+
+An optional [single-ELF public site build](EMBEDDED-SITE.md) embeds the fixed
+pages, survey, roadmap, images and an optional prebuilt browser pair. Use
+`--embedded-site` to load them directly from the executable; an external
+mapping library is still required, and live Modrinth remains opt-in.

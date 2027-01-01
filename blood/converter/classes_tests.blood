@@ -718,3 +718,51 @@ test "Unproven nullable-to-nonnull call and identity stay Java"{
     assert c.methods==2&&c.left==2
     let s=class_code(c);assert !s.contains("pub fn f(")&&!s.contains("pub fn same(")
 }
+
+test "Class writer rechecks a moving original for bound including continues" {
+    let c=class_fixture("class Demo {static int f(int n){for(int i=0;i<n;i++){if(i==3)continue;n--;}return n;}}")
+    let s=class_code(c)
+    assert c.methods==1&&c.left==0
+    assert s.contains("while i < n {")&&!s.contains(" in 0..n")
+    // Both the continue path and the normal path must advance the counter.
+    assert s.split("i = i32::wrapping_add(i, 1);").len()==3
+}
+
+test "Class counted loop continue targets only its innermost loop" {
+    let c=class_fixture("class Demo {static int f(int n){int sum=0;for(int i=n;i>=1;--i){for(int j=0;j<3;j++){if(j==1)continue;sum+=j;}while(sum<1){sum++;continue;}if(i==2)continue;sum+=i;}return sum;}}")
+    let s=class_code(c)
+    assert c.methods==1&&c.left==0
+    assert s.contains("while i >= 1")&&s.contains("for j in 0..3")&&s.contains("while sum < 1")
+    assert s.split("i = i32::wrapping_sub(i, 1);").len()==3
+}
+
+test "Class counted loops preserve counter mutation, scope and guard refusals" {
+    let c=class_fixture("class Demo {static int f(int n){int s=0;for(int i=0;i<=n;++i){s+=i;if(i==2)i++;if(i==5)break;}int i=3;return s+i;}static int g(int n){for(int i=0;i<n;i+=2){n--;}return n;}static int h(int n){for(int i=0;i<n;i++){continue outside;}return n;}}")
+    let s=class_code(c)
+    assert c.methods==1&&c.left==2
+    assert s.contains("while i <= n")&&s.contains("let i: i32 = 3;")&&!s.contains("pub fn g(")&&!s.contains("pub fn h(")
+}
+
+test "Class String value methods work on borrowed, owned and temporary receivers" {
+    let c=class_fixture(r#"class Demo {static boolean q(String input,String part){return input.contains(part)&&input.startsWith("Ω")&&input.endsWith(part);}static String f(String input,String tail,short count){String s=input.trim().concat(tail);return s.replace("Ω",tail).repeat(count).toString();}}"#)
+    let s=class_code(c)
+    assert c.methods==2&&c.left==0
+    assert s.contains(".contains(part)")&&s.contains(".starts_with(\"Ω\")")&&s.contains(".ends_with(part)")
+    assert s.contains(".trim_matches(|c: char| c <= ' ').to_string()")&&s.contains(".replace(\"Ω\", tail)")&&s.contains(".repeat(usize::try_from(")
+}
+
+test "Class String methods do not guess empty UTF16 patterns, locale or overloads" {
+    let c=class_fixture(r#"class Demo {static String empty(String s){return s.replace(""," ");}static String dynamic(String s,String needle){return s.replace(needle,"!");}static String locale(String s){return s.toLowerCase();}static boolean offset(String s){return s.startsWith("x",2);}static String type(String s,long n){return s.repeat(n);}static String ok(String s){return s.trim();}}"#)
+    assert c.methods==1&&c.left==5
+    let s=class_code(c);assert s.contains("pub fn ok(")&&!s.contains("pub fn empty(")&&!s.contains("pub fn dynamic(")
+}
+
+test "Native class output preference comes only from a proved portable extension" {
+    let advanced:Vec<JavaFile>=[JavaFile{path:"Demo.java",text:"class Demo {static String f(String s){return s.trim();}static int z(){return 1;}}"}]
+    assert convert_classes(advanced).methods==2
+    assert class_needs_extended_values(advanced)
+    let old:Vec<JavaFile>=[JavaFile{path:"Demo.java",text:"class Demo {static int f(String trim){return trim.length();}}"}]
+    assert convert_classes(old).methods==1
+    assert !class_needs_extended_values(old)
+    assert !class_needs_extended_values([advanced[0].clone(),old[0].clone()])
+}

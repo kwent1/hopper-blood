@@ -19,9 +19,10 @@ priv fn augment_closed_classes_cached(legacy:converter.Converted,request:convert
     let candidates=java_ast.original_core_classes(project.files)
     if candidates.len()!=1{return legacy.clone()}
     let c=candidates[0]
-    // A successful legacy module stays unchanged; the new route is for an
-    // otherwise unresolved closed class, not an uncontrolled rewrite.
-    if legacy.classes.left==0&&legacy.classes.files.len()!=0{return legacy.clone()}
+    // Keep already successful core modules unchanged. On a formerly unresolved
+    // singleton, retain the proven native AST's established bytes even when the
+    // expanded portable writer can now emit the same class too.
+    if legacy.classes.left==0&&legacy.classes.files.len()!=0&&!converter.class_needs_extended_values(request.files){return legacy.clone()}
     if legacy.classes.files.len()==1&&legacy.classes.files[0].0!=c.module{return legacy.clone()}
     let out=legacy.clone()
     out.classes.files=[(c.module.clone(),"//! Converted from ${project.files[0].path} by Hopper's rules: check it.\n\n${c.code}")]

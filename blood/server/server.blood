@@ -30,8 +30,8 @@ fn public_asset(data: Vec<u8>, content_type: str) -> http.Response {
     http.Response.bytes(200u16,data.clone()).with_content_type(content_type)
 }
 
-fn read_page(root: str, name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let f = std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root, name), 2097152u64)?
+fn read_page(root: str, name: str, pack:Option<EmbeddedSite>=.None) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let f = site_read(pack,std.path.join(root,name),"server/static/${name}",2097152u64)?
     f.to_str()?
 }
 
@@ -182,15 +182,27 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     let lib_path=library_path??std.path.join(root,"library")
     let cwd=std.sys.Fs.resolve(".") catch {_=>{std.sys.Stdio.eprintln("Cannot resolve the working directory");return 1u8}}
     if cache_root is .Some(r){if !std.path.is_abs(r){cache_root=.Some(std.path.join(cwd,r))}}
-    let data=PublicData.load_from(root,lib_path) catch {
+    let pack:Option<EmbeddedSite>=.None
+    if parsed.embedded_site {
+        let path=std.sys.Process.self_path()??""
+        let loaded=EmbeddedSite.load(path) catch {_=>{std.sys.Stdio.eprintln("Cannot read validated public resources in this executable");return 1u8}}
+        if loaded.browser is .Some(mode){
+            if original_pages && mode!=.Stock{std.sys.Stdio.eprintln("Original page mode requires stock browser resources");return 1u8}
+            browser_mode=mode
+        }
+        pack=.Some(move loaded)
+    }
+    let data=PublicData.load_from(root,lib_path,pack) catch {
         hopper.checker.LibraryError {path,message}=>{std.sys.Stdio.eprintln("${path}: ${message}");return 1u8},
         _=>{std.sys.Stdio.eprintln("Cannot load the public library, survey or roadmap");return 1u8}
     }
-    let web=WebAssets.load(root,web_dir,data.full_json) catch {
+    let web=WebAssets.load(root,web_dir,data.full_json,pack) catch {
         _=>{std.sys.Stdio.eprintln("Cannot load the selected browser checker artifacts or fixed public assets");return 1u8}
     }
-    let site=SiteSnapshot.load(root,data.roadmap,web,browser_mode,original_pages) catch {_=>{std.sys.Stdio.eprintln("Cannot load complete immutable public asset snapshot");return 1u8}}
-    if web_dir is .Some {
+    let site=SiteSnapshot.load(root,data.roadmap,web,browser_mode,original_pages,pack) catch {_=>{std.sys.Stdio.eprintln("Cannot load complete immutable public asset snapshot");return 1u8}}
+    let has_web=web_dir is .Some||web.js.len()>0u64
+    pack=.None
+    if has_web {
         if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT Fabric resource-only and pinned hook TODO scaffold subset")}
         else if browser_mode is .BloodCheck {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
         else {std.sys.Stdio.eprintln("Serving explicitly supplied upstream Rust browser checker artifacts; not native Blood WASM")}
