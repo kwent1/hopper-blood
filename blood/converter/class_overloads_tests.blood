@@ -1,0 +1,89 @@
+namespace converter
+
+priv fn ov_classes(src:str)->Classes{convert_classes([JavaFile{path:"demo/Demo.java",text:src.clone()}])}
+priv fn ov_code(c:Classes,module:str)->str{
+    for (name,code) in c.files{if name==module{return code.clone()}}
+    ""
+}
+test "Class scalar overload original deep capture retains independent declarations"{
+    let expr="a"
+    for _ in 0..60u64{expr="g($expr)"}
+    let c=ov_classes("package demo; class Demo { static int g(int a) { return a + 1; } static int g(float a) { return 2 * 2; } static int f(int a) { return $expr; } }")
+    let rust=ov_code(c,"demo")
+    assert c.methods==2&&c.left==1
+    assert rust.contains("pub fn g(a: i32) -> i32")&&rust.contains("pub fn g_2(a: f32) -> i32")
+    assert rust.contains("TODO (Java): f")&&!rust.contains("pub fn f(")
+}
+test "Class scalar overload exact type and arity dispatch uses original suffixes"{
+    let c=ov_classes(r#"class Demo{
+        static int g(int n){return n+1;}
+        static int g(float n){return (int)(n*2)+4;}
+        static int g(long n,int k){return (int)n+k;}
+        static int f(int n,float k){return g(n)+g(k);}
+        static int nested(int n){return g(g(n));}
+        static int arity(int n){return g(n,2);}
+        static int safe(int n){return n+3;}
+    }"#)
+    let rust=ov_code(c,"demo")
+    assert c.methods==7&&c.left==0
+    assert rust.contains("pub fn g(n: i32)")&&rust.contains("pub fn g_2(n: f32)")&&rust.contains("pub fn g_3(n: i64, k: i32)")
+    assert rust.contains("Self::g(n)")&&rust.contains("Self::g_2(k)")&&rust.contains("Self::g(Self::g(n))")
+    assert rust.contains("Self::g_3(n as i64, 2)")
+}
+test "Class scalar overload source nonvirtual instance constructor and field reads"{
+    let c=ov_classes(r#"final class Demo{
+        private final int bias;Demo(int bias){this.bias=bias;}
+        int g(int n){return bias+n;}int g(float n){return bias+(int)n;}
+        int f(int n,float k){return g(n)+g(k);}
+        int get(){return bias+1;}
+    }"#)
+    let rust=ov_code(c,"demo")
+    assert c.methods==5&&c.left==0
+    assert rust.contains("pub fn new(")&&rust.contains("pub fn g(&self, n: i32)")&&rust.contains("pub fn g_2(&self, n: f32)")
+    assert rust.contains("self.g(n)")&&rust.contains("self.g_2(k)")&&rust.contains("self.bias")
+}
+test "Class scalar overload exact imported external static methods preserve declarations"{
+    let c=convert_classes([
+        JavaFile{path:"ops/Ops.java",text:"package ops;public class Ops{public static int g(int n){return n+1;}public static int g(float n){return (int)n+4;}}"},
+        JavaFile{path:"witness/Use.java",text:"package witness;import ops.Ops;public class Use{public static int f(int n,float k){return Ops.g(n)+Ops.g(k);}}"},
+    ])
+    let rust=ov_code(c,"use_")
+    assert c.methods==3&&c.left==0
+    assert rust.contains("super::ops::Ops::g(n)")&&rust.contains("super::ops::Ops::g_2(k)")
+}
+test "Class scalar overload failed exact sibling cannot dispatch to another ready method"{
+    let src=r#"public class Ops{
+        public static int g(int a){return a+1;}
+        public static int g(float a){System.out.println(a);return 7;}
+        public static int f(int a){return g(a);}
+        public static int h(float a){return g(a);}
+    }"#
+    let c=convert_classes([JavaFile{path:"Ops.java",text:src.clone()}])
+    let rust=ov_code(c,"ops")
+    assert rust.contains("pub fn g(")&&rust.contains("pub fn f(")
+    assert !rust.contains("pub fn g_2(")&&!rust.contains("pub fn h(")&&c.left==2
+    let external=convert_classes([
+        JavaFile{path:"Ops.java",text:src},
+        JavaFile{path:"Use.java",text:"class Use{static int f(int n){return Ops.g(n);}static int h(float n){return Ops.g(n);}static int safe(int n){return n+1;}}"},
+    ])
+    let caller=ov_code(external,"use_")
+    assert caller.contains("pub fn f(")&&!caller.contains("pub fn h(")&&caller.contains("pub fn safe(")
+}
+test "Class scalar overload refuses widening ambiguity unknown sibling virtual dispatch and generated collisions"{
+    let ambiguous=ov_classes("class Demo{static int g(int n){return n+1;}static int g(long n){return (int)n+2;}static int f(byte n){return g(n);}}")
+    assert ambiguous.methods==2&&ambiguous.left==1&&!ov_code(ambiguous,"demo").contains("pub fn f(")
+    let narrow=ov_classes("class Demo{static int g(byte n){return n+1;}static int g(int n,int m){return n+m;}static int f(int n){return g(1);}}")
+    assert narrow.methods==2&&narrow.left==1&&!ov_code(narrow,"demo").contains("pub fn f(")
+    for src in [
+      "class Demo{static int g(int n){return n+1;}static int g(Unknown n){return 2;}static int safe(int n){return n+1;}}",
+      "class Demo{int g(int n){return n+1;}int g(float n){return (int)n+1;}static int safe(int n){return n+1;}}",
+      "class Demo{static int g(int n){return n+1;}static int g(float n){return (int)n+1;}static int g_2(int n){return n+3;}static int safe(int n){return n+1;}}",
+      "class Demo{static int g(int n){return n+1;}static int g(float n){return (int)n+1;}static Unknown g_2(int n){return null;}static int safe(int n){return n+1;}}",
+      "class Demo{private int g_2;static int g(int n){return n+1;}static int g(float n){return (int)n+1;}static int safe(int n){return n+1;}}",
+      "class Demo{static int g(int n){return n+1;}int g(float n){return (int)n+1;}static int safe(int n){return n+1;}}",
+    ]{
+        let c=ov_classes(src.clone());let rust=ov_code(c,"demo")
+        assert rust.contains("pub fn safe(")&&!rust.contains("pub fn g(")
+    }
+}
+

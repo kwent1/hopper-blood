@@ -1,0 +1,108 @@
+namespace hopper.native_converter
+
+priv fn config_read_main(cond:str="config.hideCrosshair",guard:str="if (client.player == null) return;",action:str="client.player.sendSystemMessage(Component.literal(\"Hi\"));",init:str="config=ModConfig.get();",event:str="END_CLIENT_TICK")->str{
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; import me.shedaniel.autoconfig.AutoConfig; import me.shedaniel.autoconfig.serializer.GsonConfigSerializer; public final class Main implements ClientModInitializer { private static ModConfig config; public void onInitializeClient(){AutoConfig.register(ModConfig.class,GsonConfigSerializer::new); $init ClientTickEvents.$event.register(client -> { $guard if ($cond) { $action } });}}"
+}
+priv fn config_read_files(m:str="",cfg:str="")->Vec<converter.JavaFile>{
+    config_alias_files(if m==""{config_read_main()}else{m.clone()},cfg)
+}
+test "Native config read conditions prove exact initialized static owner nested getter bounded range and enum identity"{
+    provide {java_ast.ParserC}{
+        for (cond,expected) in [
+            ("config.hideCrosshair","host.setting_bool(\"hide_crosshair\").unwrap_or(true)"),
+            ("Main.config.hideCrosshair","host.setting_bool(\"hide_crosshair\").unwrap_or(true)"),
+            ("AutoConfig.getConfigHolder(ModConfig.class).getConfig().hideCrosshair","host.setting_bool(\"hide_crosshair\").unwrap_or(true)"),
+            ("!config.hud.shown","!host.setting_bool(\"shown\").unwrap_or(false)"),
+            ("config.hud.isBig()","host.setting_bool(\"big\").unwrap_or(false)"),
+            ("config.size > 3","(host.setting_f64(\"size\").unwrap_or(5.0) as i32) > 3"),
+            ("config.mode == ModConfig.Mode.LEFT","host.setting_choice(\"mode\") == Some(0)"),
+            ("ModConfig.Mode.RIGHT != config.mode","host.setting_choice(\"mode\") != Some(1)")
+        ]{
+            let files=config_read_files(config_read_main(cond))
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let p=semantic.config_read_proofs(g)
+            assert p.len()==1u64
+            assert p[0].horizon[3]=="if $expected {"
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==4u64&&c.statements==4u64&&c.settings.len()==5u64&&!c.complete
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==["if host.local_player().is_none() {","    return;","}","if $expected {","    let _ = host.chat_line(Text::literal(\"Hi\"));","}"]
+            let sun=(c.sunrise.get_cloned("client_tick_post")??[])[0].lines
+            assert sun==["if host.local_player().is_none() {","    return;","}","// TODO (Java): if ($cond) { client.player.sendSystemMessage(Component.literal(\"Hi\")); }"]
+        }
+    }
+}
+test "Native config read chooses exact direct getter, reversed range and START tick without aliasing"{
+    provide {java_ast.ParserC}{
+        let f1=config_read_files(config_read_main("ModConfig.get().hud.shown"))
+        let f2=config_read_files(config_read_main("3 < config.size","if (client.player == null) return;","client.player.sendSystemMessage(Component.literal(\"Hi\"));","config=ModConfig.get();","START_CLIENT_TICK"))
+        let a=convert_native_selected(converter.ParsedRequest{files:f1})
+        let b=convert_native_selected(converter.ParsedRequest{files:f2})
+        assert a.converted==4u64&&b.converted==4u64
+        assert (a.hooks.get_cloned("client_tick_post")??[])[0].lines[3]=="if host.setting_bool(\"shown\").unwrap_or(false) {"
+        assert (b.hooks.get_cloned("client_tick_pre")??[])[0].lines[3]=="if 3 < (host.setting_f64(\"size\").unwrap_or(5.0) as i32) {"
+    }
+}
+test "Native config read refuses uninitialized owners foreign metadata and unproved callback effects"{
+    provide {java_ast.ParserC}{
+        let m=config_read_main();let cfg=config_alias_config()
+        for fs in [
+            config_read_files(config_read_main("config.hideCrosshair","if(client.player==null)return;","client.player.sendSystemMessage(Component.literal(\"Hi\"));","")),
+            config_read_files(config_read_main("config.hideCrosshair","if(client.player==null)return;","client.player.sendSystemMessage(Component.literal(\"Hi\"));","config=new ModConfig();")),
+            config_read_files(m.replace("private static ModConfig config;","public static ModConfig config;"),cfg),
+            config_read_files(m.replace("private static ModConfig config;","private static volatile ModConfig config;"),cfg),
+            config_read_files(m.replace("config=ModConfig.get();","config=ModConfig.get(); config=ModConfig.get();"),cfg),
+            config_read_files(m.replace("AutoConfig.register(ModConfig.class,GsonConfigSerializer::new);",""),cfg),
+            config_read_files(m.replace("GsonConfigSerializer::new","CustomSerializer::new"),cfg),
+            config_read_files(m.replace("config=ModConfig.get();","config=ModConfig.get(); foreign(config);"),cfg),
+            config_read_files(config_read_main("config.hideCrosshair","if(client.player!=null)return;"),cfg),
+            config_read_files(config_read_main("config.hideCrosshair",""),cfg),
+            config_read_files(config_read_main("config.hideCrosshair","if(client.player==null)return;","other.sendSystemMessage(Component.literal(\"Hi\"));"),cfg),
+            config_read_files(config_read_main("config.hideCrosshair","if(client.player==null)return;","client.player.sendSystemMessage(Component.literal(\"Hi\")); foreign();"),cfg),
+            config_read_files(m.replace("import net.minecraft.network.chat.Component;","import fake.Component;"),cfg),
+            config_read_files(config_read_main("AutoConfig.getConfigHolder(Other.class).getConfig().hideCrosshair"),cfg),
+            config_read_files(config_read_main("config.hud.isBig()"),cfg.replace("return big;","foreign();return big;")),
+            config_read_files(config_read_main("config.size > 3"),cfg.replace("min=1,max=20","min=1,max=2")),
+            config_read_files(config_read_main("config.mode == Other.Mode.LEFT"),cfg),
+            config_read_files(config_read_main("config.unbounded > 3"),cfg),
+            config_read_files(config_read_main("config.secret"),cfg),
+            config_read_files(config_read_main("config.shared"),cfg),
+            config_read_files(config_read_main("config.hud.shown"),cfg.replace("public Hud hud=new Hud();","public Hud hud=new Hud(); public Hud other=new Hud();")),
+            config_read_files(config_read_main("config.hud.shown"),cfg.replace("public Hud hud=new Hud();","public Hud hud=null;")),
+            config_read_files(m,cfg.replace("public boolean hideCrosshair","public static AutoConfig AutoConfig; public boolean hideCrosshair"))
+        ]{
+            let request=converter.ParsedRequest{files:fs.clone()}
+            let legacy=converter.convert(fs)
+            let cache=NativeSourceCache{}
+            let c=augment_config_read_hooks_cached(legacy,request,mut cache)
+            assert std.json.encode(c)==std.json.encode(legacy)
+        }
+    }
+}
+test "Native config read transaction verifies exact earlier source guard and setting metadata"{
+    provide {java_ast.ParserC}{
+        let fs=config_read_files(config_read_main("config.size > 3"))
+        let request=converter.ParsedRequest{files:fs.clone()}
+        let legacy=converter.convert(fs)
+        assert legacy.converted==2u64&&legacy.statements==3u64
+        let blocks=legacy.hooks.get_cloned("client_tick_post")??[]
+        assert blocks.len()==1u64
+        let wrong=legacy.clone()
+        let b=blocks[0].clone()
+        b.lines[0]="if host.local_player().is_some() {"
+        wrong.hooks.insert("client_tick_post",[b])
+        let cache=NativeSourceCache{}
+        assert std.json.encode(augment_config_read_hooks_cached(wrong,request,mut cache))==std.json.encode(wrong)
+        let altered=legacy.clone()
+        let settings:Vec<std.json.Value>=[]
+        for old in altered.settings{
+            let raw=std.json.encode(old)
+            if raw.contains("ModConfig.size"){settings.push(std.json.Value.parse(raw.replace("\"default\":5.0","\"default\":6.0"))??.Null)}
+            else{settings.push(old.clone())}
+        }
+        altered.settings=settings
+        assert std.json.encode(altered)!=std.json.encode(legacy)
+        assert std.json.encode(augment_config_read_hooks_cached(altered,request,mut cache))==std.json.encode(altered)
+    }
+}

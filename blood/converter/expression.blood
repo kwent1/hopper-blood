@@ -259,6 +259,7 @@ priv fn hbinary(a:HookValue,op:str,b:HookValue,level:u64)->Option<HookValue>{
 }
 
 priv fn hcall(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
+    if retained_getter_value(ts,r,ctx,depth) is .Some(value){return .Some(value)}
     if r.b<=r.a+3u64||t(ts,r.b-1)!=")"{return .None}
     let open=ts[r.b-1].pair
     if open<=r.a+1u64||t(ts,open-2)!="."{return .None}

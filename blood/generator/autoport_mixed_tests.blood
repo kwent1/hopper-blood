@@ -1,0 +1,14 @@
+namespace generator
+test "mixed-phase source lexical certificate binds exact phase registrations independently" {
+    let original=multi_lex_text()
+    for first in [true,false] {
+        let text=if first {original.replace("END_CLIENT_TICK.register(a","START_CLIENT_TICK.register(a")}else{original.replace("END_CLIENT_TICK.register(b","START_CLIENT_TICK.register(b")}
+        let c=certify_multi_java_source("src/main/java/demo/Main.java",text,true)?
+        assert c.starts==[first,!first] && c.callbacks==[["first"],["second"]]
+        assert (try certify_multi_java_source("src/main/java/demo/Main.java",text)) is .Err
+        let target=autoport_target("horizon")?
+        let m=mixed_source_rust(target,expected_multi_block(c.callbacks[if first{0}else{1}]),expected_multi_block(c.callbacks[if first{1}else{0}]))
+        assert m.contains("fn client_tick_pre(&self") && m.contains("fn client_tick_post(&self")
+        assert (try certify_multi_java_source("src/main/java/demo/Main.java",text.replace("END_CLIENT_TICK","START_CLIENT_TICK"),true)) is .Err
+    }
+}

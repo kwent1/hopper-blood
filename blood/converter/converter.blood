@@ -266,7 +266,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     for k in initializer_registered_keys(ts){out.push(k.clone())}
     out
 }
-priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false,key_helpers:Vec<KeyClassHelperPlan>=[]}
+priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false,key_helpers:Vec<KeyClassHelperPlan>=[],retained_getters:Vec<RetainedGetter>=[]}
 priv fn fabric(full:str,field:str)->Option<Shape>{
     match (full,field){
         ("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","END_CLIENT_TICK")=>.Some(Shape{hook:"client_tick_post",roles:["client"]}),

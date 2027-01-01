@@ -1,0 +1,150 @@
+namespace converter
+
+// Closed forwarding of a real typed Brigadier context through a bounded
+// graph of same-owner, nonvirtual int-returning helpers. Direct legacy
+// actions and existing one-level wrappers retain their established output.
+// This extension uses only the typed invocation projection and requires
+// every reachable statement to prove its result and effect before emission.
+priv struct CmdDelegateScope{stack:Vec<u64>=[],depth:u64=0}
+// Brigadier's actual Command.SINGLE_SUCCESS is a constant; a return
+// before the class receiver is not a variable binding. All other type
+// authority checks retain the existing closed method rule.
+priv fn cmd_delegate_body_types(ts:Vec<Token>,l:Listener)->bool{
+    if helper_body_types(ts,l){return true}
+    for i in l.a..l.b{
+        if t(ts,i+1u64)!="."{continue}
+        let name=t(ts,i)
+        let full=match name{
+            "Component"=>"net.minecraft.network.chat.Component",
+            "Text"=>"net.minecraft.text.Text",
+            "Command"=>"com.mojang.brigadier.Command",
+            "StringArgumentType"|"IntegerArgumentType"|"LongArgumentType"|"BoolArgumentType"|"DoubleArgumentType"|"FloatArgumentType"=>"com.mojang.brigadier.arguments.$name",
+            _=>continue,
+        }
+        if !command_class(ts,name,full,false){return false}
+        if name!="Command"{
+            if receiver_shadowed(ts,name){return false}
+            continue
+        }
+        for j in 1u64..ts.len(){
+            if t(ts,j)!="Command"||import_token(ts,j){continue}
+            // Every simple spelling outside the import must be the same
+            // constant expression, not a generic/array/other local binding.
+            if t(ts,j-1u64)!="return"||compact(ts,j,j+3u64)!="Command.SINGLE_SUCCESS"{return false}
+        }
+    }
+    true
+}
+priv fn cmd_delegate_context(ts:Vec<Token>,u:Usage)->Option<CmdRichEnv>{
+    if ts.len()>24000u64||!cmd_alias_authority(ts,u)||!cmd_rich_string_authority(ts)||!helper_body_types(ts,u.exec){return .None}
+    for p in u.parts{if !p.trusted||p.kind=="number"{return .None}}
+    if u.exec.params.len()!=1u64||name_changed(ts,u.exec.a,u.exec.b,u.exec.params[0]){return .None}
+    .Some(CmdRichEnv{context:u.exec.params.clone(),expr:CEnv{class_name:"",imp:std.BTreeMap.new<str,str>(),vars:[],methods:[],ready:[],static_:true,extended_values:false},delegate:.Some(CmdDelegateScope{})})
+}
+// The shared receiver test is deliberately conservative and treats
+// "return Class.method(...)" as a binding. Here the validated owner type
+// already exists; permit that expression position, but never a genuine
+// variable/field declaration, competing import, rebind or update.
+priv fn cmd_delegate_owner_type(ts:Vec<Token>,owner:ClassSite)->bool{
+    if imports(ts).get_cloned(owner.name) is .Some(conflict)&&conflict!=owner.full{return false}
+    for i in 1u64..ts.len(){
+        if t(ts,i)!=owner.name||import_token(ts,i){continue}
+        let before=t(ts,i-1u64);let after=t(ts,i+1u64)
+        if before=="class"{continue}
+        if before=="new"&&after=="("{continue}
+        if (after=="."||after=="::")&&(!ident(before)||before=="return"||before=="throw"){continue}
+        // Including names declared after a generic '>' or array ']':
+        // only the owner declaration or exact type-receiver use is proved.
+        return false
+    }
+    true
+}
+priv fn cmd_delegate_resolve(ts:Vec<Token>,u:Usage,scope:CmdDelegateScope,recv:str,name:str,at:u64,mut used:Vec<str>)->Option<CmdRichBody>{
+    if scope.depth>=8u64||scope.stack.len()>=8u64{return .None}
+    let owner=enclosing_class(ts,at)?
+    if recv!=""&&recv!="this"&&recv!=owner.name{return .None}
+    let chosen=helper_method(ts,owner,name)?
+    if recv==owner.name&&(!chosen.static_method||!cmd_delegate_owner_type(ts,owner)){return .None}
+    if recv=="this"&&chosen.static_method{return .None}
+    if !chosen.static_method&&!helper_instance_context(ts,owner,at){return .None}
+    let l=chosen.listener
+    if l.a>=l.b||l.b-l.a>2048u64||scope.stack.contains(l.a)||!helper_terminal_return(ts,l)||!cmd_delegate_body_types(ts,l)||name_changed(ts,l.a,l.b,l.params[0]){return .None}
+    let next=scope.clone();next.depth+=1u64;next.stack.push(l.a)
+    // Start each Java method with its declared context parameter only.
+    // Caller-local strings, scalars and aliases are never visible by name.
+    let env=CmdRichEnv{context:l.params.clone(),expr:CEnv{class_name:"",imp:std.BTreeMap.new<str,str>(),vars:[],methods:[],ready:[],static_:true,extended_values:false},delegate:.Some(next)}
+    let inner=cmd_rich_body(ts,l.a,l.b,u,env,mut used,0u64,true)?
+    if !inner.returned||inner.seen==0u64||inner.seen>256u64||inner.lines.is_empty()||inner.lines[inner.lines.len()-1u64]!="return Flow::Cancel;"{return .None}
+    // This result is proved SINGLE_SUCCESS; only an actual terminal caller
+    // returns from the hook. Ignored success must not skip later statements.
+    let lines:Vec<str>=["{"]
+    for i in 0u64..inner.lines.len()-1u64{lines.push("    ${inner.lines[i]}")}
+    lines.push("}")
+    .Some(CmdRichBody{lines,seen:inner.seen,returned:true})
+}
+priv fn cmd_delegate_call(ts:Vec<Token>,r:Range,u:Usage,env:CmdRichEnv,mut used:Vec<str>)->Option<CmdRichBody>{
+    let scope=env.delegate?
+    let c=command_call(ts,r.a,r.b)?
+    if ts[c.open].pair!=r.b-1u64{return .None}
+    let args=split_args(ts,c.open+1u64,r.b-1u64)
+    if args.len()!=1u64||args[0].b!=args[0].a+1u64||!env.context.contains(t(ts,args[0].a)){return .None}
+    let result=cmd_delegate_resolve(ts,u,scope,c.class,c.method,r.a,mut used)?
+    let lines:Vec<str>=["// Java ${compact(ts,r.a,r.b)}:"]
+    for line in result.lines{lines.push(line.clone())}
+    .Some(CmdRichBody{lines,seen:result.seen,returned:true})
+}
+// Avoid redoing every already-refused one-level direct action. Cheap
+// declaration/call shape preflight only: a new compound lambda or an
+// additional context-forwarding candidate outside the registration is
+// necessary before the full identity, reachability and body proof.
+priv fn cmd_delegate_preflight(ts:Vec<Token>,u:Usage)->bool{
+    if ts.len()>24000u64{return false}
+    let names:Vec<str>=[];let owners:Vec<str>=[]
+    for i in 0u64..ts.len(){
+        if t(ts,i)=="class"&&ident(t(ts,i+1u64)){owners.push(t(ts,i+1u64))}
+        if ts[i].braces!=1u64||t(ts,i)!="int"||!ident(t(ts,i+1u64))||t(ts,i+2u64)!="("{continue}
+        let name=t(ts,i+1u64)
+        if !names.contains(name){names.push(name)}
+        if names.len()>128u64{return false}
+    }
+    if names.is_empty(){return false}
+    let inside=false
+    for i in 1u64..ts.len(){
+        if t(ts,i)!="("||ts[i].pair!=i+2u64||!ident(t(ts,i+1u64))||!names.contains(t(ts,i-1u64)){continue}
+        if i>=u.exec.a&&i<u.exec.b{inside=true}else{return true}
+    }
+    if !inside||u.method_ref is .Some{return false}
+    if u.exec.a>0u64&&t(ts,u.exec.a-1u64)=="{"{
+        let end=stmt_end(ts,u.exec.a,u.exec.b,0u64)
+        if end!=u.exec.b||t(ts,u.exec.a)!="return"{return true}
+        // A qualified terminal static call was formerly over-conservative
+        // about the return token; allow full proof for that exact shape.
+        if command_call(ts,u.exec.a+1u64,u.exec.b-1u64) is .Some(c)&&owners.contains(c.class){return true}
+    }
+    false
+}
+priv fn command_delegated_actions(ts:Vec<Token>,u:Usage)->Option<Action>{
+    if !cmd_delegate_preflight(ts,u){return .None}
+    if u.method_ref is .Some(r){
+        if ts.len()>24000u64||!command_reference_shape(ts,r)||!cmd_alias_authority(ts,u)||!cmd_rich_string_authority(ts){return .None}
+        for p in u.parts{if !p.trusted||p.kind=="number"{return .None}}
+        let recv=t(ts,r.a);let name=t(ts,r.a+2u64)
+        let out_used:Vec<str>=[]
+        let result=cmd_delegate_resolve(ts,u,CmdDelegateScope{},recv,name,r.a,mut out_used)?
+        let lines:Vec<str>=["// Java $recv::$name:"]
+        for line in result.lines{lines.push(line.clone())}
+        lines.push("return Flow::Cancel;")
+        return .Some(Action{lines,used:out_used,seen:result.seen,typed_route:true})
+    }
+    let env=cmd_delegate_context(ts,u)?
+    let used:Vec<str>=[]
+    let block=u.exec.a>0u64&&t(ts,u.exec.a-1u64)=="{"
+    if !block{
+        let result=cmd_delegate_call(ts,Range{a:u.exec.a,b:u.exec.b},u,env,mut used)?
+        let lines=result.lines.clone();lines.push("return Flow::Cancel;")
+        return .Some(Action{lines,used,seen:result.seen+1u64,typed_route:true})
+    }
+    let result=cmd_rich_body(ts,u.exec.a,u.exec.b,u,env,mut used,0u64,true)?
+    if !result.returned||result.seen>256u64{return .None}
+    .Some(Action{lines:result.lines.clone(),used,seen:result.seen,typed_route:true})
+}

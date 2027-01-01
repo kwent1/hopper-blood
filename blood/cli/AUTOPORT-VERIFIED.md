@@ -69,3 +69,9 @@ certifies 2..4 bounded distinct source/JVM listener callbacks with separate
 null-player early returns. The exact ordered post dispatch is independently
 compared to original Java and Hopper Rust; only actual stock-authenticated
 source archives are claimed as fit. See the [real source-only artifacts](../artifacts/autoport-multi-end/README.md).
+
+The [mixed START and END certificate](../generator/AUTOPORT-MIXED-PHASE.md)
+certifies exactly one independently identified START and END listener in
+either source order and requires the actual stock tool's generated pre and
+post hook uses. Only exact certified pair-of-method source grammar can be
+stock built. See [source-only stock artifacts](../artifacts/autoport-mixed-phase/README.md).

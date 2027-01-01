@@ -12,6 +12,7 @@ import hashlib
 import json
 import pathlib
 import re
+from corpus_projection import projection_lane
 
 SCHEMA = "hopper-original-corpus-queue-v1"
 SIGNALS = [
@@ -97,8 +98,16 @@ def make_queue(raw: bytes, receipt: dict, limit: int = 12):
         tags = [name for name, rx in RX if rx.search(source)]
         count_missing = max(0, original-native)
         class_missing = max(0, original_classes-native_classes)
+        projection=row.get("current_projection")
+        projection_kind=None
+        if projection is not None:
+            if not isinstance(projection,dict) or any(not isinstance(projection.get(k),list) or not all(isinstance(v,str) for v in projection[k]) for k in ("missing_fields","additional_fields","changed_fields")):
+                raise ValueError("invalid field projection")
+            projection_kind=projection_lane(projection,False)
+            if projection.get("lane") != projection_kind:
+                raise ValueError("projection lane mismatch")
         if not count_missing and not class_missing:
-            group = "projection-review"
+            group = "projection-review" if projection_kind is None else "projection-"+projection_kind
         else:
             group = next((tag for tag in tags if tag != "classes"), "classes-or-other")
         imports = len(IMPORT.findall(source))
@@ -117,6 +126,7 @@ def make_queue(raw: bytes, receipt: dict, limit: int = 12):
             "native_class_files": native_classes,
             "positive_class_file_deficit": class_missing,
             "source_validation_required": True,
+            **({"actual_projection":projection} if projection is not None else {}),
         })
     if sum(row.get("current_exact") is True for row in report) != exact_int(receipt.get("current_exact"), "current exact count"):
         raise ValueError("receipt exact count mismatch")

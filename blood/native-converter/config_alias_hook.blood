@@ -25,7 +25,7 @@ priv fn ca_source_matches(b:converter.Block,p:semantic.ConfigAliasProof)->bool{
     }
     written==ca_strip(std.text.join(p.source,""))
 }
-priv fn ca_settings(previous:Vec<std.json.Value>,p:semantic.ConfigAliasProof)->Option<Vec<std.json.Value>>{
+priv fn ca_settings(previous:Vec<std.json.Value>,root:str,options:Vec<semantic.ConfigAliasOption>)->Option<Vec<std.json.Value>>{
     let keys=Set.new<str>()
     let names=Set.new<str>()
     let found=Set.new<str>()
@@ -34,9 +34,9 @@ priv fn ca_settings(previous:Vec<std.json.Value>,p:semantic.ConfigAliasProof)->O
         let key_value:Option<std.json.Value>=try old.get("key")
         let name=(java?).as_str()?
         let key=(key_value?).as_str()?
-        if !name.starts_with("${p.root}.")||keys.contains(key)||names.contains(name){return .None}
+        if !name.starts_with("$root.")||keys.contains(key)||names.contains(name){return .None}
         keys.insert(key.clone());names.insert(name.clone())
-        for o in p.options{
+        for o in options{
             if o.nested||o.java!=name{continue}
             let kind:Option<std.json.Value>=try old.get("kind")
             let value:Option<std.json.Value>=try (kind?).get("Toggle")
@@ -45,7 +45,7 @@ priv fn ca_settings(previous:Vec<std.json.Value>,p:semantic.ConfigAliasProof)->O
         }
     }
     let out=previous.clone()
-    for o in p.options{
+    for o in options{
         if !o.nested{if !found.contains(o.java){return .None};continue}
         if keys.contains(o.key)||names.contains(o.java)||out.len()>=200u64{return .None}
         keys.insert(o.key.clone());names.insert(o.java.clone())
@@ -70,7 +70,7 @@ priv fn augment_config_alias_hooks_cached(legacy:converter.Converted,request:con
     if ps.len()!=1{return legacy.clone()}
     let p=ps[0];let b=blocks[0]
     if p.file!=b.file||p.hook!=hook||legacy.statements>p.statements||!ca_source_matches(b,p){return legacy.clone()}
-    let settings=ca_settings(legacy.settings,p)
+    let settings=ca_settings(legacy.settings,p.root,p.options)
     let .Some(metadata)=settings else{return legacy.clone()}
     let out=legacy.clone()
     out.settings=metadata

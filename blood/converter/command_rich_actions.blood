@@ -8,6 +8,7 @@ namespace converter
 priv struct CmdRichEnv{
     context:Vec<str>,sources:Vec<str>=[],expr:CEnv,
     texts:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),
+    delegate:Option<CmdDelegateScope>=.None,
 }
 priv struct CmdRichBody{lines:Vec<str>=[],seen:u64=0,returned:bool=false}
 // A final String local is an ordinary Java type declaration, not a
@@ -128,7 +129,7 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
     let i=a
     while i<b{
         let end=stmt_end(ts,i,b,0u64)
-        if end<=i||out.returned{return .None}
+        if end<=i||out.returned||active.delegate is .Some&&out.seen>256u64{return .None}
         if t(ts,i)=="if"&&t(ts,i+1u64)=="("{
             let close=ts[i+1u64].pair
             if close+1u64>=end{return .None}
@@ -153,7 +154,13 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
         if t(ts,end-1u64)!=";"{return .None}
         let r=Range{a:i,b:end-1u64}
         if t(ts,i)=="return"{
-            if !top||end!=b||!(compact(ts,i+1u64,r.b)=="1"||compact(ts,i+1u64,r.b)=="Command.SINGLE_SUCCESS"){return .None}
+            if !top||end!=b{return .None}
+            let value=compact(ts,i+1u64,r.b)
+            if value!="1"&&value!="Command.SINGLE_SUCCESS"{
+                let proof=cmd_delegate_call(ts,Range{a:i+1u64,b:r.b},u,active,mut used)?
+                for line in proof.lines{out.lines.push(line.clone())}
+                out.seen+=proof.seen
+            }
             out.lines.push("return Flow::Cancel;");out.returned=true
         }else{
             let decl=if t(ts,i)=="final"{i+1u64}else{i}
@@ -180,6 +187,9 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
                     active.expr.vars.push(CV{java:name,rust:temp.clone(),ty})
                     out.lines.push("let $temp: ${ct_rust(ty)} = $code;")
                 }
+            }else if cmd_delegate_call(ts,r,u,active,mut used) is .Some(proof){
+                for line in proof.lines{out.lines.push(line.clone())}
+                out.seen+=proof.seen
             }else if t(ts,r.b-1u64)==")"{
                 let open=ts[r.b-1u64].pair
                 if open<i+3u64||t(ts,open-2u64)!="."{return .None}
@@ -197,6 +207,7 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
         }
         out.seen+=1u64;i=end
     }
+    if active.delegate is .Some&&out.seen>256u64{return .None}
     .Some(out)
 }
 priv fn command_rich_actions(ts:Vec<Token>,u:Usage)->Option<Action>{

@@ -298,10 +298,14 @@ priv fn command_text(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>,
 }
 priv struct Action {lines:Vec<str>,used:Vec<str>,seen:u64,typed_route:bool=false}
 priv fn actions(ts:Vec<Token>,u:Usage)->Option<Action>{
-    if u.method_ref is .Some{return command_reference_actions(ts,u)}
+    if u.method_ref is .Some{
+        if command_reference_actions(ts,u) is .Some(action){return .Some(action)}
+        return command_delegated_actions(ts,u)
+    }
     if command_helper_actions(ts,u) is .Some(action){return .Some(action)}
     if actions_direct(ts,u) is .Some(action){return .Some(action)}
-    command_rich_actions(ts,u)
+    if command_rich_actions(ts,u) is .Some(action){return .Some(action)}
+    command_delegated_actions(ts,u)
 }
 priv fn actions_direct(ts:Vec<Token>,u:Usage)->Option<Action>{
     let parameter=u.exec.params[0]

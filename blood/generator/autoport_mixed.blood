@@ -1,0 +1,55 @@
+namespace generator
+
+// The two source registrations remain distinct and in source declaration order,
+// while each independent target hook is dispatched at its certified phase.
+priv fn certified_mixed_dispatch(c:MultiChatCert,ast:java_coverage.MixedPhaseCertificate,graph:semantic.SemanticEmit,converted:converter.Converted,target:AutoportTarget)->(Vec<str>,Vec<str>) fails {Invalid} {
+    let total=c.callbacks[0].len()+c.callbacks[1].len()+4u64
+    let hooks=["client_tick_post","client_tick_pre"]
+    if c.starts!=ast.starts||c.callbacks.len()!=2||ast.source.callbacks.len()!=2||graph.source_game!=target.game||graph.recognized!=2||graph.emitted!=2||graph.statements!=total||graph.converted!=total||graph.kept!=0||!graph.gaps.is_empty()||!graph.keys.is_empty()||!graph.key_bindings.is_empty()||!graph.hud_bindings.is_empty()||!graph.variables.is_empty()||!graph.state_variables.is_empty()||!graph.client_prefixes.is_empty()||graph.key_defaults.keys_cloned().len()!=0||graph.key_ids.keys_cloned().len()!=0||graph.callback_bindings.len()!=2||graph.hooks.keys_cloned()!=hooks||graph.sunrise.keys_cloned().len()!=0 {fail Invalid{message:"Semantic graph does not fully certify both distinct tick phases"}}
+    if converted.statements!=total||converted.converted!=total||converted.kept!=0||!converted.warnings.is_empty()||!converted.variables.is_empty()||!converted.settings.is_empty()||!converted.keys.is_empty()||converted.classes.files.len()!=0||converted.classes.keeps||converted.classes.draws||converted.classes.statements!=0||converted.classes.methods!=0||converted.classes.left!=0||converted.key_defaults.keys_cloned().len()!=0||converted.key_ids.keys_cloned().len()!=0||converted.resource_fragments.len()!=0||converted.hooks.keys_cloned()!=hooks||converted.sunrise.keys_cloned().len()!=0 {fail Invalid{message:"Established local converter phase inventory differs from source"}}
+    let installer=graph.callback_bindings[0].installer_method
+    let pre:Vec<str>=[];let post:Vec<str>=[]
+    for i in 0..2u64 {
+        let cb=graph.callback_bindings[i];let src=ast.source.callbacks[i];let expected=expected_multi_block(c.callbacks[i])
+        let hook=if c.starts[i] {"client_tick_pre"}else{"client_tick_post"}
+        let blocks=graph.hooks.get_cloned(hook)??[];let lexical=converted.hooks.get_cloned(hook)??[]
+        if c.callbacks[i]!=src.messages||cb.registration.file!=src.registration.file||cb.registration.node!=src.registration.node||cb.installer_method!=installer||cb.installer_owner!=c.class_name||cb.installer_name!="onInitializeClient"||cb.callback_file!=c.source_path||cb.callback_method is .Some||cb.callback_owner!=""||cb.callback_name!=""||cb.hook!=hook||cb.roles!=["client"]||blocks.len()!=1||lexical.len()!=1||blocks[0].file!=c.source_path||lexical[0].file!=c.source_path||blocks[0].lines!=expected||lexical[0].lines!=expected {fail Invalid{message:"Mixed-phase source, registration identity/order or exact hook differs from both converters"}}
+        let dispatch=graph.tick_dispatch.get_cloned(hook)??[];let sunrise=graph.sunrise_tick_dispatch.get_cloned(hook)??[]
+        if graph.tick_dispatch.keys_cloned()!=hooks||graph.sunrise_tick_dispatch.keys_cloned()!=hooks||dispatch!=expected||sunrise!=expected {fail Invalid{message:"Mixed-phase independent hook projection mismatch"}}
+        if c.starts[i] {for line in dispatch {pre.push(line.clone())}}else{for line in dispatch {post.push(line.clone())}}
+    }
+    (pre,post)
+}
+priv fn mixed_source_rust(target:AutoportTarget,pre:[str],post:[str])->str {
+    let code="// Automatically emitted from fully certified Java START and END client tick callbacks via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPreEvent, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${target.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {\n"
+    for line in pre{code.push("        $line\n")}
+    code.push("    }\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n")
+    for line in post{code.push("        $line\n")}
+    code.push("    }\n}\n");code
+}
+priv fn prepare_complete_mixed_phase(target:AutoportTarget,ex:zip.Archive,original:zip.Archive,source:zip.Archive,mut exl:hopper.limits.Limits,mut jl:hopper.limits.Limits,mut sl:hopper.limits.Limits,root:std.json.DocNode,p:CertifiedCodeInputs,c:MultiChatCert,text:str)->AutoportPackage needs {java_ast.ParserC} fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:c.source_path.clone(),text:text.clone()}]
+    let ast=match java_coverage.certify_fabric_mixed_phase(files){.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native mixed-phase AST coverage refused: ${e.message}"}}
+    let f=ast.source.clone()
+    if f.class_name!=c.class_name||f.class_path!=c.class_path||f.source_path!=c.source_path||f.callbacks.len()!=2||c.starts!=ast.starts||c.callbacks.len()!=2||f.coverage.profile!="fabric.mixed-phase-guarded-chat.v1"||!f.coverage.source_complete||f.coverage.files.len()!=1||f.coverage.claims.len()!=f.coverage.files[0].nodes||f.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {fail Invalid{message:"Independent mixed-phase source certificate mismatch"}}
+    for i in 0..2u64{if f.callbacks[i].messages!=c.callbacks[i]{fail Invalid{message:"Mixed-phase literal source inventory/order mismatch"}}}
+    let report=doc_checked(export_member(ex,"report.json",mut exl,4*1024*1024)?,4*1024*1024)?
+    check_autoport_scan(report.root(),target,false,1,false,true)?
+    let class_file="${c.class_path}.class"
+    certify_multi_original_class(export_member(original,class_file,mut jl,1_048_576)?,c)?
+    let identity=verify_certified_code_inventory(target,ex,original,source,mut exl,mut jl,mut sl,root,p,c.class_name,[class_file],[c.source_path.clone()])?
+    exl.check()?;jl.check()?;sl.check()?
+    let graph=match semantic.emit_sources_for_game(files,target.game) {.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native semantic mixed-phase graph failed: $e"}}
+    let converted=converter.convert([converter.JavaFile{path:c.source_path.clone(),text:text.clone()}])
+    let (pre,post)=certified_mixed_dispatch(c,ast,graph,converted,target)?
+    let certificate=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:p.jar_digest.clone(),source_archive_sha512:p.source_digest.clone(),modrinth_url:p.mod_url.clone(),source_url:p.source_url.clone(),source_files:[c.source_path.clone()],source_class:c.class_name.clone(),certification:"strict_fabric_mixed_start_end_guarded_literal_chat_v1",source_bytecode_verified:true,converter_statements:graph.statements,converter_converted:graph.converted,converter_kept:graph.kept,converter_generic_complete:graph.complete,missing:[],complete:true,sdk_compilation_verified:false}
+    let credits="Certified whole-source Java START and END client tick port of ${identity.name} ${identity.version}, ${p.mod_url}. Original MIT notices retained."
+    let manifest=autoport_manifest(target,identity.id,identity.name,identity.version,identity.authors,credits)?
+    let cargo=cargo_toml(identity.id,identity.name,"MIT",target.target,false)?.replace("version = \"0.1.0\"","version = ${toml_str(identity.version)}").replace("publish = false","publish = false\nbuild = false")
+    let order=if c.starts[0] {"START then END"}else{"END then START"}
+    let provenance="Verified original JAR SHA-512: ${p.jar_digest}\nIndependently supplied source ZIP SHA-512: ${p.source_digest}\nSource URL: ${p.source_url}\nReported tree ref: ${p.ref_name}\nComplete lexical and independent Java AST source coverage, one START and one END direct registration (source order: $order), exact original JVM distinct phase-specific lambda/bootstrap and complete executable method/class inventory. Each emitted hook matches the native semantic graph and established local converter. Each guard independently reads player presence at its actual pre or post phase; no shared state or cross-phase early return. Stock SDK compilation and gameplay remain separate.\nOriginal Fabric metadata (not loaded by native SDK):\n${std.bytes.to_str(identity.metadata)?}\n"
+    provenance.push(local_analysis_provenance(report.root(),root,p.source_digest)?)
+    let readme="# Certified mixed START and END client tick callbacks\n\nWhole source and original JVM certified. Actual native semantic graph emits ordinary Rust source with one pre and one post hook preserving distinct phase behavior. This candidate requires actual stock pinned SDK check/build/API-use metadata before installation; no linked binary or gameplay claim.\n"
+    let members:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",mixed_source_rust(target,pre,post)),File{path:"LICENSE",bytes:identity.license.clone()},File{path:"NOTICE-Source-MIT.txt",bytes:identity.source_license.clone()},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(certificate)),text_file("README.md",readme)]
+    AutoportPackage{bytes:zip_stored(members)?,certificate}
+}

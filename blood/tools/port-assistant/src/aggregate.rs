@@ -3,6 +3,8 @@
 use super::*;
 #[path = "name_shapes.rs"]
 mod name_shapes;
+#[path = "syntax_shapes.rs"]
+mod syntax_shapes;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum A {
@@ -10,6 +12,7 @@ enum A {
     Bool,
     U8,
     U64,
+    U32,
     I32,
     Result(Box<A>, Box<A>),
     Option(Box<A>),
@@ -29,6 +32,7 @@ impl A {
             A::Bool => "bool".into(),
             A::U8 => "u8".into(),
             A::U64 => "u64".into(),
+            A::U32 => "u32".into(),
             A::I32 => "i32".into(),
             A::Result(a, b) => format!("Result<{},{}>", a.blood(), b.blood()),
             A::Option(a) => format!("Option<{}>", a.blood()),
@@ -43,7 +47,7 @@ impl A {
         }
     }
     fn scalar(&self) -> bool {
-        matches!(self, A::Text | A::Bool | A::U8 | A::U64 | A::I32)
+        matches!(self, A::Text | A::Bool | A::U8 | A::U64 | A::U32 | A::I32)
     }
 }
 #[derive(Clone)]
@@ -236,6 +240,26 @@ fn receiver_graph_scan(body: &Block, allow_mutable: bool) -> Option<(BTreeSet<St
             visit::visit_path(self, p)
         }
         fn visit_macro(&mut self, m: &'a Macro) {
+            if m.path.is_ident("format") {
+                // Parse explicit argument expressions before auditing self.
+                // The eventual formatter still validates the format string
+                // and captures; malformed/dynamic macros are never guessed.
+                match Punctuated::<Expr, Token![,]>::parse_terminated.parse2(m.tokens.clone()) {
+                    Ok(args) => {
+                        for arg in &args {
+                            let mut inner =
+                                Scan { ok: true, fields: BTreeSet::new(), calls: BTreeSet::new(), mutated: BTreeSet::new() };
+                            inner.visit_expr(arg);
+                            self.ok &= inner.ok;
+                            self.fields.extend(inner.fields);
+                            self.calls.extend(inner.calls);
+                            self.mutated.extend(inner.mutated);
+                        }
+                    }
+                    Err(_) => self.ok = false,
+                }
+                return;
+            }
             fn bad(t: proc_macro2::TokenStream) -> bool {
                 t.into_iter().any(|x| match x {
                     proc_macro2::TokenTree::Ident(i) => i == "self" || i == "Self",
@@ -283,6 +307,9 @@ fn closed_expr_subset(body: &Block) -> bool {
                     | Expr::Closure(_)
                     | Expr::Let(_)
                     | Expr::ForLoop(_)
+                    | Expr::Index(_)
+                    | Expr::Continue(_)
+                    | Expr::Range(_)
             ) {
                 self.0 = false;
                 return;
@@ -344,6 +371,7 @@ struct R {
     context_methods: BTreeMap<String, (String, BTreeSet<String>)>,
     context_mutations: BTreeMap<String, BTreeSet<String>>,
     mutable_mode: bool,
+    method_keys_projection: bool,
     evidence: BTreeMap<(String, String), Evidence>,
     helpers: BTreeMap<String, String>,
 }
@@ -707,6 +735,7 @@ impl R {
                     }
                     "bool" => Some(A::Bool),
                     "u8" => Some(A::U8),
+                    "u32" => Some(A::U32),
                     "i32" => Some(A::I32),
                     "usize" | "u64" => Some(A::U64),
                     "Self" => Some(A::Named(owner?.into())),
@@ -901,7 +930,31 @@ impl R {
         Some(())
     }
     fn context_graph(&mut self, root_module: &str, owner_module: &str, own: &str, name: &str) -> Option<BTreeSet<String>> {
-        let modules = BTreeSet::from([root_module.to_string(), owner_module.to_string()]);
+        let mut modules = BTreeSet::from([root_module.to_string(), owner_module.to_string()]);
+        // Explicit sibling modules from the declared owner's parent module,
+        // not a filesystem search for matching method names. A candidate must
+        // resolve its receiver name to the exact original owner declaration.
+        if let Some(mut dir) = moddir(owner_module) {
+            if dir.pop() {
+                if let Some(parent) = self.module_at(&dir) {
+                    if let Some(m) = self.module(&parent) {
+                        for i in &m.items {
+                            if let Item::Mod(m) = i {
+                                if m.content.is_some() || !m.attrs.iter().all(doc) {
+                                    continue;
+                                }
+                                if let Some(path) = self.module_at(&dir.join(m.ident.to_string())) {
+                                    if path == owner_module || self.resolve(&path, own, 0).is_some_and(|(p, _)| p == owner_module)
+                                    {
+                                        modules.insert(path);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let mut methods: BTreeMap<String, (String, BTreeSet<String>, BTreeSet<String>, BTreeSet<String>, bool)> = BTreeMap::new();
         let mut work = vec![name.to_string()];
         while let Some(n) = work.pop() {
@@ -940,7 +993,7 @@ impl R {
                 || f.sig.abi.is_some()
                 || !f.sig.generics.params.is_empty()
                 || !matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&(self.mutable_mode||r.mutability.is_none())&&r.colon_token.is_none())
-                || !closed_expr_subset(&f.block)
+                || (!closed_expr_subset(&f.block) && !syntax_shapes::formatter_shape(&f.block))
             {
                 return None;
             }
@@ -994,14 +1047,14 @@ impl R {
             self.context_mutations.insert(n.clone(), m);
             self.context_methods.insert(n.clone(), (path, fields.remove(&n)?));
         }
-        if self.mutable_mode && self.context_mutations.get(name)?.is_empty() {
+        if self.mutable_mode && self.context_mutations.get(name)?.is_empty() && all.is_empty() {
             return None;
         }
         Some(all)
     }
     fn require_ord(&mut self, k: &A, seen: &mut BTreeSet<String>) -> Option<()> {
         match k {
-            A::Bool | A::Text | A::U8 | A::U64 | A::I32 => Some(()),
+            A::Bool | A::Text | A::U8 | A::U64 | A::U32 | A::I32 => Some(()),
             A::Boxed(a) => self.require_ord(a, seen),
             A::Named(n) => {
                 if !seen.insert(n.clone()) {
@@ -1028,7 +1081,9 @@ impl R {
     }
     fn copy(&self, k: &A) -> bool {
         match k {
-            A::Bool | A::U8 | A::U64 | A::I32 | A::Unit => true,
+            A::Bool | A::U8 | A::U64 | A::U32 | A::I32 | A::Unit => true,
+            A::Option(k) => self.copy(k),
+            A::Tuple(ks) => ks.iter().all(|k| self.copy(k)),
             A::Named(n) => self.schemas.get(n).is_some_and(|s| s.copy),
             _ => false,
         }
@@ -1178,8 +1233,16 @@ impl R {
             args.push(format!("{prefix}{n}:{}", p.k.blood()));
             env.insert(p.n.clone(), Binding { k: p.k.clone(), owned: p.by_move, mutable: p.mutable, code: n });
         }
-        let mut lower = L { r: self, f: &f, env, closures: BTreeMap::new(), serial: 0 };
-        let body = lower.block(&f.body, &f.ret)?;
+        let hints = integer_hints(&f.body);
+        let mut lower =
+            L { r: self, f: &f, env, closures: BTreeMap::new(), serial: 0, hints, loop_depth: 0, byte_indices: BTreeSet::new() };
+        let body = if lower.r.method_keys_projection && syntax_shapes::has_method_shape(&f) {
+            "{\n    hopper_field_all[class].contains(name)\n}".into()
+        } else if syntax_shapes::formatter_shape(&f.body) {
+            syntax_shapes::formatter(lower.r, &f)?
+        } else {
+            lower.block(&f.body, &f.ret)?
+        };
         let name = lower.r.fname(key);
         let ret = if f.ret == A::Unit { String::new() } else { format!(" -> {}", f.ret.blood()) };
         let code = format!("pub fn {name}({}){ret} {body}", args.join(", "));
@@ -1198,12 +1261,55 @@ struct Binding {
     mutable: bool,
     code: String,
 }
+fn integer_hints(body: &Block) -> BTreeMap<String, A> {
+    struct H(BTreeMap<String, A>);
+    impl<'a> Visit<'a> for H {
+        fn visit_expr_method_call(&mut self, m: &'a ExprMethodCall) {
+            if m.method == "filter" && m.args.len() == 1 && m.turbofish.is_none() {
+                if let Expr::MethodCall(ok) = m.receiver.as_ref() {
+                    if ok.method == "ok" && ok.args.is_empty() {
+                        if let Expr::MethodCall(p) = ok.receiver.as_ref() {
+                            if p.method=="parse"&&p.args.is_empty()&&p.turbofish.as_ref().is_some_and(|g|g.args.len()==1&&matches!(g.args.first(),Some(GenericArgument::Type(Type::Path(t))) if t.path.is_ident("u32"))){
+                                if let Some(Expr::Closure(c))=m.args.first(){
+                                    if c.inputs.len()==1{
+                                        if let Some(Pat::Ident(d))=c.inputs.first(){
+                                            // Contextual Rust type: an actual parsed unsigned
+                                            // number is compared to this local bound.
+                                            struct C<'a>{param:&'a syn::Ident,found:Vec<String>}
+                                            impl<'a,'b> Visit<'b> for C<'a>{
+                                                fn visit_expr_binary(&mut self,b:&'b ExprBinary){
+                                                    if matches!(b.op,BinOp::Lt(_)|BinOp::Le(_)|BinOp::Gt(_)|BinOp::Ge(_)|BinOp::Eq(_)|BinOp::Ne(_))&&matches!(b.left.as_ref(),Expr::Unary(u) if matches!(u.op,UnOp::Deref(_))&&matches!(u.expr.as_ref(),Expr::Path(p) if p.path.is_ident(self.param))){
+                                                        if let Expr::Path(p)=b.right.as_ref(){if p.path.segments.len()==1{self.found.push(p.path.segments[0].ident.to_string())}}
+                                                    }
+                                                    visit::visit_expr_binary(self,b)
+                                                }
+                                            }
+                                            let mut scan=C{param:&d.ident,found:vec![]};scan.visit_expr(&c.body);
+                                            for n in scan.found{self.0.insert(n,A::U32);}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            visit::visit_expr_method_call(self, m)
+        }
+    }
+    let mut h = H(BTreeMap::new());
+    h.visit_block(body);
+    h.0
+}
 struct L<'a> {
     r: &'a mut R,
     f: &'a Function,
     env: BTreeMap<String, Binding>,
     closures: BTreeMap<String, ExprClosure>,
     serial: usize,
+    hints: BTreeMap<String, A>,
+    loop_depth: usize,
+    byte_indices: BTreeSet<String>,
 }
 impl<'a> L<'a> {
     fn read(&mut self, e: &Expr, k: &A) -> Option<V> {
@@ -1298,16 +1404,17 @@ impl<'a> L<'a> {
             Lit::Int(i) => {
                 let k = match i.suffix() {
                     "u8" => A::U8,
+                    "u32" => A::U32,
                     "usize" | "u64" => A::U64,
                     "i32" => A::I32,
                     "" => expected?.clone(),
                     _ => return None,
                 };
-                if !matches!(k, A::U8 | A::U64 | A::I32) {
+                if !matches!(k, A::U8 | A::U64 | A::U32 | A::I32) {
                     return None;
                 }
                 let x = i.base10_parse::<u64>().ok()?;
-                if (k == A::U8 && x > 255) || (k == A::I32 && x > i32::MAX as u64) {
+                if (k == A::U8 && x > 255) || (k == A::I32 && x > i32::MAX as u64) || (k == A::U32 && x > u32::MAX as u64) {
                     return None;
                 }
                 V::new(format!("{x}{}", k.blood()), k)
@@ -1358,20 +1465,59 @@ impl<'a> L<'a> {
     fn condition(&mut self, e: &Expr) -> Option<String> {
         if let Expr::Let(l) = e {
             let v = self.expr(&l.expr, None)?;
-            if v.owned && !self.r.copy(&v.k) {
+            if v.owned && !self.r.copy(&v.k) && !(self.r.method_keys_projection && matches!(v.k, A::Option(_))) {
                 return None;
             }
             let p = self.pattern(&l.pat, &v.k)?;
+            if self.r.method_keys_projection
+                && v.code.starts_with("hopper_quote_end_byte(")
+                && matches!(v.k,A::Option(ref k) if **k==A::U64)
+            {
+                if let Pat::TupleStruct(t) = l.pat.as_ref() {
+                    if t.path.is_ident("Some") {
+                        if let Some(Pat::Ident(p)) = t.elems.first() {
+                            self.byte_indices.insert(p.ident.to_string());
+                        }
+                    }
+                }
+            }
             return Some(format!("{} is {p}", v.code));
         }
         if let Expr::Binary(b) = e {
             if matches!(b.op, BinOp::And(_)) && matches!(b.left.as_ref(), Expr::Let(_)) {
                 let l = self.condition(&b.left)?;
                 let r = self.condition(&b.right)?;
-                return Some(format!("{l} && ({r})"));
+                return Some(if matches!(b.right.as_ref(), Expr::Let(_)) {
+                    format!("{l} && {r}")
+                } else {
+                    format!("{l} && ({r})")
+                });
             }
         }
         Some(self.read(e, &A::Bool)?.code)
+    }
+    fn borrowed_slice_loop(&mut self, loop_: &ExprForLoop) -> Option<V> {
+        if !self.r.method_keys_projection || loop_.label.is_some() {
+            return None;
+        }
+        let Pat::Ident(p) = loop_.pat.as_ref() else { return None };
+        if p.by_ref.is_some() || p.mutability.is_some() || p.subpat.is_some() {
+            return None;
+        }
+        let n = p.ident.to_string();
+        if n.starts_with("hopper_") || self.env.contains_key(&n) {
+            return None;
+        }
+        let seq = self.expr(&loop_.expr, None)?;
+        let A::Slice(item) = seq.k else { return None };
+        let save = self.env.clone();
+        let old_depth = self.loop_depth;
+        self.loop_depth += 1;
+        self.env.insert(n.clone(), Binding { k: *item, owned: false, mutable: false, code: var(&n) });
+        let block = self.block(&loop_.body, &A::Unit);
+        self.env = save;
+        self.loop_depth = old_depth;
+        Some(V::new(format!("for {} in {} {}", var(&n), seq.code, block?), A::Unit))
     }
     fn filtered_map_loop(&mut self, loop_: &ExprForLoop) -> Option<V> {
         if !self.r.mutable_mode || loop_.label.is_some() {
@@ -1500,7 +1646,8 @@ impl<'a> L<'a> {
     }
     fn expr(&mut self, e: &Expr, expected: Option<&A>) -> Option<V> {
         match e {
-            Expr::ForLoop(loop_) => self.filtered_map_loop(loop_),
+            Expr::ForLoop(loop_) => self.filtered_map_loop(loop_).or_else(|| self.borrowed_slice_loop(loop_)),
+            Expr::Continue(c) if c.label.is_none() && self.loop_depth > 0 => Some(V::new("continue", A::Unit)),
             Expr::Tuple(t) if t.elems.len() >= 2 => {
                 let kinds = match expected {
                     Some(A::Tuple(xs)) if xs.len() == t.elems.len() => Some(xs),
@@ -1517,6 +1664,20 @@ impl<'a> L<'a> {
                     k,
                     owned: vals.iter().all(|v| v.owned || self.r.copy(&v.k)),
                 })
+            }
+            Expr::Index(i) if self.r.method_keys_projection => {
+                let Expr::Path(p) = i.expr.as_ref() else { return None };
+                if p.path.segments.len() != 1 {
+                    return None;
+                }
+                let base = self.read(&i.expr, &A::Text)?;
+                let Expr::Range(r) = i.index.as_ref() else { return None };
+                if !matches!(r.limits, RangeLimits::HalfOpen(_)) {
+                    return None;
+                }
+                let lo = if let Some(e) = &r.start { self.read(e, &A::U64)?.code } else { "0u64".into() };
+                let hi = if let Some(e) = &r.end { self.read(e, &A::U64)?.code } else { format!("{}.len()", base.code) };
+                Some(V::new(format!("{}[{lo}..{hi}].clone()", base.code), A::Text))
             }
             Expr::Path(p) => self.path(p, expected),
             Expr::Lit(l) => self.literal(&l.lit, expected),
@@ -1564,6 +1725,45 @@ impl<'a> L<'a> {
                 _ => None,
             },
             Expr::Binary(b) => {
+                if matches!(b.op, BinOp::AddAssign(_)) && self.r.method_keys_projection {
+                    let Expr::Path(p) = b.left.as_ref() else { return None };
+                    if p.path.segments.len() != 1 {
+                        return None;
+                    }
+                    let l = self.env.get(&p.path.segments[0].ident.to_string())?.clone();
+                    if !l.mutable || l.k != A::Text {
+                        return None;
+                    }
+                    let v = self.read(&b.right, &A::Text)?;
+                    return Some(V::new(format!("{}.push({})", l.code, v.code), A::Unit));
+                }
+                if matches!(b.op, BinOp::Add(_)) {
+                    let l = self.expr(&b.left, expected)?;
+                    let r = self.read(&b.right, &l.k)?;
+                    if !matches!(l.k, A::U8 | A::U32 | A::U64 | A::I32) {
+                        return None;
+                    }
+                    let s = l.k.blood();
+                    if l.k == A::U64
+                        && r.code == "1u64"
+                        && matches!(b.left.as_ref(),Expr::Path(p) if p.path.segments.len()==1&&self.byte_indices.contains(&p.path.segments[0].ident.to_string()))
+                    {
+                        return Some(V::new(format!("({}+1u64)", l.code), A::U64));
+                    }
+                    let a = l.code.strip_suffix(&s)?.parse::<u64>().ok()?;
+                    let b = r.code.strip_suffix(&s)?.parse::<u64>().ok()?;
+                    let sum = a.checked_add(b)?;
+                    let limit = match l.k {
+                        A::U8 => u8::MAX as u64,
+                        A::U32 => u32::MAX as u64,
+                        A::I32 => i32::MAX as u64,
+                        _ => u64::MAX,
+                    };
+                    if sum > limit {
+                        return None;
+                    };
+                    return Some(V::new(format!("{sum}{s}"), l.k));
+                }
                 let op = match b.op {
                     BinOp::And(_) => "&&",
                     BinOp::Or(_) => "||",
@@ -1597,6 +1797,223 @@ impl<'a> L<'a> {
                 if m.turbofish.is_some() {
                     return None;
                 }
+                if m.method == "clone" && m.args.is_empty() {
+                    fn chain<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) -> bool {
+                        if let Expr::MethodCall(m) = e {
+                            if m.method == "max" && m.turbofish.is_none() && m.args.len() == 1 {
+                                if !chain(&m.receiver, out) {
+                                    return false;
+                                };
+                                out.push(m.args.first().unwrap());
+                                return true;
+                            }
+                            return false;
+                        }
+                        if matches!(e, Expr::Path(_))
+                            || matches!(e,Expr::Reference(r) if r.mutability.is_none()&&matches!(r.expr.as_ref(),Expr::Path(_)))
+                        {
+                            out.push(e);
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    let mut xs = vec![];
+                    if matches!(m.receiver.as_ref(),Expr::MethodCall(c) if c.method=="max")
+                        && chain(&m.receiver, &mut xs)
+                        && xs.len() >= 2
+                        && xs.len() <= 8
+                    {
+                        let first = self.expr(xs[0], None)?;
+                        if !matches!(first.k, A::Named(_)) {
+                            return None;
+                        }
+                        let k = first.k.clone();
+                        self.r.require_ord(&k, &mut BTreeSet::new())?;
+                        let mut vals = vec![first.code];
+                        for x in &xs[1..] {
+                            if !matches!(x, Expr::Path(_))
+                                && !matches!(x,Expr::Reference(r) if r.mutability.is_none()&&matches!(r.expr.as_ref(),Expr::Path(_)))
+                            {
+                                return None;
+                            }
+                            let v = self.read(x, &k)?;
+                            vals.push(v.code)
+                        }
+                        let mut out = String::new();
+                        for i in 0..vals.len() - 1 {
+                            let mut tests = vec![];
+                            for j in 0..vals.len() {
+                                if i != j {
+                                    tests.push(format!("{} {} {}", vals[i], if i < j { ">" } else { ">=" }, vals[j]))
+                                }
+                            }
+                            out.push_str(&format!("if {} {{ {}.clone() }} else ", tests.join(" && "), vals[i]));
+                        }
+                        out.push_str(&format!("{{ {}.clone() }}", vals.last()?));
+                        return Some(V::new(format!("({out})"), k));
+                    }
+                }
+                if m.method == "ok" && m.args.is_empty() {
+                    if let Expr::MethodCall(parse) = m.receiver.as_ref() {
+                        if parse.method == "parse" && parse.args.is_empty() && parse.turbofish.as_ref().is_some_and(|g| {
+                            g.args.len() == 1
+                                && matches!(g.args.first(),Some(GenericArgument::Type(Type::Path(p))) if p.path.is_ident("u32"))
+                        }) {
+                            let text = self.read(&parse.receiver, &A::Text)?;
+                            self.r.helpers.insert(
+                                "unsigned_decimal_u32".into(),
+                                r#"priv fn hopper_unsigned_decimal_u32(s:str)->Option<u32>{
+    if s.is_empty(){return .None}
+    let start=if s.starts_with("+"){1u64}else{0u64}
+    if start==s.len(){return .None}
+    let n=0u64
+    for (i,c) in s.char_indices(){
+        if i<start{continue}
+        if c<48u32||c>57u32{return .None}
+        let d=(c-48u32).to_u64()
+        if n>(4294967295u64-d)/10u64{return .None}
+        n=n*10u64+d
+    }
+    .Some(n.to_u32())
+}"#
+                                .into(),
+                            );
+                            return Some(V::new(
+                                format!("hopper_unsigned_decimal_u32({})", text.code),
+                                A::Option(Box::new(A::U32)),
+                            ));
+                        }
+                    }
+                }
+                if m.method == "filter" && m.args.len() == 1 {
+                    let v = self.expr(&m.receiver, None)?;
+                    let A::Option(k) = v.k else { return None };
+                    if !matches!(k.as_ref(), A::U32 | A::Text) {
+                        return None;
+                    }
+                    let Expr::Closure(c) = m.args.first()? else { return None };
+                    if !readonly_closure(&c.body)
+                        || c.capture.is_some()
+                        || c.asyncness.is_some()
+                        || c.constness.is_some()
+                        || c.movability.is_some()
+                        || c.lifetimes.is_some()
+                        || c.inputs.len() != 1
+                        || !matches!(c.output, ReturnType::Default)
+                    {
+                        return None;
+                    }
+                    let id = self.serial;
+                    self.serial += 1;
+                    let name = format!("hopper_filter_{id}");
+                    let save = self.env.clone();
+                    match c.inputs.first()? {
+                        Pat::Ident(p) => {
+                            let n = p.ident.to_string();
+                            if self.env.contains_key(&n)
+                                || n.starts_with("hopper_")
+                                || p.by_ref.is_some()
+                                || p.mutability.is_some()
+                                || p.subpat.is_some()
+                            {
+                                return None;
+                            }
+                            self.env.insert(n, Binding { k: *k.clone(), owned: false, mutable: false, code: name.clone() });
+                        }
+                        Pat::Wild(_) => {}
+                        _ => return None,
+                    }
+                    let pred = self.read(&c.body, &A::Bool)?.code;
+                    self.env = save;
+                    let keep = if self.r.copy(&k) { name.clone() } else { format!("{name}.clone()") };
+                    return Some(V::new(
+                        format!(
+                            "({{let hopper_filter_result_{id}:Option<{}>=match {} {{.Some({name}) if {pred}=>.Some({keep}),_=>.None}};hopper_filter_result_{id}}})",
+                            k.blood(),
+                            v.code
+                        ),
+                        A::Option(k),
+                    ));
+                }
+                if m.method == "and_then" && m.args.len() == 1 && self.r.method_keys_projection {
+                    let v = self.expr(&m.receiver, None)?;
+                    let A::Option(k) = v.k else { return None };
+                    if *k != A::Text {
+                        return None;
+                    }
+                    let Expr::Closure(c) = m.args.first()? else { return None };
+                    if !readonly_closure(&c.body)
+                        || c.capture.is_some()
+                        || c.asyncness.is_some()
+                        || c.constness.is_some()
+                        || c.movability.is_some()
+                        || c.lifetimes.is_some()
+                        || c.inputs.len() != 1
+                        || !matches!(c.output, ReturnType::Default)
+                    {
+                        return None;
+                    }
+                    let Pat::Ident(p) = c.inputs.first()? else { return None };
+                    let n = p.ident.to_string();
+                    if self.env.contains_key(&n)
+                        || n.starts_with("hopper_")
+                        || p.by_ref.is_some()
+                        || p.mutability.is_some()
+                        || p.subpat.is_some()
+                    {
+                        return None;
+                    }
+                    let id = self.serial;
+                    self.serial += 1;
+                    let name = format!("hopper_flat_{id}");
+                    let save = self.env.clone();
+                    self.env.insert(n, Binding { k: *k, owned: false, mutable: false, code: name.clone() });
+                    let body = self.expr(&c.body, None)?;
+                    self.env = save;
+                    let A::Option(out) = body.k else { return None };
+                    if *out != A::Text {
+                        return None;
+                    }
+                    return Some(V::new(
+                        format!(
+                            "({{let hopper_flat_result_{id}:Option<{}>=match {}{{.Some({name})=>{},_=>.None}};hopper_flat_result_{id}}})",
+                            out.blood(),
+                            v.code,
+                            body.code
+                        ),
+                        A::Option(out),
+                    ));
+                }
+                if m.method == "ok_or_else" && m.args.len() == 1 {
+                    let v = self.expr(&m.receiver, None)?;
+                    let A::Option(k) = v.k else { return None };
+                    let Expr::Closure(c) = m.args.first()? else { return None };
+                    if !readonly_closure(&c.body)
+                        || c.capture.is_some()
+                        || c.asyncness.is_some()
+                        || c.constness.is_some()
+                        || c.movability.is_some()
+                        || c.lifetimes.is_some()
+                        || !c.inputs.is_empty()
+                        || !matches!(c.output, ReturnType::Default)
+                    {
+                        return None;
+                    }
+                    let e = self.read(&c.body, &A::Text)?;
+                    if !e.owned {
+                        return None;
+                    }
+                    let id = self.serial;
+                    self.serial += 1;
+                    let name = format!("hopper_ok_{id}");
+                    let consume = if self.r.copy(&k) { name.clone() } else { format!("{name}.clone()") };
+                    return Some(V::new(
+                        format!("(match {} {{.Some({name})=>.Ok({consume}),.None=>.Err({})}})", v.code, e.code),
+                        A::Result(k, Box::new(A::Text)),
+                    ));
+                }
+
                 if m.method == "any" && m.args.len() == 1 {
                     if let Expr::MethodCall(it) = m.receiver.as_ref() {
                         if it.method == "iter" && it.turbofish.is_none() && it.args.is_empty() {
@@ -1764,6 +2181,28 @@ impl<'a> L<'a> {
                         return Some(V::new(format!("{}.{method}({})", v.code, a.code), A::Bool));
                     }
                     ("is_empty", &A::Text, 0) => return Some(V::new(format!("{}.is_empty()", v.code), A::Bool)),
+                    ("strip_prefix" | "strip_suffix", &A::Text, 1) if self.r.method_keys_projection => {
+                        let needle = self.read(m.args.first()?, &A::Text)?;
+                        let id = self.serial;
+                        self.serial += 1;
+                        let (check, slice) = if method == "strip_prefix" {
+                            ("starts_with", format!("hopper_raw_{id}[hopper_needle_{id}.len()..]"))
+                        } else {
+                            ("ends_with", format!("hopper_raw_{id}[..hopper_raw_{id}.len()-hopper_needle_{id}.len()]"))
+                        };
+                        return Some(V::new(
+                            format!(
+                                "({{let hopper_raw_{id}={};let hopper_needle_{id}={};let hopper_strip_{id}:Option<str>=if hopper_raw_{id}.{check}(hopper_needle_{id}){{.Some({slice}.clone())}}else{{.None}};hopper_strip_{id}}})",
+                                v.code, needle.code
+                            ),
+                            A::Option(Box::new(A::Text)),
+                        ));
+                    }
+                    ("replace", &A::Text, 2) if self.r.method_keys_projection => {
+                        let a = self.read(&m.args[0], &A::Text)?;
+                        let b = self.read(&m.args[1], &A::Text)?;
+                        return Some(V::new(format!("{}.replace({},{})", v.code, a.code, b.code), A::Text));
+                    }
                     ("contains", A::Set(k), 1) => {
                         let a = self.read(m.args.first()?, k)?;
                         return Some(V::new(format!("{}.contains({})", v.code, a.code), A::Bool));
@@ -1834,6 +2273,51 @@ impl<'a> L<'a> {
             Expr::Call(c) => {
                 let Expr::Path(p) = c.func.as_ref() else { return None };
                 let s = &p.path.segments;
+                if s.len() == 1 && self.closures.contains_key(&s[0].ident.to_string()) {
+                    let closure = self.closures.get(&s[0].ident.to_string())?.clone();
+                    if !readonly_closure(&closure.body)
+                        || closure.capture.is_some()
+                        || closure.asyncness.is_some()
+                        || closure.constness.is_some()
+                        || closure.movability.is_some()
+                        || closure.lifetimes.is_some()
+                        || closure.inputs.len() != 1
+                        || c.args.len() != 1
+                        || !matches!(closure.output, ReturnType::Default)
+                    {
+                        return None;
+                    }
+                    let Pat::Type(arg) = closure.inputs.first()? else { return None };
+                    if !matches!(arg.ty.as_ref(),Type::Reference(r) if r.mutability.is_none()) {
+                        return None;
+                    }
+                    let Pat::Ident(p) = arg.pat.as_ref() else { return None };
+                    if p.by_ref.is_some() || p.mutability.is_some() || p.subpat.is_some() {
+                        return None;
+                    }
+                    let name = p.ident.to_string();
+                    if name.starts_with("hopper_") || self.env.contains_key(&name) {
+                        return None;
+                    }
+                    let Expr::Path(path) = c.args.first()? else { return None };
+                    if path.path.segments.len() != 1 {
+                        return None;
+                    }
+                    let argname = path.path.segments[0].ident.to_string();
+                    let binding = self.env.get(&argname)?.clone();
+                    if binding.mutable {
+                        return None;
+                    }
+                    let k = self.r.kind(&self.f.module, &arg.ty, self.f.owner.as_deref())?;
+                    if binding.k != k {
+                        return None;
+                    }
+                    let old = self.env.clone();
+                    self.env.insert(name, Binding { k, owned: false, mutable: false, code: binding.code });
+                    let result = self.expr(&closure.body, expected)?;
+                    self.env = old;
+                    return Some(result);
+                }
                 if s.iter().any(|s| !s.arguments.is_none()) {
                     return None;
                 }
@@ -1853,6 +2337,12 @@ impl<'a> L<'a> {
                     return Some(V::new("\"\"", A::Text));
                 }
                 if s.len() == 1 && c.args.len() == 1 {
+                    if self.r.method_keys_projection {
+                        if let Some(helper) = syntax_shapes::quote_scanner(self.r, &self.f.module, &s[0].ident.to_string()) {
+                            let a = self.read(c.args.first()?, &A::Text)?;
+                            return Some(V::new(format!("{helper}({})", a.code), A::Option(Box::new(A::U64))));
+                        }
+                    }
                     if self.r.mutable_mode {
                         if let Some(helper) = name_shapes::emit(self.r, &self.f.module, &s[0].ident.to_string()) {
                             let a = self.read(c.args.first()?, &A::Text)?;
@@ -1949,6 +2439,7 @@ impl<'a> L<'a> {
             }
             Expr::If(i) => {
                 let before = self.env.clone();
+                let old_indices = self.byte_indices.clone();
                 let cond = self.condition(&i.cond)?;
                 let k = if let Some(k) = expected {
                     k.clone()
@@ -1965,6 +2456,7 @@ impl<'a> L<'a> {
                 };
                 let then = self.block(&i.then_branch, &k)?;
                 self.env = before;
+                self.byte_indices = old_indices;
                 let other = if let Some((_, e)) = &i.else_branch {
                     let v = self.read(e, &k)?;
                     format!(
@@ -1996,11 +2488,15 @@ impl<'a> L<'a> {
                         return None;
                     }
                     let save = self.env.clone();
-                    let pat = self.pattern(&a.pat, &v.k)?;
-                    let guard = if let Some((_, g)) = &a.guard { format!(" if {}", self.condition(g)?) } else { String::new() };
-                    let body = self.read(&a.body, &k)?.code;
+                    let result = (|| -> Option<String> {
+                        let pat = self.pattern(&a.pat, &v.k)?;
+                        let guard =
+                            if let Some((_, g)) = &a.guard { format!(" if {}", self.condition(g)?) } else { String::new() };
+                        let body = self.read(&a.body, &k)?.code;
+                        Some(format!("{pat}{guard} => {body}"))
+                    })();
                     self.env = save;
-                    arms.push(format!("{pat}{guard} => {body}"));
+                    arms.push(result?);
                 }
                 Some(V::new(format!("match {} {{ {} }}", v.code, arms.join(", ")), k))
             }
@@ -2146,12 +2642,24 @@ impl<'a> L<'a> {
                 (v.k == *k).then_some(v.code)
             }
             Pat::Wild(_) => Some("_".into()),
-            Pat::Ident(i) if i.mutability.is_none() && i.by_ref.is_none() && i.subpat.is_none() => {
+            Pat::Ident(i)
+                if i.mutability.is_none()
+                    && (i.by_ref.is_none() || self.r.method_keys_projection && matches!(k, A::Boxed(_)))
+                    && i.subpat.is_none() =>
+            {
                 let n = i.ident.to_string();
+                if n == "None" && matches!(k, A::Option(_)) {
+                    self.r.unshadowed(&self.f.module, "Option")?;
+                    self.r.unshadowed(&self.f.module, "None")?;
+                    return Some(".None".into());
+                }
                 if n.starts_with("hopper_") {
                     return None;
                 }
-                if let Some((o, n, ks)) = self.variant(&parse_quote!(#i), Some(k)) {
+                let ident_path = &i.ident;
+                if let Some((o, n, ks)) =
+                    if i.by_ref.is_none() { self.variant(&parse_quote!(#ident_path), Some(k)) } else { None }
+                {
                     if ks.is_empty() {
                         return Some(format!("{o}.{n}"));
                     }
@@ -2175,6 +2683,13 @@ impl<'a> L<'a> {
                 Some(format!("{o}.{n}"))
             }
             Pat::TupleStruct(p) => {
+                if p.path.is_ident("Some") && p.elems.len() == 1 {
+                    if let A::Option(inner) = k {
+                        self.r.unshadowed(&self.f.module, "Option")?;
+                        self.r.unshadowed(&self.f.module, "Some")?;
+                        return Some(format!(".Some({})", self.pattern(p.elems.first()?, inner)?));
+                    }
+                }
                 let (o, n, ks) = self.variant(&p.path, Some(k))?;
                 if *k != A::Named(o.clone()) {
                     return None;
@@ -2298,6 +2813,16 @@ impl<'a> L<'a> {
         None
     }
     fn block(&mut self, b: &Block, expected: &A) -> Option<String> {
+        let old = self.env.clone();
+        let closures = self.closures.clone();
+        let indices = self.byte_indices.clone();
+        let result = self.block_inner(b, expected);
+        self.env = old;
+        self.closures = closures;
+        self.byte_indices = indices;
+        result
+    }
+    fn block_inner(&mut self, b: &Block, expected: &A) -> Option<String> {
         let save = self.env.clone();
         let old_closures = self.closures.clone();
         let mut out = vec![];
@@ -2337,11 +2862,40 @@ impl<'a> L<'a> {
                                 return None;
                             }
                         }
-                        let v = self.expr(&init.expr, None).or_else(|| self.expr(&init.expr, Some(&A::Text))).or_else(||{
+                        let named_match = if let (A::Result(k, _), Expr::Match(m)) = (&self.f.ret, init.expr.as_ref()) {
+                            if let A::Named(typ) = k.as_ref() {
+                                let ctor = |e: &Expr| -> bool {
+                                    let tail = if let Expr::Block(b) = e {
+                                        match b.block.stmts.last() {
+                                            Some(Stmt::Expr(x, None)) => x,
+                                            _ => return false,
+                                        }
+                                    } else {
+                                        e
+                                    };
+                                    matches!(tail,Expr::Call(c) if matches!(c.func.as_ref(),Expr::Path(p) if p.path.segments.len()==2&&p.path.segments[0].ident==typ.as_str()))
+                                };
+                                if m.arms.iter().all(|a| ctor(&a.body)) { Some(*k.clone()) } else { None }
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        let v = if let Some(k) = named_match {
+                            self.read(&init.expr, &k)?
+                        } else {
+                            self.expr(&init.expr, None).or_else(|| self.expr(&init.expr, Some(&A::Text))).or_else(||{
                             if matches!(init.expr.as_ref(),Expr::Match(m) if m.arms.iter().all(|a|matches!(a.body.as_ref(),Expr::Lit(l) if matches!(&l.lit,Lit::Int(n) if n.suffix().is_empty()))||matches!(a.body.as_ref(),Expr::Return(_)))) {
                                 self.expr(&init.expr,Some(&A::I32))
                             }else{None}
-                        }).or_else(||if self.r.context_owner.is_some(){self.expr(&init.expr,Some(&A::Bool))}else{None})?;
+                        }).or_else(||if self.r.context_owner.is_some(){self.expr(&init.expr,Some(&A::Bool))}else{None}).or_else(||{
+                            if self.r.context_owner.is_some()&&matches!(init.expr.as_ref(),Expr::If(_)|Expr::Match(_)){
+                                if let A::Result(k,_)=&self.f.ret{if matches!(k.as_ref(),A::Named(_)){let k=k.as_ref().clone();return self.expr(&init.expr,Some(&k))}}
+                            }
+                            None
+                        })?
+                        };
                         if !v.owned && !self.r.copy(&v.k) {
                             return None;
                         }
@@ -2358,7 +2912,19 @@ impl<'a> L<'a> {
                         if init.diverge.is_some() {
                             return None;
                         }
-                        let v = self.expr(&init.expr, None)?;
+                        let v = if let Some(v) = self.expr(&init.expr, None) {
+                            v
+                        } else {
+                            // Only infer unsigned bounds from the actual parse/filter
+                            // use. Text literals have an unambiguous scalar type.
+                            let mut ks = vec![];
+                            for p in &p.elems {
+                                let Pat::Ident(i) = p else { return None };
+                                let n = i.ident.to_string();
+                                ks.push(self.hints.get(&n).cloned().unwrap_or(A::Text));
+                            }
+                            self.read(&init.expr, &A::Tuple(ks))?
+                        };
                         let A::Tuple(ks) = v.k else { return None };
                         if !v.owned || ks.len() != p.elems.len() {
                             return None;
@@ -2367,7 +2933,10 @@ impl<'a> L<'a> {
                         let mut seen = BTreeSet::new();
                         for (pat, k) in p.elems.iter().zip(ks) {
                             let Pat::Ident(p) = pat else { return None };
-                            if p.subpat.is_some() || p.by_ref.is_some() || p.mutability.is_some() {
+                            if p.subpat.is_some()
+                                || p.by_ref.is_some()
+                                || (p.mutability.is_some() && !self.r.method_keys_projection)
+                            {
                                 return None;
                             }
                             let n = p.ident.to_string();
@@ -2378,7 +2947,7 @@ impl<'a> L<'a> {
                             if self.env.values().any(|b| b.code == code) {
                                 return None;
                             }
-                            self.env.insert(n, Binding { k, owned: true, mutable: false, code: code.clone() });
+                            self.env.insert(n, Binding { k, owned: true, mutable: p.mutability.is_some(), code: code.clone() });
                             names.push(code)
                         }
                         out.push(format!("let ({}) = {}", names.join(", "), v.code));
@@ -2438,7 +3007,7 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
             })
     });
     let context = owner.is_some() && !record;
-    if !record && !closed_expr_subset(f.body.as_ref()?) {
+    if !record && !closed_expr_subset(f.body.as_ref()?) && !syntax_shapes::formatter_shape(f.body.as_ref()?) {
         return None;
     }
     let mutable_mode = context && matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.mutability.is_some());
@@ -2468,6 +3037,7 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
         context_methods: BTreeMap::new(),
         context_mutations: BTreeMap::new(),
         mutable_mode,
+        method_keys_projection: false,
         evidence: BTreeMap::new(),
         helpers: BTreeMap::new(),
     };
@@ -2492,11 +3062,18 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
             for field in &fields.named {
                 let n = field.ident.as_ref()?.to_string();
                 if planned.contains(&n) {
-                    if !field.attrs.iter().all(doc) || matches!(field.ty, Type::Reference(_)) {
+                    if !field.attrs.iter().all(doc) {
                         return None;
                     }
-                    let k = r.kind(&path, &field.ty, None)?;
-                    if !r.copy(&k) && !matches!(k, A::Map(..) | A::Set(..)) {
+                    let k = if n == "all" && r.context_methods.contains_key("has_method") {
+                        syntax_shapes::method_keys_projection(&mut r, &path, owner, &field.ty)?
+                    } else {
+                        if matches!(field.ty, Type::Reference(_)) {
+                            return None;
+                        }
+                        r.kind(&path, &field.ty, None)?
+                    };
+                    if !r.copy(&k) && !matches!(k, A::Map(..) | A::Set(..)) && !(r.method_keys_projection && n == "all") {
                         return None;
                     }
                     r.context_fields.insert(n, k);
@@ -2543,7 +3120,7 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
         });
     }
     if r.context_owner.is_some() {
-        if r.mutable_mode {
+        if r.mutable_mode && r.context_mutations.get(name).is_some_and(|m| !m.is_empty()) {
             code.push_str(&format!("// Mutable receiver projection: exact fields {}; read-only/mutable signatures track original reachable effects. Other owner state is untouched.\n",r.context_fields.keys().cloned().collect::<Vec<_>>().join(", ")));
         } else if r.context_fields.is_empty() {
             code.push_str("// Receiver-free adapter: original immutable self is not accessed, including transitive calls.\n")
@@ -2792,5 +3369,42 @@ mod tests {
         ] {
             assert!(fixture(src, "Owner::a").is_none(), "accepted unsupported mutation {src}")
         }
+    }
+    #[test]
+    fn unsigned_decimal_and_option_error_are_exact_shapes() {
+        let src = r#"#[derive(Clone)]struct Item{code:String} struct Owner{}
+            impl Owner{fn a(&self,x:&Item)->Result<u32,String>{x.code.parse::<u32>().ok().filter(|n|*n<32u32).ok_or_else(||"bad".into())}}"#;
+        let (code, _) = fixture(src, "Owner::a").unwrap();
+        assert!(
+            code.contains("hopper_unsigned_decimal_u32")
+                && code.contains("4294967295u64")
+                && code.contains("hopper_filter_result")
+                && code.contains(".Err(")
+        );
+    }
+    #[test]
+    fn immediate_pure_typed_borrowed_closure() {
+        let src = r#"#[derive(Clone)]struct Item{code:String}struct Owner{}
+            impl Owner{fn a(&self,x:&Item)->String{let f=|e:&Item|e.code.clone();format!("{}:{}",f(x),f(x))}}"#;
+        let (code, _) = fixture(src, "Owner::a").unwrap();
+        assert!(code.contains("x.code.clone()"));
+    }
+    #[test]
+    fn refuses_noncanonical_unsigned_or_hidden_projection_effects() {
+        for src in [
+            r#"#[derive(Clone)]struct Item{code:String}struct Owner{}impl Owner{fn a(&self,x:&Item)->Option<u64>{x.code.parse::<u64>().ok()}}"#,
+            r#"#[derive(Clone)]struct Item{code:String}struct Owner{}impl Owner{fn a(&self,x:&Item)->Option<u32>{x.code.parse::<u32>().ok().filter(|n|{println!("effect");*n<32u32})}}"#,
+            r#"#[derive(Clone)]struct Item{code:String}struct Owner{}impl Owner{fn a(&self,x:&Item)->Result<u32,String>{x.code.parse::<u32>().ok().ok_or_else(||{println!("effect");"bad".into()})}}"#,
+            r#"#[derive(Clone)]struct Item{code:String}struct Owner{}impl Owner{fn a(&self,x:&Item)->String{let f=|e:&Item|e.code.clone();let next=x.code.clone();f(x)}}"#,
+            r#"struct All{methods:Vec<bool>}struct Owner<'a>{all:&'a All}impl Owner<'_>{fn a(&self,class:usize)->bool{self.all.methods[class]}}"#,
+        ] {
+            assert!(fixture(src, "Owner::a").is_none(), "accepted unsupported expression shape {src}")
+        }
+        let unrelated: Block = parse_quote!({
+            let mut out = String::new();
+            out.push('x');
+            Ok(out)
+        });
+        assert!(!syntax_shapes::formatter_shape(&unrelated));
     }
 }

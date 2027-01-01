@@ -10,6 +10,7 @@ pub struct ConfigAliasProof{
     pub root:str,pub statements:u64
 }
 priv struct ConfigAliasFrame{root:u64,inner:u64,ownership:u64,binding:u64,options:Vec<ConfigAliasOption>}
+priv struct ConfigOwnedSchema{root:u64,hud:ClassInfo,ownership:u64,get:u64,save:u64,options:Vec<ConfigAliasOption>}
 priv fn ca_import(g:SemanticGraph,file:u64,name:str,full:str)->bool{
     let count=0u64
     for i in g.file_infos[file].imports{
@@ -153,7 +154,7 @@ priv fn ca_root_fields(g:SemanticGraph,root:ClassInfo,inner:ClassInfo,owned:u64)
     }
     true
 }
-priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAliasProof>{
+priv fn ca_schema(g:SemanticGraph,root:ClassInfo)->Option<ConfigOwnedSchema>{
     if root.parent is .Some(_)||root.kind!="class_declaration"||root.open||root.mixin||root.superclass!=""||
         !root.modifiers.contains("public")||!ca_basename(g,root)||root.interfaces.len()!=1||
         resolve_type(g,root.at.file,.Some(root.id),root.interfaces[0]).canonical!="me.shedaniel.autoconfig.ConfigData"||
@@ -193,6 +194,33 @@ priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAlias
     for mid in hud.methods{if !ca_inner_getter(g,hud,g.methods[mid]){return .None}}
     for r in ast_named(g.files,hud.body){if !one_of(["field_declaration","method_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
     for r in ast_named(g.files,root.body){if !one_of(["field_declaration","method_declaration","class_declaration","enum_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
+    .Some(ConfigOwnedSchema{root:root.id,hud:hud.clone(),ownership:hud_field,get,save,options:opts})
+}
+
+priv fn ca_closed_classes(g:SemanticGraph,schema:ConfigOwnedSchema,owner:u64)->bool{
+    // Exactly the two top-level classes and the single owned nested
+    // config object; enum options are inert simple source declarations.
+    for c in g.classes{
+        if c.id==schema.root||c.id==schema.hud.id||c.id==owner{continue}
+        if c.parent!=.Some(schema.root)||c.kind!="enum_declaration"||c.open||c.interfaces.len()!=0||c.methods.len()!=0||c.annotations.len()!=0{return false}
+        for fid in c.fields{if !g.fields[fid].enum_constant{return false}}
+        for r in ast_named(g.files,c.body){
+            let k=ast_kind(g.files,r)
+            if k=="enum_constant"{
+                if ast_field(g.files,r,"arguments") is .Some(_)||ast_named(g.files,r).len()!=1{return false}
+            }else if k=="enum_body_declarations"{
+                if ast_named(g.files,r).len()!=0{return false}
+            }else if k!="line_comment"&&k!="block_comment"{return false}
+        }
+    }
+    true
+}
+
+priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAliasProof>{
+    let schema=ca_schema(g,root)?
+    let hud=schema.hud.clone();let hud_field=schema.ownership
+    let get=schema.get;let save=schema.save
+    let opts=schema.options.clone()
     let oid=context(g,route.node).class_id?
     let owner=g.classes[oid]
     if owner.id==root.id||owner.at.file==root.at.file||owner.parent is .Some(_)||owner.kind!="class_declaration"||owner.open||owner.mixin||owner.superclass!=""||
@@ -217,21 +245,7 @@ priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAlias
         if !f.modifiers.contains("static")||f.annotations.len()!=0||f.modifiers.contains("volatile"){return .None}
         if f.initializer is .Some(n)&&ast_kind(g.files,n)!="null_literal"{return .None}
     }
-    // Exactly the two top-level classes and the single owned nested
-    // config object; enum options are inert simple source declarations.
-    for c in g.classes{
-        if c.id==root.id||c.id==hud.id||c.id==owner.id{continue}
-        if c.parent!=.Some(root.id)||c.kind!="enum_declaration"||c.open||c.interfaces.len()!=0||c.methods.len()!=0||c.annotations.len()!=0{return .None}
-        for fid in c.fields{if !g.fields[fid].enum_constant{return .None}}
-        for r in ast_named(g.files,c.body){
-            let k=ast_kind(g.files,r)
-            if k=="enum_constant"{
-                if ast_field(g.files,r,"arguments") is .Some(_)||ast_named(g.files,r).len()!=1{return .None}
-            }else if k=="enum_body_declarations"{
-                if ast_named(g.files,r).len()!=0{return .None}
-            }else if k!="line_comment"&&k!="block_comment"{return .None}
-        }
-    }
+    if !ca_closed_classes(g,schema,owner.id){return .None}
     let cb=lambda_listener(g,route)?
     if ast_kind(g.files,cb.body)!="block"{return .None}
     let children=ast_named(g.files,cb.body)

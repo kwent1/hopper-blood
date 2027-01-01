@@ -1,0 +1,6791 @@
+{
+  "native_sha256": "56af73d002cc6a517a19af5c08b2903de08179e837e3c59cc3738aa11b50be0b",
+  "backend_sha256": "dc62b316d0980ebec8412fb30bbf8f1ef2bdebe72e8c8fa38ad6018ae53f09a0",
+  "prior_sha256": "c229422fe0b1f96158a5b9477fa49c7337406a250bab7afb19085762932c1345",
+  "prior_stateful_count": 77,
+  "prior_stateful_unchanged": 77,
+  "prior_exact_original": 10,
+  "native_exact_original": 10,
+  "changed": [],
+  "lost_prior_exact": [],
+  "rows": [
+    {
+      "suite": "standalone",
+      "case": "capture_row68_imported",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "mutable_owned_array_and_list",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "nullable_reset_and_boolean",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "capture_row68_raw_missing_imports",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "list_alias",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "standalone",
+      "case": "external_escape",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "standalone",
+      "case": "static_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "standalone",
+      "case": "unchecked_division",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "unchecked_array_index",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "public_mutable_array",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "out_of_bounds_array",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "standalone",
+      "case": "null_identity",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "standalone",
+      "case": "unproved_local_array",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "mixed_retained_end_tick",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "nullable_bool_const_array_start_tick",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "nested_static_arguments_order",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "direct_outer_field",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "unknown_callback",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "instance_qualified_static",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "list_alias",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "external_escape",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "uncertain_array_index",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "unproved_local_array",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "string_reference_identity",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "wrong_generic_constructor",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "outer_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "outer_static_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "alternate_method",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "pre_registration_state_write",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "unresolved_imports",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "unchecked_division",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "nested",
+      "case": "synchronized_method",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "retained_ledger_transitive_pure_calc",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "pure_sibling_direct_and_transitive",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "cyclic_class_reference_acyclic_method_calls",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "disconnected_sibling",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "cross_direct_field",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "cross_field_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "pure_call_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "static_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "unknown_receiver",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "instance_qualified_static",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "name_collision",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "cross_owned_list_accessor",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "unknown_pure_helper",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "synchronized_helper",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "nullable_reference_projection",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "collection_reference_argument",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "cross",
+      "case": "partial_hook",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "linked",
+      "case": "same_module",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "mixed_prefix",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "negative_short_circuit",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "transitive_three_classes",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "same_class_and_foreign",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "foreign_file_nested",
+      "unchanged_prior": true,
+      "prior_exact_original": true,
+      "native_exact_original": true
+    },
+    {
+      "suite": "linked",
+      "case": "retained_field",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "linked",
+      "case": "unresolved_method",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "linked",
+      "case": "wrong_receiver",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "linked",
+      "case": "name_collision",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "linked",
+      "case": "prior_class_module",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "three_files_transitive_retained_ledger_pure_calc",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "three_files_callback_public_ledger",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "two_files_cross_retained",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "missing_explicit_import",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "wildcard_import",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "nonpublic_nested_class",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "nonpublic_carrier",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "nonpublic_foreign_method",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "wrong_utility_import",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "private_foreign_method",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "direct_cross_file_field",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "cross_initializer_dependency",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "carrier_initializer",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "module_name_collision",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "wrong_public_filename",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "instance_qualifier",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    },
+    {
+      "suite": "multifile",
+      "case": "partial_callback",
+      "unchanged_prior": true,
+      "prior_exact_original": false,
+      "native_exact_original": false
+    }
+  ],
+  "previous_persistence": [
+    {
+      "case": "own-save-wrapper",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 2,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "own-AutoConfig-holder",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 2,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "false-setting",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"false\");"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 2,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"false\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "save-alone",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 1,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 1,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": []
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 1,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "named-holder-only",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): fake.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): fake.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): fake.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "different-owned-class",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): AutoConfig.getConfigHolder(Other.class).save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(Other.class).save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(Other.class).save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "unknown-receiver",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 1,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "non-sibling-write",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if true {",
+                "    host.set_setting(ID, \"shown\", \"true\");",
+                "}",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if true {",
+                "    // TODO (Java): ModConfig.get().shown = true;",
+                "}",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 3,
+        "converted": 2,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 3,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if true {",
+                "    host.set_setting(ID, \"shown\", \"true\");",
+                "}"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 3,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if true {",
+                "    // TODO (Java): ModConfig.get().shown = true;",
+                "}",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "nonliteral-write",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = unknown();",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 1,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = unknown();"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = unknown();",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "not-zero-argument-save",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save(1);"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save(1);"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 1,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save(1);"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save(1);"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "fake-AutoConfig-import",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "fake-config-owner-API",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "fake-config-data",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "extra-wrapper-side-effect",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "private-field",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "known-standard-registration",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 2,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Extra.java",
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "unknown-serializer",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Extra.java",
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "observable-save-listener",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "ModConfig.shown"
+          }
+        ],
+        "statements": 2,
+        "converted": 1,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"true\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Extra.java",
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          }
+        ],
+        "statements": 2,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig.get().shown = true;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    }
+  ],
+  "previous_alias": [
+    {
+      "case": "imported_registered_capture",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          },
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.shown"
+          },
+          {
+            "key": "big",
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.big"
+          }
+        ],
+        "statements": 5,
+        "converted": 5,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      },
+      "jvm": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "96a2030eb022b3b3adc85dd4220d2be09277fde9e2e20d2cc75e08cc2b0ea464",
+        "first": [
+          "0|false|true|5|RIGHT|false",
+          "1|false|false|5|RIGHT|false",
+          "2|false|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|true|5|RIGHT|false",
+          "4999|false|false|5|RIGHT|false",
+          "5000|false|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "96a2030eb022b3b3adc85dd4220d2be09277fde9e2e20d2cc75e08cc2b0ea464",
+        "first": [
+          "0|false|true|5|RIGHT|false",
+          "1|false|false|5|RIGHT|false",
+          "2|false|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|true|5|RIGHT|false",
+          "4999|false|false|5|RIGHT|false",
+          "5000|false|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "original_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "96a2030eb022b3b3adc85dd4220d2be09277fde9e2e20d2cc75e08cc2b0ea464",
+        "first": [
+          "0|false|true|5|RIGHT|false",
+          "1|false|false|5|RIGHT|false",
+          "2|false|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|true|5|RIGHT|false",
+          "4999|false|false|5|RIGHT|false",
+          "5000|false|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_jvm_equal": true,
+      "original_jvm_equal": true
+    },
+    {
+      "case": "nested_negated_condition",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if !host.setting_bool(\"shown\").unwrap_or(false) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"true\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if(!options.hud.shown){options.hideCrosshair=true;}",
+                "// TODO (Java): options.hud.shown = !options.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          },
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.shown"
+          },
+          {
+            "key": "big",
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.big"
+          }
+        ],
+        "statements": 5,
+        "converted": 5,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if !host.setting_bool(\"shown\").unwrap_or(false) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"true\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if(!options.hud.shown){options.hideCrosshair=true;}",
+                "// TODO (Java): options.hud.shown = !options.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      },
+      "jvm": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "529776733345ddcc7c1988ac9e705678e5975e384b67c42688c579800dbf9cbf",
+        "first": [
+          "0|true|true|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|true|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|true|true|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|true|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "529776733345ddcc7c1988ac9e705678e5975e384b67c42688c579800dbf9cbf",
+        "first": [
+          "0|true|true|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|true|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|true|true|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|true|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "original_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "529776733345ddcc7c1988ac9e705678e5975e384b67c42688c579800dbf9cbf",
+        "first": [
+          "0|true|true|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|true|true|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|true|true|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|true|true|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_jvm_equal": true,
+      "original_jvm_equal": true
+    },
+    {
+      "case": "nested_condition_root_toggle",
+      "positive": true,
+      "unchanged_prior": true,
+      "exact_original_core_projection": true,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"shown\").unwrap_or(false) {",
+                "    host.set_setting(ID, \"shown\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"hide_crosshair\", if !host.setting_bool(\"hide_crosshair\").unwrap_or(true) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if(c.hud.shown){c.hud.shown=false;}",
+                "// TODO (Java): c.hideCrosshair=!c.hideCrosshair;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          },
+          {
+            "key": "shown",
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.shown"
+          },
+          {
+            "key": "big",
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ],
+            "kind": {
+              "Toggle": false
+            },
+            "java": "Hud.big"
+          }
+        ],
+        "statements": 5,
+        "converted": 5,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"shown\").unwrap_or(false) {",
+                "    host.set_setting(ID, \"shown\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"hide_crosshair\", if !host.setting_bool(\"hide_crosshair\").unwrap_or(true) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if(c.hud.shown){c.hud.shown=false;}",
+                "// TODO (Java): c.hideCrosshair=!c.hideCrosshair;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      },
+      "jvm": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "ffbe7970e57bc971aef930abe9cab81ecdf6cc65a64f064ba62898a2c7a0ef77",
+        "first": [
+          "0|false|false|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|false|false|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|false|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|false|false|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "ffbe7970e57bc971aef930abe9cab81ecdf6cc65a64f064ba62898a2c7a0ef77",
+        "first": [
+          "0|false|false|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|false|false|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|false|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|false|false|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "original_runtime": {
+        "ok": true,
+        "returncode": 0,
+        "lines": 5001,
+        "stdout_sha256": "ffbe7970e57bc971aef930abe9cab81ecdf6cc65a64f064ba62898a2c7a0ef77",
+        "first": [
+          "0|false|false|5|RIGHT|false",
+          "1|true|false|5|RIGHT|false",
+          "2|false|false|5|RIGHT|false"
+        ],
+        "last": [
+          "4998|false|false|5|RIGHT|false",
+          "4999|true|false|5|RIGHT|false",
+          "5000|false|false|5|RIGHT|false"
+        ],
+        "error": null
+      },
+      "native_jvm_equal": true,
+      "original_jvm_equal": true
+    },
+    {
+      "case": "fake_autoconfig",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "unknown_serializer",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "fake_config_data",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "shadowed_holder_receiver",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "observable_save",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "nested_alias_multiple_instances",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 4,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "null_owned_field",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 4,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "excluded_owned",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 4,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "transient_owned",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 4,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "enum_initializer",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "conditional_only_save",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): if(c.hideCrosshair){c.hud.shown=false;}",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 4,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"shown\", \"false\");",
+                "}"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 4,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if(c.hideCrosshair){c.hud.shown=false;}",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "alias_reassigned",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): c=other();",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 4,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 1,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): c=other();",
+                "// TODO (Java): c.hud.shown=false;"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 4,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): c=other();",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "alias_escape",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): foreign(c);",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 4,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 3,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): foreign(c);",
+                "host.set_setting(ID, \"shown\", \"false\");"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 4,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): foreign(c);",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "wrong_save_owner",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 2,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"false\");",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 3,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): other.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "side_effect_after_save",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c=ModConfig.get();",
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();",
+                "// TODO (Java): foreign();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 4,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 3,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "host.set_setting(ID, \"shown\", \"false\");",
+                "// TODO (Java): foreign();"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 4,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): c.hud.shown=false;",
+                "// TODO (Java): ModConfig.save();",
+                "// TODO (Java): foreign();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "private_nested_access",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "nested_inheritance",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "Main.java",
+          "ModConfig.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "Main.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    },
+    {
+      "case": "raw_capture_6cc13d19_missing_imports",
+      "positive": false,
+      "unchanged_prior": true,
+      "exact_original_core_projection": false,
+      "native_core": {
+        "classes": [],
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "F0.java",
+              "lines": [
+                "// TODO (Java): ModConfig c = ModConfig.get();",
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO: the code below must only run when the Java above doesn't leave first.",
+                "// TODO (Java): c.hud.shown = !c.hud.shown; ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "sunrise": {},
+        "key_defaults": {},
+        "keys": [],
+        "key_ids": {},
+        "variables": [],
+        "settings": [
+          {
+            "key": "hide_crosshair",
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ],
+            "kind": {
+              "Toggle": true
+            },
+            "java": "ModConfig.hideCrosshair"
+          },
+          {
+            "key": "size",
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ],
+            "kind": {
+              "Range": {
+                "min": 1.0,
+                "max": 20.0,
+                "step": 1.0,
+                "default": 5.0
+              }
+            },
+            "java": "ModConfig.size"
+          },
+          {
+            "key": "mode",
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ],
+            "kind": {
+              "Choice": {
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ],
+                "default": 1
+              }
+            },
+            "java": "ModConfig.mode"
+          }
+        ],
+        "statements": 3,
+        "converted": 0,
+        "kept": 0,
+        "warnings": [],
+        "resource_fragments": [],
+        "complete": false
+      },
+      "original_core": {
+        "classes": [],
+        "converted": 5,
+        "hooks": {
+          "client_tick_post": [
+            {
+              "file": "F0.java",
+              "lines": [
+                "if host.setting_bool(\"hide_crosshair\").unwrap_or(true) {",
+                "    host.set_setting(ID, \"hide_crosshair\", \"false\");",
+                "}",
+                "host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+              ]
+            }
+          ]
+        },
+        "kept": 0,
+        "key_defaults": {},
+        "selected_paths": [
+          "F0.java",
+          "F1.java"
+        ],
+        "settings": [
+          {
+            "java": "ModConfig.hideCrosshair",
+            "key": "hide_crosshair",
+            "kind": {
+              "Toggle": true
+            },
+            "label": "Hide crosshair",
+            "lang": [
+              ".option.hideCrosshair",
+              ".midnightconfig.hideCrosshair",
+              ".config.hideCrosshair"
+            ]
+          },
+          {
+            "java": "ModConfig.size",
+            "key": "size",
+            "kind": {
+              "Range": {
+                "default": 5.0,
+                "max": 20.0,
+                "min": 1.0,
+                "step": 1.0
+              }
+            },
+            "label": "Size",
+            "lang": [
+              ".option.size",
+              ".midnightconfig.size",
+              ".config.size"
+            ]
+          },
+          {
+            "java": "ModConfig.mode",
+            "key": "mode",
+            "kind": {
+              "Choice": {
+                "default": 1,
+                "options": [
+                  "Left",
+                  "Right",
+                  "In the middle"
+                ]
+              }
+            },
+            "label": "Mode",
+            "lang": [
+              ".option.mode",
+              ".midnightconfig.mode",
+              ".config.mode"
+            ]
+          },
+          {
+            "java": "Hud.shown",
+            "key": "shown",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Shown",
+            "lang": [
+              ".option.shown",
+              ".midnightconfig.shown",
+              ".config.shown"
+            ]
+          },
+          {
+            "java": "Hud.big",
+            "key": "big",
+            "kind": {
+              "Toggle": false
+            },
+            "label": "Big",
+            "lang": [
+              ".option.big",
+              ".midnightconfig.big",
+              ".config.big"
+            ]
+          }
+        ],
+        "statements": 5,
+        "sunrise": {
+          "client_tick_post": [
+            {
+              "file": "F0.java",
+              "lines": [
+                "// TODO (Java): if (c.hideCrosshair) { c.hideCrosshair = false; }",
+                "// TODO (Java): c.hud.shown = !c.hud.shown;",
+                "// TODO (Java): ModConfig.save();"
+              ]
+            }
+          ]
+        },
+        "variables": []
+      }
+    }
+  ]
+}

@@ -631,3 +631,45 @@ The [source-resolved key class helper route](KEY-CLASS-HELPERS.md) covers
 class methods called from a tick listener with verified KeyMapping/client
 arguments, the exact registered key identity, and closed source-scoped
 delegation. It is separate from the general immutable class module writer.
+
+
+### Source-declared scalar overload families
+
+The [scalar overload rule](class_overloads.blood) replaces blanket
+overload refusal only for bounded, fully source-known primitive
+signatures. Static families and statically dispatched private/final
+instance families receive the original source-order Rust names
+(first unchanged, then suffixes 2, 3, and so on). Constructors,
+mixed static/instance families, unresolved signatures, virtual instance
+receivers, shared/reference signatures and normalized or generated
+method/field-name collisions remain refused.
+
+A call is resolved against the **complete declared family before checking
+which methods actually emitted**. One arity match permits primitive
+widening only; several arity matches require a unique exact argument-type
+signature, as in the original Writer::pick. Method invocation cannot
+borrow assignment-context integer-literal narrowing. The selected body
+must itself be ready. A failed but known sibling never redirects a call
+to a different ready Rust method. External class metadata carries the
+whole declared scalar family even when a member is unavailable; source
+identity, visibility and the actual emitted selected target are still
+required. Mixed visibility outside the source owner remains refused.
+
+The original overdeep calls-in-calls capture (60 nested calls) keeps
+its f method as a TODO while retaining the two independent original
+overload declarations g and g_2. Separately valid small Java fixtures
+exercise exact int/float calls, unique-arity widening, final instance
+constructor/field calls, explicit public cross-file imports, and
+signature-known unsupported siblings. The [differential driver](class_overloads_differential.py)
+compares actual original and Blood-generated standalone Rust runtime
+with JVM observations, including signed integer limits, NaN, signed zero
+and infinities. It neither reconstructs missing bodies nor claims general
+Java overload or gameplay support.
+
+The [integrated differential receipt](class-overloads-differential-results.json)
+records 220 matching runtime observations across six source projects,
+retention of every prior emitted function's bytes, ten explicit refusal
+variants (including the reproduced unresolved suffix collision), and
+identical native folder/app class output. The
+[69 original class capture regression](class-overloads-original-regression-results.json)
+checks that earlier methods and exact modules are retained.

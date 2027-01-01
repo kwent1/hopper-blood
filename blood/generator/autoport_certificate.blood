@@ -143,10 +143,10 @@ pub fn certify_java_source(path:str,source:str,start:bool=false)->JavaCompleteCe
 }
 
 // Multiple-END lexical verifier stays beside its private cursor methods.
-struct MultiChatCert {class_name:str,class_path:str,source_path:str,callbacks:Vec<Vec<str>>}
+struct MultiChatCert {class_name:str,class_path:str,source_path:str,callbacks:Vec<Vec<str>>,starts:Vec<bool>=[]}
 
 // Exact independent lexical whole source: no state, key, START or extra work.
-priv fn certify_multi_java_source(path:str,text:str)->MultiChatCert fails {Invalid} {
+priv fn certify_multi_java_source(path:str,text:str,mixed:bool=false)->MultiChatCert fails {Invalid} {
     let c=CertCursor{tokens:lex_complete(text)?,at:0}
     c.expect("package")?;let package=c.qualified()?;c.expect(";")?
     let imports=Set.new<str>();let allowed:Vec<str>=["net.fabricmc.api.ClientModInitializer","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","net.minecraft.network.chat.Component"]
@@ -157,10 +157,14 @@ priv fn certify_multi_java_source(path:str,text:str)->MultiChatCert fails {Inval
     if imports.len()!=3 {fail Invalid{message:"Multiple END certificate requires exact three imports"}}
     c.sequence(["public","final","class"])?;let cls=c.ident()?
     c.sequence(["implements","ClientModInitializer","{","@","Override","public","void","onInitializeClient","(",")","{"])?
-    let callbacks:Vec<Vec<str>>=[]
+    let callbacks:Vec<Vec<str>>=[];let starts:Vec<bool>=[]
     while c.peek()!="}" {
-        if callbacks.len()>=4 {fail Invalid{message:"Multiple END callback budget exceeded"}}
-        c.sequence(["ClientTickEvents",".","END_CLIENT_TICK",".","register","("])?;let client=c.ident()?
+        if callbacks.len()>=(if mixed {2u64}else{4u64}) {fail Invalid{message:"Ordered tick callback budget exceeded"}}
+        c.sequence(["ClientTickEvents","."])?
+        let event=c.take()?;let start=event=="START_CLIENT_TICK"
+        if !(event=="END_CLIENT_TICK"||(mixed&&start)) {fail Invalid{message:"Unsupported ordered tick event"}}
+        c.sequence([".","register","("])?;let client=c.ident()?
+        if mixed {starts.push(start)}
         c.sequence(["->","{","if","(",client.clone(),".","player","==","null",")","return",";"])?
         callbacks.push(complete_chat_messages(mut c,client)?)
         c.sequence(["}",")",";"])?
@@ -168,5 +172,6 @@ priv fn certify_multi_java_source(path:str,text:str)->MultiChatCert fails {Inval
     c.sequence(["}","}"])?
     let class_path="${package.replace(".","/")}/$cls"
     if callbacks.len()<2||c.at!=c.tokens.len()||path!="src/main/java/$class_path.java" {fail Invalid{message:"Multiple END certificate requires exactly 2..4 complete callbacks and one source owner"}}
-    MultiChatCert{class_name:"$package.$cls",class_path,source_path:path.clone(),callbacks}
+    if mixed&&(starts.len()!=2||starts[0]==starts[1]) {fail Invalid{message:"Mixed phase requires one START and one END"}}
+    MultiChatCert{class_name:"$package.$cls",class_path,source_path:path.clone(),callbacks,starts}
 }

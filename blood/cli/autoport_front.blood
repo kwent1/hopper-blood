@@ -36,20 +36,22 @@ pub fn certificate_matches(c:AutoportCertificate,p:AutoportPin,jar_hash:str,mod_
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let start=c.certification=="strict_fabric_start_guarded_literal_chat_v1"
     let multi=c.certification=="strict_fabric_ordered_multi_end_guarded_literal_chat_v1"
+    let mixed=c.certification=="strict_fabric_mixed_start_end_guarded_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
     let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_stride_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_at_least_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_greater_counter_guarded_literal_chat_v1"
     let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
-    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross&&!state&&!window&&!start&&!multi)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
+    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross&&!state&&!window&&!start&&!multi&&!mixed)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
     if key&&c.converter_statements<4u64{return false}
     if start&&(c.source_files.len()!=1u64||c.converter_statements<3u64||c.converter_statements>18u64){return false}
     if multi&&(c.source_files.len()!=1u64||c.converter_statements<6u64||c.converter_statements>72u64){return false}
+    if mixed&&(c.source_files.len()!=1u64||c.converter_statements<6u64||c.converter_statements>36u64){return false}
     if cross&&(c.source_files.len()!=2u64||c.converter_statements<3u64){return false}
     if state&&(c.source_files.len()!=1u64||c.converter_statements<6u64||c.converter_statements>21u64){return false}
     if window&&(c.source_files.len()!=1u64||c.converter_statements<8u64||c.converter_statements>23u64){return false}
     if c.converter_kept!=0u64||c.converter_converted==0u64||c.converter_statements!=c.converter_converted||!c.missing.is_empty()||c.source_class==""||c.source_files.is_empty(){return false}
     let paths=Set.new<str>()
     for f in c.source_files{if !hopper.network.portable_export_path(f)||!f.ends_with(".java")||!paths.insert(f.lower()){return false}}
-    if cross||state||window||start||multi{
+    if cross||state||window||start||multi||mixed{
         // The complete source certificate records entry (and, for cross-file, helper) source paths.
         // Bind the first source path to the entry class owner.
         // The cross-file source certificate records the two distinct files in

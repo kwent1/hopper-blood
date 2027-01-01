@@ -126,3 +126,13 @@ Tags and ranking are hints only, not source validity or a conversion metric.
 Every candidate requires real original-vs-native output, valid Java compile
 where possible, actual SDK checks, guard retention and human-reviewed
 integration; it never changes the source or publishes anything.
+
+A fresh typed-field-aware replay of the unchanged wave13 executables reproduced
+all 363 prior row summaries exactly. [Field breakdown](full-original-corpus-wave13-projections.json):
+71 class-only, 128 hook/count/kept-only, 26 mixed discrepancies, 138 exact.
+No serialization-only or metadata-only cases in this replay. The normalized
+class/hook distinction identifies where work should be assigned without
+deducing runtime correctness from matching counts. Newly generated receipts
+carry these exact field lists and the queue routes count-equal differences
+to separate projection lanes. Sixteen queue/projection tests pass, including
+typed JSON equality, stale hashes and inconsistent projection refusal.

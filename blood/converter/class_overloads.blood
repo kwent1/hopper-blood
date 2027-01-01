@@ -1,0 +1,99 @@
+namespace converter
+
+// Source-declared scalar overload families. Preserve Java identity and the
+// original source-order Rust suffix, never select a sibling just because
+// the exact declared target failed its independent whole-method proof.
+priv fn ct_overload_scalar(ty:CT)->bool{ct_numeric(ty)||ty==.Bool}
+priv fn ct_overload_signature_same(a:CM,b:CM)->bool{
+    if a.params.len()!=b.params.len(){return false}
+    for i in 0..a.params.len(){if a.params[i].ty!=b.params[i].ty{return false}}
+    true
+}
+priv fn ct_overload_name(base:str,at:u64)->str{
+    if at==0{return base.clone()}
+    "${base}_${at+1u64}"
+}
+priv fn ct_overload_declaration(m:CM,methods:Vec<CM>,left:Vec<str>,fields:Vec<CF>,enabled:bool)->Option<CM>{
+    if ct_in(left,m.java){return .None}
+    let group:Vec<CM>=[]
+    for candidate in methods{if candidate.rust==m.rust{group.push(candidate.clone())}}
+    if group.len()==1{return .Some(m.clone())}
+    // Refuse unknown sibling declarations, normalized but different Java
+    // names, constructors, virtual dispatch, mixed static/instance groups,
+    // or shared/non-scalar signatures before allocating new Rust names.
+    if !enabled||group.len()>16||m.constructor||m.rust.ends_with("_"){return .None}
+    let chosen:Option<u64>=.None
+    for i in 0..group.len(){
+        let candidate=group[i]
+        if candidate.java!=m.java||candidate.constructor||candidate.static_!=m.static_||!candidate.static_&&!candidate.dispatch_final||candidate.params.len()>8||
+          !(ct_overload_scalar(candidate.ty)||candidate.ty==.Void){return .None}
+        for p in candidate.params{if !ct_overload_scalar(p.ty){return .None}}
+        for j in 0..i{if ct_overload_signature_same(candidate,group[j]){return .None}}
+        let rust=ct_overload_name(m.rust,i)
+        // Independent existing method/field/accessor names keep authority
+        // even when they occupy an original overload suffix.
+        for other in methods{if other.rust!=m.rust&&other.rust==rust{return .None}}
+        for unresolved in left{if ct_snake(unresolved)==rust{return .None}}
+        for f in fields{if f.rust==rust||ct_snake(f.java)==rust{return .None}}
+        if candidate.body.a==m.body.a&&candidate.body.b==m.body.b{chosen=.Some(i)}
+    }
+    let out=m.clone()
+    out.rust=ct_overload_name(m.rust,chosen?)
+    out.overloaded=true
+    .Some(out)
+}
+priv fn ct_overload_types_fit(m:CM,args:Vec<CE>,exact:bool)->bool{
+    if m.params.len()!=args.len(){return false}
+    for i in 0..args.len(){
+        let from=args[i].ty;let to=m.params[i].ty
+        if from==to{continue}
+        // Method invocation does not include assignment-context narrowing
+        // of integer constants; do not let ce_cast admit that here.
+        if exact||!ct_numeric(from)||!ct_numeric(to)||ct_rank(from)>ct_rank(to){return false}
+    }
+    true
+}
+priv fn ct_overload_pick(declared:Vec<CM>,args:Vec<CE>)->Option<CM>{
+    let fits:Vec<CM>=[]
+    for m in declared{if m.params.len()==args.len(){fits.push(m.clone())}}
+    if fits.len()==0{return .None}
+    if fits.len()==1{
+        if ct_overload_types_fit(fits[0],args,false){return .Some(fits[0].clone())}
+        return .None
+    }
+    // Original Writer::pick selects an exact type signature when arity
+    // leaves several candidates. Ambiguous or widening-only multi-match
+    // resolution stays Java; never guess a sibling after conversion.
+    let picked:Option<CM>=.None
+    for m in fits{
+        if !ct_overload_types_fit(m,args,true){continue}
+        if picked is .Some(_){return .None}
+        picked=.Some(m.clone())
+    }
+    picked
+}
+
+priv fn ct_has_overload(methods:Vec<CM>,java:str)->bool{
+    for m in methods{if m.java==java&&m.overloaded{return true}}
+    false
+}
+priv fn ct_overload_family(methods:Vec<CM>,java:str)->Vec<CM>{
+    let out:Vec<CM>=[]
+    for m in methods{if m.java==java&&m.overloaded{out.push(m.clone())}}
+    out
+}
+priv fn ct_external_overload(ext:CExternal,name:str,args:Vec<CE>,e:CEnv,static_:bool)->Option<CM>{
+    let declared:Vec<CM>=[]
+    for m in ext.overloads{
+        if m.java!=name{continue}
+        // Mixed visibility families do not choose a different externally
+        // accessible declaration. Keep the entire calling site refused.
+        if m.static_!=static_||m.private_||ext.pkg!=e.class_pkg&&!(ext.public_&&m.public_)||!static_&&!m.dispatch_final{return .None}
+        declared.push(m.clone())
+    }
+    let chosen=ct_overload_pick(declared,args)?
+    for emitted in ext.methods{
+        if emitted.overloaded&&emitted.java==chosen.java&&emitted.rust==chosen.rust{return .Some(emitted.clone())}
+    }
+    .None
+}

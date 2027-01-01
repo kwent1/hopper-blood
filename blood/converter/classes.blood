@@ -309,13 +309,13 @@ priv fn ce_binary(a:CE,b:CE,op:str,p:u64)->Option<CE>{
 }
 
 priv struct CV {java:str,rust:str,ty:CT,borrowed:bool=false,field:bool=false,kept:bool=false,constant:bool=false,owned_list:bool=false,record_component:bool=false,fixed:bool=false,text_owner:bool=false}
-priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,dispatch_final:bool=false,private_:bool=false,public_:bool=false,params:Vec<CV>,body:Range}
+priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,overloaded:bool=false,dispatch_final:bool=false,private_:bool=false,public_:bool=false,params:Vec<CV>,body:Range}
 priv struct CF {java:str,rust:str,ty:CT,static_:bool,fixed:bool,private_:bool,value:Option<Range>,record_component:bool=false,public_:bool=false}
 priv fn cf_kept(f:CF)->bool{f.static_&&(!f.fixed||ct_container(f.ty))}
 priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_container(f.ty)}
 priv struct CClass {extended_values:bool=true,string_static:bool=false,argb_static:bool=false,text_locals:bool=false,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
 priv struct CSeed {name:str,module:str,path:str,slot:u64,pkg:str,public_:bool,may_value:bool}
-priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
+priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,overloads:Vec<CM>=[],value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
 priv struct CEnv { screen_draw_java:str="",screen_draw_rust:str="",extended_values:bool=true,string_static:bool=false,argb_static:bool=false,text_locals:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
     for i in 0..e.vars.len(){let v=e.vars[e.vars.len()-1-i];if v.java==name{return .Some(v.clone())}}
@@ -638,8 +638,10 @@ priv fn ct_cross_call(ext:CExternal,name:str,args:Vec<CE>,e:CEnv,statement:bool=
     for m in ext.methods{
         if m.java==name&&m.params.len()==args.len()&&m.static_&&!m.constructor&&!m.private_&&(ext.pkg==e.class_pkg||(ext.public_&&m.public_)){selected.push(m.clone())}
     }
-    if selected.len()!=1{return .None}
-    let m=selected[0]
+    let m=if ct_has_overload(ext.overloads,name){ct_external_overload(ext,name,args,e,true)?}else{
+        if selected.len()!=1{return .None}
+        selected[0].clone()
+    }
     if !statement&&m.ty==.Void{return .None}
     let tys:Vec<CT>=[]
     for p in m.params{
@@ -669,8 +671,17 @@ priv fn class_method_call(name:str,args:Vec<CE>,e:CEnv,receiver:u64=0,statement:
         if m.static_&&receiver!=1{matches.push(m.clone())}
         else if !m.static_&&receiver!=2&&!e.static_&&!e.in_ctor&&m.dispatch_final&&!e.ready_mut.contains(m.rust){matches.push(m.clone())}
     }
-    if matches.len()!=1{return .None}
-    let m=matches[0]
+    let m=if ct_has_overload(e.methods,name){
+        let family=ct_overload_family(e.methods,name)
+        let chosen=ct_overload_pick(family,args)?
+        if !e.ready.contains(chosen.rust){return .None}
+        if chosen.static_&&receiver!=1{chosen}
+        else if !chosen.static_&&receiver!=2&&!e.static_&&!e.in_ctor&&chosen.dispatch_final&&!e.ready_mut.contains(chosen.rust){chosen}
+        else{return .None}
+    }else{
+        if matches.len()!=1{return .None}
+        matches[0].clone()
+    }
     if m.ty==.Void&&!statement{return .None}
     let tys:Vec<CT>=[]
     for p in m.params{tys.push(p.ty)}
@@ -741,8 +752,10 @@ priv fn ct_foreign_member(e:CEnv,x:CE,name:str,args:Vec<CE>,called:bool)->Option
         if ext.pkg!=e.class_pkg&&!m.public_{continue}
         found.push(m.clone())
     }
-    if found.len()!=1{return .None}
-    let m=found[0]
+    let m=if ct_has_overload(ext.overloads,name){ct_external_overload(ext,name,args,e,false)?}else{
+        if found.len()!=1{return .None}
+        found[0].clone()
+    }
     if m.ty==.Void{return .None}
     let tys:Vec<CT>=[]
     for p in m.params{let ty=ct_adapt_scope(p.ty,id,e);if !ct_type_ready(e.cross,ty){return .None};tys.push(ty)}
@@ -780,8 +793,14 @@ priv fn ct_own_member(e:CEnv,x:CE,name:str,args:Vec<CE>,called:bool)->Option<CE>
     for m in e.methods{
         if m.java==name&&!m.constructor&&!m.static_&&m.dispatch_final&&m.params.len()==args.len()&&e.ready.contains(m.rust)&&!e.ready_mut.contains(m.rust){found.push(m.clone())}
     }
-    if found.len()!=1{return .None}
-    let m=found[0]
+    let m=if ct_has_overload(e.methods,name){
+        let chosen=ct_overload_pick(ct_overload_family(e.methods,name),args)?
+        if chosen.static_||!chosen.dispatch_final||!e.ready.contains(chosen.rust)||e.ready_mut.contains(chosen.rust){return .None}
+        chosen
+    }else{
+        if found.len()!=1{return .None}
+        found[0].clone()
+    }
     if m.ty==.Void{return .None}
     let tys:Vec<CT>=[]
     for p in m.params{tys.push(p.ty)}
@@ -1103,7 +1122,7 @@ priv fn ct_nullable_return(ts:Vec<Token>,body:Range)->bool{
     }
     false
 }
-priv fn class_parse(file:JavaFile,move ts:Vec<Token>,slot:u64,seeds:Vec<CSeed>)->Option<CClass>{
+priv fn class_parse(file:JavaFile,move ts:Vec<Token>,slot:u64,seeds:Vec<CSeed>,allow_overloads:bool=false)->Option<CClass>{
     if ts.len()>50000{return .None}
     let imp=imports(ts)
     let start:u64=0
@@ -1237,12 +1256,12 @@ priv fn class_parse(file:JavaFile,move ts:Vec<Token>,slot:u64,seeds:Vec<CSeed>)-
         let _=from
     }
     if methods.len()==0&&!record_&&!class_final{return .None}
-    // Overloads, normalized-name collisions and duplicate fields are not guessed.
+    // Only complete source-known scalar overload families can acquire
+    // distinct Rust names; unknown/ambiguous/colliding families stay Java.
     let unique:Vec<CM>=[]
-    for m in methods {
-        let count:u64=0
-        for n in methods{if n.rust==m.rust{count+=1}}
-        if count==1&&!ct_in(left,m.java){unique.push(m.clone())}else{left.push(m.java.clone())}
+    for m in methods{
+        if ct_overload_declaration(m,methods,left,fields,allow_overloads) is .Some(decl){unique.push(decl)}
+        else{left.push(m.java.clone())}
     }
     let fieldnames=Set.new<str>()
     let value_type=class_final&&!unknown_fields
@@ -2101,7 +2120,9 @@ priv fn ct_write(c:CClass,cross:Vec<CExternal>)->CWriteResult{
 }
 
 priv fn ct_external(c:CClass,result:CWriteResult)->CExternal{
-    CExternal{name:c.name.clone(),module:c.module.clone(),typename:ct_typename(c),pkg:c.pkg.clone(),slot:c.slot,public_:c.public_,methods:result.exports.clone(),value_ok:result.value_ok,ctor:result.ctor.clone(),fields:result.fields.clone(),implicit:result.implicit.clone()}
+    let overloads:Vec<CM>=[]
+    for m in c.methods{if m.overloaded{overloads.push(m.clone())}}
+    CExternal{name:c.name.clone(),module:c.module.clone(),typename:ct_typename(c),pkg:c.pkg.clone(),slot:c.slot,public_:c.public_,methods:result.exports.clone(),overloads,value_ok:result.value_ok,ctor:result.ctor.clone(),fields:result.fields.clone(),implicit:result.implicit.clone()}
 }
 priv fn ct_stub(seed:CSeed)->CExternal{
     CExternal{name:seed.name.clone(),module:seed.module.clone(),typename:seed.name.clone(),pkg:seed.pkg.clone(),slot:seed.slot,public_:seed.public_,methods:[]}
@@ -2198,7 +2219,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
         identities.insert(identity);modules.insert(seed.module.clone())
     }
     for source in move inputs{
-        if class_parse(files[source.index],move source.ts,source.index,seeds) is .Some(c){parsed.push(c)}
+        if class_parse(files[source.index],move source.ts,source.index,seeds,extended_values) is .Some(c){parsed.push(c)}
     }
     let classes:Vec<CClass>=[]
     let has_references=false

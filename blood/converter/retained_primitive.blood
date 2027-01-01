@@ -14,6 +14,9 @@ priv fn retained_local(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookLocal>{
 priv fn retained_primitive_shape(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64)->bool{
     if ctx.shape.state_fields.len()==0u64||ctx.loop_depth>0u64||r.a>=r.b||r.b>ts.len()||r.b-r.a>128u64||depth>20u64{return false}
     if retained_local(ts,r,ctx) is .Some(_){return true}
+    // Approved read-only getter calls have literal arguments and a closed
+    // acyclic primitive body. Rendering rechecks the exact source method.
+    if getter_call(ts,r,ctx.shape.retained_getters) is .Some(_){return true}
     if state_ref(ts,r,ctx) is .Some(f){return f.kind=="int"||f.kind=="long"||f.kind=="boolean"}
     if whole_hook_literal(ts,r) is .Some(v){return v.kind=="int"||v.kind=="long"}
     if r.b==r.a+1u64{return t(ts,r.a)=="true"||t(ts,r.a)=="false"}

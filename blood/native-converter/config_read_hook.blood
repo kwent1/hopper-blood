@@ -1,0 +1,65 @@
+namespace hopper.native_converter
+
+// Existing scalar settings metadata remains authoritative. Verify every
+// source-proved integer range and enum option before accepting the emitted
+// read; do not invent values/defaults or rename an existing setting.
+priv fn cr_metadata(previous:Vec<std.json.Value>,extras:Vec<semantic.ConfigReadExtra>)->bool{
+    for e in extras{
+        let count=0u64
+        for s in previous{
+            let java:Option<std.json.Value>=try s.get("java")
+            let .Some(j)=java else{return false}
+            if j.as_str()!=.Some(e.java.clone()){continue}
+            let key:Option<std.json.Value>=try s.get("key")
+            let kind:Option<std.json.Value>=try s.get("kind")
+            let .Some(k)=key else{return false};let .Some(value)=kind else{return false}
+            if k.as_str()!=.Some(e.key.clone()){return false}
+            if e.kind=="range"{
+                let x:Option<std.json.Value>=try value.get("Range")
+                let .Some(r)=x else{return false}
+                let lo:Option<std.json.Value>=try r.get("min");let hi:Option<std.json.Value>=try r.get("max")
+                let step:Option<std.json.Value>=try r.get("step");let d:Option<std.json.Value>=try r.get("default")
+                let .Some(lo0)=lo else{return false};let .Some(hi0)=hi else{return false}
+                let .Some(s0)=step else{return false};let .Some(d0)=d else{return false}
+                if lo0.as_f64()!=.Some(e.min.to_f64())||hi0.as_f64()!=.Some(e.max.to_f64())||
+                    s0.as_f64()!=.Some(1.0)||d0.as_f64()!=.Some(e.default_int.to_f64()){return false}
+            }else if e.kind=="choice"{
+                let x:Option<std.json.Value>=try value.get("Choice")
+                let .Some(r)=x else{return false}
+                let options:Option<std.json.Value>=try r.get("options");let default:Option<std.json.Value>=try r.get("default")
+                let .Some(o)=options else{return false};let .Some(d)=default else{return false}
+                if std.json.encode(o)!=std.json.encode(e.labels)||d.as_f64()!=.Some(e.choice_default.to_f64()){return false}
+            }else{return false}
+            count+=1
+        }
+        if count!=1{return false}
+    }
+    true
+}
+priv fn augment_config_read_hooks_cached(legacy:converter.Converted,request:converter.ParsedRequest,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
+    if request.files.len()!=2u64||request.event_hooks.len()!=0||request.selected_resources.len()!=0||legacy.complete||
+        legacy.settings.len()==0||legacy.converted!=2u64||legacy.statements!=3u64||legacy.kept!=0||legacy.warnings.len()!=0||
+        legacy.variables.len()!=0||legacy.classes.files.len()!=0||legacy.classes.left!=0||legacy.classes.keeps||legacy.classes.draws||
+        legacy.keys.len()!=0||legacy.key_defaults.keys_cloned().len()!=0||legacy.key_ids.keys_cloned().len()!=0||
+        legacy.resource_fragments.len()!=0||legacy.hooks.keys_cloned().len()!=1||legacy.sunrise.keys_cloned().len()!=0{return legacy.clone()}
+    let hook=legacy.hooks.keys_cloned()[0]
+    let blocks=legacy.hooks.get_cloned(hook)??[]
+    if blocks.len()!=1||!has_todo(blocks[0])||!ensure_native_graph(mut cache,request.files){return legacy.clone()}
+    let .Some(g)=cache.graph else{return legacy.clone()}
+    let proofs=semantic.config_read_proofs(g)
+    if proofs.len()!=1{return legacy.clone()}
+    let p=proofs[0];let b=blocks[0]
+    if p.file!=b.file||p.hook!=hook{return legacy.clone()}
+    // Preserve the already typed guard byte for byte. The only removed
+    // text must be the actual failed source conditional, not a guessed
+    // Java fragment or any unrelated side effect.
+    let before=p.prefix.clone();for l in p.todo{before.push(l.clone())}
+    if b.lines!=before||!cr_metadata(legacy.settings,p.extras){return legacy.clone()}
+    let .Some(metadata)=ca_settings(legacy.settings,p.root,p.options) else{return legacy.clone()}
+    let out=legacy.clone()
+    out.settings=metadata
+    out.hooks.insert(hook.clone(),[converter.Block{file:b.file.clone(),lines:p.horizon.clone()}])
+    out.sunrise.insert(hook.clone(),[converter.Block{file:b.file.clone(),lines:p.sunrise.clone()}])
+    out.statements=p.statements;out.converted=p.statements
+    out
+}

@@ -1,0 +1,190 @@
+namespace converter
+
+// One actual same-class primitive method declaration and its sole return
+// expression. All call sites and the acyclic pure return graph are verified
+// against the supplied complete source set before the ownership transaction
+// receives these ranges. Nothing is resolved from a name alone.
+priv struct RetainedGetterParam {java:str,kind:str,at:u64}
+priv struct RetainedGetter {name:str,decl:u64,body:Range,ty:str,static_:bool,params:Vec<RetainedGetterParam>,site:ClassSite}
+priv struct RetainedGetterCall {method:RetainedGetter,args:Vec<Range>}
+priv fn getter_primitive(kind:str)->bool{kind=="int"||kind=="long"||kind=="boolean"||kind=="float"||kind=="double"}
+priv fn getter_declaration(ts:Vec<Token>,site:ClassSite,name:str)->Option<RetainedGetter>{
+    // `.None` deliberately refuses all overloads and permits the exact
+    // declared long/float/double return types as well as int/boolean.
+    let m=method_at(ts,site,name,.None)?
+    if m.public_method||m.listener.a>=m.listener.b||m.listener.b-m.listener.a>128u64||m.listener.params.len()>4u64{return .None}
+    let close=m.listener.a-2u64;let open=ts[close].pair
+    if open<2u64||t(ts,open-1u64)!=name{return .None}
+    let decl=open-1u64;let ty=t(ts,decl-1u64)
+    if !getter_primitive(ty)||t(ts,m.listener.a)!="return"||t(ts,m.listener.b-1u64)!=";"||stmt_end(ts,m.listener.a,m.listener.b,0u64)!=m.listener.b{return .None}
+    let start=decl-1u64
+    while start>site.a&&t(ts,start-1u64)!=";"&&t(ts,start-1u64)!="{"&&t(ts,start-1u64)!="}"{start-=1u64}
+    for j in start..decl-1u64{if !(t(ts,j)=="private"||t(ts,j)=="static"||t(ts,j)=="final"){return .None}}
+    let params:Vec<RetainedGetterParam>=[];let args=split_args(ts,open+1u64,close)
+    if args.len()!=m.types.len(){return .None}
+    for j in 0u64..args.len(){
+        if !getter_primitive(m.types[j])||!ident(m.listener.params[j]){return .None}
+        params.push(RetainedGetterParam{java:m.listener.params[j].clone(),kind:m.types[j].clone(),at:args[j].b-1u64})
+    }
+    .Some(RetainedGetter{name:name.clone(),decl,body:Range{a:m.listener.a+1u64,b:m.listener.b-1u64},ty,static_:m.static_method,params,site:site.clone()})
+}
+priv fn getter_literal(ts:Vec<Token>,r:Range)->Option<HookValue>{
+    if r.a>=r.b||r.b-r.a>8u64{return .None}
+    if whole_hook_literal(ts,r) is .Some(v){return .Some(v)}
+    if hdecimal(ts,r) is .Some(v){return .Some(v)}
+    if r.b==r.a+1u64&&(t(ts,r.a)=="true"||t(ts,r.a)=="false"){return .Some(hvalue(t(ts,r.a),"boolean"))}
+    .None
+}
+priv fn getter_call(ts:Vec<Token>,r:Range,methods:Vec<RetainedGetter>)->Option<RetainedGetterCall>{
+    if r.a>=r.b||r.b-r.a<3u64||t(ts,r.b-1u64)!=")"{return .None}
+    let op=ts[r.b-1u64].pair
+    if op<=r.a||!ident(t(ts,op-1u64)){return .None}
+    let name=t(ts,op-1u64)
+    let method:Option<RetainedGetter>=for g in methods{if g.name==name{break .Some(g.clone())}}else{.None}
+    let m=method?
+    if r.a<m.site.a||r.b>m.site.b{return .None}
+    let same=enclosing_class(ts,r.a)?
+    if same.full!=m.site.full{return .None}
+    if op==r.a+1u64{
+        if !m.static_&&!state_helper_instance_context(ts,m.site,r.a){return .None}
+    }else{
+        if op<=r.a+2u64||t(ts,op-2u64)!="."{return .None}
+        let receiver=compact(ts,r.a,op-2u64)
+        if receiver=="this"{
+            if m.static_||!state_helper_instance_context(ts,m.site,r.a){return .None}
+        }else if !(receiver==m.site.name||receiver==m.site.full)||!m.static_||receiver_shadowed(ts,receiver){return .None}
+    }
+    let args=split_args(ts,op+1u64,r.b-1u64)
+    if args.len()!=m.params.len(){return .None}
+    // Literal primitive arguments are total, inert and may be substituted
+    // with their exact parameter-width values without re-evaluation effects.
+    for i in 0u64..args.len(){
+        let value=getter_literal(ts,args[i])?
+        let _=hcast(value,m.params[i].kind)?
+    }
+    .Some(RetainedGetterCall{method:m,args})
+}
+priv fn getter_return_shape(ts:Vec<Token>,r:Range,g:RetainedGetter,done:Vec<RetainedGetter>,depth:u64=0u64)->bool{
+    if r.a>=r.b||r.b>ts.len()||r.b-r.a>128u64||depth>20u64{return false}
+    if getter_literal(ts,r) is .Some(_){return true}
+    if r.b==r.a+1u64&&ident(t(ts,r.a))&&t(ts,r.a)!="null"&&t(ts,r.a)!="this"&&t(ts,r.a)!="super"{return true}
+    if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1u64{return getter_return_shape(ts,Range{a:r.a+1u64,b:r.b-1u64},g,done,depth+1u64)}
+    if getter_call(ts,r,done) is .Some(_){return true}
+    // Only an exact owner-qualified field read. Actual field/source identity
+    // must still be established by own_uses + the typed renderer.
+    if r.b>=r.a+3u64&&t(ts,r.b-2u64)=="."&&ident(t(ts,r.b-1u64)){
+        let q=compact(ts,r.a,r.b-2u64)
+        if (q==g.site.name||q==g.site.full)&&!receiver_shadowed(ts,q){return true}
+        if q=="this"&&!g.static_{return true}
+    }
+    if nullable_ternary_parts(ts,r) is .Some((cond,left,right)){
+        return getter_return_shape(ts,cond,g,done,depth+1u64)&&getter_return_shape(ts,left,g,done,depth+1u64)&&getter_return_shape(ts,right,g,done,depth+1u64)
+    }
+    for level in 1u64..7u64{
+        if hsplit(ts,r,level) is .Some((at,op,n)){
+            if !(op=="+"||op=="-"||op=="*"||op=="/"||op=="%"||op=="=="||op=="!="||op=="<"||op=="<="||op==">"||op==">="||op=="&&"||op=="||"){return false}
+            return getter_return_shape(ts,Range{a:r.a,b:at},g,done,depth+1u64)&&getter_return_shape(ts,Range{a:at+n,b:r.b},g,done,depth+1u64)
+        }
+    }
+    if t(ts,r.a)=="-"||t(ts,r.a)=="!"{return getter_return_shape(ts,Range{a:r.a+1u64,b:r.b},g,done,depth+1u64)}
+    if t(ts,r.a)=="("&&ts[r.a].pair==r.a+2u64&&r.b>r.a+3u64&&getter_primitive(t(ts,r.a+1u64)){
+        return getter_return_shape(ts,Range{a:r.a+3u64,b:r.b},g,done,depth+1u64)
+    }
+    false
+}
+priv fn getter_owner_closed(sources:Vec<EventFile>,src:EventFile,site:ClassSite)->bool{
+    let ts=src.ts
+    // No inherited/dynamic dispatch guesses: simple exact top-level class.
+    if site.a<3u64||t(ts,site.a-3u64)!="class"||t(ts,site.a-2u64)!=site.name||t(ts,site.a-1u64)!="{"{return false}
+    if receiver_shadowed(ts,site.name){return false}
+    for s in sources{
+        for i in 0u64..s.ts.len(){
+            let token=t(s.ts,i)
+            if token=="getMethod"||token=="getMethods"||token=="getDeclaredMethod"||token=="getDeclaredMethods"||token=="MethodHandles"||token=="invoke"||token=="getClass"||token=="forName"{return false}
+            if token=="extends"||token=="new"{
+                let j=i+1u64
+                while j<s.ts.len()&&j<i+12u64&&ident(t(s.ts,j)){
+                    if t(s.ts,j)==site.name{return false}
+                    if t(s.ts,j+1u64)!="."{break};j+=2u64
+                }
+            }
+            if t(s.ts,i)=="import"&&t(s.ts,i+1u64)=="static"{return false}
+        }
+    }
+    for i in site.a..site.b{if t(ts,i)=="class"||t(ts,i)=="interface"||t(ts,i)=="enum"||t(ts,i)=="record"{return false}}
+    true
+}
+priv fn getter_calls_closed(sources:Vec<EventFile>,src:EventFile,l:Listener,g:RetainedGetter,all:Vec<RetainedGetter>)->bool{
+    let calls=0u64
+    for s in sources{
+        let ts=s.ts
+        for i in 0u64..ts.len(){
+            if t(ts,i)!=g.name||s.index==src.index&&i==g.decl{continue}
+            if s.index!=src.index||t(ts,i+1u64)!="("||i==0u64{return false}
+            let from=if i>=2u64&&t(ts,i-1u64)=="."{ref_start(ts,i-2u64)}else{i}
+            let end=ts[i+1u64].pair+1u64
+            if end<=i+1u64||end>ts.len(){return false}
+            let .Some(call)=getter_call(ts,Range{a:from,b:end},all) else{return false}
+            if call.method.decl!=g.decl{return false}
+            let in_listener=from>=l.a&&end<=l.b
+            let in_getter=for other in all{if from>=other.body.a&&end<=other.body.b{break true}}else{false}
+            if !in_listener&&!in_getter{return false}
+            if in_listener{for j in l.a..l.b{if t(ts,j)=="->"||t(ts,j)=="::"{return false}}}
+            calls+=1u64;if calls>32u64{return false}
+        }
+    }
+    true
+}
+priv fn retained_getter_plans(sources:Vec<EventFile>,src:EventFile,l:Listener,shape:Shape)->Vec<RetainedGetter>{
+    if !(shape.hook=="client_tick_post"||shape.hook=="client_tick_pre")||shape.origin!=""||src.ts.len()>20000u64||l.b-l.a>4096u64{return []}
+    let .Some(owner)=enclosing_class(src.ts,l.a) else{return []}
+    if !getter_owner_closed(sources,src,owner){return []}
+    let candidates:Vec<RetainedGetter>=[]
+    for i in owner.a..owner.b{
+        if src.ts[i].braces==1u64&&i>0u64&&getter_primitive(t(src.ts,i-1u64))&&ident(t(src.ts,i))&&t(src.ts,i+1u64)=="("{
+            if getter_declaration(src.ts,owner,t(src.ts,i)) is .Some(g){if candidates.len()>=32u64{return []};candidates.push(g)}
+        }
+    }
+    // Acyclic topological proof. A recursive/unknown-call body never becomes
+    // ready merely because its signature is known.
+    let admitted:Vec<RetainedGetter>=[]
+    for _ in 0u64..32u64{
+        let changed=false
+        for g in candidates{
+            let exists=for old in admitted{if old.decl==g.decl{break true}}else{false}
+            if !exists&&getter_return_shape(src.ts,g.body,g,admitted){admitted.push(g.clone());changed=true}
+        }
+        if !changed{break}
+    }
+    // Remove any helper escaping the listener/pure source graph, and then
+    // transitively remove declarations depending on such a helper.
+    for _ in 0u64..32u64{
+        let safe:Vec<RetainedGetter>=[]
+        for g in admitted{if getter_return_shape(src.ts,g.body,g,admitted)&&getter_calls_closed(sources,src,l,g,admitted){safe.push(g.clone())}}
+        if safe.len()==admitted.len(){return safe}
+        admitted=safe
+    }
+    []
+}
+priv fn retained_getter_value(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Option<HookValue>{
+    if ctx.shape.retained_getters.len()==0u64||ctx.loop_depth>0u64||depth>20u64{return .None}
+    let mutable=for f in ctx.shape.state_fields{if !f.constant{break true}}else{false}
+    if !mutable{return .None}
+    let call=getter_call(ts,r,ctx.shape.retained_getters)?;let m=call.method
+    let scope=ctx.clone()
+    // A method sees only its own parameters and independently owned fields.
+    // Caller locals, aliases, role values, keys and collections cannot leak.
+    scope.hook_locals=[];scope.ints=std.BTreeMap.new<str,str>();scope.bools=std.BTreeMap.new<str,str>();scope.collections=[];scope.mutable_ints=[];scope.local_blocked=[]
+    scope.client="";scope.client_singleton="";scope.draw="";scope.event="";scope.callback="";scope.overlay="";scope.message="";scope.player_alias="";scope.level_alias="";scope.roles=RolePlan{}
+    for i in 0u64..call.args.len(){
+        let p=m.params[i];let v=hcast(getter_literal(ts,call.args[i])?,p.kind)?
+        let value=if v.level<8u64&&v.rust.contains(" "){"(${v.rust})"}else{v.rust.clone()}
+        scope.hook_locals.push(HookLocal{java:p.java.clone(),rust:value,kind:p.kind.clone(),owned:false,whole:v.whole,at:p.at,read_again:false})
+    }
+    let value=hcast(hook_expression(ts,m.body,scope,depth+1u64,true)?,m.ty)?
+    if value.owned||!value.repeatable{return .None}
+    // Numeric inlined expression is an operand (the original emits an
+    // explicit parenthesized method result). Boolean negation stays direct.
+    if hnumeric(value)&&value.level<8u64&&value.rust.contains(" "){value.rust="(${value.rust})";value.level=8u64}
+    .Some(value)
+}

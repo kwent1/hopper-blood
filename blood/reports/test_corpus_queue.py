@@ -64,6 +64,13 @@ class QueueTests(unittest.TestCase):
         raw,r=fixture();bad=b'[{"path":"../A.java","text":"class A {}"}]'
         r["capture_sha256"]=sha(bad)
         with self.assertRaisesRegex(ValueError,"unsafe source"):make_queue(bad,r)
+    def test_real_field_projection(self):
+        raw,r=fixture()
+        r["rows"][-1]["current_projection"]={"missing_fields":[],"additional_fields":[],"changed_fields":["classes"],"lane":"class-emission"}
+        q=make_queue(raw,r)
+        self.assertEqual(q["lanes"]["projection-class-emission"],1)
+        r["rows"][-1]["current_projection"]["lane"]="hook-emission"
+        with self.assertRaisesRegex(ValueError,"lane mismatch"):make_queue(raw,r)
     def test_invalid_limit(self):
         raw,r=fixture()
         for n in (0,129):

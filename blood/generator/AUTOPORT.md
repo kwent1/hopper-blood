@@ -154,3 +154,10 @@ profiles remain separate. The independently certified
 accepts a bounded group of distinct whole-source/JVM listeners with exact
 source registration order and listener-local return isolation. Other multiple
 callbacks remain unsupported.
+
+A separate [mixed START and END guarded literal-chat certificate](AUTOPORT-MIXED-PHASE.md)
+admits one distinct independently certified listener per phase, in either
+source order, with exact two-hook JVM/source identities and pre/post
+dispatch. Each phase's early return remains local to its own target method.
+Both required stock hook use IDs are checked; other mixed event groups and
+JVM-deduplicated aliases remain conservatively refused.

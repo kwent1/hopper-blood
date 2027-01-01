@@ -110,3 +110,5 @@ See [source-ordered owned collection calls](BOUNDED-COLLECTION-CALLS.md) for the
 See the [source-proven nullable hook String](NULLABLE-HOOK-STRING.md) checkpoint for exact local identity and conditional non-null reads, guarded nullable map lookups, short-circuit and direct early-return dominance. The existing whole-listener refusal and sibling-scope proof remain distinct.
 
 See [retained primitive state and source-typed local writes](RETAINED-PRIMITIVES.md) for the exact original mixed-width and overflow captures, prior declaration identity, typed integral and primitive boolean compound writes, plus verified Java-width state and observation order. Closed ownership and repeated-scope guards still apply.
+
+See [closed same-class primitive return helpers](RETAINED-GETTERS.md) for the actual `what_a_method_gives_back` capture cluster, source-closed read-only call graph, literal parameter/return width proof and retained owner state observations. Recursive/effectful/open-receiver calls and the existing private class-state boundary remain distinct and refused by this route.

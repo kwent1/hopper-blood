@@ -991,3 +991,93 @@ See [proof/translator-wave13-proof-summary.json](proof/translator-wave13-proof-s
 for original source provenance, actual input sequences and entire
 expected state after every operation, compiler and differential
 receipts.
+
+### Writer equality, shifts and exact class text graph (wave 14)
+
+The aggregate module resolves an explicitly declared sibling module
+only when that module's inherent receiver resolves to the **same**
+original owner declaration. It preserves the prior transitive field
+mapping, verifies actual receiver effects rather than assuming that a
+Rust `&mut self` method changes state, and allows a read-only
+projection for the actual read-only methods that use it. New exact
+typed forms include immediate pure typed borrowed closures,
+prelude Option filtering/error conversion, Rust unsigned decimal
+parse acceptance, source-proven integer inference in a parsed
+unsigned comparison, bounded numeric constants and derived
+recursive type ordering. Unknown effects, speculative callback
+semantics, and ambiguous module resolution remain refused.
+
+Verified staged roots:
+
+- `Writer::same`: actual type equality/coercion, the explicitly
+  resolved sibling `same_game`, and exact error behavior.
+- `Writer::shift`: actual unsigned decimal parser/filter boundary,
+  literal and nonliteral shifts, signed/unsigned emitted forms,
+  same original `promoted` order and coercion.
+- `Writer::has_method` and `Writer::shown`: the **method-key
+  projection** is an ordered slice of per-class sets projected from
+  the exact original `Writer.all → All.own → Own.classes →
+  Class.methods` graph. The real original declarations and source
+  bodies for the two nested class methods are verified before
+  admitting the projection. It is not a fabricated `All` or a
+  guessed Java class method table. Callers must supply the live
+  class order, complete original method keys and valid original
+  class indices. An arbitrary missing index is not normalized into
+  a silent false result.
+
+The independent proof creates the actual original `Own` and
+`Writer` via the complete original core and real tree-sitter
+sources, reads the actual ordered class method-key index via a
+private fixture accessor, and checks emitted expressions and all
+five `Ex` fields alongside exact errors. The first four roots
+passed **3,359 actual-original vectors and 8,204 assertions in
+105/105 test groups**, both Blood VM and native.
+
+The independently verified text stage adds both `Writer::join` and
+`Writer::formatted`: source-audited borrowed-slice iteration, owned
+text accumulation, exact prefix/suffix checks, bounded byte offsets
+from the original quote scanner, and the original complete formatter
+loop shape rather than a generic Rust formatter. Its 812 actual
+original vectors and 3,012 assertions passed 26/26 VM and native
+groups. Together the six roots passed **4,171 actual input vectors,
+11,216 comparison assertions and 131/131 groups on both engines**.
+All 39 Rust unit tests (five new refusal cases), 54 previous
+negative/reference/compiler checks, all 87 prior actual draft source
+bytes and the six final proof draft source bytes are verified.
+All six new roots are exact partial rows on the 476-pending ledger
+snapshot. The full draftability scan hit its 30-second per-file
+timeout under concurrent build load, so no aggregate draftability
+count is claimed for this wave. The method table projection remains
+explicit, including for text item rendering. These adapters never
+claim to resolve arbitrary unknown Java methods or silently import
+missing AST features.
+
+**Bridge:** keep one coherent generated namespace with its actual
+recursive `Ex`, `Ty`, `Game`, `Form` and `Var` declarations;
+map the existing production context and class registry explicitly and
+use the real class method-key order. The graph consumes the same
+original fields as the wave 12 coercion family plus the verified
+class method-key slice when needed. Compare integrated output against
+the original converter. Do not use these roots as a replacement for
+the whole writer or claim `operate`, `combined`, or any incomplete
+downstream graph. User-visible ABI and production status remain
+unchanged until separately proven.
+
+Reproduce under the pinned toolchains:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/writer_expression_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/expression-proof-new
+```
+
+Use `--methods same shift shown has_method` for the first stage, or
+select `--methods join formatted` for the second stage; `--target` can reuse a trusted
+pinned Cargo build cache. The original crate dependencies must
+already be cached for the offline differential.
+
+See [proof/translator-wave14-proof-summary.json](proof/translator-wave14-proof-summary.json) for both stages, exact original source declarations and inputs, receipts and byte stability.

@@ -6,6 +6,7 @@ No original test is changed or skipped; the original CLI oracle uses the same
 current mapping tree as the native CLI. Hashes identify individual inputs.
 """
 import argparse, hashlib, json, os, pathlib, subprocess, tempfile
+from corpus_projection import field_differences, projection_lane, projection_summary
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser();p.add_argument('--rust',type=pathlib.Path,required=True);p.add_argument('--previous',type=pathlib.Path,required=True);p.add_argument('--blood',type=pathlib.Path,required=True);p.add_argument('--out',type=pathlib.Path,required=True);p.add_argument('--capture',type=pathlib.Path,required=True);p.add_argument('--cargo',default='cargo');p.add_argument('--capture-if-missing',action='store_true');a=p.parse_args()
 def capture():
@@ -62,7 +63,9 @@ with tempfile.TemporaryDirectory(prefix='hopper-original-corpus-') as tmp:
    original,prev,new=vals
    if original[2] is None or prev[2] is None or new[2] is None:
     records.append({'input_sha256':key,'files':len(files),'status': [v[0] for v in vals],'previous_exact':False,'current_exact':False,'previous_equals_current':prev[:2]==new[:2],'non_json_or_failure':True});continue
-   records.append({'input_sha256':key,'files':len(files),'status':[v[0] for v in vals],
+   projection=field_differences(original[2],new[2])
+   projection['lane']=projection_lane(projection,original[:2]==new[:2])
+   records.append({'input_sha256':key,'files':len(files),'status':[v[0] for v in vals], 'current_projection':projection,
                    'previous_exact':original[:2]==prev[:2],'current_exact':original[:2]==new[:2],
                    'previous_equals_current':prev[:2]==new[:2],
                    'original_converted':original[2]['converted'],'previous_converted':prev[2]['converted'],'current_converted':new[2]['converted'],
@@ -72,5 +75,5 @@ receipt={'scope':'Fresh actual original/default native CLI using identical pinne
          'previous_exact':sum(r['previous_exact'] for r in records),'current_exact':sum(r['current_exact'] for r in records),'unchanged_current':sum(r['previous_equals_current'] for r in records),
          'prior_exact_lost':[r['input_sha256'] for r in records if r['previous_exact'] and not r['current_exact']],
          'converted_count_lower':[r['input_sha256'] for r in records if r.get('current_converted',0)<r.get('previous_converted',0)],
-         'binary_sha256':{k:hashlib.sha256(v.read_bytes()).hexdigest() for k,v in [('rust',a.rust),('previous',a.previous),('blood',a.blood)]},'rows':records}
+         'projection_summary':projection_summary(records), 'binary_sha256':{k:hashlib.sha256(v.read_bytes()).hexdigest() for k,v in [('rust',a.rust),('previous',a.previous),('blood',a.blood)]},'rows':records}
 a.out.write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps({k:v for k,v in receipt.items() if k!='rows'},indent=2))

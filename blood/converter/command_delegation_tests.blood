@@ -1,0 +1,114 @@
+namespace converter
+
+priv fn cmd_delegate_fixture(tree:str,methods:str,prefix:str="")->str{
+    "import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback; import net.fabricmc.fabric.api.client.command.v2.ClientCommands; import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource; import com.mojang.brigadier.context.CommandContext; import com.mojang.brigadier.arguments.IntegerArgumentType; import com.mojang.brigadier.arguments.StringArgumentType; import net.minecraft.network.chat.Component; $prefix class Demo { void init(){ClientCommandRegistrationCallback.EVENT.register((d,a)->{d.register($tree);});} $methods }"
+}
+priv fn cmd_delegate_chain()->str{
+    r#"private int first(CommandContext<FabricClientCommandSource> ctx){
+        final var alias=ctx;
+        ctx.getSource().sendFeedback(Component.literal("start"));
+        notice(alias);
+        return Demo.last(alias);
+    }
+    private void unused(){}
+    private int notice(CommandContext<FabricClientCommandSource> original){
+        final String name=StringArgumentType.getString(original,"name");
+        original.getSource().sendFeedback(Component.literal("name="+name));
+        return 1;
+    }
+    private static int last(CommandContext<FabricClientCommandSource> c){
+        final int n=IntegerArgumentType.getInteger(c,"n");
+        int doubled=n*2;
+        c.getSource().sendFeedback(Component.literal("double="+doubled));
+        return 1;
+    }"#
+}
+priv fn cmd_delegate_tree(exec:str)->str{
+    "ClientCommands.literal(\"go\").then(ClientCommands.argument(\"n\",IntegerArgumentType.integer()).then(ClientCommands.argument(\"name\",StringArgumentType.string()).executes($exec)))"
+}
+priv fn cmd_delegate_convert(src:str)->Converted{convert([JavaFile{path:"Demo.java",text:src.clone()}])}
+test "command delegation terminal chains alias context and ignored success preserve all feedback"{
+    for entry in [r#"ctx -> first(ctx)"#,r#"ctx -> { return first(ctx); }"#,r#"ctx -> { final var same=ctx; return this.first(same); }"#,r#"this::first"#]{
+        let c=cmd_delegate_convert(cmd_delegate_fixture(cmd_delegate_tree(entry),cmd_delegate_chain()))
+        let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+        assert c.converted==c.statements&&c.converted>0
+        assert h.contains("client_command_invocation(event.command)")&&h.contains("start")&&h.contains("name=")&&h.contains("i32::wrapping_mul(")&&h.contains("double=")
+        assert h.split("return Flow::Cancel;").len()==2&&h.split("host.chat_line(").len()==4
+        assert s.contains("CommandArgumentValue::String(name)")&&s.contains("CommandArgumentValue::Integer(n)")&&s.split("Some(1)").len()==2
+    }
+}
+test "command delegation bounded conditional ignored helpers and independent scalar scopes"{
+    let methods=r#"private int select(CommandContext<FabricClientCommandSource> c){
+        int n=IntegerArgumentType.getInteger(c,"n");
+        if(n>0){note(c);}else{c.getSource().sendFeedback(Component.literal("none"));}
+        c.getSource().sendFeedback(Component.literal("n="+n));
+        return 1;
+    }
+    private static int note(CommandContext<FabricClientCommandSource> d){
+        int count=IntegerArgumentType.getInteger(d,"n");
+        d.getSource().sendFeedback(Component.literal("note="+(count+1)));
+        return 1;
+    }"#
+    let c=cmd_delegate_convert(cmd_delegate_fixture(r#"ClientCommands.literal("pick").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(ctx->{ int n=IntegerArgumentType.getInteger(ctx,"n"); if(n>1)select(ctx); return select(ctx); }))"#,methods))
+    let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==c.statements&&c.converted>0&&h.contains("i32::wrapping_add")&&h.contains("} else {")
+    assert h.split("return Flow::Cancel;").len()==2&&s.split("Some(1)").len()==2
+}
+test "command delegation recursion wrong context result and unknown effect do not activate root"{
+    let tree=cmd_delegate_tree("ctx -> first(ctx)")
+    let good=cmd_delegate_chain()
+    for methods in [
+        good.replace("return Demo.last(alias);","return first(alias);"),
+        good.replace("return Demo.last(alias);","return notice(alias);").replace("return 1;","return first(original);"),
+        good.replace("return Demo.last(alias);","return Demo.last(newContext);"),
+        good.replace("return Demo.last(alias);","return Demo.last(alias,5);"),
+        good.replace("return 1;","return 0;"),
+        good.replace("notice(alias);","unknown(alias);"),
+        good.replace("private int notice","public int notice"),
+        good.replace("notice(alias);","other.notice(alias);"),
+        good.replace("final var alias=ctx;","var alias=ctx;alias=other;"),
+        good.replace("private static int last","private int last"),
+        "$good private int last(int n){return 1;}",
+        good.replace("private static int last","private synchronized static int last"),
+    ]{
+        let c=cmd_delegate_convert(cmd_delegate_fixture(tree,methods))
+        assert c.converted==0&&!c.hooks.contains("command")
+    }
+}
+test "command delegation leaves overlapping unknown sibling inert and preserves disjoint literal"{
+    let chain=cmd_delegate_chain()
+    let known=cmd_delegate_tree("ctx -> first(ctx)")
+    let good=cmd_delegate_convert(cmd_delegate_fixture(known,chain))
+    assert good.converted==good.statements&&good.converted>0
+    let bad=cmd_delegate_convert(cmd_delegate_fixture(r#"ClientCommands.literal("go").then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.argument("name",StringArgumentType.string()).executes(ctx -> first(ctx))).then(ClientCommands.argument("other",StringArgumentType.word()).executes(ctx->missing(ctx))))"#,chain))
+    assert bad.converted==0&&!bad.hooks.contains("command")
+    let separate=cmd_delegate_convert(cmd_delegate_fixture(r#"ClientCommands.literal("go").then(ClientCommands.literal("known").executes(ctx->first(ctx))).then(ClientCommands.literal("safe").executes(ctx->{return 1;})).then(ClientCommands.literal("missing").executes(ctx->unknown(ctx)))"#,r#"private int first(CommandContext<FabricClientCommandSource> c){return second(c);} private int second(CommandContext<FabricClientCommandSource> c){c.getSource().sendFeedback(Component.literal("known"));return 1;}"#))
+    let h=typed_cmd_hook(separate,"command")
+    // New typed-only delegation cannot use a partial legacy root. The
+    // distinct existing ordinary safe literal still survives.
+    assert separate.converted==2&&h.contains("/go safe")&&!h.contains("/go known")&&!h.contains("/go missing")
+}
+test "command delegation actual Brigade single success owner and target case guards"{
+    let tree=r#"ClientCommands.literal("Go").then(ClientCommands.literal("say").executes(Demo::first)).then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(ctx->Demo.first(ctx)))"#
+    let methods=r#"private static int first(CommandContext<FabricClientCommandSource> ctx){return Demo.last(ctx);} private static int last(CommandContext<FabricClientCommandSource> ctx){ctx.getSource().sendFeedback(Component.literal("ok"));return Command.SINGLE_SUCCESS;}"#
+    let base=cmd_delegate_fixture(tree,methods).replace("import net.minecraft.network.chat.Component;","import net.minecraft.network.chat.Component; import com.mojang.brigadier.Command;")
+    let c=cmd_delegate_convert(base)
+    let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==c.statements&&c.converted>0&&h.contains("client_command_invocation(event.command)")&&h.contains("/Go say")
+    assert s.contains("uppercase literals")&&!s.contains("executes_client(")
+    let no_import=cmd_delegate_convert(base.replace("import com.mojang.brigadier.Command;",""))
+    assert no_import.converted==0&&!no_import.hooks.contains("command")
+    let shadow=cmd_delegate_convert(base.replace("return Demo.last(ctx);","Demo Demo=null;return Demo.last(ctx);"))
+    assert shadow.converted==0&&!shadow.hooks.contains("command")
+    let array_shadow=cmd_delegate_convert(base.replace("return Demo.last(ctx);","Object[] Demo;return Demo.last(ctx);"))
+    assert array_shadow.converted==0&&!array_shadow.hooks.contains("command")
+}
+test "command delegation bounded graph budget cannot expand recursive or deep source"{
+    let defs=""
+    for i in 0u64..10u64{
+        let next=if i==9u64{"1"}else{"step${i+1u64}(ctx)"}
+        defs.push(" private static int step$i(CommandContext<FabricClientCommandSource> ctx){return $next;}")
+    }
+    let c=cmd_delegate_convert(cmd_delegate_fixture(r#"ClientCommands.literal("depth").executes(ctx->step0(ctx))"#,defs))
+    assert c.converted==0&&!c.hooks.contains("command")
+}

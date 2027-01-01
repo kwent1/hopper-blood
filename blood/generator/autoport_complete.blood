@@ -19,32 +19,32 @@ pub struct AutoportPackage {bytes:Vec<u8>,certificate:AutoportCertificate}
 priv fn assert_empty_report_array(node:std.json.DocNode,key:str) fails {Invalid} {
     if node.get(key) is .Some(v) {if !v.is_array() || v.len()!=0 {fail Invalid{message:"Required Java/API mapping not covered by certificate: $key"}}}
 }
-priv fn certified_mapping(entry:str,status:str,with_key:bool,start:bool=false)->bool {
+priv fn certified_mapping(entry:str,status:str,with_key:bool,start:bool=false,mixed:bool=false)->bool {
     // The general library marks the two adapter-specific rows partial. The strict certificate
     // covers exactly their null presence test and direct event registration semantics.
     if entry=="draw/local-player" || entry=="events/fabric-event-register" {return status=="partial" || status=="direct"}
     for e in ["draw/player-send-system-message","types/component-literal"] {if e==entry {return status=="direct"}}
-    if start {if entry=="events/client-tick-start"||entry=="events/client-tick-start-callback"{return status=="direct"}}
-    else if entry=="events/client-tick-end"||entry=="events/client-tick-end-callback"{return status=="direct"}
+    if (start||mixed)&&(entry=="events/client-tick-start"||entry=="events/client-tick-start-callback"){return status=="direct"}
+    if (!start||mixed)&&(entry=="events/client-tick-end"||entry=="events/client-tick-end-callback"){return status=="direct"}
     if with_key {
         for e in ["keys/input-constants","keys/input-constants-type","keys/key-mapping-new","keys/register-key-mapping"] {if e==entry {return status=="partial" || status=="direct"}}
         for e in ["keys/key-mapping-category","keys/key-mapping-consume-click"] {if e==entry {return status=="direct"}}
     }
     false
 }
-priv fn check_mapped(node:std.json.DocNode,with_key:bool,start:bool=false) fails {Invalid} {
+priv fn check_mapped(node:std.json.DocNode,with_key:bool,start:bool=false,mixed:bool=false) fails {Invalid} {
     let .Some(list)=node.get("mapped") else {fail Invalid{message:"Static analysis has no required API mapping list"}}
-    if !list.is_array() || list.len()!=(if with_key {12u64}else{6u64}) {fail Invalid{message:"Static mapping list is not exactly the certified required APIs"}}
+    if !list.is_array() || list.len()!=(if mixed {8u64}else if with_key {12u64}else{6u64}) {fail Invalid{message:"Static mapping list is not exactly the certified required APIs"}}
     let seen=Set.new<str>()
     for i in 0..list.len() {
         let .Some(row)=list.at(i) else {fail Invalid{message:"Invalid mapping row"}}
         if !object_unique(row) {fail Invalid{message:"Duplicate mapping fields"}}
         let entry=node_str(row,"entry")
-        if !seen.insert(entry.clone()) || !certified_mapping(entry,node_str(row,"status"),with_key,start) {fail Invalid{message:"Unsupported or duplicate required mapping: $entry"}}
+        if !seen.insert(entry.clone()) || !certified_mapping(entry,node_str(row,"status"),with_key,start,mixed) {fail Invalid{message:"Unsupported or duplicate required mapping: $entry"}}
     }
 }
-priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget,with_key:bool,expected_classes:u64=1,start:bool=false) fails {Invalid} {
-    if start && with_key {fail Invalid{message:"START tick key profile is not certified"}}
+priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget,with_key:bool,expected_classes:u64=1,start:bool=false,mixed:bool=false) fails {Invalid} {
+    if (start||mixed) && with_key {fail Invalid{message:"START tick key profile is not certified"}}
     let .Some(checked)=report.get("checked") else {fail Invalid{message:"Missing checked project"}}
     let .Some(games)=checked.get("games") else {fail Invalid{message:"Missing publication games"}}
     if !string_array(games,256)?.contains(cert_target.game) {fail Invalid{message:"Publication does not declare certified target game"}}
@@ -52,11 +52,11 @@ priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget,w
     let .Some(scan)=result.get("scan") else {fail Invalid{message:"Missing verified scan"}}
     if node_str(scan,"loader")!="fabric" || node_str(scan,"environment")!="client" || !(scan.get("classes") is .Some(v) && v.as_u64()==.Some(expected_classes)) || !(scan.get("mixins") is .Some(v) && v.as_u64()==.Some(0u64)) || !(scan.get("obfuscated") is .Some(v) && v.as_bool()==.Some(false)) {fail Invalid{message:"Certified source requires exact unobfuscated Fabric client class inventory and zero mixins"}}
     for key in ["unknown","unknown_mixins","compat_mixins","requires","bundled","bundled_read","bundled_maybe","other_code","optional_code","other_files"] {assert_empty_report_array(scan,key)?}
-    if cert_target.target=="horizon" {check_mapped(scan,with_key,start)?}
+    if cert_target.target=="horizon" {check_mapped(scan,with_key,start,mixed)?}
     else {
         let .Some(sunrise)=result.get("sunrise") else {fail Invalid{message:"Missing Sunrise mapping proof"}}
         assert_empty_report_array(sunrise,"unknown_mixins")?
-        check_mapped(sunrise,with_key,start)?
+        check_mapped(sunrise,with_key,start,mixed)?
     }
 }
 priv fn check_autoport_metadata(root:std.json.DocNode,class_name:str,target:AutoportTarget) fails {Invalid} {
@@ -268,6 +268,7 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
             let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
             let provenance=CertifiedCodeInputs{jar_digest:trusted_jar_sha512.clone(),source_digest:trusted_source_sha512.clone(),mod_url:mod_url.clone(),source_url:source_url.clone(),ref_name:ref_name.clone(),source_root:source_root.clone()}
             if (try certify_multi_java_source(path,text)) is .Ok(multi) {return prepare_complete_multi_end(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,multi,text)?}
+            if (try certify_multi_java_source(path,text,true)) is .Ok(mixed) {return prepare_complete_mixed_phase(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,mixed,text)?}
             match java_coverage.certify_fabric_counter_tick(files,target.game) {
                 .Ok(counter)=>return prepare_complete_counter(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,counter,text)?,
                 .Err(counter_error)=>{

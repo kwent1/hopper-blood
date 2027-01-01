@@ -1,0 +1,20 @@
+namespace java_coverage
+test "mixed phase whole source admits exactly one START and one END in either registration order" {
+    provide {java_ast.ParserC} {
+        let original=multi_tick_text()
+        for first in [true,false] {
+            let changed=if first {original.replace("END_CLIENT_TICK.register(a","START_CLIENT_TICK.register(a")}else{original.replace("END_CLIENT_TICK.register(b","START_CLIENT_TICK.register(b")}
+            let input=files(changed)
+            let .Ok(c)=certify_fabric_mixed_phase(input) else {assert false;return}
+            let .Ok(ast)=java_ast.parse_project(input) else {assert false;return}
+            assert c.starts==[first,!first] && c.source.class_name=="demo.Main" && c.source.callbacks.len()==2u64
+            assert c.source.callbacks[0].messages==["first"] && c.source.callbacks[1].messages==["second"]
+            assert c.source.callbacks[0].registration.node<c.source.callbacks[1].registration.node
+            assert c.source.coverage.profile=="fabric.mixed-phase-guarded-chat.v1" && c.source.coverage.source_complete && c.source.coverage.claims.len()==ast.files[0].nodes.len()
+            assert verify_claims(ast,c.source.coverage.profile,c.source.coverage.claims,fingerprints(c.source.coverage)) is .Ok(_)
+            assert certify_fabric_multi_end(input) is .Err(_)
+            assert certify_fabric(input) is .Err(_) && certify_fabric_start(input) is .Err(_)
+            for bad in [original.clone(),changed.replace("END_CLIENT_TICK","START_CLIENT_TICK"),changed.replace("a.player == null","a.player != null"),changed.replace("END_CLIENT_TICK","END_WORLD_TICK"),changed.replace("Component.literal","Component.translatable")] {assert certify_fabric_mixed_phase(files(bad)) is .Err(_)}
+        }
+    }
+}

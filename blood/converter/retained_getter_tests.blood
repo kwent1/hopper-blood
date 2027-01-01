@@ -1,0 +1,60 @@
+namespace converter
+
+priv fn retained_getter_capture(cond:str,proper:bool=false)->Converted{
+    let imports=if proper{"import net.minecraft.client.KeyMapping;\nimport org.lwjgl.glfw.GLFW;\n"}else{""}
+    let src="\npackage demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport demo.util.Helper;\n${imports}class Main {\n    static final KeyMapping KEY = new KeyMapping(\"key.demo.go\", GLFW.GLFW_KEY_G, \"demo\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { if ($cond) return; on = !on; }); }\n    \n    static boolean on = true;\n    static boolean isOn() { return on; }\n    boolean isOff() { /* the other way */ return !isOn(); }\n    static int twice(int n) { return n * 2; }\n    static double half() { return 1; }\n    static boolean off;\n    static boolean both() { off = false; return off; }\n    static boolean loops() { return loops(); }\n    static final int LIMIT = 3;\n}\n"
+    convert([JavaFile{path:"Main.java",text:src},JavaFile{path:"util/Helper.java",text:"package demo.util;\npublic class Helper {  }"}])
+}
+test "retained getter actual original zero-argument state and chained negation"{
+    for imports in [false,true]{
+        let a=retained_getter_capture("Main.isOn()",imports)
+        assert a.converted==3u64&&a.statements==3u64
+        assert a.variables==[("ON","/// `Main.on` in the original.\nstatic ON: AtomicBool = AtomicBool::new(true);")]
+        assert tick_lines(a)==["if ON.load(Relaxed) {","    return;","}","ON.store(!ON.load(Relaxed), Relaxed);"]
+        let b=retained_getter_capture("isOff()",imports)
+        assert b.converted==3u64&&b.variables==a.variables
+        assert tick_lines(b)==["if !ON.load(Relaxed) {","    return;","}","ON.store(!ON.load(Relaxed), Relaxed);"]
+    }
+}
+test "retained getter actual original literal scalar argument and double return"{
+    for imports in [false,true]{
+        let a=retained_getter_capture("twice(2) + 1 > LIMIT",imports)
+        assert a.converted==3u64&&a.statements==3u64&&a.variables.len()==1u64
+        assert tick_lines(a)==["if (2 * 2) + 1 > 3 {","    return;","}","ON.store(!ON.load(Relaxed), Relaxed);"]
+        let b=retained_getter_capture("half() > 0",imports)
+        assert b.converted==3u64&&b.variables==a.variables
+        assert tick_lines(b)==["if 1.0 > 0.0 {","    return;","}","ON.store(!ON.load(Relaxed), Relaxed);"]
+    }
+}
+priv fn retained_getter_case(members:str,code:str)->Converted{
+    event_test("package demo; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; class Main {$members void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{$code});}}")
+}
+test "retained getter typed width exact owner and repeated source evaluation"{
+    let c=retained_getter_case("static int ticks;static long last;static int get(){return ticks;}static long wide(){return get();}static int wrap(int n){return n+1;}",r#"ticks++;last=wide();if(get()>wrap(2147483647)){last=wide();}client.player.sendSystemMessage(Component.literal(""+get()+"/"+last));"#)
+    assert c.converted==5u64&&c.statements==5u64&&c.variables.len()==2u64
+    let lines=std.text.join(tick_lines(c),"\n")
+    assert lines.contains("TICKS.load(Relaxed)")&&lines.contains("wrapping_add")
+}
+test "retained getter actual original effectful recursive unknown device guards"{
+    for cond in ["both()","loops()","twice(client.fps())"]{
+        let c=retained_getter_capture(cond,true)
+        assert c.converted==0u64&&c.variables.len()==0u64
+    }
+}
+test "retained getter refuses overload escapes dynamic dispatch and unproved writes"{
+    for (members,code) in [
+        ("static boolean on;static boolean get(){on=true;return on;}","if(get())return;on=!on;"),
+        ("static boolean on;static boolean get(){return on;}static boolean get(int n){return true;}","if(get())return;on=!on;"),
+        ("static boolean on;static boolean get(){return on;}void leak(){other.run(Main::get);}","if(get())return;on=!on;"),
+        ("static boolean on;boolean get(){return on;}","if(other.get())return;on=!on;"),
+        ("static boolean on;static boolean get(){return on;}void mutate(){on=true;}","if(get())return;on=!on;"),
+        ("static boolean on;static boolean a(){return b();}static boolean b(){return a();}","if(a())return;on=!on;"),
+        ("static boolean on;static boolean get(boolean arg){return arg&&on;}","if(get(unknown()))return;on=!on;"),
+        ("static boolean on;static boolean get(){return on;}void reflect(){Main.class.getDeclaredMethod(\"get\");}","if(get())return;on=!on;"),
+        ("private static boolean on;static boolean get(){return on;}","if(get())return;on=!on;")
+    ]{
+        let c=retained_getter_case(members,code)
+        assert c.variables.len()==0u64
+        for line in tick_lines(c){assert !line.contains("ON.load(")&&!line.contains("ON.store(")}
+    }
+}
