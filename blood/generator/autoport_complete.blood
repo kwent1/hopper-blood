@@ -19,25 +19,29 @@ pub struct AutoportPackage {bytes:Vec<u8>,certificate:AutoportCertificate}
 priv fn assert_empty_report_array(node:std.json.DocNode,key:str) fails {Invalid} {
     if node.get(key) is .Some(v) {if !v.is_array() || v.len()!=0 {fail Invalid{message:"Required Java/API mapping not covered by certificate: $key"}}}
 }
-priv fn certified_mapping(entry:str,status:str)->bool {
+priv fn certified_mapping(entry:str,status:str,with_key:bool)->bool {
     // The general library marks the two adapter-specific rows partial. The strict certificate
     // covers exactly their null presence test and direct event registration semantics.
     if entry=="draw/local-player" || entry=="events/fabric-event-register" {return status=="partial" || status=="direct"}
     for e in ["draw/player-send-system-message","events/client-tick-end","events/client-tick-end-callback","types/component-literal"] {if e==entry {return status=="direct"}}
+    if with_key {
+        for e in ["keys/input-constants","keys/input-constants-type","keys/key-mapping-new","keys/register-key-mapping"] {if e==entry {return status=="partial" || status=="direct"}}
+        for e in ["keys/key-mapping-category","keys/key-mapping-consume-click"] {if e==entry {return status=="direct"}}
+    }
     false
 }
-priv fn check_mapped(node:std.json.DocNode) fails {Invalid} {
+priv fn check_mapped(node:std.json.DocNode,with_key:bool) fails {Invalid} {
     let .Some(list)=node.get("mapped") else {fail Invalid{message:"Static analysis has no required API mapping list"}}
-    if !list.is_array() || list.len()!=6 {fail Invalid{message:"Static mapping list is not exactly the certified six required APIs"}}
+    if !list.is_array() || list.len()!=(if with_key {12u64}else{6u64}) {fail Invalid{message:"Static mapping list is not exactly the certified required APIs"}}
     let seen=Set.new<str>()
     for i in 0..list.len() {
         let .Some(row)=list.at(i) else {fail Invalid{message:"Invalid mapping row"}}
         if !object_unique(row) {fail Invalid{message:"Duplicate mapping fields"}}
         let entry=node_str(row,"entry")
-        if !seen.insert(entry.clone()) || !certified_mapping(entry,node_str(row,"status")) {fail Invalid{message:"Unsupported or duplicate required mapping: $entry"}}
+        if !seen.insert(entry.clone()) || !certified_mapping(entry,node_str(row,"status"),with_key) {fail Invalid{message:"Unsupported or duplicate required mapping: $entry"}}
     }
 }
-priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget) fails {Invalid} {
+priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget,with_key:bool) fails {Invalid} {
     let .Some(checked)=report.get("checked") else {fail Invalid{message:"Missing checked project"}}
     let .Some(games)=checked.get("games") else {fail Invalid{message:"Missing publication games"}}
     if !string_array(games,256)?.contains(cert_target.game) {fail Invalid{message:"Publication does not declare certified target game"}}
@@ -45,11 +49,11 @@ priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget) 
     let .Some(scan)=result.get("scan") else {fail Invalid{message:"Missing verified scan"}}
     if node_str(scan,"loader")!="fabric" || node_str(scan,"environment")!="client" || !(scan.get("classes") is .Some(v) && v.as_u64()==.Some(1u64)) || !(scan.get("mixins") is .Some(v) && v.as_u64()==.Some(0u64)) || !(scan.get("obfuscated") is .Some(v) && v.as_bool()==.Some(false)) {fail Invalid{message:"Certified source requires one unobfuscated Fabric client class and zero mixins"}}
     for key in ["unknown","unknown_mixins","compat_mixins","requires","bundled","bundled_read","bundled_maybe","other_code","optional_code","other_files"] {assert_empty_report_array(scan,key)?}
-    if cert_target.target=="horizon" {check_mapped(scan)?}
+    if cert_target.target=="horizon" {check_mapped(scan,with_key)?}
     else {
         let .Some(sunrise)=result.get("sunrise") else {fail Invalid{message:"Missing Sunrise mapping proof"}}
         assert_empty_report_array(sunrise,"unknown_mixins")?
-        check_mapped(sunrise)?
+        check_mapped(sunrise,with_key)?
     }
 }
 priv fn check_autoport_metadata(root:std.json.DocNode,cert:JavaCompleteCert,target:AutoportTarget) fails {Invalid} {
@@ -87,24 +91,50 @@ priv fn check_ref_index(fitted:std.json.DocNode,source_url:str,target:AutoportTa
     name
 }
 priv fn verified_converter_lines(converted:converter.Converted,cert:JavaCompleteCert,target:AutoportTarget)->Vec<str> fails {Invalid} {
-    let expected_count=cert.messages.len()+2u64
-    if converted.statements!=expected_count || converted.converted!=expected_count || converted.kept!=0 || converted.warnings.len()!=0 || converted.classes.files.len()!=0 || converted.classes.keeps || converted.classes.draws || converted.classes.statements!=0 || converted.classes.methods!=0 || converted.classes.left!=0 || converted.key_defaults.keys_cloned().len()!=0 || converted.keys.len()!=0 || converted.key_ids.keys_cloned().len()!=0 || converted.settings.len()!=0 || converted.variables.len()!=0 || converted.resource_fragments.len()!=0 {fail Invalid{message:"Converter did not fully cover the independently certified source or proposed unsupported settings/classes/keys"}}
+    let with_key=cert.key is .Some
+    let expected_count=cert.messages.len()+(if with_key {3u64}else{2u64})
+    if converted.statements!=expected_count || converted.converted!=expected_count || converted.kept!=0 || converted.warnings.len()!=0 || converted.classes.files.len()!=0 || converted.classes.keeps || converted.classes.draws || converted.classes.statements!=0 || converted.classes.methods!=0 || converted.classes.left!=0 || converted.settings.len()!=0 || converted.variables.len()!=0 || converted.resource_fragments.len()!=0 {fail Invalid{message:"Converter did not fully cover the independently certified source or proposed unsupported settings/classes/resources"}}
+    if cert.key is .Some(k) {
+        if converted.key_defaults.keys_cloned()!=[k.lang_key.clone()] || converted.key_defaults.get_cloned(k.lang_key)!=.Some(k.default_key.clone()) || converted.keys!=[k.lang_key.clone()] || converted.key_ids.keys_cloned()!=[k.lang_key.clone()] || converted.key_ids.get_cloned(k.lang_key)!=.Some(k.id.clone()) {fail Invalid{message:"Converter key identity, default binding, or inventory differs from complete certified source"}}
+    }else if converted.key_defaults.keys_cloned().len()!=0 || converted.keys.len()!=0 || converted.key_ids.keys_cloned().len()!=0 {fail Invalid{message:"Unexpected converter key declarations in guarded-chat profile"}}
     if converted.hooks.keys_cloned().len()!=1 || !converted.hooks.contains("client_tick_post") {fail Invalid{message:"Converter proposed unexpected target hook groups"}}
     let blocks=converted.hooks.get_cloned("client_tick_post")??[]
     if blocks.len()!=1 || blocks[0].file!=cert.source_path {fail Invalid{message:"Converter omitted or added a listener body"}}
     let lines=blocks[0].lines.clone()
     let expected:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
-    for message in cert.messages {expected.push("let _ = host.chat_line(Text::literal(${toml_str(message)}));")}
+    if cert.key is .Some(k) {expected.push("while host.consume_click(ID, ${toml_str(k.id)}) {")}
+    for message in cert.messages {expected.push("${if with_key {"    "}else{""}}let _ = host.chat_line(Text::literal(${toml_str(message)}));")}
+    if with_key {expected.push("}")}
     if lines!=expected {fail Invalid{message:"Converter body differs from certified literal-chat operations; no unverified Rust is emitted"}}
-    // Target conversion override may only be identical for this proven common API subset.
+    // The pinned upstream generate.rs::sunrise_keys rule adapts precisely this
+    // one known read. Do not rewrite arbitrary Java or converter snippets.
+    let adapted=lines.clone()
+    if cert.key is .Some(k) {
+        adapted[3]="while host.mod_key_mapping(ID, ${toml_str(k.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+    }
     for hook in converted.sunrise.keys_cloned() {
         let other=converted.sunrise.get_cloned(hook)??[]
-        if hook!="client_tick_post" || other.len()!=1 || other[0].file!=cert.source_path || other[0].lines!=expected {fail Invalid{message:"Unsupported target-specific conversion override"}}
+        if hook!="client_tick_post" || other.len()!=1 || other[0].file!=cert.source_path || !(other[0].lines==expected || other[0].lines==adapted) {fail Invalid{message:"Unsupported target-specific conversion override"}}
     }
-    lines
+    if target.target=="sunrise" {adapted}else{lines}
 }
-priv fn source_rust(target:AutoportTarget,lines:[str])->str {
-    let code="// Automatically emitted from fully certified Java client-tick source via the local Blood converter.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${target.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n"
+priv fn source_rust(target:AutoportTarget,lines:[str],cert:JavaCompleteCert,converted:converter.Converted,id:str)->str fails {Invalid} {
+    let code="// Automatically emitted from fully certified Java client-tick source via the local Blood converter.\n"
+    if cert.key is .Some {
+        code.push("use mod_api::{ClientHost, ClientTickPostEvent, Hooks, KeyRegistration, Registrar, RegistrationContext, Text};\n\npub const ID: &str = ${toml_str(id)};\n")
+    }else{
+        code.push("use mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n")
+    }
+    code.push("\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${target.target}_mod]\nimpl Hooks for AutoportMod {\n")
+    if cert.key is .Some(k) {
+        // Values are from the actual converter, already independently certified.
+        // The pinned Minecraft Category.MISC modern translation key is retained
+        // under the SDK's owner/mod heading (UI grouping is target-native).
+        let .Some(key_id)=converted.key_ids.get_cloned(k.lang_key) else {fail Invalid{message:"Certified converter key ID missing"}}
+        let .Some(default_key)=converted.key_defaults.get_cloned(k.lang_key) else {fail Invalid{message:"Certified converter key default missing"}}
+        code.push("    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {\n        r.register_key_mapping(KeyRegistration::new(${toml_str(key_id)}, ${toml_str(default_key)}).label(${toml_str(k.lang_key)}).category(\"key.category.minecraft.misc\"));\n    }\n\n")
+    }
+    code.push("    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n")
     for line in lines {code.push("        $line\n")}
     code.push("    }\n}\n");code
 }
@@ -113,9 +143,33 @@ priv fn autoport_manifest(target:AutoportTarget,id:str,name:str,version:str,auth
     "$manifest\n[native]\ngame = ${toml_str(target.game)}\n${target.target} = ${toml_str(target.sdk)}\nmixins = ${toml_str(target.mixins)}\n"
 }
 
+// Independently parse actual verified bytes with the native pinned AST parser.
+ // The lexical certificate and symbolic JVM certificate remain mandatory; the
+ // AST claim inventory is an additional fail-closed whole-source guard.
+priv fn check_native_ast(cert:JavaCompleteCert,text:str) needs {java_ast.ParserC} fails {Invalid} {
+    let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:cert.source_path.clone(),text:text.clone()}]
+    if cert.key is .Some(key) {
+        let ast=match java_coverage.certify_fabric_key(files) {
+            .Ok(value)=>value.clone(),
+            .Err(e)=>fail Invalid{message:"Native Java key AST coverage refused: ${e.message}"}
+        }
+        if ast.class_name!=cert.class_name || ast.class_path!=cert.class_path || ast.source_path!=cert.source_path || ast.messages!=cert.messages || ast.key.field_name!=key.field_name || ast.key.lang_key!=key.lang_key || ast.key.default_key!=key.default_key || ast.key.sdl_scancode!=key.default_code || ast.key.category!=key.category || ast.key.key_id!=key.id || !ast.coverage.source_complete || ast.coverage.files.len()!=1 || ast.coverage.claims.len()!=ast.coverage.files[0].nodes || ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {
+            fail Invalid{message:"Native AST key inventory disagrees with complete lexical certificate"}
+        }
+    }else{
+        let ast=match java_coverage.certify_fabric(files) {
+            .Ok(value)=>value.clone(),
+            .Err(e)=>fail Invalid{message:"Native Java guard AST coverage refused: ${e.message}"}
+        }
+        if ast.class_name!=cert.class_name || ast.class_path!=cert.class_path || ast.source_path!=cert.source_path || ast.messages!=cert.messages || !ast.coverage.source_complete || ast.coverage.files.len()!=1 || ast.coverage.claims.len()!=ast.coverage.files[0].nodes || ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {
+            fail Invalid{message:"Native AST guard inventory disagrees with complete lexical certificate"}
+        }
+    }
+}
+
 /// Complete-only normal Rust source package for the independently certified whole Java and executable subset.
 /// No native compilation inside Hopper; target SDK compiles Rust on the user's machine.
-pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_jar_sha512:str,mod_url:str,source_archive:[u8],trusted_source_sha512:str,source_url:str)->AutoportPackage fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_jar_sha512:str,mod_url:str,source_archive:[u8],trusted_source_sha512:str,source_url:str)->AutoportPackage needs {java_ast.ParserC} fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
     let target=autoport_target(target_name)?
     let base=prepare_export_port_target(export,jar,trusted_jar_sha512,mod_url,target.target,target.game)?
     if base.kind!=.Starter || base.resource_count!=0 {fail Invalid{message:"Complete certified Java subset requires no functional original asset/data payload; use content port or incomplete starter otherwise"}}
@@ -137,13 +191,17 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
     if selected!=archived {fail Invalid{message:"Selected Java source differs from independently trusted source archive"}}
     let text=std.bytes.to_str(archived)?
     let cert=certify_java_source(path,text)?
+    check_native_ast(cert,text)?
     let report=doc_checked(export_member(ex,"report.json",mut exl,4*1024*1024)?,4*1024*1024)?
-    check_autoport_scan(report.root(),target)?
+    check_autoport_scan(report.root(),target,cert.key is .Some)?
     let mb=export_member(original,"fabric.mod.json",mut jl,65_536)?
     let metadata=doc_checked(mb,65_536)?;let meta=metadata.root()
     check_autoport_metadata(meta,cert,target)?
     if export_member(source,"$source_root/src/main/resources/fabric.mod.json",mut sl,65_536)?!=mb {fail Invalid{message:"Source archive Fabric metadata differs from original JAR"}}
     let id=node_str(meta,"id");let name=node_str(meta,"name");let version=node_str(meta,"version")
+    if cert.key is .Some(k) {
+        if k.lang_key!="key.$id.${k.id}" || !valid_id(id) {fail Invalid{message:"Certified key label owner differs from exact original mod ID"}}
+    }
     let .Some(authorsnode)=meta.get("authors") else {fail Invalid{message:"Original authors required for complete certified source attribution"}}
     let authors=string_array(authorsnode,64)?
     if authors.len()==0 {fail Invalid{message:"Original author attribution missing"}}
@@ -174,12 +232,17 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
     let files:Vec<converter.JavaFile>=[converter.JavaFile{path:path.clone(),text:text.clone()}]
     let converted=converter.convert(files)
     let lines=verified_converter_lines(converted,cert,target)?
-    let certificate=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:trusted_jar_sha512.clone(),source_archive_sha512:trusted_source_sha512.clone(),modrinth_url:mod_url.clone(),source_url:source_url.clone(),source_files:[path.clone()],source_class:cert.class_name.clone(),certification:"strict_fabric_guarded_literal_chat_v1",source_bytecode_verified:true,converter_statements:converted.statements,converter_converted:converted.converted,converter_kept:converted.kept,converter_generic_complete:converted.complete,missing:[],complete:true,sdk_compilation_verified:false}
+    let certificate=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:trusted_jar_sha512.clone(),source_archive_sha512:trusted_source_sha512.clone(),modrinth_url:mod_url.clone(),source_url:source_url.clone(),source_files:[path.clone()],source_class:cert.class_name.clone(),certification:if cert.key is .Some {"strict_fabric_guarded_key_literal_chat_v1"}else{"strict_fabric_guarded_literal_chat_v1"},source_bytecode_verified:true,converter_statements:converted.statements,converter_converted:converted.converted,converter_kept:converted.kept,converter_generic_complete:converted.complete,missing:[],complete:true,sdk_compilation_verified:false}
     let credits="Certified whole-source Java port of $name $version, $mod_url. Original MIT notices retained."
     let manifest=autoport_manifest(target,id,name,version,authors,credits)?
     let cargo=cargo_toml(id,name,"MIT",target.target,false)?.replace("version = \"0.1.0\"","version = ${toml_str(version)}").replace("publish = false","publish = false\nbuild = false")
     let provenance="Verified original JAR SHA-512: $trusted_jar_sha512\nIndependently supplied source ZIP SHA-512: $trusted_source_sha512\nSource URL: $source_url\nReported tree ref: $ref_name\nComplete whole-source and symbolic JVM instructions certified for restricted client tick guarded literal chat. All hook statements emitted by the actual local Blood converter and matched to the certificate. Rust SDK compilation/launcher behavior are separate.\nOriginal Fabric metadata (not loaded by native SDK):\n${std.bytes.to_str(mb)?}\n"
-    let files:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",source_rust(target,lines)),File{path:"LICENSE",bytes:move license},File{path:"NOTICE-Source-MIT.txt",bytes:move source_license},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(certificate)),text_file("README.md","# Certified client tick literal-chat source port\n\nWhole Java source and original JVM bytecode certified, actual converter hook emitted as ordinary native Rust source. The generic converter remains incomplete outside this restricted certified grammar. Users compile with the pinned SDK. No native binary or gameplay test claimed by this archive.\n")]
+    let readme="# Certified client tick literal-chat source port\n\nWhole Java source and original JVM bytecode certified, actual converter hook emitted as ordinary native Rust source. The generic converter remains incomplete outside this restricted certified grammar. Users compile with the pinned SDK. No native binary or gameplay test claimed by this archive.\n"
+    if cert.key is .Some(k) {
+        provenance.push("\nNative Java AST nodes and source spans independently accounted for; certified one modern Fabric keyboard registration: ${k.lang_key}, default ${k.default_key} (SDL scancode ${k.default_code}), original category MISC. The target SDK registration preserves the original label translation key and modern category translation key key.category.minecraft.misc, under the target-native mod heading. The guarded callback drains only pending clicks; Sunrise uses the pinned mapping-handle API.\n")
+        readme.push("\nThe certified key profile preserves one keyboard mapping, label, default and click-drain behavior. Its Controls category is target-native under the mod heading; not a claim of exact UI layout. This raw source candidate must be built with the stock pinned SDK to add API-use evidence before installation.\n")
+    }
+    let files:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",source_rust(target,lines,cert,converted,id)?),File{path:"LICENSE",bytes:move license},File{path:"NOTICE-Source-MIT.txt",bytes:move source_license},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(certificate)),text_file("README.md",readme)]
     let bytes=zip_stored(files)?
     AutoportPackage{bytes,certificate}
 }

@@ -2,7 +2,7 @@
 
 ## Scope of the port
 
-New: [Complete-only certified Java guarded-chat source autoport](AUTOPORT.md), with Horizon/Sunrise source candidates, actual converter bodies, and independent whole-source/JVM bytecode admission.
+New: [Complete-only certified Java guarded-chat source autoport](AUTOPORT.md), with Horizon/Sunrise source candidates, actual converter bodies, and independent whole-source/JVM bytecode admission. The [certified modern Fabric SDL keyboard profile](AUTOPORT-KEY.md) adds exact key registration and guarded click-drain behavior via independent native AST coverage.
 
 This package partially ports Hopper's `core/src/generate.rs` and `core/src/port.rs`. Blood generates files; Rust and the Horizon/Sunrise tooling **are retained for native mods**. Empty handlers are not represented as working mods.
 

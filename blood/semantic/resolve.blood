@@ -522,6 +522,14 @@ pub fn analyze_sources(files:[java_ast.SourceFile])->Result<SemanticReport,str> 
 pub fn cli_main()->u8 needs {std.sys.Stdio,java_ast.ParserC}{
     try{
         let bytes=std.sys.Stdio.read_all_bytes(134217728)?
+        let emit:Option<EmitRequest>=try std.json.decode_bytes<EmitRequest>(bytes.view_of())
+        if emit is .Some(request)&&request.mode=="emit"{
+            let rendered=if request.source_game==""{emit_sources(request.files)}else{emit_sources_for_game(request.files,request.source_game)}
+            match rendered{
+                .Ok(r)=>{std.sys.Stdio.write_out(std.json.encode(r))?;std.sys.Stdio.write_out("\n")?;return 0u8},
+                .Err(why)=>{std.sys.Stdio.eprintln(why);return 1u8}
+            }
+        }
         let parsed:Option<java_ast.AstProject>=try std.json.decode_bytes<java_ast.AstProject>(bytes.view_of())
         if parsed is .Some(batch){
             if validate(batch.files) is .Some(why){std.sys.Stdio.eprintln(why);return 1u8}

@@ -53,12 +53,12 @@ priv fn bc_player(mut r:BCReader,code:[u8],pool:[BCConst]) fails {Invalid} {
     r.op(code,0x2au64)? // aload_0
     bc_member_op(mut r,code,pool,0xb4u64,9u64,"net/minecraft/client/Minecraft","player","Lnet/minecraft/client/player/LocalPlayer;")?
 }
-priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,guarded:bool)->Vec<u8> fails {Invalid} {
+priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,required_locals:u64,frames:u64)->Vec<u8> fails {Invalid} {
     if r.u2(data)?!=1u64 || bc_utf(pool,r.u2(data)?)?!="Code" {fail Invalid{message:"Unexpected method attributes in certified class"}}
     let length=r.u4(data)?;let offset=r.span(length)?
     let a=BCReader{at:offset,end:offset+length}
     let stack=a.u2(data)?;let locals=a.u2(data)?
-    if stack!=required_stack || locals!=1 {fail Invalid{message:"Unexpected local/stack layout in certified method"}}
+    if stack!=required_stack || locals!=required_locals {fail Invalid{message:"Unexpected local/stack layout in certified method"}}
     let code_len=a.u4(data)?;if code_len==0 || code_len>8192 {fail Invalid{message:"Certified method code budget exceeded"}}
     let start=a.span(code_len)?
     let code=data[start..start+code_len].to_vec()
@@ -69,10 +69,23 @@ priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u6
         let name=bc_utf(pool,a.u2(data)?)?
         if !(name=="StackMapTable" || name=="LineNumberTable" || name=="LocalVariableTable" || name=="LocalVariableTypeTable") || !seen.insert(name.clone()) {fail Invalid{message:"Unsupported method metadata attribute"}}
         let size=a.u4(data)?;let at=a.span(size)?
-        // Java 21+ verifier frame: one same_frame at the exact post-guard target.
-        if name=="StackMapTable" && (!guarded || size!=3 || data[at]!=0u8 || data[at+1]!=1u8 || data[at+2]!=8u8) {fail Invalid{message:"Unexpected verifier stack map in certified method"}}
+        // exact post-guard target and, for key loop, exact return target.
+        if name=="StackMapTable" {
+            let table=data[at..at+size]
+            if frames==1 {
+                if table!=[0u8,1u8,8u8] {fail Invalid{message:"Unexpected verifier stack map in certified method"}}
+            }else if frames==2 {
+                if code_len<=10 {fail Invalid{message:"Invalid loop verifier frame offset"}}
+                let delta=code_len-10u64
+                if delta<=63 {
+                    if table!=[0u8,2u8,8u8,delta.to_u8()] {fail Invalid{message:"Unexpected verifier stack map in certified key-loop method"}}
+                }else{
+                    if table!=[0u8,2u8,8u8,251u8,(delta>>8u64).to_u8(),(delta&255u64).to_u8()] {fail Invalid{message:"Unexpected extended verifier stack map in certified key-loop method"}}
+                }
+            }else{fail Invalid{message:"Unexpected verifier frame in nonbranching certified method"}}
+        }
     }
-    if a.at!=a.end || seen.contains("StackMapTable")!=guarded {fail Invalid{message:"Trailing code attribute bytes or missing certified verifier frame"}}
+    if a.at!=a.end || seen.contains("StackMapTable")!=(frames!=0) {fail Invalid{message:"Trailing code attribute bytes or missing certified verifier frame"}}
     code
 }
 priv fn bc_constructor(code:[u8],pool:[BCConst]) fails {Invalid} {
@@ -80,8 +93,16 @@ priv fn bc_constructor(code:[u8],pool:[BCConst]) fails {Invalid} {
     c.op(code,0x2a)?;bc_member_op(mut c,code,pool,0xb7,10,"java/lang/Object","<init>","()V")?;c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra constructor behavior in certified class"}}
 }
-priv fn bc_initializer(code:[u8],pool:[BCConst]) fails {Invalid} {
+priv fn bc_key_field_op(mut c:BCReader,code:[u8],pool:[BCConst],opcode:u64,class_path:str,key:CertifiedKey) fails {Invalid} {
+    bc_member_op(mut c,code,pool,opcode,9,class_path,key.field_name,"Lnet/minecraft/client/KeyMapping;")?
+}
+priv fn bc_initializer(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {Invalid} {
     let c=BCReader{end:code.len()}
+    if cert.key is .Some(key) {
+        bc_key_field_op(mut c,code,pool,0xb2,cert.class_path,key)?
+        bc_member_op(mut c,code,pool,0xb8,10,"net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper","registerKeyMapping","(Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;")?
+        c.op(code,0x57)? // the Java method's returned mapping is intentionally discarded
+    }
     bc_member_op(mut c,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents","END_CLIENT_TICK","Lnet/fabricmc/fabric/api/event/Event;")?
     c.op(code,0xba)? // invokedynamic
     let dyn=bc_get(pool,c.u2(code)?,18)?
@@ -90,20 +111,54 @@ priv fn bc_initializer(code:[u8],pool:[BCConst]) fails {Invalid} {
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra initializer behavior in certified class"}}
 }
-priv fn bc_lambda(code:[u8],pool:[BCConst],messages:[str]) fails {Invalid} {
+priv fn bc_string(mut c:BCReader,code:[u8],pool:[BCConst],expected:str) fails {Invalid} {
+    let ldc=c.u1(code)?
+    let index=if ldc==0x12 {c.u1(code)?}else if ldc==0x13 {c.u2(code)?}else{fail Invalid{message:"Certified Java string must be a literal constant"}}
+    let string=bc_get(pool,index,8)?
+    if bc_utf(pool,string.a)?!=expected {fail Invalid{message:"Original class message differs from independently verified Java source (or key language constant differs)"}}
+}
+priv fn bc_key_static_initializer(code:[u8],pool:[BCConst],class_path:str,key:CertifiedKey) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    c.op(code,0xbb)? // new KeyMapping
+    if bc_class(pool,c.u2(code)?)?!="net/minecraft/client/KeyMapping" {fail Invalid{message:"Key initializer constructs unexpected class"}}
+    c.op(code,0x59)? // dup for constructor and assigned reference
+    bc_string(mut c,code,pool,key.lang_key)?
+    bc_member_op(mut c,code,pool,0xb2,9,"com/mojang/blaze3d/platform/InputConstants$$Type","KEYBOARD","Lcom/mojang/blaze3d/platform/InputConstants$$Type;")?
+    // Modern Minecraft uses SDL HID scancodes, not old GLFW values.
+    // javac emits iconst_4/5 for A/B; bipush for C..Z.
+    let opcode=c.u1(code)?
+    let value=if key.default_code<=5 {if opcode==3u64+key.default_code {key.default_code}else{0u64}}else if opcode==0x10 {c.u1(code)?}else{0u64}
+    if value!=key.default_code {fail Invalid{message:"Original JVM key default differs from certified SDL scancode"}}
+    bc_member_op(mut c,code,pool,0xb2,9,"net/minecraft/client/KeyMapping$$Category",key.category,"Lnet/minecraft/client/KeyMapping$$Category;")?
+    bc_member_op(mut c,code,pool,0xb7,10,"net/minecraft/client/KeyMapping","<init>","(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$$Type;ILnet/minecraft/client/KeyMapping$$Category;)V")?
+    bc_key_field_op(mut c,code,pool,0xb3,class_path,key)?
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra executable key static initializer behavior"}}
+}
+priv fn bc_lambda(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {Invalid} {
     let c=BCReader{end:code.len()}
     bc_player(mut c,code,pool)?
     c.op(code,0xc7)? // ifnonnull jumps past the early return
     if c.u2(code)?!=4 {fail Invalid{message:"Unexpected local-player guard control flow"}}
     c.op(code,0xb1)?
-    for message in messages {
+    let loop_start=c.at
+    if cert.key is .Some(key) {
+        bc_key_field_op(mut c,code,pool,0xb2,cert.class_path,key)?
+        bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/KeyMapping","consumeClick","()Z")?
+        let branch=c.at
+        c.op(code,0x99)? // ifeq jumps to the final return
+        if code.len()<=branch || c.u2(code)?!=code.len()-1u64-branch {fail Invalid{message:"Unexpected certified key-loop exit control flow"}}
+    }
+    for message in cert.messages {
         bc_player(mut c,code,pool)?
-        let ldc=c.u1(code)?
-        let index=if ldc==0x12 {c.u1(code)?}else if ldc==0x13 {c.u2(code)?}else{fail Invalid{message:"Certified chat message must be a constant Java string"}}
-        let s=bc_get(pool,index,8)?
-        if bc_utf(pool,s.a)?!=message {fail Invalid{message:"Original class message differs from independently verified Java source"}}
+        bc_string(mut c,code,pool,message)?
         bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
         bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+    }
+    if cert.key is .Some {
+        let branch=c.at
+        c.op(code,0xa7)? // goto exact loop head, relative signed 16-bit offset
+        if branch<=loop_start || branch-loop_start>=32768 || c.u2(code)?!=65536u64-(branch-loop_start) {fail Invalid{message:"Unexpected certified key-loop back edge"}}
     }
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra executable lambda behavior in original JAR"}}
@@ -133,17 +188,28 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     if major<65 || major>69 {fail Invalid{message:"Only Java 21 through 25 class versions are certified"}}
     let pool=bc_pool(mut r,data)?
     if r.u2(data)?!=0x0031 || bc_class(pool,r.u2(data)?)?!=cert.class_path || bc_class(pool,r.u2(data)?)?!="java/lang/Object" {fail Invalid{message:"Unexpected certified class flags, name or superclass"}}
-    if r.u2(data)?!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" || r.u2(data)?!=0 || r.u2(data)?!=3 {fail Invalid{message:"Unexpected interfaces, fields or extra JVM methods"}}
+    if r.u2(data)?!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" {fail Invalid{message:"Unexpected certified class interfaces"}}
+    let fields=r.u2(data)?
+    let expected_methods=if cert.key is .Some(key) {
+        if fields!=1 || r.u2(data)?!=0x001a || bc_utf(pool,r.u2(data)?)?!=key.field_name || bc_utf(pool,r.u2(data)?)?!="Lnet/minecraft/client/KeyMapping;" || r.u2(data)?!=0 {fail Invalid{message:"Unexpected key field count, modifiers, name, type or attributes"}}
+        4u64
+    }else{
+        if fields!=0 {fail Invalid{message:"Unexpected fields in guarded chat class"}}
+        3u64
+    }
+    if r.u2(data)?!=expected_methods {fail Invalid{message:"Unexpected extra or missing JVM methods"}}
     let seen=Set.new<str>()
-    for _ in 0..3u64 {
+    for _ in 0..expected_methods {
         let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
         if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate certified JVM method"}}
         if name=="<init>" && flags==1 && desc=="()V" {
-            let code=bc_method_code(data,pool,mut r,1,false)?;bc_constructor(code,pool)?
+            let code=bc_method_code(data,pool,mut r,1,1,0)?;bc_constructor(code,pool)?
         }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
-            let code=bc_method_code(data,pool,mut r,2,false)?;bc_initializer(code,pool)?
+            let code=bc_method_code(data,pool,mut r,2,1,0)?;bc_initializer(code,pool,cert)?
         }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
-            let code=bc_method_code(data,pool,mut r,2,true)?;bc_lambda(code,pool,cert.messages)?
+            let code=bc_method_code(data,pool,mut r,2,1,if cert.key is .Some {2u64}else{1u64})?;bc_lambda(code,pool,cert)?
+        }else if name=="<clinit>" && flags==0x0008 && desc=="()V" && cert.key is .Some(key) {
+            let code=bc_method_code(data,pool,mut r,6,0,0)?;bc_key_static_initializer(code,pool,cert.class_path,key)?
         }else{fail Invalid{message:"Unaccounted executable JVM method: $name"}}
     }
     let attr_count=r.u2(data)?;if attr_count==0 || attr_count>3 {fail Invalid{message:"Unexpected certified class attributes"}}
@@ -161,7 +227,7 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
             // Only references to known library inner classes; own nested classes are not admitted.
             for _ in 0..count {
                 let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
-                if !(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents" && short=="EndTick") && !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup") {fail Invalid{message:"Unaccounted inner class metadata"}}
+                if !(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents" && short=="EndTick") && !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup") && !(cert.key is .Some && inner=="com/mojang/blaze3d/platform/InputConstants$$Type" && outer=="com/mojang/blaze3d/platform/InputConstants" && short=="Type") && !(cert.key is .Some && inner=="net/minecraft/client/KeyMapping$$Category" && outer=="net/minecraft/client/KeyMapping" && short=="Category") {fail Invalid{message:"Unaccounted inner class metadata"}}
             }
         }else{fail Invalid{message:"Unsupported class-level attribute: $name"}}
     }

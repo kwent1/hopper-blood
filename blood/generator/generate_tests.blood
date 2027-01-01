@@ -394,3 +394,34 @@ test "complete Java certificate rejects ignored executable structures, lexical a
     let mismatch:Option<JavaCompleteCert>=try certify_java_source("src/main/java/demo/Other.java",guarded_java(guard,""))
     assert mismatch is .None
 }
+priv fn key_java(field:str,lang:str,key_constant:str,body:str)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping $field = new KeyMapping(\"$lang\", InputConstants.Type.KEYBOARD, InputConstants.$key_constant, KeyMapping.Category.MISC); @Override public void onInitializeClient() { KeyMappingHelper.registerKeyMapping($field); ClientTickEvents.END_CLIENT_TICK.register(client -> { if (client.player == null) return; while ($field.consumeClick()) { $body } }); } }"
+}
+test "certified modern Java key registration, exact dynamic key IDs and target-specific converter output" {
+    let path="src/main/java/demo/Main.java"
+    let body="client.player.sendSystemMessage(Component.literal(\"First\")); client.player.sendSystemMessage(Component.literal(\"Second\"));"
+    let text=key_java("ACTION","key.moddemo.trigger_key","KEY_Z",body)
+    let cert=certify_java_source(path,text)?
+    assert cert.messages==["First","Second"]
+    let .Some(key)=cert.key else {assert false;return}
+    assert key.field_name=="ACTION" && key.id=="trigger_key" && key.default_key=="key.keyboard.z" && key.default_code==29 && key.category=="MISC"
+    let converted=converter.convert([converter.JavaFile{path:path.clone(),text:text.clone()}])
+    let horizon=autoport_target("horizon")?
+    let sunrise=autoport_target("sunrise")?
+    let a=verified_converter_lines(converted,cert,horizon)?
+    let b=verified_converter_lines(converted,cert,sunrise)?
+    assert a[3]=="while host.consume_click(ID, \"trigger_key\") {"
+    assert b[3]=="while host.mod_key_mapping(ID, \"trigger_key\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+    assert a[4]==b[4] && a[5]==b[5]
+    let rust=source_rust(sunrise,b,cert,converted,"moddemo")?
+    assert rust.contains("KeyRegistration::new(\"trigger_key\", \"key.keyboard.z\").label(\"key.moddemo.trigger_key\").category(\"key.category.minecraft.misc\")")
+    assert rust.contains("pub const ID: &str = \"moddemo\";")
+}
+test "certified key rejects obsolete ABI, unsupported key/category, mismatched field, loop and extra executable registration" {
+    let path="src/main/java/demo/Main.java"
+    let text=key_java("OPEN","key.moddemo.open","KEY_O","client.player.sendSystemMessage(Component.literal(\"Click\"));")
+    for (a,b) in [("keymapping.v1.KeyMappingHelper","keybinding.v1.KeyBindingHelper"),("KEYBOARD","KEYSYM"),("registerKeyMapping","registerKeyBinding"),("KEY_O","KEY_0"),("Category.MISC","Category.MOVEMENT"),("key.moddemo.open","key.moddemo.other.key"),("key.moddemo.open","key.moddemo.Open"),("OPEN.consumeClick()","OTHER.consumeClick()"),("while (OPEN.consumeClick())","if (OPEN.consumeClick())"),("registerKeyMapping(OPEN);","registerKeyMapping(OPEN); KeyMappingHelper.registerKeyMapping(OPEN);"),("client.player == null","client.player != null")] {
+        let refusal:Option<JavaCompleteCert>=try certify_java_source(path,text.replace(a,b))
+        assert refusal is .None
+    }
+}

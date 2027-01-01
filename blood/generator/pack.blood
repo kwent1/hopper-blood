@@ -262,7 +262,7 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let ex=std.sys.Fs.read_regular_bounded_nofollow(analysis,64*1024*1024)?
         let jar=std.sys.Fs.read_regular_bounded_nofollow(original,64*1024*1024)?
         let src=std.sys.Fs.read_regular_bounded_nofollow(source,64*1024*1024)?
-        let port=try {prepare_complete_autoport(target,ex.view_of(),jar.view_of(),digest,mod_url,src.view_of(),source_digest,source_url)?} catch { Invalid{message}=>{std.sys.Stdio.eprintln(message);fail Invalid{message:message.clone()}},_=>? }
+        let port=try {provide {java_ast.ParserC} {prepare_complete_autoport(target,ex.view_of(),jar.view_of(),digest,mod_url,src.view_of(),source_digest,source_url)?}} catch { Invalid{message}=>{std.sys.Stdio.eprintln(message);fail Invalid{message:message.clone()}},_=>? }
         let output=if target=="horizon" {"$base.hmod"}else{"$base.smod"}
         save_new(output,port.bytes)?
         std.sys.Stdio.write_out("Wrote SDK source candidate $output: certified restricted Java source and original JVM bytecode; ${port.certificate.converter_converted} supported statements. Not installable as-is: build with the stock pinned SDK, including generated API-use evidence, before use. No gameplay claim.\n")?

@@ -1,7 +1,7 @@
 # Certified complete-only Java source autoport
 
-The native Blood generator now translates a **restricted executable Fabric Java
-source family** into normal Rust SDK source for Horizon or Sunrise. This is not
+The native Blood generator now translates restricted executable Fabric Java
+source families into normal Rust SDK source for Horizon or Sunrise. This is not
 a general Java transpiler. Outside the certified grammar it refuses to issue a
 complete source candidate; the separately selected `export-port-source` route
 remains an explicitly incomplete starter.
@@ -92,10 +92,11 @@ The emitted hook maps Java client player presence to
 `host.chat_line(Text::literal(...))`, retaining the early return and literal
 message order. This does not promise bytecode-to-Rust equality for unverified
 Minecraft implementations, runtime scheduling or actual multiplayer/gameplay.
-No key bindings, mixes, server hooks, fields, arbitrary methods, custom
-resources, extra classes, general Java, NeoForge or other targets are admitted.
-The separately tested key-click body is not a complete package conversion
-and is rejected by this route.
+The later [modern Fabric SDL keyboard profile](AUTOPORT-KEY.md) independently
+certifies exactly one key declaration, registration and guarded literal-chat
+click loop. Legacy GLFW/keybinding API fixtures remain refused. Other key
+bindings, mixins, server hooks, fields, arbitrary methods, custom resources,
+extra classes, general Java, NeoForge or other targets are not admitted.
 
 ## Reproduction and evidence
 
@@ -127,7 +128,7 @@ recompute trusted digests and internally consistent export bytes when
 mutating class/source payloads, so the independent symbolic and lexical
 checks, not merely a mismatched digest, reject altered message constants,
 inverted null guards, malformed verifier frames, ignored source methods,
-extra source/class files and agent manifests. Both key fixtures are refused.
+extra source/class files and agent manifests. Both obsolete key API fixtures in this historical regression corpus are refused.
 See the measured JSON result.
 
 Hardware-independent source-candidate SHA-256 values:
@@ -140,5 +141,7 @@ project check and build succeeded; exact stock package fit succeeded and
 stock package preserved all 9 original entries byte-for-byte, adding only
 `uses.json` schema 3. The exact emitted source compiled and dispatched via
 the actual Sunrise SDK macro/host, with 9/9 original controlled JVM trace
-events matching. Separate tool/trace proof reports identify the official
-stock package and any Horizon verification; neither claim is gameplay.
+events matching. The exact Horizon stock project check and build also succeeded, then stock
+fit passed. Stock Horizon preserved all 9 candidate entries, adding Cargo.lock
+and uses.json schema 1. Separate tool/trace proof reports identify the stock
+packages; neither claim is gameplay.

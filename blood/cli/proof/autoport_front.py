@@ -40,13 +40,13 @@ sys.exit(4)
  if a.generator:
   assert a.case,'actual generator proof needs at least one certified fixture JSON'
   for case in a.case:
-   q=json.loads(case.read_text());base=w/('verified-'+q['target']);src=case.parent
+   q=json.loads(case.read_text());base=w/('verified-'+case.stem);src=case.parent
    f=lambda k: (src/q[k]).resolve()
    target=q['target'];suffix='.hmod' if target=='horizon' else '.smod'
    args=(target,f('analysis'),f('jar'),q['jar_sha512'],q['modrinth_url'],f('source'),q['source_sha512'],q['source_url'])
    res=invoke('autoport-source',*args,base,a.generator)
    out=base.with_name(base.name+suffix)
-   direct=w/('direct-'+target)
+   direct=w/('direct-'+case.stem)
    d=subprocess.run([str(a.generator.resolve()),'autoport-source',*map(str,args),str(direct)],capture_output=True,text=True,timeout=180)
    original=direct.with_name(direct.name+suffix)
    cert={}
@@ -57,7 +57,7 @@ sys.exit(4)
    before=out.read_bytes() if out.is_file() else None
    again=invoke('autoport',*args,base,a.generator)
    no_overwrite=again.returncode!=0 and before is not None and out.read_bytes()==before
-   success.append({'target':target,'pass':passed and no_overwrite,'bytes_equal_to_actual_generator':match,'certificate':cert,'no_overwrite':no_overwrite,'native_stdout':res.stdout,'native_stderr':res.stderr,'generator_stderr':d.stderr})
+   success.append({'case':case.stem,'target':target,'pass':passed and no_overwrite,'bytes_equal_to_actual_generator':match,'certificate':cert,'no_overwrite':no_overwrite,'native_stdout':res.stdout,'native_stderr':res.stderr,'generator_stderr':d.stderr})
   for qfile in a.refusal_case:
    q=json.loads(qfile.read_text());src=qfile.parent;f=lambda k:(src/q[k]).resolve()
    target=q['target'];base=w/('refused-'+qfile.stem)
