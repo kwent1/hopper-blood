@@ -5,7 +5,7 @@
     "new_verified_api_shape": 1
   },
   "input_protocol": "{mode:emit,source_game,files}",
-  "blood_bin_sha256": "10702a44c1c914a7a3092c7b6d7c6116b21437baf0af771a68f6729ca37a7f2e",
+  "blood_bin_sha256": "2ea408b43fed4c3b3fcab8603145190b76dadd2f325d8c58683b6e7a8125ad1a",
   "rust_oracle_bin_sha256": "497786708650ae5272641626e7435aeed4434836098b663b38d38ea3ca09859f",
   "cases": [
     {
@@ -33,6 +33,30 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 72
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_pre",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -84,6 +108,30 @@
         "statements": 4,
         "converted": 4,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 72
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -137,6 +185,30 @@
         "statements": 2,
         "converted": 2,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 72
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -191,6 +263,30 @@
         "statements": 3,
         "converted": 3,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 72
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -246,6 +342,30 @@
         "statements": 3,
         "converted": 3,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 72
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -297,6 +417,30 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 109
+            },
+            "installer_method": 1,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": 0,
+            "callback_owner": "Main",
+            "callback_name": "callback",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -345,6 +489,30 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 109
+            },
+            "installer_method": 1,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": 0,
+            "callback_owner": "Main",
+            "callback_name": "callback",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -393,6 +561,31 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "render_gui_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -443,6 +636,47 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "CHAT",
+            "placement": "before",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "gui_layer_pre",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -495,6 +729,47 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "",
+            "placement": "first",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "gui_layer_pre",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -545,6 +820,47 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "",
+            "placement": "last",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "render_gui_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -606,6 +922,47 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "FOOD_BAR",
+            "placement": "after",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "gui_layer_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -696,6 +1053,80 @@
         "statements": 2,
         "converted": 2,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "ARMOR_BAR",
+            "placement": "after",
+            "namespace_": "x",
+            "path": "a"
+          },
+          {
+            "registration": {
+              "file": 0,
+              "node": 198
+            },
+            "installer_method": 0,
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "anchor": "CHAT",
+            "placement": "after",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "gui_layer_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          },
+          {
+            "registration": {
+              "file": 0,
+              "node": 198
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "gui_layer_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 2,
         "emitted": 2,
         "gaps": [],
@@ -773,6 +1204,31 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "render_gui_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -821,6 +1277,31 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "render_gui_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -872,6 +1353,30 @@
         "statements": 2,
         "converted": 2,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 110
+            },
+            "installer_method": 1,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -914,6 +1419,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -962,6 +1473,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1009,6 +1526,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1056,6 +1579,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1103,6 +1632,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 0,
         "emitted": 0,
         "gaps": [],
@@ -1133,6 +1668,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1171,6 +1712,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1218,6 +1765,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1291,6 +1844,47 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 123
+            },
+            "installer_method": 0,
+            "callback_file": "demo/util/Helper.java",
+            "callback_method": 1,
+            "callback_owner": "demo.util.Helper",
+            "callback_name": "draw",
+            "anchor": "ARMOR_BAR",
+            "placement": "after",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 123
+            },
+            "installer_method": 0,
+            "installer_owner": "demo.Main",
+            "installer_name": "onInitializeClient",
+            "callback_file": "demo/util/Helper.java",
+            "callback_method": 1,
+            "callback_owner": "demo.util.Helper",
+            "callback_name": "draw",
+            "hook": "gui_layer_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -1366,6 +1960,30 @@
         "statements": 6,
         "converted": 6,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 139
+            },
+            "installer_method": 1,
+            "installer_owner": "demo.Main",
+            "installer_name": "init",
+            "callback_file": "demo/Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "client_tick_post",
+            "roles": [
+              "client"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -1424,6 +2042,31 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 138
+            },
+            "installer_method": 0,
+            "installer_owner": "Main",
+            "installer_name": "init",
+            "callback_file": "Main.java",
+            "callback_method": null,
+            "callback_owner": "",
+            "callback_name": "",
+            "hook": "render_gui_post",
+            "roles": [
+              "draw",
+              "other"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -1463,6 +2106,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1510,6 +2159,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 0,
         "emitted": 0,
         "gaps": [],
@@ -1575,6 +2230,46 @@
         "statements": 1,
         "converted": 1,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 123
+            },
+            "installer_method": 0,
+            "callback_file": "demo/util/Helper.java",
+            "callback_method": 1,
+            "callback_owner": "demo.util.Helper",
+            "callback_name": "draw",
+            "anchor": "ARMOR_BAR",
+            "placement": "after",
+            "namespace_": "x",
+            "path": "a"
+          }
+        ],
+        "callback_bindings": [
+          {
+            "registration": {
+              "file": 0,
+              "node": 123
+            },
+            "installer_method": 0,
+            "installer_owner": "demo.Main",
+            "installer_name": "onInitializeClient",
+            "callback_file": "demo/util/Helper.java",
+            "callback_method": 1,
+            "callback_owner": "demo.util.Helper",
+            "callback_name": "draw",
+            "hook": "gui_layer_post",
+            "roles": [
+              "draw"
+            ]
+          }
+        ],
         "recognized": 1,
         "emitted": 1,
         "gaps": [],
@@ -1609,6 +2304,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1644,6 +2345,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1679,6 +2386,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [
@@ -1710,6 +2423,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 0,
         "emitted": 0,
         "gaps": [
@@ -1744,6 +2463,12 @@
         "statements": 0,
         "converted": 0,
         "kept": 0,
+        "keys": [],
+        "key_defaults": {},
+        "key_ids": {},
+        "key_bindings": [],
+        "hud_bindings": [],
+        "callback_bindings": [],
         "recognized": 1,
         "emitted": 0,
         "gaps": [

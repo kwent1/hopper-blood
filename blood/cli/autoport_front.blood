@@ -34,11 +34,19 @@ pub fn certificate_matches(c:AutoportCertificate,p:AutoportPin,jar_hash:str,mod_
     if c.schema!=1u64||c.target!=p.target||c.game!=p.game||c.sdk!=p.sdk||c.mixins!=p.mixins{return false}
     if c.original_jar_sha512!=jar_hash||c.source_archive_sha512!=source_hash||c.modrinth_url!=mod_url||c.source_url!=source_url{return false}
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
-    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
+    let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
+    if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
     if key&&c.converter_statements<4u64{return false}
+    if cross&&(c.source_files.len()!=2u64||c.converter_statements<3u64){return false}
     if c.converter_kept!=0u64||c.converter_converted==0u64||c.converter_statements!=c.converter_converted||!c.missing.is_empty()||c.source_class==""||c.source_files.is_empty(){return false}
     let paths=Set.new<str>()
     for f in c.source_files{if !hopper.network.portable_export_path(f)||!f.ends_with(".java")||!paths.insert(f.lower()){return false}}
+    if cross{
+        // The complete source certificate records the two distinct files in
+        // entry, helper order. Bind the entry path to its certified full name.
+        let entry="${c.source_class.replace(".","/")}.java"
+        if c.source_class.contains("/")||c.source_class.contains("\\")||!(c.source_files[0]==entry||c.source_files[0].ends_with("/$entry")){return false}
+    }
     true
 }
 priv fn no_autoport_artifacts(base:str) needs {std.sys.Fs} fails {FrontError}{
@@ -113,7 +121,7 @@ pub fn autoport_artifact_verified(data:[u8],p:AutoportPin,jar_hash:str,mod_url:s
     let c=std.json.decode<AutoportCertificate>(doc)?
     certificate_matches(c,p,jar_hash,mod_url,source_hash,source_url)
 }
-fn run_autoport(args:Vec<str>)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio}
+fn run_autoport(args:Vec<str>,report_candidate:bool=true)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio}
     fails {FrontError,std.sys.IoError,hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
     if args.len()!=10u64{fail front_error(AUTOPORT_USAGE)}
     let .Some(p)=autoport_pin(args[1]) else {fail front_error(AUTOPORT_USAGE)}
@@ -155,7 +163,7 @@ fn run_autoport(args:Vec<str>)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process
     no_autoport_artifacts(base)?
     let final="$base${p.suffix}"
     publish_autoport(final,bytes)?
-    std.sys.Stdio.write_out("Verified emitted ${p.target} Rust-source candidate: $final\nCandidate SHA-256: ${std.enc.hex_str(std.crypto.sha256(bytes))}\nTarget SDK: ${p.sdk} (Minecraft ${p.game}). Not stock-validated or installable yet. Run autoport-build with the trusted candidate digest and official stock tool. The official Rust launcher must still compile it. This command did not compile or run the game.\n")?
+    if report_candidate{std.sys.Stdio.write_out("Verified emitted ${p.target} Rust-source candidate: $final\nCandidate SHA-256: ${std.enc.hex_str(std.crypto.sha256(bytes))}\nTarget SDK: ${p.sdk} (Minecraft ${p.game}). Not stock-validated or installable yet. Run autoport-build with the trusted candidate digest and official stock tool. The official Rust launcher must still compile it. This command did not compile or run the game.\n")?}
     0u8
 }
 fn native_autoport(args:Vec<str>)->u8 needs {std.sys.Fs,std.sys.Env,std.sys.Process,std.sys.Stdio}{

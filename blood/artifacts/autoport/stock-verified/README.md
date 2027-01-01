@@ -22,3 +22,14 @@ The four following packages are entirely automatically produced from authored sy
 | `key-multi-sunrise.smod` | `d671a2e2cac15c93e11bd16e10a75cc390d738a72c80b23cd99fe518b345b003` |
 
 See [actual signed SDK traces](../../../qa/autoport-wave2/README.md), [key generator](../../../generator/AUTOPORT-KEY.md) and [stock proofs](../../../cli/AUTOPORT-STOCK.md). Raw source candidates remain separate. No arbitrary mod support, in-game validation, or official registry publication is claimed.
+
+## Cross-file static tick profile
+
+Two more complete certified source packages originate from authored synthetic MIT Fabric Java with two actual official-JDK25-compiled classes, `demo.Main` and `demo.util.Helper`; the native graph resolves the exact static method-reference registration and emits the helper's guarded literal-chat body (three of three statements). Both source and bytecode certificates account for the whole admitted two-file project. Both official SDKs checked, built, linked and fit-verified the exact sources. Independent controlled JVM/SDK macro factory, registrar and tick dispatcher traces equaled 9/9 per target. No external code or runtime binary is packaged, and no Minecraft gameplay claim is made.
+
+| Stock source package | SHA-256 |
+|---|---|
+| `cross-tick-horizon.hmod` | `f5676847ccd4d91dd02f45c2c34af182c60de048132b1d0f8159b166392dabba` |
+| `cross-tick-sunrise.smod` | `61ce6d7cd851c17b20fa728ee33b22d9474e1e52f7618a2ced5f0774d603ba72` |
+
+See [static tick generator](../../../generator/AUTOPORT-STATIC-TICK.md) and [source coverage](../../../java-coverage/STATIC-TICK.md). The original ARMOR/HOTBAR and experimental CROSSHAIR cases remain explicitly incomplete because full target layer phase/visibility semantics are not yet proven.

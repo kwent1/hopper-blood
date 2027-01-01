@@ -233,3 +233,92 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     }
     if !attrs.contains("BootstrapMethods") || r.at!=r.end {fail Invalid{message:"Missing certified bootstrap or trailing original class bytes"}}
 }
+
+// Exhaustively verify both original class files, including the actual
+// static method-reference target resolved through LambdaMetafactory.
+// The helper's complete guarded-chat executable is the same proven JVM
+// profile as the single-file callback; no unaccounted class initialization.
+priv fn bc_static_tick_header(data:[u8],class_path:str,entry:bool)->(BCReader,Vec<BCConst>) fails {Invalid} {
+    if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Static tick class outside certified size"}}
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
+    let major=r.u2(data)?
+    if major<65 || major>69 {fail Invalid{message:"Only Java 21 through 25 class versions are certified"}}
+    let pool=bc_pool(mut r,data)?
+    if r.u2(data)?!=0x0031 || bc_class(pool,r.u2(data)?)?!=class_path || bc_class(pool,r.u2(data)?)?!="java/lang/Object" {fail Invalid{message:"Unexpected static tick class flags, name or superclass"}}
+    let interfaces=r.u2(data)?
+    if entry {
+        if interfaces!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" {fail Invalid{message:"Unexpected static tick initializer interfaces"}}
+    }else if interfaces!=0 {fail Invalid{message:"Unexpected static tick helper interface"}}
+    if r.u2(data)?!=0 || r.u2(data)?!=2 {fail Invalid{message:"Unexpected static tick fields or extra executable methods"}}
+    (move r,move pool)
+}
+priv fn bc_static_tick_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,helper_path:str,helper_method:str) fails {Invalid} {
+    if r.u2(data)?!=1 {fail Invalid{message:"Unexpected additional static tick method-reference bootstraps"}}
+    let mh=bc_get(pool,r.u2(data)?,15)?
+    if mh.a!=6 {fail Invalid{message:"Static tick bootstrap must be a static handle"}}
+    bc_member(pool,mh.b,10,"java/lang/invoke/LambdaMetafactory","metafactory","(Ljava/lang/invoke/MethodHandles$$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;")?
+    if r.u2(data)?!=3 {fail Invalid{message:"Unexpected static tick method-reference bootstrap argument count"}}
+    let desc="(Lnet/minecraft/client/Minecraft;)V"
+    let mt=bc_get(pool,r.u2(data)?,16)?
+    if bc_utf(pool,mt.a)?!=desc {fail Invalid{message:"Unexpected tick SAM descriptor"}}
+    let target=bc_get(pool,r.u2(data)?,15)?
+    if target.a!=6 {fail Invalid{message:"Static tick callback implementation must be a static handle"}}
+    bc_member(pool,target.b,10,helper_path,helper_method,desc)?
+    let last=bc_get(pool,r.u2(data)?,16)?
+    if bc_utf(pool,last.a)?!=desc || r.at!=r.end {fail Invalid{message:"Unexpected instantiated tick SAM descriptor or trailing bytes"}}
+}
+priv fn bc_static_tick_attributes(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str,helper_path:str,helper_method:str,entry:bool) fails {Invalid} {
+    let count=r.u2(data)?
+    if count>(if entry {3u64}else{1u64}) {fail Invalid{message:"Unexpected static tick class metadata"}}
+    let seen=Set.new<str>()
+    for _ in 0..count {
+        let name=bc_utf(pool,r.u2(data)?)?;let length=r.u4(data)?;let start=r.span(length)?
+        if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate static tick class metadata"}}
+        let a=BCReader{at:start,end:start+length}
+        if entry && name=="BootstrapMethods" {bc_static_tick_bootstrap(data,pool,mut a,helper_path,helper_method)?}
+        else if entry && name=="InnerClasses" {
+            let n=a.u2(data)?
+            if n==0 || n>2 || length!=2+8*n {fail Invalid{message:"Unexpected static tick inner-class metadata"}}
+            let nested=Set.new<str>()
+            for _ in 0..n {
+                let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
+                if !nested.insert(inner.clone()) || !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup" || inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents" && short=="EndTick") {fail Invalid{message:"Unaccounted static tick inner class"}}
+            }
+        }else if name=="SourceFile" {
+            let parts=class_path.split("/")
+            if bc_utf(pool,a.u2(data)?)?!="${parts[parts.len()-1]}.java" || a.at!=a.end {fail Invalid{message:"Static tick SourceFile metadata mismatch"}}
+        }else{fail Invalid{message:"Unsupported static tick class attribute: $name"}}
+    }
+    if entry && !seen.contains("BootstrapMethods") || r.at!=r.end {fail Invalid{message:"Missing static tick method-reference bootstrap or trailing bytes"}}
+}
+/// Verify actual original JVM initializer and helper, not merely declared class paths.
+pub fn certify_static_tick_classes(entry:[u8],helper:[u8],class_path:str,helper_path:str,helper_method:str,messages:[str]) fails {Invalid} {
+    if class_path==helper_path || messages.len()==0 || messages.len()>16 {fail Invalid{message:"Invalid certified static tick class identity or message count"}}
+    let entry_cert=JavaCompleteCert{class_name:class_path.replace("/","."),class_path:class_path.clone(),source_path:"",messages:[]}
+    let helper_cert=JavaCompleteCert{class_name:helper_path.replace("/","."),class_path:helper_path.clone(),source_path:"",messages:messages.to_vec()}
+    let (r,pool)=bc_static_tick_header(entry,class_path,true)?
+    let seen=Set.new<str>()
+    for _ in 0..2u64 {
+        let flags=r.u2(entry)?;let name=bc_utf(pool,r.u2(entry)?)?;let desc=bc_utf(pool,r.u2(entry)?)?
+        if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate static tick entry method"}}
+        if name=="<init>" && flags==1 && desc=="()V" {
+            let code=bc_method_code(entry,pool,mut r,1,1,0)?;bc_constructor(code,pool)?
+        }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
+            let code=bc_method_code(entry,pool,mut r,2,1,0)?;bc_initializer(code,pool,entry_cert)?
+        }else{fail Invalid{message:"Unaccounted executable static tick entry method: $name"}}
+    }
+    bc_static_tick_attributes(entry,pool,mut r,class_path,helper_path,helper_method,true)?
+    let (h,cp)=bc_static_tick_header(helper,helper_path,false)?
+    let methods=Set.new<str>()
+    for _ in 0..2u64 {
+        let flags=h.u2(helper)?;let name=bc_utf(cp,h.u2(helper)?)?;let desc=bc_utf(cp,h.u2(helper)?)?
+        if !methods.insert(name.clone()) {fail Invalid{message:"Duplicate static tick helper method"}}
+        if name=="<init>" && flags==1 && desc=="()V" {
+            let code=bc_method_code(helper,cp,mut h,1,1,0)?;bc_constructor(code,cp)?
+        }else if name==helper_method && flags==0x0009 && desc=="(Lnet/minecraft/client/Minecraft;)V" {
+            let code=bc_method_code(helper,cp,mut h,2,1,1)?;bc_lambda(code,cp,helper_cert)?
+        }else{fail Invalid{message:"Unaccounted executable static tick helper method: $name"}}
+    }
+    bc_static_tick_attributes(helper,cp,mut h,helper_path,helper_path,helper_method,false)?
+}

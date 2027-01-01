@@ -1,0 +1,28 @@
+# One-command verified autoport
+
+Use this for the supported complete Java source shapes. It runs the existing independently verified source-candidate and actual official stock-package steps together, without exposing an intermediate candidate:
+
+```sh
+HOPPER_BLOOD_GENERATOR_BIN=/absolute/path/to/hopper-generator \
+  hopper autoport-verified horizon \
+  analysis.zip original.jar TRUSTED_ORIGINAL_SHA512 \
+  https://modrinth.com/mod/slug source.zip TRUSTED_SOURCE_SHA512 \
+  https://github.com/owner/repository output/my-mod \
+  --stock-tool /absolute/path/to/cargo-horizon-mod TRUSTED_TOOL_SHA256
+```
+
+Use the explicit target `sunrise` and the corresponding trusted `cargo-sunrise-mod` executable for a Sunrise package. Configure the stock tool's actual pinned SDK/cache/toolchain environment as its official documentation specifies. The trusted input SHA-512s and stock executable SHA-256 are mandatory. The command also accepts `hopper autoport` with the full explicit stock-tool arguments. The old 10-argument `autoport` form remains the raw source-analysis candidate alias.
+
+The verified command checks the destination and trusted official tool before invoking the native generator, independently verifies the original published JAR/source archive and whole-source profile, creates its source candidate only in an owned private directory, then computes the candidate hash internally. It reuses the stock body's exact certificate, source and Cargo grammar checks, all real SDK source-check/build/package-fit steps, package-byte and metadata verification, and atomic no-replace publication. Only the final official stock source `.hmod` or `.smod` is made visible, after both steps succeed. Unsupported Java, incomplete translation, failed certificate/compiler/fit, wrong tool/digest, conflicting output, or missing producer result leave no final artifact. No hidden Rust converter fallback is attempted.
+
+The currently verified complete shapes are the guarded Fabric literal-chat client tick and the separately certified single registered alphabetic key with a target-specific consume-click loop (one or multiple literal messages), and the separately certified two-file static method-reference guard/chat entry and helper profile. This is not a general Java autoporter. The stock package has the original certified source files and official generated SDK metadata only; no compiled binary is included. The user's official Rust launcher still performs compilation. No gameplay or registry-signing claim is made.
+
+For diagnosis or separate developer workflows, the original [explicit source-candidate](AUTOPORT-FRONT.md) and [official stock build](AUTOPORT-STOCK.md) commands remain available.
+
+Actual one-command proof compares output ZIP bytes with independently existing official stock packages. Sunrise guard, key and key-multi all match exactly, with only the final artifact present, no intermediate candidate announcement, and a second invocation refusing to overwrite. Seven additional staged-procedure guards and three actual unsupported/mismatched input cases refuse without publishing; see [autoport-verified-sunrise-results.json](proof/autoport-verified-sunrise-results.json). Mock tools are negative tests only and no fabricated uses table is treated as positive.
+
+The actual explicit two-step regression also passes after the shortcut refactoring: the source-candidate command retains its debugging artifact and announcement, then the separate stock build produces the same byte-identical official Sunrise package.
+
+Actual Horizon one-command proof also passes for guard, key and key-multi: 9,305-byte, 10,344-byte and 10,370-byte stock source packages, respectively, byte-identical to their independent stock references. Each output directory contains only the final package; a second invocation refuses overwrite. No intermediate candidate announcement or file escaped the private staging. See [autoport-verified-horizon-results.json](proof/autoport-verified-horizon-results.json). All six tested certified profiles across both SDKs therefore have a single verified source-to-stock command, still with no binary embedded or gameplay claim.
+
+An additional actual cross-file Sunrise profile produced the same independently stock-verified 6,714-byte source package through this single command, with only the final artifact present and no overwrite. See [autoport-verified-cross-sunrise-results.json](proof/autoport-verified-cross-sunrise-results.json).

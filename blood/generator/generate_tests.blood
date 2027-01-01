@@ -413,7 +413,7 @@ test "certified modern Java key registration, exact dynamic key IDs and target-s
     assert a[3]=="while host.consume_click(ID, \"trigger_key\") {"
     assert b[3]=="while host.mod_key_mapping(ID, \"trigger_key\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
     assert a[4]==b[4] && a[5]==b[5]
-    let rust=source_rust(sunrise,b,cert,converted,"moddemo")?
+    let rust=source_rust(sunrise,b,cert,converted.key_ids,converted.key_defaults,"moddemo")?
     assert rust.contains("KeyRegistration::new(\"trigger_key\", \"key.keyboard.z\").label(\"key.moddemo.trigger_key\").category(\"key.category.minecraft.misc\")")
     assert rust.contains("pub const ID: &str = \"moddemo\";")
 }
