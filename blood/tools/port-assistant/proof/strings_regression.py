@@ -26,6 +26,29 @@ fn trim_end_unicode(s: &str) -> String { s.trim_end().to_owned() }
 fn map_fields(s: &str) -> String { s.split('漢').map(|v| if v.is_empty() { String::new() } else { format!("[{v}]") }).collect::<Vec<_>>().join("é") }
 fn map_scalars(s: &str) -> String { let x: String = s.chars().map(|c| if c == '漢' || c.is_control() { '😀' } else { c }).take(3).collect(); x }
 fn map_zero(s: &str) -> String { let x: String = s.chars().map(|c| c).take(0).collect(); x }
+fn split_empty(s:&str)->bool{s.split('漢').any(|x| x.is_empty())}
+fn all_suffix(s:&str)->bool{s.split("..").all(|x|x.ends_with("!"))}
+fn match_parts(hopper_text_it_0:&str)->bool{
+    hopper_text_it_0.split(';').any(|value|{
+        let Some(value)=value.strip_prefix("p=") else{return false};
+        value.rsplit_once("..").is_some_and(|(left,right)| (left=="漢" || left=="") && right=="x")
+    })
+}
+fn missing_ok(s:&str)->bool{
+    s.split('é').all(|v|{let Some(q)=v.strip_suffix('!') else{return true};q.contains('a')})
+}
+fn parse_field(s:&str)->bool{s.split_once(':').is_some_and(|(_,value)|value.parse::<u64>().is_ok())}
+fn split_join(s:&str)->String{s.split_whitespace().collect::<Vec<_>>().join("漢$$")}
+fn tag(s:&str)->Option<String>{
+    let accepted=|v:&str|(!v.is_empty() && v.bytes().all(|b|b.is_ascii_hexdigit())).then_some(());
+    let resolver=match s {
+      "known"=>"hit",
+      _ if s.strip_suffix('!').and_then(accepted).is_some()=>"hex",
+      "late"=>"other",
+      _ =>{let body=s.strip_prefix("id:").filter(|p|p.len()<=3 && accepted(p).is_some())?;
+           return Some(format!("rest:{body}"));}
+    };Some(format!("[{resolver}]"))
+}
 '''
 inputs = {
     'strip': ['ébanana', 'é', 'banana', 'e\u0301'],
@@ -45,6 +68,16 @@ non = '\x00\x08\x0e\x1c\x1f\u180e\u200b\u202a\ufeff'
 trim_inputs = ['', 'abc', ws, ws + '漢😀' + ws, ws + non + ws, ' ' + 'λ' + '\u00a0', non, '  x  y  ', *[c+'😀'+c for c in ws]]
 for kind in ('trim_unicode','trim_start_unicode','trim_end_unicode'):
     inputs[kind]=trim_inputs
+inputs["split_empty"]=["","漢","漢漢","a漢","a漢b","漢a","a漢漢b","é漢😀"]
+inputs["all_suffix"]=["","!","!..!","!..","é!..漢!","....","!..!..!"]
+inputs["match_parts"]=["", "p=漢..x", "p=漢..y", "xx;p=..x;", "p=漢..a..x","p=漢.x","漢..x","p=..", "p=..x;p=漢..x"]
+inputs["missing_ok"]=["", "!", "yes", "a!", "ab!éé", "éz!", "漢éa!", "a!é!"]
+inputs["parse_field"]=[":"+x for x in ("","+","0","+0","-0","18446744073709551615","18446744073709551616",
+  "000000000000000000000000000000000000000000000000001", "0000018446744073709551615","++1"," 1","1\n","１","1_2")]+["1","a:1","2:4:5"]
+inputs["split_join"]=["",ws,ws+"hi"+ws+"漢"+ws,"a$$ b","😀 a  "+non, "a"+"".join(ws)+"b"]
+inputs["tag"]=["known","late","!","0!","0aeF!","g!","id:","id:A0f","id:AAAA","id:３","id:$","id:0","1","", "é!","id:a0"]
+bool_fns={"ascii","split_empty","all_suffix","match_parts","missing_ok","parse_field"}
+option_fns={"strip","split_unicode","tag"}
 # Rust and Blood share Unicode control escapes; Blood additionally escapes dollar
 # to avoid interpolation in generated oracle input/output strings.
 def literal(s, blood=False):
@@ -65,9 +98,9 @@ for fn, vals in inputs.items():
     for val in vals:
         # Serialize as hex so control chars and empty output cannot break framing.
         call = f'{fn}({literal(val)})'
-        if fn in ('strip', 'split_unicode'):
+        if fn in option_fns:
             statements.append(f'println!("{{}}", match {call} {{ Some(s) => format!("S{{}}", hex(&s)), None => "N".into() }});')
-        elif fn != 'ascii':
+        elif fn not in bool_fns:
             statements.append(f'println!("S{{}}", hex(&{call}));')
         else:
             statements.append(f'println!("{{}}", {call});')
@@ -90,7 +123,7 @@ for i, (fn, vals) in enumerate(inputs.items()):
             want = '.None'
         elif raw.startswith('S'):
             want = literal(bytes.fromhex(raw[1:]).decode(),blood=True)
-            if fn in ('strip', 'split_unicode'):
+            if fn in option_fns:
                 want = f'.Some({want})'
         else:
             assert raw in ('true', 'false'), raw

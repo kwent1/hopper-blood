@@ -1,5 +1,7 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
+mod option_dispatch;
+mod text_iter;
 use proc_macro2::Span;
 use quote::ToTokens;
 use serde::Serialize;
@@ -93,6 +95,8 @@ impl<'a> Visit<'a> for Dependencies {
 #[derive(Clone)]
 struct Found {
     symbol: String,
+    // Optional spelling used by the original human-reviewed ledger. Not a canonical ID.
+    trait_ledger_alias: Option<String>,
     kind: String,
     sig: Signature,
     body: Option<Block>,
@@ -109,7 +113,10 @@ fn owner(ty: &Type) -> String {
         _ => tokens(ty),
     }
 }
-fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out: &mut Vec<Found>) {
+fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, ancestor_cfg: &[Attribute], out: &mut Vec<Found>) {
+    fn extend_cfg(prefix: &[Attribute], extra: &[Attribute]) -> Vec<Attribute> {
+        prefix.iter().chain(extra.iter().filter(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))).cloned().collect()
+    }
     let mut constants = inherited.clone();
     for i in items {
         if let Item::Const(c) = i {
@@ -123,11 +130,12 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
         match i {
             Item::Fn(f) => out.push(Found {
                 symbol: qualify(&f.sig.ident.to_string()),
+                trait_ledger_alias: None,
                 kind: "function".into(),
                 sig: f.sig.clone(),
                 body: Some((*f.block).clone()),
                 span: f.span(),
-                attrs: f.attrs.clone(),
+                attrs: ancestor_cfg.iter().chain(&f.attrs).cloned().collect(),
                 constants: constants.clone(),
             }),
             Item::Impl(im) => {
@@ -140,11 +148,24 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
                     if let ImplItem::Fn(f) = m {
                         out.push(Found {
                             symbol: qualify(&format!("{o}::{}", f.sig.ident)),
+                            trait_ledger_alias: im.trait_.as_ref().and_then(|(_, path, _)| {
+                                if path.leading_colon.is_some() || path.segments.len() != 1 {
+                                    return None;
+                                }
+                                let Type::Path(p) = im.self_ty.as_ref() else { return None };
+                                if p.qself.is_some() || p.path.leading_colon.is_some() || p.path.segments.len() != 1 {
+                                    return None;
+                                }
+                                Some(qualify(&format!(
+                                    "{} as {}::{}",
+                                    p.path.segments[0].ident, path.segments[0].ident, f.sig.ident
+                                )))
+                            }),
                             kind: if im.trait_.is_some() { "trait_impl_method" } else { "method" }.into(),
                             sig: f.sig.clone(),
                             body: Some(f.block.clone()),
                             span: f.span(),
-                            attrs: f.attrs.clone(),
+                            attrs: extend_cfg(ancestor_cfg, &im.attrs).into_iter().chain(f.attrs.iter().cloned()).collect(),
                             constants: constants.clone(),
                         });
                     }
@@ -155,11 +176,12 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
                     if let TraitItem::Fn(f) = m {
                         out.push(Found {
                             symbol: qualify(&format!("{}::{}", tr.ident, f.sig.ident)),
+                            trait_ledger_alias: None,
                             kind: "trait_method".into(),
                             sig: f.sig.clone(),
                             body: f.default.clone(),
                             span: f.span(),
-                            attrs: f.attrs.clone(),
+                            attrs: extend_cfg(ancestor_cfg, &tr.attrs).into_iter().chain(f.attrs.iter().cloned()).collect(),
                             constants: constants.clone(),
                         });
                     }
@@ -167,7 +189,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
             }
             Item::Mod(m) => {
                 if let Some((_, items)) = &m.content {
-                    collect(items, &qualify(&m.ident.to_string()), &constants, out)
+                    collect(items, &qualify(&m.ident.to_string()), &constants, &extend_cfg(ancestor_cfg, &m.attrs), out)
                 }
             }
             _ => {}
@@ -177,7 +199,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, out
 fn parse(src: &str) -> Result<Vec<Found>, String> {
     let f = syn::parse_file(src).map_err(|e| format!("Rust parse failed: {e}"))?;
     let mut all = vec![];
-    collect(&f.items, "", &BTreeMap::new(), &mut all);
+    collect(&f.items, "", &BTreeMap::new(), &f.attrs, &mut all);
     Ok(all)
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -398,6 +420,11 @@ fn exact_path(e: &Expr, a: &str, b: &str) -> bool {
       && p.path.segments[0].ident==a && p.path.segments[1].ident==b && p.path.segments.iter().all(|s|s.arguments.is_none()))
 }
 // Rust char::is_control is Unicode General Category Cc, exactly C0/C1.
+fn rust_whitespace(cp: &str) -> String {
+    format!(
+        "(({cp} >= 9u32 && {cp} <= 13u32) || {cp} == 32u32 || {cp} == 133u32 || {cp} == 160u32 || {cp} == 5760u32 || ({cp} >= 8192u32 && {cp} <= 8202u32) || {cp} == 8232u32 || {cp} == 8233u32 || {cp} == 8239u32 || {cp} == 8287u32 || {cp} == 12288u32)"
+    )
+}
 fn debug_safe_ascii(s: &str) -> bool {
     s.bytes().all(|b| (32..=126).contains(&b) && b != b'"' && b != b'\\')
 }
@@ -859,9 +886,7 @@ impl E {
         let pos = self.fresh_temp("trim_index");
         let cp = self.fresh_temp("trim_scalar");
         let seen = self.fresh_temp("trim_seen");
-        let ws = format!(
-            "(({cp} >= 9u32 && {cp} <= 13u32) || {cp} == 32u32 || {cp} == 133u32 || {cp} == 160u32 || {cp} == 5760u32 || ({cp} >= 8192u32 && {cp} <= 8202u32) || {cp} == 8232u32 || {cp} == 8233u32 || {cp} == 8239u32 || {cp} == 8287u32 || {cp} == 12288u32)"
-        );
+        let ws = rust_whitespace(&cp);
         let width =
             format!("(if {cp}<128u32 {{1u64}} else if {cp}<2048u32 {{2u64}} else if {cp}<65536u32 {{3u64}} else {{4u64}})");
         let start = if method == "trim_end" { "0u64".to_owned() } else { lo.clone() };
@@ -1087,6 +1112,9 @@ impl E {
         }
     }
     fn method(&mut self, m: &ExprMethodCall) -> String {
+        if let Some(code) = text_iter::emit(self, m) {
+            return code;
+        }
         let name = m.method.to_string();
         let k = self.infer(&m.receiver);
         if name == "is_none" && m.args.is_empty() && m.turbofish.is_none() {
@@ -1873,7 +1901,21 @@ fn draft(f: &Found, namespace: &str) -> Draft {
         closure_depth: 0,
     };
     let mut args = vec![];
-    if f.attrs.iter().any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr")) {
+    struct Cfg(bool);
+    impl<'a> Visit<'a> for Cfg {
+        fn visit_attribute(&mut self, a: &'a Attribute) {
+            self.0 |= a.path().is_ident("cfg") || a.path().is_ident("cfg_attr");
+        }
+    }
+    let mut conditional = Cfg(false);
+    for a in &f.attrs {
+        conditional.visit_attribute(a)
+    }
+    conditional.visit_signature(&f.sig);
+    if let Some(body) = &f.body {
+        conditional.visit_block(body)
+    }
+    if conditional.0 {
         e.issues.push(issue(f.span, "cfg", "Conditional Rust declaration: select target configuration explicitly before porting"))
     }
     if f.sig.asyncness.is_some()
@@ -1925,7 +1967,11 @@ fn draft(f: &Found, namespace: &str) -> Draft {
             }
         },
     };
-    let body = if let Some(b) = &f.body { e.block(b) } else { e.reject(f.span, "body", "No implementation body") };
+    let body = if let Some(b) = &f.body {
+        if ret == " -> Option<str>" { option_dispatch::emit(&mut e, b).unwrap_or_else(|| e.block(b)) } else { e.block(b) }
+    } else {
+        e.reject(f.span, "body", "No implementation body")
+    };
     let name = ident(&f.sig.ident.to_string());
     let code = if e.issues.is_empty() {
         Some(format!(
@@ -1952,6 +1998,9 @@ struct Record {
     ledger_id: String,
     rust_file: String,
     rust_symbol: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    trait_ledger_alias: Option<String>,
+    declaration_line: usize,
     kind: String,
     start_line: usize,
     end_line: usize,
@@ -1976,6 +2025,8 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
         ledger_id: format!("{path}::{}", f.symbol),
         rust_file: path.into(),
         rust_symbol: f.symbol.clone(),
+        trait_ledger_alias: f.trait_ledger_alias.clone(),
+        declaration_line: f.sig.fn_token.span().start().line,
         kind: f.kind.clone(),
         start_line: f.span.start().line,
         end_line: f.span.end().line,
@@ -2242,6 +2293,40 @@ mod tests {
         draft(&functions[0], "proof.assistant")
     }
 
+    #[test]
+    fn conditional_subtrees_and_trait_impls_remain_refused() {
+        for src in [
+            "#[cfg(windows)] mod named {pub fn f()->bool{true}}",
+            "#[cfg(windows)] trait Demo {fn f()->bool{true}}",
+            "struct X; #[cfg(windows)] impl X {fn f()->bool{true}}",
+            "fn f(s:&str)->bool{s.split(';').any(|x|{#[cfg(windows)] let Some(x)=x.strip_prefix('a') else{return false}; x.is_empty()})}",
+        ] {
+            let d = one(src);
+            assert!(d.blood.is_none());
+            assert!(d.issues.iter().any(|i| i.construct == "cfg"));
+        }
+    }
+    #[test]
+    fn reports_canonical_and_anchored_legacy_trait_names_separately() {
+        let src = "struct X<T>(T); trait Trait<U>{fn f()->bool;}\nimpl<T> Trait<T> for X<T> {\n/// docs\nfn f()->bool{true}}";
+        let functions = parse(src).unwrap();
+        let f = functions.iter().find(|f| f.kind == "trait_impl_method").unwrap();
+        let r = record(src, "sample.rs", f, None);
+        assert_eq!(r.trait_ledger_alias.as_deref(), Some("X as Trait::f"));
+        assert_eq!(r.declaration_line, 4);
+        assert!(r.rust_symbol.contains("< T >"));
+        assert_ne!(r.rust_symbol, r.trait_ledger_alias.unwrap());
+    }
+    #[test]
+    fn split_predicates_and_typed_classifier_refuse_effects() {
+        let yes =
+            one("fn f(s:&str)->bool {s.split('x').any(|r|{let Some(t)=r.strip_prefix('k') else{return false}; t.is_empty()})}");
+        assert_eq!(yes.status, "draft");
+        let no = one(
+            "fn f(s:&str)->bool{s.split('x').any(|r|{let Some(t)=r.strip_prefix('k') else{println!(\"oops\");return false};t.is_empty()})}",
+        );
+        assert!(no.blood.is_none());
+    }
     #[test]
     fn inner_shadow_does_not_change_outer_cast_type() {
         let d = one("fn f(x:u64)->u64 { {let x:u8=1;} x as u64 }");

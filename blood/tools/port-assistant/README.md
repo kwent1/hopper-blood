@@ -306,3 +306,50 @@ migration or gameplay/runtime completion is claimed.
 
 See `proof/translator-wave4-proof-summary.json` for exact original source,
 generated Blood source, raw new vectors, compiler receipts and snapshot digest.
+
+## Fifth wave: reusable text predicates and guarded dispatch
+
+Two AST lowering modules now plug into the same `draft`/`draft-all` entry points:
+
+- [Text iterators](src/text_iter.rs) lowers a read-only subset of literal
+  `str::split` with `any`/`all`, nested `Some` let-else guards, the last
+  nonempty trimmed line, stripped prefixes/suffixes, tuple tests on
+  `split_once`/`rsplit_once`, and decimal unsigned parse success. It
+  preserves Unicode whitespace, Rust's optional leading plus, integer
+  bounds and closure-local failure. It also supports whitespace-token joins.
+- [Option dispatch](src/option_dispatch.rs) translates string match tables
+  with literal alternatives, byte-length guards and a local closed ASCII
+  classifier. Filter failure inside a supported `?` returns None from the
+  enclosing Option function. Adjacent literal arms stay in one match;
+  guards retain source order. No key names, prefixes or output strings are
+  hard-coded. Unknown calls, captures, effects, predicates and alternate
+  control-flow shapes outside this subset are refused.
+
+These modules enable unedited drafts of four original functions:
+`imports_static`, `input_key_name`, `part_of_the_loader` and `comment_line`.
+The first two are still partial in the **production** ledger; the other
+two already have independently implemented production equivalents. This
+improves the migration tool, not Java compatibility, runtime coverage or
+launch performance by itself. The more complex `glfw_key_name` remains a
+checked refusal.
+
+**Receipts:** 33 original declarations, **1,182/1,182 exact Rust/native
+Blood outputs**, with 507 new cases. The 921 expanded assertions also passed
+in both Blood VM and native engines (all 507 new cases included). Separate
+reusable/synthetic string suite: 213 exact Rust-derived vectors in each
+engine. The port assistant passed 19 Rust tests, five ledger identity tests
+and 54 negative/reference/compiler checks. `cargo test --locked` in this
+directory and `python3 proof/ledger_identity_test.py` reproduce the unit
+checks; use the earlier `prepare_cases.py`, `actual_vm_cases.py --min-id 24`,
+`verify`, `strings_regression.py` and `regression.py` recipes for both
+compiled oracles. [Exact original cases, drafts and receipts](proof/translator-wave5-proof-summary.json).
+
+The original source ledger uses short names for six generic trait impls.
+Triage now retains the canonical, generic-aware AST symbol and accepts a
+short name only when the AST-derived alias is unique in its file **and**
+the original function-token line matches. Ambiguous or moved aliases
+remain unresolved, not silently attributed. The reviewed 4162e3b snapshot
+matches all 479 partial/not-ported declarations, 18 draftable, 461 refused.
+Resolving names does not turn any refusal into a ported function. The draft
+tool also rejects inherited and nested conditional compilation attributes
+instead of guessing the active target.

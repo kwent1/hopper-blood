@@ -83,6 +83,39 @@ selected.append(('core/src/meta.rs','Files::wants',['str'],[[x] for x in (
  'fabric.mod.json','META-INF/neoforge.mods.toml','META-INF/mods.toml','META-INF/MANIFEST.MF',
  'quilt.mod.json','meta-inf/mods.toml','META-INF/manifest.mf','./fabric.mod.json','/fabric.mod.json',
  'assets/fabric.mod.json','fabric.mod.json.bak','fabric.mod.json\n','META-INF\\mods.toml','','漢fabric.mod.json','FABRIC.MOD.JSON')]))
+# Wave 5: native source, no hand rewriting of accepted Blood expressions.
+static_rows = [
+    [src, cls, field]
+    for src in ("", "import static a.C.x;", "import static C.*;", "package p;\n  import static a.b.C.x ;",
+                "import static b.B.z;import static a.C.x;", "import static a.C.x; // trailing comment",
+                "junk\r\n\r\n import static a.C.x\r\n", "import static a.C.λ", "import static .x",
+                "import static  foo .x", "import static\ta.C.x", "import static a.C.*; import static b.B.z",
+                "\u2007import static a.C.x\u3000;\u2028", "import static a.C.x\nnope", "import static a.C.x\n\r",
+                "import static a.C.;;", "import static C", "import static C.", "import static a.C.x\u0000",
+                "IMPORT STATIC a.C.x;", "import a.C.x;", "import static C.x;\r\nimport static D.x;")
+    for cls, field in (("C","x"), ("B","z"), ("C","λ"), ("C","other"), ("","x"), ("C",""), ("C","*"))
+]
+selected.append(("core/src/convert/state.rs","imports_static",["str","str","str"],static_rows))
+loader_ids = ["minecraft","java","fabric","fabric-api","fabric-api-base","fabricloader","fabric-loader",
+              "fabric-language-kotlin","quilt_loader","mixinextras","neoforge","forge","kotlinforforge",
+              "","x","fabric-","fabric-v1","FABRIC-base-v1","x-fabric-api-v1","fabric-x-V1"]
+loader_ids += ["fabric-"+prefix+"-v"+v for prefix in ("api","", "an-api-v8","漢","x\n") for v in
+               ("0","+0","000000000000000000000000000000000000000255","1","255","256","0256","99999999999999999",
+                "+255","-0","0+","+","++1","_","1_2","","１","٣","1\n","\u00a01")]
+selected.append(("core/src/meta.rs","part_of_the_loader",["str"],[[v] for v in loader_ids]))
+spaces = [chr(c) for c in (*range(9,14),32,0x85,0xa0,0x1680,*range(0x2000,0x200b),0x2028,0x2029,
+                           0x202f,0x205f,0x3000,0x1c,0x1f,0x200b,0xfeff)]
+words = [""," one ","a  b\n", "漢字","\x00", "".join(spaces), "a"+"".join(spaces)+"b", "x"*2048]
+words += [sp+"A"+sp+sp+"λ"+sp for sp in spaces]
+selected.append(("core/src/generate.rs","comment_line",["str"],[[s] for s in words]))
+keyboard_names = ("RETURN NUMPADENTER NUMPADCOMMA NUMPADEQUALS ADD MULTIPLY LSHIFT RSHIFT LCONTROL RCONTROL "
+                  "LALT RALT LGUI RGUI LBRACKET RBRACKET GRAVE EQUALS PAGEUP PAGEDOWN CAPSLOCK SCROLLLOCK NUMLOCK "
+                  "PRINTSCREEN ESCAPE SPACE TAB BACKSPACE DELETE INSERT HOME END PAUSE UP DOWN LEFT RIGHT MINUS "
+                  "COMMA PERIOD SLASH BACKSLASH SEMICOLON APOSTROPHE").split()
+keyboard_names += [chr(i) for i in range(128)]+["","UNKNOWN","return","\u00e9","漢","Ｆ１","F١","F","F0","F000",
+                 "F+1","F-1","f12","F9999999999999999999999999","NUMPAD","NUMPAD0","NUMPAD9","NUMPAD10",
+                 "NUMPADx","NUMPAD９","NUMPAD١","NUMPAD01","F1\x00","NUMPAD2\r"]
+selected.append(("core/src/convert/mod.rs","input_key_name",["str"],[[x] for x in keyboard_names]))
 cases=[];records=[];rmods=[];arms=[];barms=[]
 for i,(path,symbol,types,inputs) in enumerate(selected):
  ns=f'proof.f{i}';q=subprocess.run([a.assistant,'draft',a.upstream,path,symbol,ns],text=True,capture_output=True,check=True);rec=json.loads(q.stdout);assert rec['draft']['status']=='draft',rec['draft'];assert rec['source'] and rec['signature'];records.append(rec);(b/f'f{i}.blood').write_text(rec['draft']['blood'])
