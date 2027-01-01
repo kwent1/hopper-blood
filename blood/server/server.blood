@@ -221,13 +221,13 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         let workers=std.num.min(max_workers,8u64)
         let pool=http.WorkerPool.new(http.WorkerConfig{workers,max_response_bytes:67108864u64,offload:http.OffloadOptions{max_in_flight:OFFLOAD_LIMIT}}) catch {_=>{std.sys.Stdio.eprintln("Cannot start worker pool");return 1u8}}
         defer pool.release()
-        let (bound,handle)=http.BoundServer.bind(http.ServerConfig{addr:http.LOOPBACK,port:port.to_u16()}) catch {_=>{std.sys.Stdio.eprintln("Cannot bind loopback listener");return 1u8}}
+        let (bound,handle)=http.BoundServer.bind(http.ServerConfig{addr:parsed.listen_addr,port:port.to_u16()}) catch {_=>{std.sys.Stdio.eprintln("Cannot bind loopback listener");return 1u8}}
         defer handle.release()
         let state=std.sync.Mutex.new(move rt)
         let library=std.sync.Mutex.new(data.library.clone())
         let gate=std.sync.Mutex.new(FlightQueue.new())
         let turns=std.sync.Semaphore.new(AT_ONCE)
-        std.sys.Stdio.eprintln("Local Blood server: http://127.0.0.1:${handle.port()}; $workers workers, max 4 concurrent checks; Ctrl-C to stop")
+        std.sys.Stdio.eprintln("Local Blood server: http://${parsed.listen_host}:${handle.port()}; $workers workers, max 4 concurrent checks; Ctrl-C to stop")
         provide {http.SseHub.None,hopper.network.SystemCurl,CheckWorker(move state,move library,move gate,move turns,trusted_proxy)}{
             scope {
                 let run=fork {pool.run()}

@@ -153,23 +153,7 @@ priv fn flow_for(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool
         return .Some(out)
     }
     if flow_mutating_for(s,ts,a,b,close,r,ctx,depth,tail) is .Some(proved){return .Some(proved)}
-    // Enhanced for over a specifically admitted fixed-size int array, with copied elements.
-    if close!=a+6||t(ts,a+2)!="int"||!ident(t(ts,a+3))||t(ts,a+4)!=":"{return .None}
-    let name=t(ts,a+3);let rust=variable(name);let collection=t(ts,a+5)
-    if !flow_name_free(ctx,name,rust)||flow_name_changed(ts,r.a,r.b,name){return .None}
-    for f in ctx.collections{
-        if f.java!=collection||f.kind!="int_array"||f.decl.b>=a{continue}
-        // The iterator borrows the owned vector: do not admit collection references in its body.
-        for i in r.a..r.b{if t(ts,i)==collection{return .None}}
-        if !flow_safe_updates(ts,a,r,ctx,.Some(f.length),""){return .None}
-        let scope=loop_scope(ctx,name,rust)
-        let inside=statement(s,ts,close+1,b,scope,depth+1,tail)
-        if inside.seen!=inside.done||inside.unsafe_flow{return .None}
-        let out=Output{lines:["for $rust in ${f.rust}.iter().copied() {"],seen:1,done:1}
-        append_lines(mut out,inside,"    ");out.lines.push("}")
-        return .Some(out)
-    }
-    .None
+    owned_live_collection_for(s,ts,a,b,ctx,depth,tail)
 }
 priv fn flow_while_proof(ts:Vec<Token>,a:u64,close:u64,start:u64,end:u64,ctx:Context,before:u64)->Option<LoopProof>{
     let name=t(ts,a)

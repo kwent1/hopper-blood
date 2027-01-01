@@ -114,3 +114,22 @@ test "source hash and typed arena guard every callback statement" {
         assert verify_claims(changed,c.coverage.profile,c.coverage.claims,fingerprints(c.coverage)) is .Err(_)
     }
 }
+
+test "strict stride source gate admits only exact canonical compound addition" {
+    provide {java_ast.ParserC} {
+        let src=typed_counter_text()
+        for game in ["26.3","26.4.1"] {
+            for n in [2i64,127i64,128i64,32768i64,2147483647i64] {
+                let input=typed_files(src.replace("ticks++","ticks += $n"))
+                let .Ok(c)=certify_fabric_stride_tick(input,game) else {assert false;return}
+                assert c.coverage.source_complete && c.coverage.profile=="fabric.stateful-static-stride-counter-tick.$game.v1"
+                assert c.operations[c.roots[1]].value==.Some(n) && c.operations[c.roots[1]].operator=="+="
+                assert c.operations[c.roots[1]].value_node is .Some
+                assert certify_fabric_counter_tick(input,game) is .Err(_)
+            }
+            for replacement in ["ticks++","ticks += 1","ticks += 0","ticks += -2","ticks += 2147483648","ticks += 02","ticks += 0x2","ticks += 1+1","ticks -= 2","other += 2"] {
+                assert certify_fabric_stride_tick(typed_files(src.replace("ticks++",replacement)),game) is .Err(_)
+            }
+        }
+    }
+}

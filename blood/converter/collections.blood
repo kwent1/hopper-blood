@@ -4,6 +4,18 @@ namespace converter
 // imported java.util.List<String>/ArrayList<String>. No argument passing, alias, capture,
 // rebinding, external field, dynamic index, nested write, or unknown method is admitted.
 priv struct CollectionLocal { java:str, rust:str, kind:str, length:u64=0, decl:Range, name_at:u64, mutable_value:bool=false }
+priv fn collection_exact_import(ts:Vec<Token>,name:str,expected:str)->bool{
+    let count=0u64
+    for i in 0u64..ts.len(){
+        if ts[i].braces!=0u64||t(ts,i)!="import"{continue}
+        let j=i+1u64
+        while j<ts.len()&&t(ts,j)!=";"{j+=1u64}
+        if j>=ts.len(){return false}
+        let path=compact(ts,i+1u64,j)
+        if last_part(path,".")==name{if path!=expected{return false};count+=1u64}
+    }
+    count==1u64
+}
 priv fn collection_decl(ts:Vec<Token>,a:u64,b:u64,imp:std.BTreeMap<str,str>)->Option<CollectionLocal>{
     if b==a+10&&t(ts,a)=="int"&&t(ts,a+1)=="["&&t(ts,a+2)=="]"&&ident(t(ts,a+3))&&t(ts,a+4)=="="&&t(ts,a+5)=="new"&&t(ts,a+6)=="int"&&t(ts,a+7)=="["&&t(ts,a+9)=="]"{
         let n=decimal_integer(ts,Range{a:a+8,b:a+9})?
@@ -11,8 +23,9 @@ priv fn collection_decl(ts:Vec<Token>,a:u64,b:u64,imp:std.BTreeMap<str,str>)->Op
         let name=t(ts,a+3)
         return .Some(CollectionLocal{java:name.clone(),rust:variable(name),kind:"int_array",length:n.value.to_u64(),decl:Range{a,b},name_at:a+3})
     }
-    if b==a+12&&compact(ts,a,a+4)=="List<String>"&&ident(t(ts,a+4))&&compact(ts,a+5,b)=="=newArrayList<>()"{
-        if imp.get_cloned("List")!=.Some("java.util.List")||imp.get_cloned("ArrayList")!=.Some("java.util.ArrayList"){return .None}
+    if b==a+12&&(compact(ts,a,a+4)=="List<String>"||compact(ts,a,a+4)=="ArrayList<String>")&&ident(t(ts,a+4))&&compact(ts,a+5,b)=="=newArrayList<>()"{
+        if (t(ts,a)=="List"&&!collection_exact_import(ts,"List","java.util.List"))||!collection_exact_import(ts,"ArrayList","java.util.ArrayList")||
+            (imp.get_cloned("String") is .Some(other)&&other!="java.lang.String"){return .None}
         let name=t(ts,a+4)
         return .Some(CollectionLocal{java:name.clone(),rust:variable(name),kind:"string_list",decl:Range{a,b},name_at:a+4})
     }
@@ -37,11 +50,16 @@ priv fn collection_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<Collect
         if end<=at{break}
         if t(ts,end-1)==";"&&collection_decl(ts,at,end-1,imp) is .Some(f){
             let safe=true;let used=false
+            let live=owned_live_ranges(ts,end,l.b,f)
+            if live.len()>0u64{f.mutable_value=true}
             for i in l.a..l.b{
                 if t(ts,i)!=f.java||i==f.name_at{continue}
+                let proven_body=for span in live{if i>=span.body.a&&i<span.body.b{break true}}else{false}
+                if proven_body{used=true;continue}
                 if i<end||ts[i].braces!=level||t(ts,i-1)=="."||ident(t(ts,i-1)){safe=false;break}
                 used=true
-                if f.kind=="int_array"&&i>=5&&t(ts,i-5)=="for"&&t(ts,i-4)=="("&&t(ts,i-3)=="int"&&ident(t(ts,i-2))&&t(ts,i-1)==":"&&t(ts,i+1)==")"{continue}
+                if i>=5&&t(ts,i-5)=="for"&&t(ts,i-4)=="("&&
+                    ((f.kind=="int_array"&&t(ts,i-3)=="int")||(f.kind=="string_list"&&t(ts,i-3)=="String"))&&ident(t(ts,i-2))&&t(ts,i-1)==":"&&t(ts,i+1)==")"{continue}
                 if f.kind=="int_array"&&array_index(ts,i,f) is .Some(_){
                     if t(ts,i+4)=="="{
                         if t(ts,i-1)!=";"&&t(ts,i-1)!="{"{safe=false;break}
@@ -51,8 +69,8 @@ priv fn collection_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<Collect
                 }else if f.kind=="int_array"&&t(ts,i+1)=="."&&t(ts,i+2)=="length"{
                     if t(ts,i+3)=="="{safe=false;break}
                 }else if f.kind=="string_list"&&compact(ts,i+1,i+4)==".add("&&t(ts,i+5)==")"&&t(ts,i+6)==";"{
-                    if (t(ts,i-1)!=";"&&t(ts,i-1)!="{")||literal(ts,Range{a:i+4,b:i+5}) is .None{safe=false;break}
-                    f.mutable_value=true
+                    if (t(ts,i-1)!=";"&&t(ts,i-1)!="{"&&t(ts,i-1)!="}")||literal(ts,Range{a:i+4,b:i+5}) is .None{safe=false;break}
+                    f.mutable_value=true;f.length+=1u64
                 }else if f.kind=="string_list"&&(compact(ts,i+1,i+5)==".size()"||compact(ts,i+1,i+5)==".isEmpty()"){
                     // Both operations produce a value and cannot expose the collection.
                 }else{safe=false;break}
@@ -61,6 +79,10 @@ priv fn collection_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<Collect
             for v in ctx.ints.keys_cloned(){if ctx.ints.get_cloned(v)==.Some(f.rust.clone()){safe=false}}
             for v in ctx.bools.keys_cloned(){if ctx.bools.get_cloned(v)==.Some(f.rust.clone()){safe=false}}
             for c in result{if c.rust==f.rust{safe=false}}
+            for j in l.a..l.b{
+                let name=t(ts,j)
+                if ident(name)&&name!=f.java&&variable(name)==f.rust{safe=false}
+            }
             if safe&&used&&!name_collision&&result.len()<32{result.push(f)}
         }
         at=end
@@ -75,12 +97,13 @@ priv fn collection_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
             return .Some("let $mutable${f.rust}: Vec<String> = Vec::new();")
         }
         if t(ts,a)!=f.java||!f.mutable_value{continue}
-        if f.kind=="int_array"&&b==a+6&&t(ts,a+4)=="="{
+        if f.kind=="int_array"&&b>=a+6&&t(ts,a+4)=="="{
             let index=array_index(ts,a,f)?
-            let n=decimal_integer(ts,Range{a:a+5,b})?
+            let n=hook_expression(ts,Range{a:a+5,b},ctx)?
             if n.kind!="int"{return .None}
-            return .Some("${f.rust}[$index] = ${n.text};")
+            return .Some("${f.rust}[$index] = ${n.rust};")
         }
+        if f.kind=="string_list"&&compact(ts,a+1,a+4)==".set("{return live_list_set_stmt(ts,a,b,f,ctx)}
         if f.kind=="string_list"&&b==a+6&&compact(ts,a+1,a+4)==".add("&&t(ts,a+5)==")"{
             let value=literal(ts,Range{a:a+4,b:a+5})?
             return .Some("${f.rust}.push($value.to_string());")

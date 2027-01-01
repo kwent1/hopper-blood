@@ -499,3 +499,52 @@ screen render event type is used only in the source-level proof wrapper,
 not as a substitute for constructing or registering the Java Screen.
 The helper reuses the typed explicit Graphics receiver resolver and keeps
 its previous parameter name. See the [both-target receiver proof](class-graphics-receiver-differential-results.json).
+
+### Direct nested classes and explicitly imported nested records
+
+The native class assembly now reuses the typed lexical writer through
+[class_nested_projection.blood](class_nested_projection.blood) for one
+AST-identified direct static nested class or record at a time. It preserves
+the actual declaration and package/import prefix, preserves existing
+enum/record module bytes and class paths, and never guesses an enclosing
+instance, arbitrary Java inherited field, or same-name type identity.
+The class-only route is excluded from active hook projects so it cannot
+preempt their existing semantic class/receiver proof. Static or wildcard
+imports, non-static inner classes, arbitrary superclass relationships and
+same-name/collision paths remain refused by this scope.
+
+The existing AST record writer remains authoritative for ordinary records.
+The new record fallback is confined to fully closed integer-component
+self-construction methods whose arguments are typed own or same-record
+parameter components (or scalar parameters) and bounded arithmetic. It
+refuses unsupported constructors, literals/constant overflow, division,
+unknown member calls, and partial records, preserving the earlier strict
+record boundary.
+
+The original mixed nested-class capture now gains the original Point's
+immutable `plus` and Counter's mutable integer `add` while retaining the
+already proved Side enum. The unresolved ItemStack field and method using
+it remain explicit TODOs, even with the legitimate Minecraft import. The
+outer enum foreach consumer remains unsupported in this new slice.
+
+A public nested immutable record under a public top-level owner can also
+be imported by the other source's exact qualified Java name, e.g.
+`import demo.Demo.Point`. Its actual emitted constructor, immutable
+methods and accessors become distinct proven foreign slots in the lexical
+writer. A linked caller is admitted only when its import resolves to that
+already emitted class and its new Rust module does not replace any prior
+module. Cross-package package-private owners/classes, wildcard or conflicting
+imports, mutable foreign receivers and unresolved outer identity remain
+refused. This adds the genuine original constructor/member/field chain
+without fabricating a top-level Java class of the nested type.
+
+The [integrated differential receipt](classes-nested-projection-differential-results.json)
+records the original mixed-class capture improving from one to three methods,
+the previously missing explicitly imported nested-record caller improving from
+zero to five methods, both JVM/original-output/Blood-output runtime traces,
+five visibility/import refusals, and exact native folder/FFI module agreement.
+The [69 original class capture replay](classes-nested-projection-original-regression-results.json)
+retained all previously emitted public methods and exact module lists:
+68 class results byte-for-byte unchanged and one improved, with overall native
+reported methods increasing from 100 to 102 (three exact original module lists
+unchanged).

@@ -5,7 +5,7 @@ namespace converter
 // callback are admitted. Graphics is a scoped mutable SDK borrow, never a
 // Java object handle passed to an arbitrary method.
 priv struct HudBridgeParam {java:str,rust:str,kind:str}
-priv struct HudBridgeMethod {java:str,rust:str,params:Vec<HudBridgeParam>,ret:str,lines:Vec<str>,seen:u64,draws:bool}
+priv struct HudBridgeMethod {java:str,rust:str,params:Vec<HudBridgeParam>,ret:str,lines:Vec<str>,seen:u64,draws:bool,sprite_key:str=""}
 priv struct HudBridgeClass {java:str,module:str,owner:ClassSite,decl:u64,a:u64,b:u64,methods:Vec<HudBridgeMethod>,code:str,seen:u64,scalar_extension:bool=false}
 priv struct HudBridgePiece {lines:Vec<str>,kind:str,a:u64,b:u64,name:str=""}
 priv struct HudBridgeBody {lines:Vec<str>=[],pieces:Vec<HudBridgePiece>=[],seen:u64=0,special:bool=false}
@@ -13,7 +13,7 @@ priv struct HudBridgeStacks {pose:u64=0,clip:u64=0,pose_base:u64=0,clip_base:u64
 priv struct HudBridgeEnv {
     expr:CEnv,draw:str="",draw_rust:str="",font:str="",font_rust:str="",
     font_alias:str="",client:str="",window:str="",
-    class_:Option<HudBridgeClass>=.None,prior:Vec<HudBridgeMethod>=[],callback:bool=false,
+    class_:Option<HudBridgeClass>=.None,prior:Vec<HudBridgeMethod>=[],callback:bool=false,proxies:Vec<HudProxy>=[],
 }
 // One explicit import, no wildcard or competing simple-name binding, and no
 // nested/type/local shadow. Known owner/type declarations are checked separately.
@@ -81,16 +81,16 @@ priv fn hud_bridge_text(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<str>{
 }
 priv fn hud_bridge_client(x:str,env:HudBridgeEnv)->bool{
     env.client!=""&&x==env.client||env.font_alias!=""&&x==env.font_alias||
-        env.callback&&x=="Minecraft.getInstance()"
+        env.expr.imp.get_cloned("Minecraft")==.Some("net.minecraft.client.Minecraft")&&x=="Minecraft.getInstance()"||hud_proxy_is(env,x,"Minecraft")
 }
 priv fn hud_bridge_window(x:str,env:HudBridgeEnv)->bool{
-    if env.window!=""&&x==env.window{return true}
+    if env.window!=""&&x==env.window||hud_proxy_is(env,x,"Window"){return true}
     if !x.ends_with(".getWindow()"){return false}
     hud_bridge_client(x[..x.len()-12u64],env)
 }
 priv fn hud_bridge_font(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->bool{
     let name=compact(ts,r.a,r.b)
-    if env.font!=""&&name==env.font{return true}
+    if env.font!=""&&name==env.font||hud_proxy_is(env,name,"Font"){return true}
     if !name.ends_with(".font"){return false}
     hud_bridge_client(name[..name.len()-5u64],env)
 }
@@ -143,7 +143,7 @@ priv fn hud_bridge_declare(ts:Vec<Token>,a:u64,b:u64,mut env:HudBridgeEnv)->Opti
     let ty=hud_bridge_type(ts,t(ts,start),env.expr.imp)?
     if ty==.Void{return .None}
     let name=t(ts,start+1)
-    if !hud_bridge_name(name)||name==env.draw||name==env.font||name==env.font_alias||name==env.client||name==env.window||cv_find(env.expr,name) is .Some(_){return .None}
+    if !hud_bridge_name(name)||name==env.draw||name==env.font||name==env.font_alias||name==env.client||name==env.window||cv_find(env.expr,name) is .Some(_)||hud_proxy_collision(env,name){return .None}
     if env.class_ is .Some(c)&&name==c.java{return .None}
     let rust=ct_snake(name)
     if rust==env.draw_rust||rust==env.font_rust||env.client!=""&&rust==ct_snake(env.client)||env.window!=""&&rust==ct_snake(env.window){return .None}
@@ -167,6 +167,7 @@ priv fn hud_bridge_effect(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,mut stack:H
     if env.draw==""||draw==""{return .None}
     if recv==env.draw{
         if m=="blit"{return .Some((hs_texture_call(ts,args,env)?,true))}
+        if m=="blitSprite"{return .Some((hs_sprite_call(ts,args,env)?,true))}
         if m=="nextStratum"&&args.is_empty()&&stack.pose==0u64&&stack.clip==0u64{return .Some(("// Java nextStratum: target draws in call order.",true))}
         let line_op=match m {
             "fill"=>if args.len()==5{"fill"}else{""},
@@ -203,21 +204,8 @@ priv fn hud_bridge_effect(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,mut stack:H
     }
     // The original owned Graphics bridge records a complete matrix operation
     // sequence. Never leave partially translated shared state or an unbalanced stack.
-    if recv=="${env.draw}.pose()"{
-        if m=="pushMatrix"&&args.len()==0{if stack.pose>=16{return .None};stack.pose+=1;return .Some(("$draw.push();",true))}
-        if m=="popMatrix"&&args.len()==0{if stack.pose<=stack.pose_base{return .None};stack.pose-=1;return .Some(("$draw.pop();",true))}
-        if stack.pose<=stack.pose_base{return .None}
-        if m=="scale"&&args.len()==1u64{
-            let value=hud_bridge_expr(ts,args[0],env)?
-            if !value.lit{return .None}
-            let x=ce_cast(value,.Float,false)?.code
-            return .Some(("$draw.scale($x, $x);",true))
-        }
-        if (m=="scale"||m=="translate")&&args.len()==2{
-            return .Some(("$draw.$m(${hud_bridge_float(ts,args[0],env)?}, ${hud_bridge_float(ts,args[1],env)?});",true))
-        }
-        if m=="rotate"&&args.len()==1{return .Some(("$draw.rotate(${hud_bridge_float(ts,args[0],env)?});",true))}
-        return .None
+    if recv=="${env.draw}.pose()"||hud_proxy_is(env,recv,"Matrix3x2fStack"){
+        return .Some((hud_proxy_pose(ts,recv,m,args,env,mut stack)?,true))
     }
     if cv_find(env.expr,recv) is .Some(_)||recv==env.draw||env.font_alias!=""&&recv==env.font_alias{return .None}
     let candidates:Vec<HudBridgeMethod>=[]
@@ -336,6 +324,8 @@ priv fn hud_bridge_method(ts:Vec<Token>,a:u64,b:u64,imp:std.BTreeMap<str,str>,cl
             let (v,_)=hud_bridge_value(ts,Range{a:i+1,b:e-1},env)?
             lines.push("    ${ce_cast(v,ty,false)?.code}")
             returned=true
+        }else if hud_proxy_local(ts,i,e,mut env) is .Some(line){
+            lines.push("    $line");draws=true
         }else if hud_bridge_declare(ts,i,e,mut env) is .Some((line,_)){
             lines.push("    $line")
         }else if hud_bridge_effect(ts,i,e,env,mut stack) is .Some((line,_)){
@@ -383,6 +373,7 @@ priv fn hud_bridge_class(file:JavaFile,ts:Vec<Token>)->Option<HudBridgeClass>{
     safe_imp.insert("Font","net.minecraft.client.gui.Font")
     if hud_bridge_import(ts,"Minecraft","net.minecraft.client.Minecraft"){safe_imp.insert("Minecraft","net.minecraft.client.Minecraft")}
     if hud_bridge_import(ts,"Window","com.mojang.blaze3d.platform.Window"){safe_imp.insert("Window","com.mojang.blaze3d.platform.Window")}
+    if hud_bridge_import(ts,"Matrix3x2fStack","org.joml.Matrix3x2fStack"){safe_imp.insert("Matrix3x2fStack","org.joml.Matrix3x2fStack")}
     if hud_bridge_import(ts,"Identifier","net.minecraft.resources.Identifier"){safe_imp.insert("Identifier","net.minecraft.resources.Identifier")}
     if hud_bridge_import(ts,"RenderPipelines","net.minecraft.client.renderer.RenderPipelines"){safe_imp.insert("RenderPipelines","net.minecraft.client.renderer.RenderPipelines")}
     if imp.get_cloned("String") is .Some(x){safe_imp.insert("String",x)}
@@ -415,7 +406,7 @@ priv fn hud_bridge_classes(files:Vec<JavaFile>,mut out:Classes){
             for tok in inputs[j]{if tok.text==plan.java{unique=false;break}}
             if plan.scalar_extension{
                 for k in 0..inputs[j].len(){
-                    if ct_in(["class","record","interface","enum"],t(inputs[j],k))&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String","RenderPipelines","Identifier"],t(inputs[j],k+1)){unique=false;break}
+                    if ct_in(["class","record","interface","enum"],t(inputs[j],k))&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String","RenderPipelines","Identifier","Matrix3x2fStack"],t(inputs[j],k+1)){unique=false;break}
                 }
             }
         }
@@ -478,6 +469,8 @@ priv fn hud_bridge_body(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,level:u64=0,i
                 out.seen+=no.seen;out.special=out.special||no.special
             }
             out.lines.push("}")
+        }else if hud_proxy_local(ts,i,e,mut active) is .Some(line){
+            kind="proxy";out.lines.push(line);out.special=true;out.seen+=1
         }else if hud_bridge_declare(ts,i,e,mut active) is .Some((line,special)){
             let start=if t(ts,i)=="final"{i+1u64}else{i}
             name=ct_snake(t(ts,start+1u64));kind=if special{"draw_local"}else{"local"}
@@ -498,6 +491,7 @@ priv fn hud_bridge_shared(ts:Vec<Token>,l:Listener)->bool{
     // don't preserve another independent-looking draw inside its unknown state.
     let draw=l.params[0]
     for i in l.a..l.b{
+        if ct_in(["Matrix3x2fStack","Minecraft","Font","Window"],t(ts,i))&&ident(t(ts,i+1))&&t(ts,i+2)=="="{return true}
         if t(ts,i)!=draw{continue}
         if t(ts,i+1)!="."||ct_in(["pose","enableScissor","disableScissor","containsPointInScissor","horizontalLine","verticalLine","outline","blit","blitSprite"],t(ts,i+2)){return true}
     }
@@ -509,6 +503,7 @@ priv fn hud_bridge_shared(ts:Vec<Token>,l:Listener)->bool{
 priv fn hud_bridge_grouped(body:HudBridgeBody,make:str,source:str,ts:Vec<Token>)->Option<JavaTidied>{
     let lines:Vec<str>=[];let lets:Vec<JavaHookLet>=[]
     for piece in body.pieces{
+        if piece.kind=="proxy"{for line in piece.lines{lines.push(line.clone())};continue}
         if piece.kind=="local"||piece.kind=="draw_local"{
             if piece.lines.len()!=1u64||piece.name==""{return .None}
             let line=piece.lines[0]
@@ -543,6 +538,10 @@ priv fn hud_bridge_record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Sha
     for name in l.params{if ct_in(["HudElementRegistry","Identifier","Minecraft","Font","GuiGraphicsExtractor","Component","String"],name){return false}}
     let alias=static_client_alias(ts,l)
     let imp=std.BTreeMap.new<str,str>()
+    if hud_bridge_import(ts,"Minecraft","net.minecraft.client.Minecraft"){imp.insert("Minecraft","net.minecraft.client.Minecraft")}
+    if hud_bridge_import(ts,"Font","net.minecraft.client.gui.Font"){imp.insert("Font","net.minecraft.client.gui.Font")}
+    if hud_bridge_import(ts,"Window","com.mojang.blaze3d.platform.Window"){imp.insert("Window","com.mojang.blaze3d.platform.Window")}
+    if hud_bridge_import(ts,"Matrix3x2fStack","org.joml.Matrix3x2fStack"){imp.insert("Matrix3x2fStack","org.joml.Matrix3x2fStack")}
     if hud_bridge_import(ts,"Component","net.minecraft.network.chat.Component"){imp.insert("Component","net.minecraft.network.chat.Component")}
     if hud_bridge_import(ts,"RenderPipelines","net.minecraft.client.renderer.RenderPipelines"){imp.insert("RenderPipelines","net.minecraft.client.renderer.RenderPipelines")}
     if hud_bridge_import(ts,"Identifier","net.minecraft.resources.Identifier"){imp.insert("Identifier","net.minecraft.resources.Identifier")}

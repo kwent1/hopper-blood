@@ -171,3 +171,8 @@ The original Rust oracle links the unmodified Hopper Rust core.
 
 Measured exact raw archive SHA-256, including all eight boundary
 candidates, is in proof/autoport-counter-results.json.
+
+A separate [certified stride-counter profile](AUTOPORT-STRIDE.md) admits a
+canonical positive `+= N` (2..2147483647), with independently matched JVM
+operand and separate stock grammar. It does not weaken the postfix-unit
+certificate or admit arbitrary additional operations.

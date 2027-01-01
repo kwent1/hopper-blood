@@ -34,3 +34,27 @@ test "autoport counter stock grammar: exact certified single entry owner/path" {
     c.source_files=["src/main/java/demo/Wrong.java"]
     assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
 }
+
+test "separate stride counter stock grammar preserves exact canonical bounded increment" {
+    for target in ["horizon","sunrise"] {
+        let p=fixture_pin(target)
+        let code=example_counter_code(p,6i64)
+        assert !stock_counter_body_certified(code,p,6u64,"demo.Main",true)
+        for n in [2i64,127i64,128i64,32768i64,2147483647i64] {
+            let stride=code.replace("fetch_add(1,","fetch_add($n,")
+            assert stock_counter_body_certified(stride,p,6u64,"demo.Main",true)
+            assert !stock_counter_body_certified(stride,p,6u64,"demo.Main")
+            assert !stock_counter_body_certified(stride.replace("store(0","store(1"),p,6u64,"demo.Main",true)
+        }
+        for n in ["0","1","02","-2","+2","2147483648","1 + 1","2i32"] {
+            assert !stock_counter_body_certified(code.replace("fetch_add(1,","fetch_add($n,"),p,6u64,"demo.Main",true)
+        }
+        let c=fixture_cert(p)
+        c.certification="strict_fabric_static_i32_stride_counter_guarded_literal_chat_v1"
+        c.source_files=["src/main/java/demo/Main.java"];c.source_class="demo.Main"
+        c.converter_statements=6u64;c.converter_converted=6u64
+        assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.source_class="demo.Other"
+        assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+    }
+}

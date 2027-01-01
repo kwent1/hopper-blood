@@ -144,3 +144,7 @@ An optional [single-ELF public site build](EMBEDDED-SITE.md) embeds the fixed
 pages, survey, roadmap, images and an optional prebuilt browser pair. Use
 `--embedded-site` to load them directly from the executable; an external
 mapping library is still required, and live Modrinth remains opt-in.
+
+### IPv4 loopback subnet compatibility
+
+The original server accepts the entire IPv4 loopback subnet. The native server now accepts canonical `127.x.y.z:PORT` values, including ephemeral port 0 for explicit `--listen`, and binds/reports the selected address rather than silently using 127.0.0.1. Canonical octets and a decimal port are validated before effects; nonloopback and IPv6 listeners remain explicitly refused. [Actual original/native loopback proof](proof/loopback-subnet-results.json) matches four complete HTTP response bodies and statuses on each of 127.0.0.1 and 127.0.0.2. No public bind or live external service was tested.

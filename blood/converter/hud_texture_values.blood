@@ -52,13 +52,13 @@ priv fn ht_field(ts:Vec<Token>,decl:u64,range:Range,imp:std.BTreeMap<str,str>)->
     }
     .Some(code)
 }
-priv fn ht_accessor(java:str,code:str)->HudBridgeMethod{
+priv fn ht_accessor(java:str,code:str,sprite_key:str="")->HudBridgeMethod{
     let rust=ct_snake(java)
     HudBridgeMethod{java:java.clone(),rust:rust.clone(),params:[],ret:"Identifier",lines:[
         "pub fn $rust() -> &'static super::Kept<mod_api::Identifier> {",
         "    static KEPT: super::Kept<mod_api::Identifier> = super::Kept::new(|| $code);",
         "    &KEPT","}"
-    ],seen:0u64,draws:false}
+    ],seen:0u64,draws:false,sprite_key:sprite_key.clone()}
 }
 priv fn ht_id(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<str>{
     if ht_factory(ts,r,env.expr.imp) is .Some(code){
@@ -70,7 +70,7 @@ priv fn ht_id(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<str>{
     if r.b==r.a+1u64{java=t(ts,r.a)}
     else if r.b==r.a+3u64&&t(ts,r.a)==env.expr.class_name&&t(ts,r.a+1u64)=="."&&cv_find(env.expr,env.expr.class_name) is .None{java=t(ts,r.a+2u64)}
     else{return .None}
-    if !ident(java)||cv_find(env.expr,java) is .Some(_)||java==env.draw||java==env.font||java==env.font_alias||java==env.client||java==env.window{return .None}
+    if !ident(java)||cv_find(env.expr,java) is .Some(_)||java==env.draw||java==env.font||java==env.font_alias||java==env.client||java==env.window||hud_proxy_collision(env,java){return .None}
     for method in env.prior{
         if method.java==java&&method.ret=="Identifier"&&!method.draws&&method.params.is_empty(){return .Some("Self::${method.rust}().get()")}
     }

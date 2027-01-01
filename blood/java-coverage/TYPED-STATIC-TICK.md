@@ -248,3 +248,9 @@ The symbolic original JVM certificate and target SDK packaging and
 runtime checks are separate gates. No source-first generic classifier
 claim implies every supported operation is already proven for both
 targets.
+
+The additive `certify_fabric_stride_tick` source API uses the same typed arena
+and all-node coverage while independently selecting the distinct positive
+literal compound-add profile (2..2147483647). It does not broaden
+`certify_fabric_counter_tick`: the original postfix-unit classifier still
+rejects every stride. See [complete source and JVM integration](../generator/AUTOPORT-STRIDE.md).

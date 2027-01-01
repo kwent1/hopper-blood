@@ -152,7 +152,7 @@ priv fn certified_counter_symbol(field:str)->Option<str>{
     if name==""||name=="_"{return .None}
     .Some(name)
 }
-pub fn stock_counter_body_certified(code:str,p:AutoportPin,count:u64,source_class:str)->bool{
+pub fn stock_counter_body_certified(code:str,p:AutoportPin,count:u64,source_class:str,stride:bool=false)->bool{
     let parts=source_class.split(".")
     if parts.is_empty(){return false}
     for part in parts{if !java_simple_identifier(part){return false}}
@@ -167,16 +167,23 @@ pub fn stock_counter_body_certified(code:str,p:AutoportPin,count:u64,source_clas
     let .Some(symbol)=certified_counter_symbol(field) else{return false}
     // Reconstruct the original typed declaration and same-field operations:
     // no arbitrary atomic symbol, initial state, ordering or arithmetic.
-    let start="$prefix$field$mark in the original.\nstatic $symbol: AtomicI32 = AtomicI32::new(0);\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        $symbol.fetch_add(1, Relaxed);\n        if $symbol.load(Relaxed) == "
+    let start="$prefix$field$mark in the original.\nstatic $symbol: AtomicI32 = AtomicI32::new(0);\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        $symbol.fetch_add("
     if !code.starts_with(start){return false}
-    let after=code[start.len..]
+    let rest_step=code[start.len..]
+    let separator=", Relaxed);\n        if $symbol.load(Relaxed) == "
+    let sep:Option<u64>=try std.text.find(rest_step,separator)
+    let .Some(step_end)=sep else{return false}
+    let .Some(step)=positive_i32_literal(rest_step[..step_end]) else{return false}
+    if (stride&&step<2)||(!stride&&step!=1){return false}
+    let head_prefix="$start$step$separator"
+    let after=code[head_prefix.len..]
     let boundary2:Option<u64>=try std.text.find(after," {\n")
     let .Some(stop2)=boundary2 else{return false}
     let literal=after[..stop2].clone()
     let number:Option<i64>=try std.num.parse_i64(literal)
     let .Some(n)=number else{return false}
     if n<=0i64||n>2147483647i64||literal!="$n"{return false}
-    let head="$start$n {\n"
+    let head="$head_prefix$n {\n"
     let tail="            $symbol.store(0, Relaxed);\n        }\n    }\n}\n"
     if !code.starts_with(head)||!code.ends_with(tail)||code.len<=head.len+tail.len{return false}
     let middle=code[head.len..code.len-tail.len].clone()
@@ -282,14 +289,15 @@ priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
        !autoport_artifact_verified(data,p,c.original_jar_sha512,c.modrinth_url,c.source_archive_sha512,c.source_url)?{
         fail front_error("Missing or invalid strict source provenance certificate")
     }
-    let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"
+    let stride=c.certification=="strict_fabric_static_i32_stride_counter_guarded_literal_chat_v1"
+    let state=stride||c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"
     let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
     let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state,window)?
     if !stock_cargo_exact(stock_text(files,"Cargo.toml")?,p,id,name,version){fail front_error("Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)")}
     let code=stock_text(files,"src/lib.rs")?
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else{stock_body_certified(code,p,c.converter_statements)}
+    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else{stock_body_certified(code,p,c.converter_statements)}
     if !admitted{fail front_error("Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler")}
     StockCandidate{id,files,key}
 }

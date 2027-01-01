@@ -28,3 +28,10 @@ The actual explicit two-step regression also passes after the shortcut refactori
 Actual Horizon one-command proof also passes for guard, key and key-multi: 9,305-byte, 10,344-byte and 10,370-byte stock source packages, respectively, byte-identical to their independent stock references. Each output directory contains only the final package; a second invocation refuses overwrite. No intermediate candidate announcement or file escaped the private staging. See [autoport-verified-horizon-results.json](proof/autoport-verified-horizon-results.json). All six tested certified profiles across both SDKs therefore have a single verified source-to-stock command, still with no binary embedded or gameplay claim.
 
 An additional actual cross-file Sunrise profile produced the same independently stock-verified 6,714-byte source package through this single command, with only the final artifact present and no overwrite. See [autoport-verified-cross-sunrise-results.json](proof/autoport-verified-cross-sunrise-results.json).
+
+The separate [positive literal stride static i32 profile](../generator/AUTOPORT-STRIDE.md)
+also uses this same complete-only source/bytecode and actual stock-builder
+route. It recognizes `field += N` for canonical positive N in 2..2147483647
+with the exact independent guard/equality/chat/reset and whole inventory.
+The new certified profile does not broaden ordinary incomplete starter ports.
+See the proof for exact actual stock outcomes on each target.

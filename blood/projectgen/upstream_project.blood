@@ -161,6 +161,12 @@ pub fn generate_upstream_project_with_converter(library:hopper.checker.Library,c
         if v.classes.draws{
             let own=if target is .Horizon{UPSTREAM_GRAPHICS_HORIZON}else{UPSTREAM_GRAPHICS_SUNRISE}
             list.push("\n$UPSTREAM_GRAPHICS$own")
+            // Only the native reserved sprite route needs the SDK extension.
+            let sprite=false
+            for (_,body) in v.classes.files{if body.contains(".__hopper_blit_sprite("){sprite=true}}
+            for h in converted_hooks{for line in h.lines{if line.contains(".__hopper_blit_sprite("){sprite=true}}}
+            if sprite{list.push(hud_sprite_adapter(target is .Horizon))}
+
         }
         files.push(text_file_owned("src/classes/mod.rs",move list))
         for (n,body) in v.classes.files{files.push(text_file("src/classes/$n.rs",body))}

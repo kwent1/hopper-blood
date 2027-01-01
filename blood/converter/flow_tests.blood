@@ -68,7 +68,12 @@ test "enhanced fixed int array iteration and ownership-safe mutation" {
     let c=state_test("","int[] items=new int[3];items[1]=2;int n=0;for(int i:items){if(i>0)n++;}")
     assert c.converted==6 && tick_lines(c)==["let mut items = vec![0; 3];","items[1] = 2;","let mut n = 0;","for i in items.iter().copied() {","    if i > 0 {","        n += 1;","    }","}"]
     let d=state_test("","int[] items=new int[3];for(int i:items){items[0]=i;}")
-    assert d.converted==0
+    assert d.converted==3u64&&d.statements==3u64
+    let live=tick_lines(d)
+    assert live[0]=="let mut items = vec![0; 3];"
+    assert live[1].starts_with("for _hopper_array_index_")&&live[1].ends_with(" in 0..items.len() {")
+    assert live[2].starts_with("    let i = items[_hopper_array_index_")
+    assert live[3]=="    items[0] = i;"
 }
 test "integer arrow and nonfallthrough colon switch lower to match" {
     let c=state_test("","int n=2;int count=0;switch(n){case 1,2->count++;default->count--;}")

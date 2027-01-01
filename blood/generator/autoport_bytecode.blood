@@ -364,14 +364,14 @@ priv fn bc_counter_clinit(code:[u8],pool:[BCConst],class_path:str,field_name:str
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra stateful JVM static initialization behavior"}}
 }
-priv fn bc_counter_lambda(code:[u8],pool:[BCConst],class_path:str,field_name:str,threshold:u64,messages:[str]) fails {Invalid} {
+priv fn bc_counter_lambda(code:[u8],pool:[BCConst],class_path:str,field_name:str,threshold:u64,step:u64,messages:[str]) fails {Invalid} {
     let c=BCReader{end:code.len()}
     bc_player(mut c,code,pool)?
     c.op(code,0xc7)?
     if c.u2(code)?!=4 {fail Invalid{message:"Unexpected stateful local-player guard control flow"}}
     c.op(code,0xb1)?
     bc_counter_field(mut c,code,pool,0xb2,class_path,field_name)?
-    bc_counter_integer(mut c,code,pool,1)?
+    bc_counter_integer(mut c,code,pool,step)?
     c.op(code,0x60)? // Java iadd, defined wrapping int32 arithmetic
     bc_counter_field(mut c,code,pool,0xb3,class_path,field_name)?
     bc_counter_field(mut c,code,pool,0xb2,class_path,field_name)?
@@ -390,7 +390,7 @@ priv fn bc_counter_lambda(code:[u8],pool:[BCConst],class_path:str,field_name:str
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra executable counter callback behavior"}}
 }
-struct StaticTickPattern {window:bool,low:u64,high:u64}
+struct StaticTickPattern {window:bool,low:u64,high:u64,step:u64=1}
 priv fn certify_static_i32_class(data:[u8],class_path:str,field_name:str,pattern:StaticTickPattern,messages:[str]) fails {Invalid} {
     if data.len()<10 || data.len()>1_048_576 || messages.len()==0 || messages.len()>16 {fail Invalid{message:"Invalid exact static tick source or class budget"}}
     bc_check_class_layout(data,class_path,4)?
@@ -418,7 +418,7 @@ priv fn certify_static_i32_class(data:[u8],class_path:str,field_name:str,pattern
                 let .Some(table)=method.stackmap else {fail Invalid{message:"Missing certified local/boolean window verifier frames"}}
                 bc_window_lambda(method.code,table,pool,class_path,field_name,pattern.low,pattern.high,messages)?
             }else{
-                let code=bc_method_code(data,pool,mut r,2,1,2)?;bc_counter_lambda(code,pool,class_path,field_name,pattern.low,messages)?
+                let code=bc_method_code(data,pool,mut r,2,1,2)?;bc_counter_lambda(code,pool,class_path,field_name,pattern.low,pattern.step,messages)?
             }
         }else if name=="<clinit>" && flags==0x0008 && desc=="()V" {
             let code=bc_method_code(data,pool,mut r,1,0,0)?;bc_counter_clinit(code,pool,class_path,field_name)?
@@ -432,6 +432,12 @@ priv fn certify_static_i32_class(data:[u8],class_path:str,field_name:str,pattern
 pub fn certify_counter_class(data:[u8],class_path:str,field_name:str,initial:i64,threshold:i64,reset:i64,messages:[str]) fails {Invalid} {
     if initial!=0 || threshold<1 || threshold>2147483647 || reset!=0 {fail Invalid{message:"Invalid exact static counter values"}}
     certify_static_i32_class(data,class_path,field_name,StaticTickPattern{window:false,low:threshold.to_u64(),high:threshold.to_u64()},messages)?
+}
+/// Same verified JVM structure, but the exact decoded iadd operand must
+/// match the independent source stride. Never infer an operand from bytecode.
+pub fn certify_stride_class(data:[u8],class_path:str,field_name:str,initial:i64,threshold:i64,reset:i64,step:i64,messages:[str]) fails {Invalid} {
+    if initial!=0 || threshold<1 || threshold>2147483647 || reset!=0 || step<2 || step>2147483647 {fail Invalid{message:"Invalid exact static stride counter values"}}
+    certify_static_i32_class(data,class_path,field_name,StaticTickPattern{window:false,low:threshold.to_u64(),high:threshold.to_u64(),step:step.to_u64()},messages)?
 }
 /// Exact JVM static int state with wrapping local add, short-circuit inclusive window and ordered else store.
 pub fn certify_window_class(data:[u8],class_path:str,field_name:str,initial:i64,low:i64,high:i64,reset:i64,messages:[str]) fails {Invalid} {

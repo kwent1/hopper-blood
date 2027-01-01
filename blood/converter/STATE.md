@@ -102,3 +102,5 @@ The isolated evidence was produced against the pinned phase-three upstream Rust 
 at commit `f489b1c` using Rust 1.101.0, Blood 0.0.29 and Clang/LLD 19.1.7.
 Neither the fixtures nor the generated-Rust harness invoke the game, download mods,
 write a remote repository, or enable unsupported converter paths.
+
+See the subsequent [owned live enhanced collection iteration](LIVE-COLLECTIONS.md) checkpoint for the proven fixed-index live array writes and exact-bound nonstructural ArrayList.set exception to the historical nested-write refusal.
