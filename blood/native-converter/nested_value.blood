@@ -3,15 +3,18 @@ namespace hopper.native_converter
 // Match the exact source-derived inert callback and its module identity.
 // No class/field from a different input project may be invented or replaced.
 pub fn augment_nested_values(legacy:converter.Converted,request:converter.ParsedRequest)->converter.Converted needs {java_ast.ParserC}{
+    let cache=NativeSourceCache{}
+    augment_nested_values_cached(legacy,request,mut cache)
+}
+priv fn augment_nested_values_cached(legacy:converter.Converted,request:converter.ParsedRequest,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
     if request.files.len()!=1||request.event_hooks.len()!=0||request.selected_resources.len()!=0||legacy.complete||legacy.warnings.len()!=0||legacy.variables.len()!=0||legacy.settings.len()!=0||legacy.kept!=0||legacy.classes.files.len()!=0{return legacy.clone()}
     let inert=false
     for hook in ["client_tick_pre","client_tick_post"]{
         for block in legacy.hooks.get_cloned(hook)??[]{if direct_inert_block(block){inert=true}}
     }
     if !inert{return legacy.clone()}
-    let sources=[java_ast.SourceFile{path:request.files[0].path.clone(),text:request.files[0].text.clone()}]
-    let .Ok(project)=java_ast.parse_project(sources) else{return legacy.clone()}
-    let .Some(graph)=semantic.build(move project) else{return legacy.clone()}
+    if !ensure_native_graph(mut cache,request.files){return legacy.clone()}
+    let .Some(graph)=cache.graph else{return legacy.clone()}
     let proofs=semantic.nested_value_proofs(graph)
     if proofs.len()!=1{return legacy.clone()}
     let p=proofs[0]

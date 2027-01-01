@@ -4,12 +4,14 @@ namespace hopper.native_converter
 // to pure converter/generator/WASM. Preserve existing module output and every
 // unrelated hook/variable/counter. A collision is an explicit fallback.
 pub fn augment_native_classes(legacy:converter.Converted,files:Vec<converter.JavaFile>,allow_replace:bool=false)->converter.Converted needs {java_ast.ParserC}{
+    let cache=NativeSourceCache{}
+    augment_native_classes_cached(legacy,files,allow_replace,mut cache)
+}
+priv fn augment_native_classes_cached(legacy:converter.Converted,files:Vec<converter.JavaFile>,allow_replace:bool,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
     let has_enum=for file in files{if file.text.contains("enum")||file.text.contains("record"){break true}}else{false}
     if !has_enum{return legacy.clone()}
-    let sources:Vec<java_ast.SourceFile>=[]
-    for f in files{sources.push(java_ast.SourceFile{path:f.path.clone(),text:f.text.clone()})}
-    let parsed=java_ast.parse_project(sources)
-    let .Ok(project)=parsed else{return legacy.clone()}
+    if !ensure_native_project(mut cache,files){return legacy.clone()}
+    let .Some(project)=cache.project else{return legacy.clone()}
     let enums=java_ast.original_enum_classes(project.files)
     let records=java_ast.original_record_classes(project.files,enums)
     let inventory=java_ast.original_classes(project.files)

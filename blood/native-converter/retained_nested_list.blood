@@ -3,14 +3,16 @@ namespace hopper.native_converter
 // AST-owned static nested retained classes. Delegate actual method/collection
 // lowering to the existing class writer, require its complete kept output.
 pub fn augment_retained_nested_lists(legacy:converter.Converted,request:converter.ParsedRequest)->converter.Converted needs {java_ast.ParserC}{
+    let cache=NativeSourceCache{}
+    augment_retained_nested_lists_cached(legacy,request,mut cache)
+}
+priv fn augment_retained_nested_lists_cached(legacy:converter.Converted,request:converter.ParsedRequest,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
     if legacy.complete||request.event_hooks.len()!=0||request.selected_resources.len()!=0||legacy.resource_fragments.len()!=0||legacy.warnings.len()!=0{return legacy.clone()}
     let wanted=false
     for f in request.files{if f.text.contains("static")&&f.text.contains("List")&&f.text.contains("ArrayList"){wanted=true;break}}
     if !wanted{return legacy.clone()}
-    let source:Vec<java_ast.SourceFile>=[]
-    for file in request.files{source.push(java_ast.SourceFile{path:file.path.clone(),text:file.text.clone()})}
-    let .Ok(project)=java_ast.parse_project(source) else{return legacy.clone()}
-    let .Some(g)=semantic.build(move project) else{return legacy.clone()}
+    if !ensure_native_graph(mut cache,request.files){return legacy.clone()}
+    let .Some(g)=cache.graph else{return legacy.clone()}
     let candidates=semantic.retained_nested_classes(g)
     if candidates.len()==0{return legacy.clone()}
     let out=legacy.clone()

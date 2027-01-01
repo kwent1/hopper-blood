@@ -79,23 +79,25 @@ pub fn convert_native_selected(request:converter.ParsedRequest)->converter.Conve
     augment_native_selected(pure,request)
 }
 priv fn augment_native_selected(pure:converter.Converted,request:converter.ParsedRequest)->converter.Converted needs {java_ast.ParserC}{
-    let legacy=augment_native_classes(pure,request.files,request.event_hooks.len()==0&&request.selected_resources.len()==0)
+    let cache=NativeSourceCache{}
+    augment_native_selected_cached(pure,request,mut cache)
+}
+priv fn augment_native_selected_cached(pure:converter.Converted,request:converter.ParsedRequest,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
+    let legacy=augment_native_classes_cached(pure,request.files,request.event_hooks.len()==0&&request.selected_resources.len()==0,mut cache)
     legacy.resource_fragments=request.selected_resources.clone()
-    legacy=augment_closed_classes(legacy,request)
-    legacy=augment_retained_nested_lists(legacy,request)
+    legacy=augment_closed_classes_cached(legacy,request,mut cache)
+    legacy=augment_retained_nested_lists_cached(legacy,request,mut cache)
     // Explicit custom event mappings and resources stay with the established
     // route. No source game is guessed when version-qualified input omits it.
     if request.event_hooks.len()!=0||request.selected_resources.len()!=0||(request.source_loader!=""&&request.source_loader!="Fabric"&&request.source_loader!="fabric"){return legacy}
-    legacy=augment_nested_values(legacy,request)
+    legacy=augment_nested_values_cached(legacy,request,mut cache)
     let todo=false
     for hook in legacy.hooks.keys_cloned(){for block in legacy.hooks.get_cloned(hook)??[]{if has_todo(block){todo=true}}}
     if !todo{return legacy}
-    let files:Vec<java_ast.SourceFile>=[]
-    for f in request.files{files.push(java_ast.SourceFile{path:f.path.clone(),text:f.text.clone()})}
-    let parsed=semantic.emit_sources_for_game(files,request.source_game)
-    if parsed is .Ok(graph){
+    if ensure_native_graph(mut cache,request.files)&&cache.graph is .Some(source_graph){
+        let graph=semantic.emit_graph_for_game(source_graph,request.source_game)
         let full=augment_direct_java_graph(augment_owned_graph(legacy,graph),graph)
-        return augment_retained_scalar_classes(augment_client_alias_prefixes(full,graph),request)
+        return augment_retained_scalar_classes_cached(augment_client_alias_prefixes(full,graph),request,mut cache)
     }
-    augment_retained_scalar_classes(legacy,request)
+    augment_retained_scalar_classes_cached(legacy,request,mut cache)
 }
