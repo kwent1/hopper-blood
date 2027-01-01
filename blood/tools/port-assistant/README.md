@@ -484,3 +484,79 @@ See [proof/translator-wave7-proof-summary.json](proof/translator-wave7-proof-sum
 for actual source, bundled dependency identity, emitted Blood, per-case
 oracle outputs, compiler version/range proof, regression counts and ledger
 digest.
+
+## Eighth wave: closed scalar string builders and prefix scans
+
+The [scalar text module](src/scalar_text.rs) adds reusable String-builder
+drafting after existing paths refuse. Locally owned String builders and
+primitive locals can be mutated through a bounded subset of scalar
+iteration, Boolean assignment, conditional/character-pattern branches,
+String push and push_str, and full per-scalar uppercase extension.
+`chars().enumerate()` counts Rust Unicode scalar positions, not UTF-8
+byte positions. Character-array replacement is simultaneous, not a
+sequence that can replace its own insertions. Mutable borrowed strings,
+mutation of an iterator source, unresolved calls, arbitrary iterator
+adapters, early loop exits and unknown writes remain refusals.
+
+Two structural iterator rules preserve the Rust source's actual scope:
+first-scalar uppercase expansion followed by the remaining untouched
+UTF-8 text (including empty input), and an ASCII-delimiter prefix scan
+using `take_while`, an explicitly proved byte-length sum, bounded
+`split_at` and subsequent string transforms. An unsupported separator,
+incorrect delimiter width or unknown predicate refuses. Named imports
+such as `use foo::{self, T}` now preserve the exact local name foo
+rather than being treated as glob imports; unresolved relative self
+imports and actual globs remain conservative.
+
+Exact Unicode uppercase/lowercase properties and full uppercase scalar
+expansions come directly from the Rust compiler's character tables.
+Single-scalar changes are compressed into sorted signed-offset runs;
+multi-scalar expansions are emitted explicitly. This does not assume
+Blood's built-in Unicode version matches Rust's, and does not advertise
+general locale-dependent string case conversion. The proof records the
+Rust compiler's Unicode 18.0.0 version.
+
+**Actual original proof:** six exact original Hopper declarations now
+draft in this module: `convert/state.rs::constant_name`,
+`convert/config.rs::words`, `convert/mod.rs::library_name`,
+`convert/java.rs::snake`, `server/src/roadmap.rs::slug`,
+and `core/src/generate.rs::toml_str`. The first three are still partial
+production ledger rows; the latter three already have independently
+tested production equivalents. The actual Rust bodies compiled unchanged
+and yielded **9,356/9,356** exact Blood VM/native comparisons:
+1,854 ordinary and adversarial strings, 3,202 comparisons covering every
+one of the 1,601 scalars whose full uppercase mapping changes, and
+4,300 comparisons across 2,150 adjacent boundaries of both Unicode
+case-classification tables. All 28 test groups passed in both engines.
+
+A separate renamed synthetic receipt exercised scalar indexing with
+mutable state, overlapping replacement sets, renamed first-scalar
+iterators, lowercase-prefix selection with a different delimiter, and
+character match guards. All 388/388 comparisons passed in both engines.
+The assistant passed 23 Rust unit tests and 54 prior negative/reference/
+compiler regressions. All 38 previously validated actual drafts and
+their 5,443 input receipts remained byte-identical; the final six new
+actual draft bodies were also byte-identical to the compiler-tested
+versions after ownership hardening.
+
+The current production ledger has 477 outstanding audited declarations
+after separate native work. All match the assistant's source inventory:
+25 draftable, 452 refused. These are developer-tool counts, not
+completed production functions or game compatibility claims.
+No production status is promoted based on an isolated draft.
+
+Reproduce with the pinned toolchain:
+```sh
+DIR=blood/tools/port-assistant
+TOOL="$PWD/$DIR/target/debug/hopper-port-assistant"
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/scalar_text_proof.py" --assistant "$TOOL" --upstream "$PWD" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/scalar-proof-new
+python3 "$DIR/proof/scalar_text_synthetic.py" --assistant "$TOOL" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/scalar-synthetic-new
+```
+
+See [proof/translator-wave8-proof-summary.json](proof/translator-wave8-proof-summary.json)
+for original source spans, emitted Blood and exact oracle outputs,
+Unicode version, check results, regression counts and ledger digest.

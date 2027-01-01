@@ -3,6 +3,7 @@
 mod enum_queries;
 mod option_dispatch;
 mod option_flow;
+mod scalar_text;
 mod text_iter;
 use proc_macro2::Span;
 use quote::ToTokens;
@@ -176,12 +177,18 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
     }) {
         btree_map_imported = false
     }
-    fn imported_names(t: &UseTree, names: &mut BTreeSet<String>, glob: &mut bool) {
+    fn imported_names(t: &UseTree, parent: Option<&Ident>, names: &mut BTreeSet<String>, glob: &mut bool) {
         match t {
-            UseTree::Path(p) => imported_names(&p.tree, names, glob),
+            UseTree::Path(p) => imported_names(&p.tree, Some(&p.ident), names, glob),
             UseTree::Name(n) => {
                 if n.ident == "self" {
-                    *glob = true;
+                    // foo::{self,T} imports the precise name foo, not a
+                    // glob. super::{self,...} cannot be resolved syntactically.
+                    if let Some(parent) = parent.filter(|p| !matches!(p.to_string().as_str(), "super" | "crate" | "self")) {
+                        names.insert(parent.to_string());
+                    } else {
+                        *glob = true;
+                    }
                 } else {
                     names.insert(n.ident.to_string());
                 }
@@ -191,7 +198,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
             }
             UseTree::Group(g) => {
                 for t in &g.items {
-                    imported_names(t, names, glob)
+                    imported_names(t, parent, names, glob)
                 }
             }
             UseTree::Glob(_) => *glob = true,
@@ -201,7 +208,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
     let mut glob_import = false;
     for i in items {
         match i {
-            Item::Use(u) => imported_names(&u.tree, &mut local_names, &mut glob_import),
+            Item::Use(u) => imported_names(&u.tree, None, &mut local_names, &mut glob_import),
             Item::Const(c) => {
                 local_names.insert(c.ident.to_string());
             }
@@ -2145,6 +2152,15 @@ fn draft(f: &Found, namespace: &str) -> Draft {
             ]};
         }
     }
+    if code.is_none() && !conditional.0 {
+        if let Some(blood) = scalar_text::emit(f, namespace) {
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],assumptions:vec![
+                "Closed string-builder effects on local values only. Rust immutable strings become Blood str; scalar indices and byte indices remain distinct.".into(),
+                "Full Unicode case predicates and scalar expansions derive from this actual Rust compiler. Verify using the pinned toolchain and actual oracles.".into(),
+                "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+            ]};
+        }
+    }
     Draft {
         status: if code.is_some() { "draft" } else { "refused" }.into(),
         blood: code,
@@ -2488,6 +2504,36 @@ mod tests {
         draft(&functions[0], "proof.assistant")
     }
 
+    #[test]
+    fn scalar_builder_bounds_mutability_case_and_imports() {
+        for src in [
+            r#"fn f(s:&str)->String{let mut out=String::new();let mut seen=false;for (i,c) in s.chars().enumerate(){if c.is_uppercase()&&seen{out.push('_');}seen=c.is_lowercase();if i>0{out.push(':');}out.extend(c.to_uppercase());}out}"#,
+            r#"fn f(s:&str)->String{let text=s.replace(['x','y'],"xy");let mut it=text.chars();it.next().map(|c|c.to_uppercase().collect::<String>()+it.as_str()).unwrap_or_default()}"#,
+            r#"fn f(s:&str)->String{let p=s.split('/').take_while(|p|!p.starts_with(char::is_lowercase));let (a,b)=s.split_at(p.map(|p|p.len()+1).sum::<usize>().min(s.len()));a.to_string()+&b.replace('/',"-")}"#,
+            r#"use std::collections::{self,BTreeMap};fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){out.push(c);}out}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "draft", "{src}");
+        }
+        for src in [
+            r#"fn f(s:&str)->String{let mut out=s;for c in s.chars(){out.push(c);}out.to_string()}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in out.chars(){out.push(c);}out}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){println!("{c}");out.push(c);}out}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){if c=='x'{continue}out.push(c);}out}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in s.chars().rev(){out.push(c);}out}"#,
+            r#"fn f(s:&str)->String{let p=s.split('漢').take_while(|p|!p.starts_with(char::is_uppercase));let (a,b)=s.split_at(p.map(|p|p.len()+1).sum::<usize>().min(s.len()));a.to_string()+&b.replace('漢',"-")}"#,
+            r#"fn f(s:&str)->String{let p=s.split('/').take_while(|p|!p.starts_with(char::is_uppercase));let (a,b)=s.split_at(p.map(|p|p.len()+2).sum::<usize>().min(s.len()));a.to_string()+&b.replace('/',"-")}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){if outside(c){out.push(c);}}out}"#,
+            r#"use foreign::*; fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){out.push(c);}out}"#,
+            r#"type String=usize; fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){out.push(c);}out}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();for c in s.chars(){out=outside(c);}out}"#,
+            r#"fn f(s:&str)->String{let mut out=String::new();let mut n=0;for c in s.chars(){n+=1;out.push(c);}out}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none());
+        }
+    }
     #[test]
     fn option_flow_scopes_local_helpers_and_lazy_closures() {
         let src = r#"fn owned(s:&str)->Option<String>{Some(format!("out:{s}"))}
