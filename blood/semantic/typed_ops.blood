@@ -36,6 +36,7 @@ priv fn target_writeable(g:SemanticGraph,t:TypedTarget)->bool{
     if t.field_id is .Some(_){return true}
     if t.binding_id is .Some(id){
         let b=g.bindings[id]
+        if b.kind=="parameter"{return !one_of(ast_modifiers(g.files,b.at),"final")}
         if b.kind!="local"{return false}
         if ast_parent(g.files,b.at) is .Some(decl){return !one_of(ast_modifiers(g.files,decl),"final")}
     }

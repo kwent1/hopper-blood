@@ -31,3 +31,44 @@ test "worker pure staged planning distinguishes absent, partial and final sets" 
     j.all=true
     assert worker_versions(j) is .Versions(v) && v.len()==0u64
 }
+
+test "worker stages in private child storage and supervisor alone publishes final report" {
+    provide {std.sys.Host,hopper.network.SystemCurl,hopper.network.SystemDigest}{
+        let root=std.test.TempDir.with_prefix("hop-final")?;defer std.test.TempDir.close_quiet(move root)
+        let private=std.test.TempDir.with_prefix("hop-child")?;defer std.test.TempDir.close_quiet(move private)
+        let dest=root.join("final.json")?;let staged=private.join("report.json")?;let input=private.join("input.json")?
+        let project=std.json.decode<std.json.Value>(r#"{ "project_type":"mod","slug":"demo","title":"Demo","license":{"id":"ARR"} }"#)?
+        let job=WorkerJob{slug:"demo",project,report:dest.clone()}
+        let reply=worker_answer("no-cache",root.path(),"no-lib",job,.Some(staged.clone()))?
+        assert reply=="{\"done\":\"cant_port\"}"
+        assert !std.sys.Fs.exists(dest)?
+        let expected=std.sys.Fs.read(staged)?
+        let child=WorkerChild{exe:"unused",cwd:".",cache:"unused",lib:"unused",file:input,stage:staged.clone(),root:root.path()}
+        let body=std.json.encode(job)
+        let refused:Option<str>=try final_worker_report(child,body,"{\"needs\":\"newest\"}\n")
+        assert refused is .None
+        assert !std.sys.Fs.exists(dest)?
+        assert final_worker_report(child,body,"$reply\n")?=="$reply\n"
+        assert !std.sys.Fs.exists(staged)?
+        assert std.sys.Fs.read(dest)?==expected
+    }
+}
+test "worker creates dedicated full-file cache below selected user cache root" {
+    provide {std.sys.Host}{
+        let d=std.test.TempDir.with_prefix("hop-new-cache")?;defer std.test.TempDir.close_quiet(move d)
+        let base=d.join("missing")?
+        let cache=worker_cache_root(base,1024u64)?
+        assert cache==std.path.join(base,"blood-full-v1")
+        assert std.sys.Fs.lstat(cache)?.kind==.Dir
+        assert (std.sys.Fs.lstat(cache)?.mode&63u16)==0u16
+        assert worker_cache_root(base,1024u64)?==cache
+    }
+}
+test "worker preserves original retry prefix for transient network errors" {
+    assert worker_network_message(.Transport,"HTTPS transport failed (curl exit 7)")=="couldn't reach Modrinth"
+    assert worker_network_message(.Transport,"The system transport process timed out")=="couldn't reach Modrinth"
+    assert worker_network_message(.RateLimited,"Modrinth answered 429")=="Modrinth answered 429"
+    assert worker_network_message(.BadResponse,"Modrinth answered 503")=="Modrinth answered 503"
+    assert worker_network_message(.Integrity,"bad digest")=="bad digest"
+    assert worker_network_message(.Transport,"Could not create response storage").starts_with("this computer can't save")
+}

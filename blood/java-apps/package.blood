@@ -5,6 +5,7 @@ Package {
     deps: [
         Dep { name: "hopper.java_ast", source: .Path { path: "../java-ast" }, allow_ffi: true },
         Dep { name: "hopper.java_coverage", source: .Path { path: "../java-coverage" }, allow_ffi: true },
-        Dep { name: "semantic", source: .Path { path: "../semantic" }, allow_ffi: true }
+        Dep { name: "semantic", source: .Path { path: "../semantic" }, allow_ffi: true },
+        Dep {name:"converter", source:.Path{path:"../converter"}}
     ]
 }

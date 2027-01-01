@@ -74,7 +74,7 @@ For a native Horizon/Sunrise mod Rust remains the SDK language. Blood can genera
 cargo build --locked -p hopper-cli -p hopper-server
 export HOPPER_RUST_BIN="$PWD/target/debug/hopper"
 export HOPPER_RUST_SERVER_BIN="$PWD/target/debug/hopper-server"
-bash blood/run.sh check modrinth-slug --json
+HOPPER_BLOOD_NATIVE_CHECK=rust bash blood/run.sh check modrinth-slug --json
 bash blood/run.sh convert /path/to/public/java --json
 bash blood/run.sh port modrinth-slug --out /path/to/starter
 ```
@@ -88,17 +88,17 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 529 tests in the certified cross-file autoport checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 611 tests in the current original parity checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 
-The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 270 implemented-tested, 486 partial, 75 not ported, no unreviewed declarations. It is not a completion percentage.
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 338 implemented-tested, 457 partial, 36 not ported, no unreviewed declarations. It is not a completion percentage.
 
 For optimized actual Hopper measurements, see [parity-gated benchmark harness and pilot](../benchmarks/hopper/README.md) and the [strict final benchmark](../benchmarks/hopper/strict-final/README.md). Results are workload-specific, not a blanket language speedup.
 
 ## Verified automatic data-only port workflow
 
-Use `modrinth-native --export-remote` for an explicit authorized, hash-verified analysis export, then `port-verified ANALYSIS.zip ORIGINAL.jar TRUSTED_SHA512 SOURCE_MODRINTH_URL OUTPUT_BASE --yes` for a supported resource-only `.hmod` or an explicitly incomplete `.starter.zip`. The digest must originate independently of the analysis export. See [port front door](cli/PORT-FRONT.md), [generator](generator/README.md) and [native network](network/README.md). Other arbitrary port routes still fall back to Rust. Native `check` and survey `worker` have opt-in routes documented in [CLI](cli/README.md).
+Use `modrinth-native --export-remote` for an explicit authorized, hash-verified analysis export, then `port-verified ANALYSIS.zip ORIGINAL.jar TRUSTED_SHA512 SOURCE_MODRINTH_URL OUTPUT_BASE --yes` for a supported resource-only `.hmod` or an explicitly incomplete `.starter.zip`. The digest must originate independently of the analysis export. See [port front door](cli/PORT-FRONT.md), [generator](generator/README.md) and [native network](network/README.md). Other arbitrary port routes still fall back to Rust. Native `check` defaults to Blood on verified Linux; the survey `worker` is native when the driver supplies its selected report root, as documented documented in [CLI](cli/README.md).
 
 Expanded verified export supports nine bounded recipe forms, a closed resource graph, explicit item/block declarations and selected model/tag/loot resources. The official pinned Rust admission and reference checks accepted a synthetic 24-resource package (one item, one block; no errors or warnings). This is not a claim that every original mod type is portable. The optional `export-port-source` accepts independently trusted source ZIP/URL/SHA-512 and preserves the actual Blood converter result in an inert, explicitly incomplete Rust starter.
 
@@ -150,3 +150,9 @@ The new [native ABI contract catalogue](examples/abi-contract-catalogue/README.m
 compares actual official game/Fabric JVM declarations and signed target SDK
 declaration IDs, with exact version/hash input checks. It identifies unavailable
 or changed signatures without guessing API semantics or decompiling game code.
+
+## Original Hopper parity and development conveyor
+
+The native original-format generator matched 27 original fixture projects, all 228 extracted member bytes when the original typed conversion projection was supplied. Actual native Java conversion remains partial on the rich original fixture; incomplete starter files retain TODOs. Native original check defaults to Blood on verified Linux, with an explicit Rust escape hatch. The actual supervised worker and original survey driver have direct differential proofs, and the native server now has a bounded concurrent worker pool and single-flight per-key cache. The starter fixture emitter regenerates the original nine JARs and all three newest-per-game build requests, with exact member payloads.
+
+[Conveyor](reports/CONVEYOR.md) assigns independent original-function batches, validates patch/evidence handoffs, runs the native tests, and prepares exact staged-tree commits. The fork's [upstream-sync branch](https://github.com/kwent1/hopper-blood/tree/upstream-sync) tracks upstream without making main a mirror. [Current upstream delta](reports/upstream-sync.json) contains 751 changed files, no Rust source changes; mapping/catalog validation is queued.

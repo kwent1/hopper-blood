@@ -17,9 +17,9 @@ def compare_worker(work,rust,blood,files,projects,versions,version,project,log,r
  rc.mkdir(exist_ok=True,mode=0o700);bc.mkdir(exist_ok=True,mode=0o700);rc.chmod(0o700);bc.chmod(0o700)
  # Remove only our own earlier synthetic outputs (never directory contents indiscriminately).
  for tag in ['data','code']:
-  candidate=bc/(hashlib.sha512(files[tag]).hexdigest()+'.jar');candidate.unlink(missing_ok=True)
+  candidate=bc/'blood-full-v1'/(hashlib.sha512(files[tag]).hexdigest()+'.jar');candidate.unlink(missing_ok=True)
  for candidate in rc.glob('*/'+hashlib.sha512(files['data']).hexdigest()+'*'):candidate.unlink()
- rows=[];library=work/'library';env=os.environ|{'HOPPER_BLOOD_NATIVE_WORKER':'online','HOPPER_BLOOD_WORKER_REPORT_DIR':str(root)}
+ rows=[];library=work/'library';env={k:v for k,v in os.environ.items() if k not in ('HOPPER_BLOOD_NATIVE_WORKER','HOPPER_RUST_BIN')};env['HOPPER_BLOOD_WORKER_REPORT_DIR']=str(root)
  def send(n,lic='MIT',vers=None,all=False):
   p=project(n,lic);p['game_versions']=['26.2','26.3']
   return {'slug':n,'project':p,'versions':vers,'all':all,'report':str(root/(n+'.json'))}
@@ -46,6 +46,23 @@ def compare_worker(work,rust,blood,files,projects,versions,version,project,log,r
    scan=json.loads(b[3])['scan'];row['parsed_classes']=scan['classes'];row['bundled_maybe']=scan.get('bundled_maybe');row['pass'] &= row['bundled_maybe']==['DemoMod-1.0-mod.jar']
   if not row['pass']:row['details']={'rust':list(a[:3]),'blood':list(b[:3]),'rust_req':a[4],'rust_report':str(a[3])[:300],'blood_report':str(b[3])[:300]}
   rows.append(row)
+ # Original startup creates a missing cache root. The native cache is
+ # versioned separately, never reads the Rust slim+FNV cache, and only the
+ # exact owner-controlled report root is authorized.
+ missing=wd/'new-native/cache';p=run([blood,'worker',missing,library],input='',cwd=work,env=env)
+ rows.append({'case':'ordinary worker startup creates missing cache tree','pass':p.returncode==0 and not p.stdout and (missing/'blood-full-v1').is_dir() and ((missing/'blood-full-v1').stat().st_mode&0o077)==0})
+ root.chmod(0o755)
+ j=send('data','ARR');a=call(rust,rc,j);b=call(blood,bc,j)
+ rows.append({'case':'existing owner-controlled survey report dir','pass':a[:4]==b[:4] and b[0]==0 and json.loads(b[1])=={'done':'cant_port'}})
+ root.chmod(0o700)
+ cachefile=bc/'blood-full-v1'/(hashlib.sha512(files['data']).hexdigest()+'.jar')
+ os.utime(cachefile,(1,1))
+ j=send('data',vers=versions['data'],all=True);b=call(blood,bc,j)
+ rows.append({'case':'verified cache touched at last use','pass':b[0]==0 and not b[4] and cachefile.stat().st_mtime>1})
+ for tag,status in [('retry429',429),('retry503',503)]:
+  files[tag]=files['data']+tag.encode();j=send(tag,vers=[version(tag)],all=True)
+  a=call(rust,rc,j);b=call(blood,bc,j)
+  rows.append({'case':f'retryable upstream status {status}','pass':a==b and json.loads(b[1])=={'error':f'Modrinth answered {status}'} and b[3] is None,'answer':json.loads(b[1]),'request_paths_equal':a[4]==b[4]})
  # A single long-lived process must flush each line before the sender submits the next.
  batch=[scenarios[0][1],scenarios[1][1],scenarios[4][1],scenarios[7][1]]
  observed=[]
@@ -74,8 +91,22 @@ def compare_worker(work,rust,blood,files,projects,versions,version,project,log,r
  linked=root/'linked.json';linked.unlink(missing_ok=True);linked.symlink_to(outside);j['report']=str(linked);p=run([blood,'worker',bc,library],input=json.dumps(j)+'\n',cwd=work,env=env)
  rows.append({'case':'symlink guarded','pass':p.returncode==0 and 'error' in json.loads(p.stdout) and linked.is_symlink() and outside.read_text()=='untouched'})
  # Poison only our own verified full-file cache fixture, then check that it is not trusted.
- cachefile=bc/(hashlib.sha512(files['data']).hexdigest()+'.jar');cachefile.write_bytes(b'?'*len(files['data']));j=send('data',vers=versions['data'],all=True);b=call(blood,bc,j)
+ cachefile=bc/'blood-full-v1'/(hashlib.sha512(files['data']).hexdigest()+'.jar');cachefile.write_bytes(b'?'*len(files['data']));j=send('data',vers=versions['data'],all=True);b=call(blood,bc,j)
  rows.append({'case':'tampered native SHA-512 cache is not used','pass':b[0]==0 and json.loads(b[1])=={'done':'fully_portable'} and len(b[4])==1 and cachefile.read_bytes()==files['data'],'requests':b[4]})
+ # Terminate a real worker while its HTTP request is in flight. Original
+ # process semantics are not assumed to kill grandchildren; the strengthened
+ # native design makes late final publication impossible without the supervisor.
+ files['cancel-worker']=files['data']+b'cancel worker';j=send('cancel-worker',vers=[version('cancel-worker')],all=True)
+ dest=Path(j['report']);dest.write_bytes(b'prior report');log.clear()
+ proc=subprocess.Popen([blood,'worker',bc,library],cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+ proc.stdin.write(json.dumps(j)+'\n');proc.stdin.flush()
+ started=time.monotonic()
+ while not any('cancel-worker.jar' in req for req in log) and time.monotonic()-started<10:time.sleep(.02)
+ reached=any('cancel-worker.jar' in req for req in log)
+ proc.terminate();proc.wait(timeout=10);proc.stdin.close()
+ time.sleep(2.4)
+ rows.append({'case':'cancel in-flight job preserves prior final report','pass':reached and dest.read_bytes()==b'prior report' and not proc.stdout.read(),'reached_real_transport':reached,'prior_report_unmodified':dest.read_bytes()==b'prior report'})
+ dest.unlink()
  # Scale only the supervisor deadline in another private proof build. The native child
  # blocks in a real allowed API/CDN response; the ORIGINAL production release budget is 300 s.
  # Neither stdin sitting between jobs nor the final valid next process is terminated.

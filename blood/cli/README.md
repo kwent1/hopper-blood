@@ -1,14 +1,14 @@
 # Blood CLI and Hopper server boundary
 
-For the original native check command, opt-in network behavior, and verified compatibility limits, see [FRONT-DOOR.md](FRONT-DOOR.md).
-For the supervised, opt-in native survey worker, see [WORKER.md](WORKER.md). For the non-writing port review and verified package/starter writer, see [PORT-FRONT.md](PORT-FRONT.md).
+For the original native check command, native Linux default network behavior, and verified compatibility limits, see [FRONT-DOOR.md](FRONT-DOOR.md).
+For the supervised native survey worker, see [WORKER.md](WORKER.md). For the non-writing port review and verified package/starter writer, see [PORT-FRONT.md](PORT-FRONT.md).
 
 Package `hopper.cli`, targeting Blood 0.0.29. Native commands:
 
 - `builds` lists Horizon/Sunrise builds from the original TOML files at the pinned upstream commit. Tests compare exact text, order, newest marks and JSON semantics.
 - `api-builds` returns the native JSON body matching upstream `GET /api/builds`, without HTTP.
-- `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Public library/survey/roadmap HTTP data is native. Live Modrinth checks and experimental native Blood browser checks are explicit opt-ins; the original Rust server and Rust browser starter path remain available.
-- The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. Full upstream scanning and project writing remain with the original Rust backend until functional parity is demonstrated.
+- `routes` and `route-probe GET /api/builds` describe migration boundaries. An actual HTTP preview is implemented by the separate Blood server package; see [server README](../server/README.md). Public library/survey/roadmap HTTP data is native. The original CLI check requests its usual Modrinth lookup and now uses Blood by default on verified Linux; experimental native Blood browser checks remain explicit opt-ins; the original Rust server and Rust browser starter path remain available.
+- The CLI parses `check`, `port`, `convert`, and `worker` options, understands Horizon/Sunrise and build IDs, requires a port output directory, checks local files and the 200 MiB limit and refuses existing output. The original check route and survey worker are native on their verified routes. Full arbitrary project writing and general Java folder conversion still retain their explicit Rust compatibility backend until demonstrated.
 
 ## Build and test
 
@@ -33,7 +33,7 @@ When running within the package directory, use `./smoke_cli.py` instead. Keep Bl
 # No shell interpolation: each argument is transmitted as its own raw argv element.
 export HOPPER_RUST_BIN=/absolute/path/to/upstream/target/release/hopper
 export HOPPER_RUST_SERVER_BIN=/absolute/path/to/upstream/target/release/hopper-server
-./hopper-blood check sodium --json
+HOPPER_BLOOD_NATIVE_CHECK=rust ./hopper-blood check sodium --json
 ./hopper-blood port modrinth-slug --out ./new-port --target sunrise
 ./hopper-blood convert ./java-source --json
 ./hopper-blood server --listen 127.0.0.1:8080 --library ./library

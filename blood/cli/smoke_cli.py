@@ -17,6 +17,8 @@ env = {k: v for k, v in os.environ.items() if k not in {
     "HOPPER_BLOOD_GENERATOR_BIN", "HOPPER_BLOOD_MODRINTH_BIN",
     "HOPPER_BLOOD_SOURCE_BIN", "HOPPER_BLOOD_SERVER_DATA_BIN"}}
 
+env.update({"HOPPER_BLOOD_NATIVE_CHECK":"rust","HOPPER_BLOOD_NATIVE_WORKER":"rust"})
+
 def invoke(*argv, extra=None, input="", cwd=None):
     return subprocess.run([exe, *argv], env=env | (extra or {}), cwd=cwd, input=input,
                           text=True, capture_output=True, timeout=10)

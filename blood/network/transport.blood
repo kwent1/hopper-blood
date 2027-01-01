@@ -29,7 +29,7 @@ pub const MAX_JSON: u64 = 32u64 << 20
 pub const MAX_FILE: u64 = 200u64 << 20
 pub const MAX_REDIRECTS: u64 = 3
 
-pub service Transport {
+pub shareable service Transport {
     fn send(request: Request) -> Response fails { NetworkError }
 }
 fn net_error(kind: ErrorKind, message: str) -> NetworkError { NetworkError { kind, message:message.clone() } }

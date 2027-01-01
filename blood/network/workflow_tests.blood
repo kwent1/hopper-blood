@@ -66,7 +66,7 @@ test "compatibility envelope is explicit for stopped project" {
 
 // The local harness sets a certificate and a loopback listener explicitly. The real request
 // URL remains an allowlisted service host; test-only connect-to redirects sockets to loopback.
-layer WorkflowLoopback(port:str,cert:str):Transport needs {std.sys.Env,std.sys.Fs,std.sys.Process} {
+layer WorkflowLoopback(port:str,cert:str):Transport needs {std.sys.Fs,std.sys.Process} {
     fn send(request:Request)->Response fails {NetworkError} {loopback_send(request,port,.Some(cert.clone()))?}
 }
 @tag("loopback")

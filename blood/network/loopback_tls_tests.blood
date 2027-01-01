@@ -3,8 +3,8 @@ namespace hopper.network
 // Only compiled into the test binary. Production SystemCurl never accepts custom CA files
 // or connect-to overrides. The external harness binds a disposable TLS server to loopback.
 fn loopback_send(request: Request,port:str,ca:Option<str>) -> Response
-    needs { std.sys.Env,std.sys.Fs,std.sys.Process } fails { NetworkError } {
-    let dir = try { std.test.TempDir.with_prefix("hopper-tls-test")? } catch {
+    needs { std.sys.Fs,std.sys.Process } fails { NetworkError } {
+    let dir = try { std.test.TempDir.new_in("/tmp","hopper-tls-test")? } catch {
         _ => fail net_error(.Transport,"Could not create test directory"),
     }
     defer std.test.TempDir.close_quiet(move dir)

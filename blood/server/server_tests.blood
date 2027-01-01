@@ -19,8 +19,7 @@ priv fn Cache.memory_count(c:Cache)->u64{c.memory.len()}
 
 test "local HTTP contract" {
     provide { std.sys.MemFs, std.sys.Clock.Fixed } {
-        let state=std.sync.Mutex.new(Runtime.empty())
-        provide {RefuseTransport,NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),.Stock)} {
+        provide {NativeApp("/empty",PublicData.empty(),WebAssets.empty(),.Stock)} {
             let h = http.call(.Get, "/health")
             assert h.status == 200u16
             assert h.header("X-Frame-Options") == .Some("DENY")
@@ -31,8 +30,8 @@ test "local HTTP contract" {
             assert http.call(.Get,"/api/survey").status==200u16
             assert http.call(.Get,"/api/survey/find?q=Sodium").status==200u16
             assert http.call(.Get,"/api/survey/find").status==400u16
-            assert http.call(.Get,"/api/check?mod=sodium").status==501u16
-            assert http.call(.Get,"/api/check").status==400u16
+            assert http.call(.Get,"/api/check?mod=sodium").status==503u16
+            assert http.call(.Get,"/api/check").status==503u16
             assert http.call(.Post,"/api/builds").status==405u16
             assert http.call(.Get,"/etc/passwd").status==404u16
             assert http.call(.Get,"/api/missing").status==404u16
@@ -197,7 +196,7 @@ priv layer LiveTestTransport:hopper.network.Transport {
                 return hopper.network.Response{status:200u16,body:bytes(body)}
             }
             if slug=="closed"{fail hopper.network.NetworkError{kind:.License,message:"Closed project must not retrieve versions"}}
-            let sha=if slug=="tampered"{"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}else{LIVE_TEST_SHA}
+            let sha=if slug=="tampered"{"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}else{LIVE_TEST_SHA}
             let body="[{\"id\":\"smallv1\",\"version_number\":\"1.0\",\"loaders\":[\"fabric\"],\"game_versions\":[\"26.3\"],\"files\":[{\"primary\":true,\"filename\":\"small.jar\",\"url\":\"https://cdn.modrinth.com/data/small.jar\",\"size\":${LIVE_TEST_JAR.len()/2u64},\"hashes\":{\"sha512\":\"${sha}\"}}]}]"
             return hopper.network.Response{status:200u16,body:bytes(body)}
         }
@@ -211,21 +210,27 @@ priv layer LiveTestTransport:hopper.network.Transport {
 test "live check compatibility and evidence with bounded injected transport" {
     provide {std.sys.MemFs,std.sys.Clock.Fixed,LiveTestTransport}{
         let state=std.sync.Mutex.new(Runtime.new(.None,Cache.open(.None,"",0i64),true))
-        provide {NativeApp("/empty",PublicData.empty(),move state,WebAssets.empty(),.Stock)}{
-            let first=http.call(.Get,"/api/check?mod=small")
+        let library=std.sync.Mutex.new(hopper.checker.Library.new([]))
+        let gate=std.sync.Mutex.new(Set.new<str>())
+        let turns=std.sync.Semaphore.new(AT_ONCE)
+        provide {std.tasks.PoolTasks}{
+            let first=check_live_concurrent(state,library,gate,turns,bytes("mod=small"),0u64,.Checked,"local")
             assert first.status==200u16
             assert first.header("X-Hopper-Cache")==.Some("miss")
             assert first.header("X-Hopper-SHA512")==.Some("verified")
             assert first.header("X-Hopper-Port-Verified")==.Some("false")
-            let hit=http.call(.Get,"/api/check-native?mod=small")
+            let hit=check_live_concurrent(state,library,gate,turns,bytes("mod=small"),0u64,.Envelope,"local")
             assert hit.status==200u16
             assert hit.header("X-Hopper-Cache")==.Some("hit")
-            assert http.call(.Get,"/api/check?mod=closed").header("X-Hopper-SHA512")==.Some("not-downloaded")
-            assert http.call(.Get,"/api/check?mod=tampered").status==422u16
-            assert http.call(.Get,"/api/check?mod=missing").status==422u16
-            for i in 0..12u64{assert http.call(.Get,"/api/check?mod=unique${i}").status==200u16}
-            assert http.call(.Get,"/api/check?mod=extra").status==429u16
-            assert http.call(.Get,"/api/check?mod=small").header("X-Hopper-Cache")==.Some("hit")
+            assert check_live_concurrent(state,library,gate,turns,bytes("mod=closed"),0u64,.Checked,"local").header("X-Hopper-SHA512")==.Some("not-downloaded")
+            assert check_live_concurrent(state,library,gate,turns,bytes("mod=tampered"),0u64,.Checked,"local").status==422u16
+            assert check_live_concurrent(state,library,gate,turns,bytes("mod=missing"),0u64,.Checked,"local").status==422u16
+            for i in 0..12u64{assert check_live_concurrent(state,library,gate,turns,bytes("mod=unique${i}"),0u64,.Checked,"local").status==200u16}
+            assert check_live_concurrent(state,library,gate,turns,bytes("mod=extra"),0u64,.Checked,"local").status==429u16
+            assert check_live_concurrent(state,library,gate,turns,bytes("mod=small"),0u64,.Checked,"local").header("X-Hopper-Cache")==.Some("hit")
         }
+        let _=std.sync.Mutex.into_inner(move state)
+        let _=std.sync.Mutex.into_inner(move library)
+        let _=std.sync.Mutex.into_inner(move gate)
     }
 }

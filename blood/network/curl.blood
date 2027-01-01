@@ -136,10 +136,10 @@ priv fn run_curl(request: Request, args: Vec<str>, body_path: str, cwd: str) -> 
     let body = read_bounded(body_path,request.limit)?
     Response { status,location,content_range,body,sha512:digest }
 }
-pub layer SystemCurl: Transport needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+pub layer SystemCurl: Transport needs { std.sys.Fs, std.sys.Process } {
     fn send(request: Request) -> Response fails { NetworkError } {
         validate(request)?
-        let dir = try { std.test.TempDir.with_prefix("hopper-net")? } catch {
+        let dir = try { std.test.TempDir.new_in("/tmp","hopper-net")? } catch {
             _ => fail net_error(.Transport,"Could not create private HTTPS response storage")
         }
         defer std.test.TempDir.close_quiet(move dir)

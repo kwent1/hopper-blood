@@ -1,0 +1,60 @@
+# Hopper Rust-to-Blood migration conveyor
+
+The goal is original Hopper feature parity, not merely producing more lines of
+code or claiming arbitrary Java mods are supported. The pinned Rust implementation
+remains the behavior oracle until each native boundary is proven.
+
+The conveyor separates six concurrent implementation workers from integration:
+1. **Plan:** partition the original declaration ledger into non-overlapping
+   lanes (class writer, Java converter, ownership/state, CLI/port, native
+   generator/starters, server/web, core support). Prioritize missing functions
+   and then previously partial functionality. A batch is a work queue, not a
+   promise that each function takes equal effort.
+2. **Port:** worker implements a cohesive dependency slice against the original
+   exact Rust functions and pinned APIs, not a guessed replacement. Keep the
+   original API or an audited compatibility adapter. Work in a private overlay.
+3. **Prove:** worker returns exact original-vs-native differential fixtures,
+   observed results, native tests, precise symbol-level ledger rows, explicit
+   deliberate safety differences, and an immutable patch. Generated starter
+   TODOs are not finished mods. Do not delete original functionality to make
+   test counts look better.
+4. **Review:** orchestrator checks the patch applies cleanly, inspects scope,
+   trusts no self-declared coverage, runs focused independent tests as needed,
+   and only explicitly accepts evidence that identifies existing native
+   symbols and real evidence files. Update the original function ledger.
+5. **Integrate and verify:** run full workspace check/test/lint and pinned
+   function audit once for a coherent integration checkpoint. Keep the next
+   agent batches running during verification. No mutually editing writers on
+   the same files.
+6. **Publish:** pack the exact staged index tree. Only the approved fork is
+   updated after maintainer verification; no automatic branch push, PR, SDK
+   install or generated mod publication. Existing upstream remains untouched.
+
+## Commands
+
+From the repository root:
+
+    python3 blood/reports/conveyor.py plan --width 6 --batch 12 --out /tmp/hopper-plan.json
+    python3 blood/reports/conveyor.py review-patch /tmp/agent-verified.patch
+    python3 blood/reports/conveyor.py evidence /tmp/agent-function-evidence.tsv
+    # After manually reviewing the actual implementations/proof:
+    python3 blood/reports/conveyor.py evidence /tmp/agent-function-evidence.tsv --apply
+    python3 blood/reports/conveyor.py verify --component semantic --out /tmp/component-proof.json
+    python3 blood/reports/conveyor.py verify --all --out /tmp/full-proof.json
+    # After staging only intended reviewed files:
+    python3 blood/reports/conveyor.py pack-staged /tmp/hopper-staged-pack
+
+The evidence command accepts the existing seven-column evidence ledger or
+the nine-column inventory format with a header. It checks that original
+declarations, native functions and proof files exist, and deliberate status
+upgrades include evidence notes, but **does not decide semantic correctness**.
+The patch review is non-mutating, checks scope and clean application;
+the actual apply and staging require the maintainer. The full verifier uses
+the existing Rust AST inventory tool and pinned Blood build environment.
+Pack preparation snapshots the exact staged tree and checksums, allowing
+the approved GitHub publisher to validate remote tree equality.
+
+Keep this plan refreshed after each verified batch. A genuine blocker such
+as an absent target SDK API is documented, independently tested where possible,
+and excluded from a complete-mod claim; it does not stop the unrelated native
+Hopper port.

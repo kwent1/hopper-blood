@@ -47,6 +47,9 @@ pub fn one_query(raw:[u8],key:str)->Option<str>{
 }
 
 pub fn Runtime.check(mut rt:Runtime,raw:[u8],now:u64)->http.Response needs{std.sys.Fs}{
+    rt.check_client(raw,now,"local")
+}
+fn Runtime.check_client(mut rt:Runtime,raw:[u8],now:u64,client:str)->http.Response needs{std.sys.Fs}{
     let .Some(q)=query_text(raw)else{return api_error(400u16,"Say which mod to check, like /api/check?mod=sodium.")}
     let params=std.url.QueryParams.parse(q)catch{std.Malformed{..}=>{return api_error(400u16,"Say which mod to check, like /api/check?mod=sodium.")}}
     let mods=params.get_all("mod")
@@ -57,10 +60,10 @@ pub fn Runtime.check(mut rt:Runtime,raw:[u8],now:u64)->http.Response needs{std.s
     if game is .Some(g){if !hopper.modrinth.game_ok(g){return api_error(422u16,"that isn't a Minecraft version")}}
     let lookup="${std.text.ascii_lower_str(slug)}|${game??""}"
     let .Some(rows)=rt.fixtures else {return unavailable_live()}
-    // Local mode does not trust CF-Connecting-IP supplied by arbitrary clients.
+    // The trusted requester bucket is supplied by the listener, not request text.
     let lookup_index=rt.lookups.get(lookup,now)
     if lookup_index is .None{
-        if !rt.limiter.allow_at("local",now){return too_many()}
+        if !rt.limiter.allow_at(client,now){return too_many()}
         for i in 0..rows.len(){
             if std.text.ascii_lower_str(rows[i].lookup)==std.text.ascii_lower_str(slug)&&rows[i].game==game {
                 lookup_index=.Some(i)
@@ -76,7 +79,7 @@ pub fn Runtime.check(mut rt:Runtime,raw:[u8],now:u64)->http.Response needs{std.s
     let .Some(v)=row.version else{return api_error(422u16,"Offline fixture has no selected version.")}
     let .Some(key)=report_key(row.project,v)else{return api_error(422u16,"Offline fixture has an invalid cache identity.")}
     if rt.cache.get(key) is .Some(cached){return fixture_answer(cached,true)}
-    if !rt.limiter.allow_at("local",now){return too_many()}
+    if !rt.limiter.allow_at(client,now){return too_many()}
     rt.cache.put(key,body)
     fixture_answer(body,false)
 }

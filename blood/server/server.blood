@@ -12,6 +12,18 @@ fn secure(move r: http.Response) -> http.Response {
     r3.with_header("X-Hopper-Snapshot", SNAPSHOT)
 }
 
+// Only Hopper's actual production alias may redirect. Never construct a
+// cross-origin destination from an arbitrary Host header.
+fn canonical_redirect(req:http.Request)->Option<http.Response>{
+    if req.header("Host")!=.Some("www.usehopper.dev"){return .None}
+    let path=std.bytes.to_str(req.path())??""
+    if !path.starts_with("/")||path.contains("\r")||path.contains("\n"){return .None}
+    let query=std.bytes.to_str(req.query())??""
+    let has_query=req.head().target.len>req.head().path_len
+    let target=if has_query{"$path?$query"}else{path.clone()}
+    .Some(http.Response.empty(301u16).with_header("Location","https://usehopper.dev$target"))
+}
+
 // No HTTP request path segment becomes a filesystem path.
 // Only fixed public files in the verified checkout are allowed.
 fn public_asset(root: str, relative: str, content_type: str) -> http.Response needs { std.sys.Fs } {
@@ -63,7 +75,7 @@ fn decode_path(raw:[u8])->str{
     b.push_bytes(raw)
     b.to_str()??""
 }
-layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Runtime>, move web: WebAssets, browser_mode: BrowserMode): http.App needs { std.sys.Fs, std.sys.Clock, hopper.network.Transport } {
+layer NativeApp(root: str, move data: PublicData, move web: WebAssets, browser_mode: BrowserMode): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/health", 1u32)?
         b.add(.Get, "/api/builds", 2u32)?
@@ -81,7 +93,7 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
         b.add(.Get, "/og.png", 13u32)?
         b.add(.Get, "/.well-known/security.txt", 14u32)?
         b.add(.Get, "/web/check-worker.js", 15u32)?
-        b.add(.Get, "/api/check", 16u32)?
+        b.add_with_plan(.Get, "/api/check", 16u32,http.BodyPlan.Worker {})?
         b.add(.Get, "/api/survey", 18u32)?
         b.add(.Get, "/api/survey/find", 19u32)?
         b.add(.Get, "/api/library/entries", 20u32)?
@@ -89,15 +101,16 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
         b.add(.Get, "/web/hopper_web.js", 22u32)?
         b.add(.Get, "/web/hopper_web_bg.wasm", 23u32)?
         b.add(.Get, "/sitemap.xml", 24u32)?
-        b.add(.Get, "/api/check-native", 25u32)?
+        b.add_with_plan(.Get, "/api/check-native", 25u32,http.BodyPlan.Worker {})?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
+        if canonical_redirect(req) is .Some(r){return secure(r)}
         if http.unmatched_response(req) is .Some(answer) {
             if answer.status==404u16 {
                 let path=decode_path(req.path())
                 if path.starts_with("/ports/") && (req.method()==.Get||req.method()==.Head) {
-                    return secure(http.Response.status(308u16).with_header("Location","/auto-porter"))
+                    return secure(http.Response.empty(308u16).with_header("Location","/auto-porter"))
                 }
                 if path.starts_with("/api/"){return secure(api_error(404u16,"there is nothing at this address"))}
                 if req.method()==.Get||req.method()==.Head{return secure(page(root,"not-found.html","not-found",data.roadmap,web,browser_mode))}
@@ -114,7 +127,7 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
             7u32 => page(root, "library.html", "library",data.roadmap,web,browser_mode),
             8u32 => page(root, "survey.html", "survey",data.roadmap,web,browser_mode),
             9u32 => page(root, "roadmap.html", "roadmap",data.roadmap,web,browser_mode),
-            10u32 => http.Response.status(308u16).with_header("Location", "/auto-porter"),
+            10u32 => http.Response.empty(308u16).with_header("Location", "/auto-porter"),
             11u32 => public_asset(root, "server/static/site.css", "text/css; charset=utf-8").with_header("Cache-Control","public, max-age=3600"),
             12u32 | 17u32 => public_asset(root, "assets/logo.png", "image/png").with_header("Cache-Control","public, max-age=86400"),
             13u32 => public_asset(root, "assets/og.png", "image/png").with_header("Cache-Control","public, max-age=86400"),
@@ -122,11 +135,7 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
             15u32 => web.worker_response(),
             22u32 => web.js_response(),
             23u32 => web.wasm_response(),
-            16u32 => {
-                let now=std.sys.Clock.now()
-                let query=req.query().to_vec()
-                state.with { mut runtime => if runtime.live {runtime.check_live(query,now,data.library,.Checked)}else{runtime.check(query,now)} }
-            },
+            16u32 => api_error(503u16,"The check worker is unavailable."),
             18u32 => json_body(data.survey_json,true),
             19u32 => {
                 if one_query(req.query(),"q") is .Some(q){
@@ -136,38 +145,48 @@ layer NativeApp(root: str, move data: PublicData, move state: std.sync.Mutex<Run
             20u32 => json_body(data.entries_json,true),
             21u32 => json_body(data.full_json,true),
             24u32 => sitemap(),
-            25u32 => {
-                let now=std.sys.Clock.now()
-                let query=req.query().to_vec()
-                state.with {mut runtime=>if runtime.live {runtime.check_live(query,now,data.library,.Envelope)}else{unavailable_live()}}
-            },
+            25u32 => api_error(503u16,"The check worker is unavailable."),
             _ => http.Response.status(404u16)
         }
         secure(move r)
     }
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process, std.sys.Signals } {
     let args=std.os.args()
-    if args.len()==0u64 {
-        std.sys.Stdio.eprintln("Usage: hopper-server-blood UPSTREAM_PATH [PORT] [--cache ABSOLUTE_DIR] [--fixtures FILE] [--web-dir ABSOLUTE_DIR | --blood-web-dir ABSOLUTE_DIR | --blood-web-starter-dir ABSOLUTE_DIR] [--live-modrinth] (127.0.0.1 only)")
-        return 1u8
+    // Preserve both the original server's flag contract (cwd is the trusted
+    // public checkout) and the earlier preview positional root/[port] form.
+    let positional=args.len()>0u64&&!args[0].starts_with("--")
+    let root=if positional{args[0].clone()}else{"."}
+    let port:u64=8080u64
+    let i:u64=if positional{1u64}else{0u64}
+    if positional&&args.len()>1u64&&!args[1].starts_with("--"){
+        port=std.num.parse_u64(args[1])??65536u64;i=2u64
+        if port==0u64||port>65535u64{std.sys.Stdio.eprintln("Port must be between 1 and 65535");return 1u8}
     }
-    let root=args[0]
-    let port:u64=8080
-    let i:u64=1
-    if args.len()>1u64 && !args[1].starts_with("--") {port=std.num.parse_u64(args[1])??0u64;i=2u64}
-    if port==0u64||port>65535u64 {std.sys.Stdio.eprintln("Port must be between 1 and 65535");return 1u8}
-    let cache_root:Option<str>=.None
+    let cache_root:Option<str>=if positional{.None}else{.Some("cache")}
+    let library_path:Option<str>=.None
     let web_dir:Option<str>=.None
     let live=false
+    let trusted_proxy=false
     let browser_mode=BrowserMode.Stock
     let fixtures:Option<Vec<FixtureRow>>=.None
     let fixture_hash:u64=14695981039346656037u64
     while i<args.len(){
         if args[i]=="--live-modrinth"{live=true;i+=1u64;continue}
+        if args[i]=="--trusted-cloudflare-proxy"{trusted_proxy=true;i+=1u64;continue}
+        if args[i]=="--no-cache"{cache_root=.None;i+=1u64;continue}
         if i+1u64>=args.len(){std.sys.Stdio.eprintln("Missing option value");return 1u8}
         match args[i]{
+            "--listen"=>{
+                let address=args[i+1u64]
+                if !address.starts_with("127.0.0.1:"){std.sys.Stdio.eprintln("Only 127.0.0.1 listeners are permitted");return 1u8}
+                port=std.num.parse_u64(address[10u64..address.len()])??65536u64
+                if port>65535u64{std.sys.Stdio.eprintln("Invalid listen port");return 1u8}
+            },
+            "--root"=>{root=args[i+1u64].clone()},
+            "--library"=>{library_path=.Some(args[i+1u64].clone())},
+            "--ports"=>{}, // original compatibility option: accepted but ignored
             "--web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone())},
             "--blood-web-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodCheck},
             "--blood-web-starter-dir"=>{if web_dir is .Some{std.sys.Stdio.eprintln("Choose one browser artifact directory");return 1u8};web_dir=.Some(args[i+1u64].clone());browser_mode=.BloodStarter},
@@ -184,7 +203,11 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     }
     if live && fixtures is .Some {std.sys.Stdio.eprintln("--live-modrinth and --fixtures are mutually exclusive");return 1u8}
     if live {std.sys.Stdio.eprintln("Explicit live Modrinth mode: port verification is not implied; localhost only.")}
-    let data=PublicData.load(root) catch {
+    if trusted_proxy{std.sys.Stdio.eprintln("CF-Connecting-IP is trusted only because the operator explicitly enabled a private Cloudflare proxy. Do not expose this listener directly.")}
+    let lib_path=library_path??std.path.join(root,"library")
+    let cwd=std.sys.Fs.resolve(".") catch {_=>{std.sys.Stdio.eprintln("Cannot resolve the working directory");return 1u8}}
+    if cache_root is .Some(r){if !std.path.is_abs(r){cache_root=.Some(std.path.join(cwd,r))}}
+    let data=PublicData.load_from(root,lib_path) catch {
         hopper.checker.LibraryError {path,message}=>{std.sys.Stdio.eprintln("${path}: ${message}");return 1u8},
         _=>{std.sys.Stdio.eprintln("Cannot load the public library, survey or roadmap");return 1u8}
     }
@@ -197,15 +220,36 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         else {std.sys.Stdio.eprintln("Serving explicitly supplied upstream Rust browser checker artifacts; not native Blood WASM")}
     }
     let exe=std.sys.Process.self_path()??""
-    let generation=stamp(std.path.join(root,"library"),exe)
+    let generation=stamp(lib_path,exe)
     if fixtures is .Some {fnv1a(mut fixture_hash,generation);generation=std.text.fmt_hex_u64(fixture_hash,16u64)}
     let cache=Cache.open(cache_root,generation,std.sys.Clock.wall().ns)
     if cache_root is .Some && !cache.disk_enabled() {std.sys.Stdio.eprintln("Disk cache not usable; keeping reports in memory")}
     let rt=Runtime.new(fixtures,cache,live)
-    let state=std.sync.Mutex.new(move rt)
-    std.sys.Stdio.eprintln("Local Blood server: http://127.0.0.1:${port}; Ctrl-C to stop")
-    provide {hopper.network.SystemCurl,NativeApp(root.clone(),move data,move state,move web,browser_mode)}{
-        http.serve(port.to_u16()) catch {_=>{std.sys.Stdio.eprintln("HTTP server startup or serving failed");return 1u8}}
+    let signals=std.sys.Signals.open([.Int,.Term]) catch {_=>{std.sys.Stdio.eprintln("Cannot open shutdown signal watcher");return 1u8}}
+    defer signals.close()??()
+    provide {std.tasks.PoolTasks}{
+        let max_workers=http.WorkerPool.max_workers()
+        let workers=std.num.min(max_workers,8u64)
+        let pool=http.WorkerPool.new(http.WorkerConfig{workers,max_response_bytes:67108864u64,offload:http.OffloadOptions{max_in_flight:OFFLOAD_LIMIT}}) catch {_=>{std.sys.Stdio.eprintln("Cannot start worker pool");return 1u8}}
+        defer pool.release()
+        let (bound,handle)=http.BoundServer.bind(http.ServerConfig{addr:http.LOOPBACK,port:port.to_u16()}) catch {_=>{std.sys.Stdio.eprintln("Cannot bind loopback listener");return 1u8}}
+        defer handle.release()
+        let state=std.sync.Mutex.new(move rt)
+        let library=std.sync.Mutex.new(data.library.clone())
+        let gate=std.sync.Mutex.new(Set.new<str>())
+        let turns=std.sync.Semaphore.new(AT_ONCE)
+        std.sys.Stdio.eprintln("Local Blood server: http://127.0.0.1:${handle.port()}; $workers workers, max 4 concurrent checks; Ctrl-C to stop")
+        provide {http.SseHub.None,hopper.network.SystemCurl,CheckWorker(move state,move library,move gate,move turns,trusted_proxy)}{
+            scope {
+                let run=fork {pool.run()}
+                let stopped=provide {http.WorkerLane.FromPool(pool),NativeApp(root.clone(),move data,move web,browser_mode),http.Exchange.FromApp,http.Ticker.None,http.PipeLane.None}{
+                    try { bound.run_on_signals(signals)?;true } catch {std.sys.IoError{kind,..}=>{std.sys.Stdio.eprintln("HTTP server I/O failed: $kind");false},_=>{std.sys.Stdio.eprintln("HTTP routes conflict");false}}
+                }
+                pool.close()
+                run.join_ok()
+                if !stopped{std.sys.Stdio.eprintln("HTTP server serving failed");return 1u8}
+            }
+        }
     }
     0u8
 }

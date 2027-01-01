@@ -14,7 +14,7 @@ python3 java-ast/materialize_vendor.py
 "$BLOOD" --frozen check
 "$BLOOD" --frozen build hopper.cli.main --release -o "$out/hopper-blood"
 "$BLOOD" --frozen build hopper.apps.checker.main --release -o "$out/hopper-checker"
-"$BLOOD" --frozen build hopper.apps.converter.main --release -o "$out/hopper-converter"
+"$BLOOD" --frozen build hopper.java_apps.java_converter.main --release -o "$out/hopper-converter"
 "$BLOOD" --frozen build generator.main --release -o "$out/hopper-generator"
 "$BLOOD" --frozen build hopper.server.main --release -o "$out/hopper-server-blood"
 "$BLOOD" --frozen build hopper.apps.modrinth.main --release -o "$out/hopper-modrinth-probe"
@@ -27,4 +27,6 @@ python3 java-ast/materialize_vendor.py
 "$BLOOD" --frozen build hopper.apps.bytecode_layout.main --release -o "$out/hopper-bytecode-layout"
 "$BLOOD" --frozen build hopper.abi_apps.main --release -o "$out/hopper-abi-contracts"
 "$BLOOD" --frozen build hopper.apps.int_eval.main --release -o "$out/hopper-int-eval"
+"$BLOOD" --frozen build hopper.starters.main --release -o "$out/hopper-starters"
+"$BLOOD" --frozen build hopper.java_apps.original_ast.main --release -o "$out/hopper-original-ast"
 printf 'Built Blood backends in %s\n' "$out"

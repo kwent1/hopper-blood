@@ -282,8 +282,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     }
     // Internal supervised child: never enable network work by selecting a hidden verb alone.
     if words.len()>0u64 && words[0]=="--worker-native-one"{
-        if std.sys.Env.var("HOPPER_BLOOD_NATIVE_WORKER")!=.Some("online") || words.len()!=4u64 {
-            std.sys.Stdio.eprintln("Native worker requires explicit HOPPER_BLOOD_NATIVE_WORKER=online");return 1u8
+        if !worker_native_requested() || words.len()!=4u64 {
+            std.sys.Stdio.eprintln("Native worker requires the caller-selected report directory or explicit online mode");return 1u8
         }
         return native_worker_one(words[1],words[2],words[3])
     }
@@ -321,7 +321,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         std.sys.Stdio.write_out(content) catch { e => { std.sys.Stdio.eprintln("Write failed: ${e}"); return 1u8 } }
         return 0u8
     }
-    if a.verb==.Worker && std.sys.Env.var("HOPPER_BLOOD_NATIVE_WORKER")==.Some("online"){
+    if a.verb==.Worker && worker_native_requested(){
         return native_worker(words)
     }
     if a.verb==.PortVerified{return port_verified(words)}
@@ -337,9 +337,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         }
         return port_review(a)
     }
-    // Both local hash lookups and remote downloads are network work. Do not enable
-    // them simply because a JAR or --license was supplied. No silent Rust retry.
-    if a.verb == .Check && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK") == .Some("online") {
+    // The traditional check command itself requests the original Modrinth
+    // lookup behavior. Verified Linux is native by default, with an explicit
+    // Rust escape hatch; no silent retry after a native failure.
+    if a.verb==.Check && (std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK")==.Some("online")||
+       (std.os.target() is .Linux&&std.sys.Env.var("HOPPER_BLOOD_NATIVE_CHECK")!=.Some("rust"))){
+
         return native_check(a)
     }
     if a.verb==.ConvertNative || (a.verb==.Convert && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CONVERT")==.Some("native")){

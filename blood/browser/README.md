@@ -42,15 +42,17 @@ The upstream call shape remains `Checker.start`, `pick`, `check`, and `port`. `c
 
 ## Supported starter scope
 
-Public **MIT Fabric** only, with exact selected-file SHA-512 verification and consistent embedded license. Copy at most one original root license file (complete canonical MIT grant, credit condition and disclaimer) and plain English lang JSON. Missing license text gets the original TODO. Restricted/private or conflicting licenses are refused.
+Public open-license Fabric starters (tested MIT, Apache-2.0, GPL-3.0-only), and explicitly requested private no-copy starters when original license policy allows it, with exact selected-file SHA-512 verification and consistent embedded license. Public root notice copying remains limited to one complete canonical MIT notice. The English lang JSON is normalized using the shared native generator function. Missing license text receives the original TODO. All-rights-reserved and conflicting licenses are refused.
 
+- Private: never copy original language/description/license/assets/code or reference the original jar; preserve only the inert TODO scaffold, metadata identifiers, key action names, original private-use credits and restrictions. Private output is not publishable.
+- Empty Fabric archives: original empty TODO project, no original jar reference.
 - Resource-only: reference the original JAR by exact id/version/SHA-512 in the target manifest rather than copying arbitrary assets/data. Exact pinned Horizon or Sunrise SDK, Rust source and original-format documentation.
 - Code-bearing: require every outer classfile to be parsed; no classfiles or executable Java copied, no mixin, bundle, external/optional code or unknown dependency. No original-resource reference or code-dependent resource payload; only plain English lang and MIT notice are eligible. Four stable void hook families (client pre/post tick, server tick, GUI post) and ten explicitly selected pinned Flow families cover common client chat, screen keyboard/mouse/render, and incoming damage skeletons. The target-specific signatures and imports are generated from and checked against all 17 original build pins. Flow returns exactly `Flow::Continue` as upstream's inert default, never cancellation or invented gameplay behavior.
 - Key labels: the plain English lang object may name `key.*` labels; category prefixes are excluded. Original base-ID reservation/collision numbering, correct target-specific read TODO, and `key.keyboard.unknown` placeholder default. Nothing is guessed or translated. Server-only key mappings, empty/oversized generated key IDs and unsupported labels are refused.
 - Selected original API gaps: known partial event notes produce the original TODO plus library note. Selected known missing APIs and safe unmapped Minecraft/Fabric references are reported in README/PORTING, never emitted as calls. Verified hook scaffolds still required; wholly unknown or unsupported mappings, malformed names, incompatible client/server hook sides, bundles and mixins fail closed.
 - `scope` distinguishes resource-only, all-direct known hook TODO scaffolds, and mapped TODO scaffolds with documented API gaps. `port_verified:false` always.
 
-This is a deliberately limited starter generator, not a source translator, general converter, compiled .hmod/.smod, or completed port. Unrecognized project structures require the original Hopper browser/CLI. No original Java code or executable class is copied into a starter. Generic hook parts, arbitrary return types, private starters, code-dependent resources, Java-source translation and real gameplay verification are outside this slice.
+This is a deliberately limited starter generator, not a source translator, general converter, compiled .hmod/.smod, or completed port. Unrecognized project structures require the original Hopper browser/CLI. No original Java code or executable class is copied into a starter. Generic hook parts, arbitrary return types, broader license-file formats, code-dependent resources, Java-source translation and real gameplay verification are outside this slice.
 
 ## Observed evidence
 
@@ -61,3 +63,9 @@ This is a deliberately limited starter generator, not a source translator, gener
 - Actual server-served WASM bridge runs original checker constructor/start/pick/check and both resource-only and Flow/key code-bearing starter call shapes with full public library. The test classfiles are structurally valid synthetic scanner inputs, never loaded into Minecraft or executed. No gameplay or launcher validation is claimed.
 
 No generated WASM binaries are committed; build from source. The freestanding module is native Blood with a small explicit JS ABI shim, not the original Rust wasm-bindgen binary. Real-browser, large/adversarial-input and full production workflow validation remain separate.
+
+## Original browser parity expansion
+
+Actual import-free release Blood WASM versus the unchanged upstream Rust web generator: 16/16 exact original ZIP filenames, entry names and extracted member bytes for both target builds, including explicitly requested private custom-license starters (empty or resource-bearing, language comment normalization), empty public starters, public opt-in that stays public, Apache/GPL no-notice starters. Four original refusal cases (custom without opt-in, all-rights-reserved even with opt-in) matched. Private outputs contain none of the fixture's original description, language text, license text, assets, executable code or external JAR link. All previous five resource and 65 code-bearing starter comparisons re-ran unchanged. See [new proof](private-starter-parity.json).
+
+The hopper_metadata.lang.plain_lang function is shared with the original-format native generator; it preserves raw valid JSON, strips Minecraft comments/BOM and escapes in-string controls before checking parsed JSON. No original source is converted by this browser command. Generic generator parity work continues.

@@ -21,9 +21,9 @@ with tempfile.TemporaryDirectory(prefix="hopper-proof-build-") as tmp:
     server=root/"server"
     p=server/"server.blood"
     s=p.read_text()
-    needle="provide {hopper.network.SystemCurl,NativeApp("
+    needle="provide {http.SseHub.None,hopper.network.SystemCurl,CheckWorker("
     assert s.count(needle)==1
-    p.write_text(s.replace(needle,"provide {LiveTestTransport,NativeApp("))
+    p.write_text(s.replace(needle,"provide {http.SseHub.None,LiveTestTransport,CheckWorker("))
     p=server/"server_tests.blood"
     s=p.read_text()
     assert s.count("priv layer LiveTestTransport:")==1

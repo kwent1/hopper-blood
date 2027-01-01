@@ -5,7 +5,7 @@ Production sources do not accept a TLS override, custom CA, or proof server envi
 """
 from pathlib import Path
 import argparse,hashlib,http.server,io,json,os,shutil,socket,ssl,struct,subprocess,tempfile,threading,time,urllib.parse as url,zipfile
-A=argparse.ArgumentParser(description=__doc__);A.add_argument('--out',type=Path,required=True);A.add_argument('--work',type=Path);A.add_argument('--worker-only',action='store_true');A.add_argument('--port-review-only',action='store_true');args=A.parse_args()
+A=argparse.ArgumentParser(description=__doc__);A.add_argument('--out',type=Path,required=True);A.add_argument('--work',type=Path);A.add_argument('--worker-only',action='store_true');A.add_argument('--worker-out',type=Path);A.add_argument('--survey-out',type=Path);A.add_argument('--port-review-only',action='store_true');args=A.parse_args()
 ROOT=Path(__file__).resolve().parents[3]
 def run(cmd,**kw):return subprocess.run(list(map(str,cmd)),text=True,capture_output=True,timeout=kw.pop('timeout',240),**kw)
 def ok(cmd,**kw):
@@ -40,7 +40,7 @@ class Site(http.server.BaseHTTPRequestHandler):
   host,path=self.headers.get('Host','').split(':')[0],url.urlsplit(self.path).path
   if host=='127.0.0.1':_,host,path=self.path.split('/',2);path=url.urlsplit('/'+path).path
   LOG.append(f'{host} {path}')
-  if path=='/slow-worker.jar':time.sleep(2.0)
+  if path in ('/slow-worker.jar','/cancel-worker.jar'):time.sleep(2.0)
   code=200;data=None
   if host=='api.modrinth.com':
    if path.startswith('/v2/version_file/'):
@@ -51,7 +51,10 @@ class Site(http.server.BaseHTTPRequestHandler):
     else:data=PROJECTS.get(n)
     if data is None:code=404
    else:code=404
-  elif host=='cdn.modrinth.com':data=FILES.get(path[1:-4]);code=200 if data else 404
+  elif host=='cdn.modrinth.com':
+   data=FILES.get(path[1:-4]);code=200 if data else 404
+   if path=='/retry429.jar':code=429;data=None
+   if path=='/retry503.jar':code=503;data=None
   else:code=404
   b=data if isinstance(data,bytes) else json.dumps(data).encode()
   self.send_response(code);self.send_header('Content-Length',str(len(b)));self.end_headers();
@@ -69,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
  plain=serve();https=serve(True)
  try:
   for n in ['Cargo.toml','Cargo.lock']:shutil.copy2(ROOT/n,work/n)
-  for n in ['core','cli','server','web','library','blood']:
+  for n in ['core','cli','server','web','library','blood','scripts']:
    shutil.copytree(ROOT/n,work/n,dirs_exist_ok=True,ignore=shutil.ignore_patterns('.git','.blood','target','__pycache__','*.log'))
   def edit(rel,fn):p=work/rel;p.write_text(fn(p.read_text()))
   # Instrument exactly the Rust HTTP call factory, not the URL builders, status handling, license checks or CLI.
@@ -97,17 +100,38 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
    comp=runpy.run_path(str(Path(__file__).with_name('port_review.py')))['compare_port']
    result=comp(work,rust,blood,FILES,PROJECTS,LOG,run)
    args.out.write_text(json.dumps(result,indent=2)+'\n');print({'review_pass':result['pass'],'cases':result['cases']});raise SystemExit(0 if result['pass'] else 1)
-  if args.worker_only:
+  if args.worker_only or args.worker_out:
    import runpy
    compare=runpy.run_path(str(Path(__file__).with_name('worker_protocol.py')))['compare_worker']
    result=compare(work,rust,blood,FILES,PROJECTS,VERS,version,project,LOG,run)
-   args.out.write_text(json.dumps(result,indent=2)+'\n');print({'worker_pass':result['pass'],'cases':result['cases']});raise SystemExit(0 if result['pass'] else 1)
+   output=args.out if args.worker_only else args.worker_out
+   output.write_text(json.dumps(result,indent=2)+'\n');print({'worker_pass':result['pass'],'cases':result['cases']},flush=True)
+   if args.worker_only:raise SystemExit(0 if result['pass'] else 1)
+  if args.survey_out:
+   import runpy
+   compare_survey=runpy.run_path(str(Path(__file__).with_name('survey_native.py')))['compare_survey']
+   surveyed=compare_survey(work,rust,blood,FILES,PROJECTS,version,project,LOG)
+   args.survey_out.write_text(json.dumps(surveyed,indent=2)+'\n');print({'survey_pass':surveyed['pass'],'cases':len(surveyed['cases'])},flush=True)
+  # Compare exact rendering branches with independently generated scanner fixtures.
+  ok(['python3',work/'blood/qa/fixtures.py'],cwd=work)
+  branch_names=['fabric_optional_code','fabric_foreign_code','mixin_game','mixin_foreign','bundle_same_mod','bundle_bad','obfuscated','data_requires_other','neoforge_client']
+  for n in branch_names:
+   FILES[n]=(work/'blood/qa/fixtures'/(n+'.jar')).read_bytes();PROJECTS[n]=project(n);v=version(n)
+   if n=='neoforge_client':PROJECTS[n]['loaders']=['neoforge'];v['loaders']=['neoforge']
+   VERS[n]=[v]
+  inner=io.BytesIO()
+  with zipfile.ZipFile(inner,'w') as z:z.writestr('note.txt','synthetic')
+  payload=io.BytesIO()
+  with zipfile.ZipFile(payload,'w') as z:
+   z.writestr('fabric.mod.json',json.dumps({'id':'demo_dummy','name':'Demo Mod','license':'MIT','version':'1.0'}));z.writestr('demo/O.class',b'x');z.writestr('META-INF/jars/DemoMod-1.0-mod.jar',inner.getvalue())
+  FILES['bundled_maybe']=payload.getvalue();PROJECTS['bundled_maybe']=project('bundled_maybe');VERS['bundled_maybe']=[version('bundled_maybe')];branch_names.append('bundled_maybe')
   inputs=work/'jars';inputs.mkdir(exist_ok=True)
   for n,v in FILES.items():(inputs/(n+'.jar')).write_bytes(v)
   l=str(work/'library');rows=[]
-  def compare(label,argv,guard=False):
-   LOG.clear();r=run([rust,*argv],cwd=work);rr=list(LOG);LOG.clear()
-   b=run([blood,*argv],cwd=work,env=os.environ|{'HOPPER_BLOOD_NATIVE_CHECK':'online'});br=list(LOG)
+  def compare(label,argv,guard=False,cwd=None,rust_exe=None,blood_exe=None):
+   LOG.clear();r=run([rust_exe or rust,*argv],cwd=cwd or work);rr=list(LOG);LOG.clear()
+   env={k:v for k,v in os.environ.items() if k not in ('HOPPER_BLOOD_NATIVE_CHECK','HOPPER_RUST_BIN')}
+   b=run([blood_exe or blood,*argv],cwd=cwd or work,env=env);br=list(LOG)
    out=r.stdout==b.stdout;err=r.stderr==b.stderr;status=r.returncode==b.returncode
    js=False
    if '--json' in argv and r.stdout and b.stdout:
@@ -125,6 +149,9 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
    if label.startswith('remote-arr-'):passed &= len(br)==1 and '/v2/project/arr' in br[0]
    if label.startswith('local-arr-'):passed &= len(br)==2 and '/v2/version_file/' in br[0] and '/v2/project/arr' in br[1]
    if guard:passed=(b.returncode==1 and not b.stdout and bool(b.stderr));record['native_refused']=passed
+   if label.startswith('branch-'):
+    prefixes=['read from bundled jars:','bundles (not checked):','part of this mod may not have been read:','obfuscated','requires other mods:','optional support for',"uses code Hopper didn't read",'Mixins into other mods','Mixin targets not in the library yet','[direct ','[partial]','[MISSING]']
+    record['rendered_branches']=[prefix for prefix in prefixes if prefix in b.stdout]
    if not passed:record['details']={'rust':[r.returncode,r.stdout[:2000],r.stderr[:2000]],'blood':[b.returncode,b.stdout[:2000],b.stderr[:2000]],'json_equal':js}
    if not rr==br:record['requests']=[rr,br]
    record['pass']=passed;rows.append(record)
@@ -135,6 +162,14 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
   for name in ['data','empty','code','arr','private','closed','mismatch','not-found']:
    for mode,flags in [('json',['--json']),('text',[]),('sunrise',['--target','sunrise','--all'])]:
     compare('remote-'+name+'-'+mode,['check',name,'--library',l,*flags],guard=name in ['closed','mismatch'])
+  for name in branch_names:
+   for target in ('horizon','sunrise'):
+    compare(f'branch-{name}-{target}-local',['check',inputs/(name+'.jar'),'--license','MIT','--library',l,'--target',target,'--all'])
+    compare(f'branch-{name}-{target}-remote',['check',name,'--library',l,'--target',target,'--all'])
+  # Test exact current-executable ancestor discovery from a cwd with no ./library.
+  bindir=work/'bin';bindir.mkdir(exist_ok=True);outside=work/'without-library';outside.mkdir(exist_ok=True)
+  rust_copy=bindir/'rust-proof';blood_copy=bindir/'blood-proof';shutil.copy2(rust,rust_copy);shutil.copy2(blood,blood_copy)
+  compare('library-current-exe-ancestry',['check',inputs/'data.jar','--json'],cwd=outside,rust_exe=rust_copy,blood_exe=blood_copy)
   compare('unknown-file-no-fallback-license',['check',inputs/'warn.jar','--json','--library',l])
   compare('private-local-opt-in',['check',inputs/'private.jar','--private','--library',l,'--json'])
   compare('private-remote-opt-in',['check','private','--private','--library',l,'--json'])
@@ -144,7 +179,12 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
   compare('missing-file',['check',inputs/'missing.JAR','--library',l])
   compare('unknown-option',['check','demo','--something'])
   lookup_status=429;compare('local-429-not-a-hash-miss',['check',inputs/'warn.jar','--license','MIT','--library',l])
-  result={'pass':all(x['pass'] for x in rows),'cases':len(rows),'exact_cli':sum(x['pass'] and not x['guard'] for x in rows),'deliberate_stronger_license_guards':sum(x['pass'] and x['guard'] for x in rows),'comparisons':rows}
+  # Explicit Rust compatibility escape hatch, not an automatic retry.
+  env=os.environ|{'HOPPER_RUST_BIN':str(rust),'HOPPER_BLOOD_NATIVE_CHECK':'rust'}
+  r=run([rust,'check',inputs/'data.jar','--library',l,'--json'],cwd=work)
+  b=run([blood,'check',inputs/'data.jar','--library',l,'--json'],cwd=work,env=env)
+  rows.append({'case':'explicit-rust-check-escape-hatch','pass':r.returncode==b.returncode==0 and r.stdout==b.stdout and 'explicitly delegating via HOPPER_RUST_BIN' in b.stderr,'guard':False,'stdout_bytes_equal':r.stdout==b.stdout})
+  result={'pass':all(x['pass'] for x in rows),'cases':len(rows),'exact_cli':sum(x['pass'] and not x['guard'] and x.get('exit_equal') and x.get('stdout_bytes_equal') and x.get('stderr_bytes_equal') and x.get('request_paths_equal') for x in rows if x.get('exit_equal') is not None),'explicit_rust_escape_hatch_passed':rows[-1]['pass'],'deliberate_stronger_license_guards':sum(x['pass'] and x['guard'] for x in rows),'comparisons':rows}
   args.out.write_text(json.dumps(result,indent=2)+'\n');print({k:v for k,v in result.items() if k!='comparisons'})
   if not result['pass']:raise SystemExit(1)
  finally:plain.shutdown();https.shutdown();plain.server_close();https.server_close()

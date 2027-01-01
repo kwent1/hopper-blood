@@ -75,7 +75,11 @@ fn survey_count(survey: str) -> u64 {
 }
 
 pub fn PublicData.load(root: str) -> PublicData needs { std.sys.Fs } fails { hopper.checker.LibraryError, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let l = hopper.checker.Library.load(std.path.join(root,"library"))?
+    PublicData.load_from(root,std.path.join(root,"library"))?
+}
+
+pub fn PublicData.load_from(root:str,library_path:str)->PublicData needs {std.sys.Fs} fails {hopper.checker.LibraryError,std.sys.IoError,std.Malformed,std.json.Bad}{
+    let l = hopper.checker.Library.load(library_path)?
     let survey = std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"survey/all/survey.json"),67108864u64)?.to_str()?
     let road = std.sys.Fs.read_regular_bounded_nofollow(std.path.join(root,"ROADMAP.md"),2097152u64)?.to_str()?
     PublicData.from_library(l,survey,road)?

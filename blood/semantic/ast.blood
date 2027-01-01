@@ -45,23 +45,15 @@ pub fn validate(files:Vec<java_ast.AstFile>)->Option<str>{
 }
 pub fn ast_text(files:Vec<java_ast.AstFile>,r:Ref)->str{
     if r.file>=files.len(){return ""}
-    let f=files[r.file]
-    if r.node>=f.nodes.len(){return ""}
-    let x=f.nodes[r.node]
-    if x.end>f.text.len()||x.start>x.end{return ""}
-    f.text[x.start..x.end].clone()
+    java_ast.source_text(files[r.file],r.node)
 }
 pub fn ast_kind(files:Vec<java_ast.AstFile>,r:Ref)->str{
     if r.file>=files.len()||r.node>=files[r.file].nodes.len(){return ""}
     files[r.file].nodes[r.node].kind.clone()
 }
 pub fn ast_field(files:Vec<java_ast.AstFile>,r:Ref,name:str)->Option<Ref>{
-    if r.file>=files.len()||r.node>=files[r.file].nodes.len(){return .None}
-    let f=files[r.file]
-    for id in f.nodes[r.node].children{
-        if f.nodes[id].field is .Some(field)&&field==name{return .Some(Ref{file:r.file,node:id})}
-    }
-    .None
+    if r.file>=files.len(){return .None}
+    .Some(Ref{file:r.file,node:java_ast.child_by_field(files[r.file],r.node,name)?})
 }
 pub fn ast_parent(files:Vec<java_ast.AstFile>,r:Ref)->Option<Ref>{
     if r.file>=files.len()||r.node>=files[r.file].nodes.len(){return .None}
@@ -69,12 +61,8 @@ pub fn ast_parent(files:Vec<java_ast.AstFile>,r:Ref)->Option<Ref>{
 }
 pub fn ast_named(files:Vec<java_ast.AstFile>,r:Ref)->Vec<Ref>{
     let out:Vec<Ref>=[]
-    if r.file>=files.len()||r.node>=files[r.file].nodes.len(){return out}
-    let f=files[r.file]
-    for id in f.nodes[r.node].children{
-        let x=f.nodes[id]
-        if x.named&&!x.extra{out.push(Ref{file:r.file,node:id})}
-    }
+    if r.file>=files.len(){return out}
+    for id in java_ast.class_children(files[r.file],r.node){out.push(Ref{file:r.file,node:id})}
     out
 }
 pub fn ast_start(files:Vec<java_ast.AstFile>,r:Ref)->u64{files[r.file].nodes[r.node].start}

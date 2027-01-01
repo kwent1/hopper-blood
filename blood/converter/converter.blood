@@ -1117,8 +1117,8 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
 }
 @derive(std.Json)
 priv struct ConversionRequest { files:Vec<JavaFile>, game:Option<str>=.None, loader:Option<str>=.None, event_hooks:Vec<EventHook>=[], resources:Vec<SourceFragment>=[] }
-priv struct ParsedRequest {files:Vec<JavaFile>,event_hooks:Vec<EventHook>=[],selected_resources:Vec<SelectedFragment>=[]}
-priv fn request_files(input:[u8])->Option<ParsedRequest>{
+pub struct ParsedRequest {pub files:Vec<JavaFile>,pub event_hooks:Vec<EventHook>=[],pub selected_resources:Vec<SelectedFragment>=[],pub source_game:str="",pub source_loader:str=""}
+pub fn request_files(input:[u8])->Option<ParsedRequest>{
     let parsed:Option<Vec<JavaFile>>=try std.json.decode_bytes<Vec<JavaFile>>(input)
     if parsed is .Some(f){return .Some(ParsedRequest{files:f.clone()})}
     let request:Option<ConversionRequest>=try std.json.decode_bytes<ConversionRequest>(input)
@@ -1126,7 +1126,7 @@ priv fn request_files(input:[u8])->Option<ParsedRequest>{
     if r.files.len()>4096||r.event_hooks.len()>4096||r.resources.len()>4096{return .None}
     if r.game is .Some(game){
         let loader=r.loader?
-        return .Some(ParsedRequest{files:one_of_each(r.files,game,loader),event_hooks:r.event_hooks.clone(),selected_resources:select_fragments(r.resources,game,loader)})
+        return .Some(ParsedRequest{files:one_of_each(r.files,game,loader),event_hooks:r.event_hooks.clone(),selected_resources:select_fragments(r.resources,game,loader),source_game:game.clone(),source_loader:loader.clone()})
     }
     if r.loader is .Some(_)||r.resources.len()>0{return .None}
     .Some(ParsedRequest{files:r.files.clone(),event_hooks:r.event_hooks.clone()})

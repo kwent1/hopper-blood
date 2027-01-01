@@ -130,3 +130,20 @@ instruction steps. Includes wraparound, negative operands, short-circuit
 post-increment, dense/sparse switch, bounded loops, and >255 local slots. Six
 additional refused method/argument/budget cases. [Exact result](proof/int-eval-differential-results.json)
 and complete authored fixture generator are included.
+
+## Original counted reader/seek parity
+
+The native in-memory CountedCursor implements the original counted Read/Seek
+operations: count actual bytes, accept seek past EOF, reject negative and
+overflowing signed seeks, charge directory vs unpacked budgets, inspect ZIP64
+records before charging and return the original limit error. The first sticky
+failure is deliberate: later operations do not read more bytes, unlike the
+original adapter which may advance the underlying cursor before returning
+the previously stored limit error. The native ZIP parser's separate bounded
+full-archive implementation is unchanged; this is not arbitrary streaming I/O.
+
+The test-only counted probe and [direct original comparison](proof/counted-differential-results.json)
+build exact original Rust Read/Seek/limit function bodies in an independent
+small reference executable. 70 scenarios matched (783 total observed operations
+including one deliberately stronger post-limit sticky case), including EOF,
+oversized fields, ZIP64 bounds, negative/overflowing seeks and separate budgets.

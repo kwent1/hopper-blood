@@ -1,0 +1,118 @@
+namespace hopper.java_apps.java_converter
+
+// Native graph augmentation of the existing general converter. The original
+// pure Blood route is still the source of all existing class/config/resource
+// and unrelated hook output. Only a fully proved graph-owned helper group
+// can replace a legacy TODO, with exact hook and source-file correspondence.
+priv fn has_todo(block:converter.Block)->bool{
+    for line in block.lines{if line.trim().starts_with("// TODO (Java):"){return true}}
+    false
+}
+priv fn compatible_blocks(before:Vec<converter.Block>,after:Vec<semantic.HookBlock>)->bool{
+    if before.len()!=after.len(){return false}
+    for i in 0..before.len(){
+        if before[i].file!=after[i].file{return false}
+        if before[i].lines!=after[i].lines&&!has_todo(before[i]){return false}
+    }
+    true
+}
+priv fn helper_block(graph:semantic.SemanticEmit,hook:str,index:u64)->bool{
+    let seen:u64=0
+    for binding in graph.callback_bindings{
+        if binding.hook!=hook{continue}
+        if seen==index{
+            for cb in graph.typed_callbacks{
+                if cb.registration==binding.registration&&cb.hook==hook&&cb.callback_file==binding.callback_file&&cb.helpers.len()!=0{return true}
+            }
+            return false
+        }
+        seen+=1
+    }
+    false
+}
+priv fn project_blocks(blocks:Vec<semantic.HookBlock>)->Vec<converter.Block>{
+    let out:Vec<converter.Block>=[]
+    for block in blocks{out.push(converter.Block{file:block.file.clone(),lines:block.lines.clone()})}
+    out
+}
+priv fn has_owned(graph:semantic.SemanticEmit)->bool{for cb in graph.typed_callbacks{if cb.helpers.len()!=0{return true}};false}
+pub fn augment_owned_graph(legacy:converter.Converted,graph:semantic.SemanticEmit)->converter.Converted{
+    if graph.emitted==0||graph.recognized!=graph.emitted||graph.gaps.len()!=0||legacy.complete||legacy.kept!=0||legacy.warnings.len()!=0||legacy.settings.len()!=0||legacy.resource_fragments.len()!=0||graph.keys.len()!=0||legacy.keys.len()!=0||legacy.key_defaults.keys_cloned().len()!=0||legacy.key_ids.keys_cloned().len()!=0{return legacy.clone()}
+    if graph.hooks.keys_cloned()!=legacy.hooks.keys_cloned()||graph.sunrise.keys_cloned()!=legacy.sunrise.keys_cloned(){return legacy.clone()}
+    if !has_owned(graph){return legacy.clone()}
+    // Existing independent converter state may be used by retained code.
+    // Never discard it or replace it with a different declaration.
+    for old in legacy.variables{if !graph.variables.contains(old){return legacy.clone()}}
+    let saw_todo=false
+    for hook in graph.hooks.keys_cloned(){
+        let before=legacy.hooks.get_cloned(hook)??[];let after=graph.hooks.get_cloned(hook)??[]
+        if !compatible_blocks(before,after){return legacy.clone()}
+        for i in 0..before.len(){if before[i].lines!=after[i].lines{if !helper_block(graph,hook,i){return legacy.clone()};saw_todo=true}}
+    }
+    if !saw_todo{return legacy.clone()}
+    for hook in graph.sunrise.keys_cloned(){
+        let before=legacy.sunrise.get_cloned(hook)??[];let after=graph.sunrise.get_cloned(hook)??[]
+        if !compatible_blocks(before,after){return legacy.clone()}
+        for i in 0..before.len(){if before[i].lines!=after[i].lines&&!helper_block(graph,hook,i){return legacy.clone()}}
+    }
+    let out=legacy.clone()
+    for hook in graph.hooks.keys_cloned(){out.hooks.insert(hook.clone(),project_blocks(graph.hooks.get_cloned(hook)??[]))}
+    for hook in graph.sunrise.keys_cloned(){out.sunrise.insert(hook.clone(),project_blocks(graph.sunrise.get_cloned(hook)??[]))}
+    out.variables=graph.variables.clone();out.statements=graph.statements;out.converted=graph.converted
+    out
+}
+pub fn convert_native_request(input:[u8])->Option<converter.Converted> needs {java_ast.ParserC}{
+    let request=converter.request_files(input)?
+    let legacy=if request.event_hooks.len()==0{converter.convert(request.files)}else{converter.convert_with_hooks(request.files,request.event_hooks)}
+    legacy.resource_fragments=request.selected_resources.clone()
+    // Explicit custom event mappings and resources stay with the established
+    // route. No source game is guessed when version-qualified input omits it.
+    if request.event_hooks.len()!=0||request.selected_resources.len()!=0||(request.source_loader!=""&&request.source_loader!="Fabric"&&request.source_loader!="fabric"){return .Some(legacy)}
+    let todo=false
+    for hook in legacy.hooks.keys_cloned(){for block in legacy.hooks.get_cloned(hook)??[]{if has_todo(block){todo=true}}}
+    if !todo{return .Some(legacy)}
+    let files:Vec<java_ast.SourceFile>=[]
+    for f in request.files{files.push(java_ast.SourceFile{path:f.path.clone(),text:f.text.clone()})}
+    let parsed=semantic.emit_sources_for_game(files,request.source_game)
+    if parsed is .Ok(graph){return .Some(augment_owned_graph(legacy,graph))}
+    .Some(legacy)
+}
+pub fn main()->u8 needs {std.sys.Stdio}{
+    provide {java_ast.ParserC}{
+        try{
+            let input=std.sys.Stdio.read_all_bytes(33554432)?
+            let result=convert_native_request(input.view_of())
+            if result is .Some(value){
+                std.sys.Stdio.write_out(std.json.encode(value))?
+                std.sys.Stdio.write_out("\n")?
+                return 0u8
+            }
+            std.sys.Stdio.eprintln("converter: invalid request or too many files for version selection");1u8
+        }catch{_=>{std.sys.Stdio.eprintln("converter: invalid request, input exceeds limit, or I/O failed");1u8}}
+    }
+}
+test "Native owned helper bridge replaces only fully proved original TODO"{
+    provide {java_ast.ParserC}{
+        let files:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:"package demo; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; class Main {static int twice(int n){return n*2;} void init(){ClientTickEvents.END_CLIENT_TICK.register(c->{if(twice(2)+1>3)c.player.sendSystemMessage(Component.literal(\"Hi\"));});}}"}]
+        let before=converter.convert(files)
+        let result=convert_native_request(std.bytes.of_str(std.json.encode(files)))
+        let .Some(after)=result else{assert false;return}
+        assert before.converted==0&&after.converted==2&&!after.complete
+        let old=before.hooks.get_cloned("client_tick_post")??[]
+        let new=after.hooks.get_cloned("client_tick_post")??[]
+        assert old.len()==1&&new.len()==1&&has_todo(old[0])&&!has_todo(new[0])
+        assert after.classes.files==before.classes.files&&after.classes.left==before.classes.left&&after.classes.methods==before.classes.methods
+    }
+}
+test "Native bridge never overwrites an already converted or unresolved recursive route"{
+    provide {java_ast.ParserC}{
+        let imports="package demo; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component;"
+        for decl in ["class Main{void init(){ClientTickEvents.END_CLIENT_TICK.register(c->{c.player.sendSystemMessage(Component.literal(\"Hi\"));});}}","class Main{static int f(int n){return f(n);}void init(){ClientTickEvents.END_CLIENT_TICK.register(c->{int x=f(1);if(x==1)c.player.sendSystemMessage(Component.literal(\"Hi\"));});}}"]{
+            let files:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:"$imports $decl"}]
+            let expected=std.json.encode(converter.convert(files))
+            let result=convert_native_request(std.bytes.of_str(std.json.encode(files)))
+            let .Some(actual)=result else{assert false;return}
+            assert std.json.encode(actual)==expected
+        }
+    }
+}

@@ -24,7 +24,7 @@ pub struct SemanticEmit {
     pub hooks:std.BTreeMap<str,Vec<HookBlock>>,pub sunrise:std.BTreeMap<str,Vec<HookBlock>>,
     pub statements:u64=0,pub converted:u64=0,pub kept:u64=0,
     pub keys:Vec<str>=[],pub key_defaults:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_ids:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),pub key_bindings:Vec<KeyBinding>=[],pub hud_bindings:Vec<HudBinding>=[],pub callback_bindings:Vec<CallbackBinding>=[],
-    pub typed_callbacks:Vec<TypedCallback>=[],pub state_variables:Vec<StateVariable>=[],pub variables:Vec<(str,str)>=[],
+    pub typed_callbacks:Vec<TypedCallback>=[],pub owned_budget_left:u64=1048576,pub state_variables:Vec<StateVariable>=[],pub variables:Vec<(str,str)>=[],
     pub tick_dispatch:std.BTreeMap<str,Vec<str>>=std.BTreeMap.new<str,Vec<str>>(),pub sunrise_tick_dispatch:std.BTreeMap<str,Vec<str>>=std.BTreeMap.new<str,Vec<str>>(),
     pub recognized:u64=0,pub emitted:u64=0,pub gaps:Vec<EmitGap>=[],pub source_game:str="",pub complete:bool=false
 }
@@ -482,6 +482,7 @@ pub fn emit_graph_for_game(g:SemanticGraph,source_game:str)->SemanticEmit{
         return result
     }
     let typed=typed_preflight(g,source_game)
+    result.owned_budget_left=typed.budget.left
     for i in 0..g.files.len(){
         for n in 0..g.files[i].nodes.len(){
             let r=Ref{file:i,node:n}

@@ -15,7 +15,7 @@ fn main()->Result<(),Box<dyn std::error::Error>>{
     let build=if asked.is_empty(){builds::newest_for(target,&version.games)}else{builds::find(target,asked).ok_or("build")?};
     let url=format!("https://modrinth.com/mod/{}",project.slug);
     let why=format!("This project was made on usehopper.dev, which doesn't read the mod's source code, so no code was converted. To have Hopper convert what it can from the source, run `hopper port {}` on Hopper's command line.",project.slug);
-    let source=Source{title:&project.title,url:&url,license:&project.license,converted:None,unconverted:Some(&why),source_code:project.source_url.as_deref(),build,sha512:version.sha512.as_deref(),private:false};
+    let source=Source{title:&project.title,url:&url,license:&project.license,converted:None,unconverted:Some(&why),source_code:project.source_url.as_deref(),build,sha512:version.sha512.as_deref(),private:v["private"].as_bool().unwrap_or(false)};
     let library=Library::load(Path::new(&a[1]))?;
     let jar=fs::read(&a[3])?;
     let project=generate::generate(&library,&source,&jar)?;
