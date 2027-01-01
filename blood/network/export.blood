@@ -17,6 +17,7 @@ pub struct PreparedExport {
     digest:str,
     target:hopper.source.original.Target,
     build_date:str,
+    local_origin:Option<LocalOrigin>=.None,
 }
 @derive(std.Json)
 pub struct ExportSummary {
@@ -138,11 +139,16 @@ pub fn pack_export(prepared:PreparedExport)->PackedExport fails {NetworkError} {
     }
     let source_count=if source is .Some(index){index.paths.len()}else{0u64}
     let resource_count=resources.len()
+    let local_note=if prepared.local_origin is .Some(o) {"Private offline analysis only; caller supplied independently trusted JAR, source ZIP and metadata capture digests. Source SHA-512: ${o.source_sha512}; capture SHA-512: ${o.capture_sha512}. No remote lookup or publication verification. No installed or tested port."}else{"Private analysis only. This is not an installable mod. The original JAR manifest is an external reference, not permission to redistribute the selected files. The source license is independently asserted by the caller."}
     let index=ExportIndex{target:prepared.target.id(),build_date:prepared.build_date.clone(),project_license:prepared.project_license.clone(),
         source_license_asserted:prepared.source_license.clone(),sha512:prepared.digest.clone(),resource_selection:selection,resources,source,jar_notices,source_notices,
-        note:"Private analysis only. This is not an installable mod. The original JAR manifest is an external reference, not permission to redistribute the selected files. The source license is independently asserted by the caller."}
+        note:local_note}
     w.add("index.json",std.json.encode(index))?
+    if prepared.local_origin is .Some(o) {
+        w.add("README.txt","Hopper trusted-local offline analysis export\n\nNot an installable mod or tested port.\nOriginal JAR SHA-512: ${prepared.digest}\nSource ZIP SHA-512: ${o.source_sha512}\nCaptured metadata SHA-512: ${o.capture_sha512}\nCaller-supplied canonical project: ${o.modrinth_url}\nCaller-supplied canonical repository: ${o.source_url}\nAll three local bytes match independently supplied digests. No network or independent live publication/ref verification was performed. No external-JAR manifest is emitted. Source and resources are for private inspection only.\n")?
+    }else{
     w.add("README.txt","Hopper native analysis export\n\nNot an installable mod or tested port.\nThe report is a static analysis of the SHA-512 verified Modrinth JAR.\nThe original-jar.toml fragment references the original JAR, not the extracted copies.\nThe resource and source copies are for local analysis; do not publish this archive.\nReview licenses and attribution before redistributing any derived work.\nRoot license/notice files are retained when present; this is not a legal audit.\nGitHub source selection depends on the caller's independently verified source license.\n")?
+    }
     let bytes=w.archive.to_bytes()
     // Allow bounded central/local ZIP headers in addition to the exact member budget.
     if bytes.len()>EXPORT_TOTAL_CAP+(16u64<<20){fail net_error(.TooLarge,"Analysis ZIP overhead exceeded its cap")}

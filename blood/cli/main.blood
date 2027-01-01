@@ -3,7 +3,7 @@ namespace hopper.cli
 pub const USAGE: str = "Usage: hopper check <modrinth link | slug | file.jar> [options]\n       hopper port <modrinth link | slug | file.jar> --out <folder> [options]\n       hopper convert <folder of Java source> [--json]\n       hopper builds                    the Horizon builds and Sunrise SDKs `port --build` can target\n\nOptions:\n  --out <folder>      where `port` writes the project (must not exist yet)\n  --license <SPDX>    the license of a local jar, for one Modrinth doesn't have (it must be the\n                      license the jar states, when it states one)\n  --yes               `port` a jar Modrinth doesn't have without asking first (Hopper still asks\n                      when a mod with the same id has another license on Modrinth)\n  --game <version>    check the newest Fabric (else NeoForge) file for this Minecraft version\n                      (not used for a local jar)\n  --target <game>     the game to check or port for: horizon (the default) or sunrise\n  --build <commit>    the build `port` targets (default: the newest one for the Minecraft version\n                      of the mod's file; `builds` lists them)\n  --library <dir>     the library folder (default: ./library, or the repo's)\n  --json              print the report as JSON\n  --all               list every unknown class, not just the first 15\n  --private           for a mod with a custom license: check it and write a private port,\n                      for your own use only (read its license first; nothing is copied from it)"
 
 @derive(Copy, Eq)
-pub enum Verb { Check, CheckBlood, Port, PortReview, PortVerified, AutoportSource, AutoportBuild, AutoportVerified, Convert, ConvertNative, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
+pub enum Verb { Check, CheckBlood, Port, PortReview, PortVerified, AutoportSource, AutoportBuild, AutoportVerified, AutoportLocalVerified, Convert, ConvertNative, Builds, Worker, Server, ServerNative, ApiBuilds, Routes, RouteProbe, Help, InspectMapping, ConvertSubset, GenerateDemo, ModrinthPolicy, ModrinthNative, SourceTools, ServerData }
 
 pub struct Args {
     pub verb: Verb
@@ -33,6 +33,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         "autoport-source" => .AutoportSource,
         "autoport" => if argv.len()==13u64{.AutoportVerified}else{.AutoportSource},
         "autoport-verified" => .AutoportVerified,
+        "autoport-local-verified" | "autoport-local" => .AutoportLocalVerified,
         "autoport-build" => .AutoportBuild,
         "convert" => .Convert,
         "convert-native" => .ConvertNative,
@@ -71,6 +72,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
         }
         return move a
     }
+    if verb==.AutoportLocalVerified {if argv.len()!=13u64||argv[10]!="--stock-tool"{fail .Bad{message:AUTOPORT_LOCAL_VERIFIED_USAGE}};return move a}
     if verb==.AutoportVerified {if argv.len()!=13u64||argv[10]!="--stock-tool"{fail .Bad{message:AUTOPORT_VERIFIED_USAGE}};return move a}
     if verb==.AutoportBuild {if argv.len()!=8u64{fail .Bad{message:AUTOPORT_BUILD_USAGE}};return move a}
     if verb==.AutoportSource {if argv.len()!=10u64{fail .Bad{message:AUTOPORT_USAGE}};return move a}
@@ -285,7 +287,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     }
     if a.verb == .Help {
         std.sys.Stdio.eprintln(USAGE)
-        std.sys.Stdio.eprintln("Additional Blood commands: autoport-verified, autoport-source, autoport-build, convert-native, port-review, port-verified, check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
+        std.sys.Stdio.eprintln("Additional Blood commands: autoport-local-verified, autoport-verified, autoport-source, autoport-build, convert-native, port-review, port-verified, check-blood, api-builds, routes, route-probe METHOD PATH, inspect-mapping, convert-subset, generate-demo, modrinth-policy, modrinth-native, source-tools, server-data, server, server-native")
         return 0u8
     }
     if a.verb == .RouteProbe {
@@ -321,6 +323,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     if a.verb==.AutoportSource{return native_autoport(words)}
     if a.verb==.AutoportBuild{return native_autoport_build(words)}
     if a.verb==.AutoportVerified{return native_autoport_verified(words)}
+    if a.verb==.AutoportLocalVerified{return native_autoport_local_verified(words)}
     if a.verb==.PortReview {
         if std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT_REVIEW")!=.Some("online"){
             std.sys.Stdio.eprintln("Port review makes Modrinth identity or version lookups. Set HOPPER_BLOOD_NATIVE_PORT_REVIEW=online to opt in. No project was written.");return 69u8

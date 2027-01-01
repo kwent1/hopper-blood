@@ -72,3 +72,35 @@ The oracle uses the original classfile.rs directly through a module attribute. I
 5. Windows, macOS, Wasm, and the full Hopper CLI have not been tested here. Blood remains under development before 1.0; the separate integration QA results are documented in qa/README.md. Tests on real mods are still needed.
 
 See the [zip 0.0.29 guide](https://github.com/anomalyco/blood/blob/v0.0.29/pkg/zip/README.md) and the [Blood 0.0.29 guide](https://github.com/anomalyco/blood/blob/v0.0.29/docs/guide/language.md).
+
+## Native JVM executable layout inventory
+
+`hopper.bytecode_layout.class_layout` inventories all modern classfile (51–70)
+method Code attributes, exact instruction byte spans, explicit branch targets,
+normal-flow reachability and exception-region boundaries. Unknown method,
+field, Code and class attributes are listed; they are not silently certified.
+The decoder supports ordinary modern opcodes, wide locals, dense/sparse
+switches, and signed branch offsets. It rejects unknown/reserved instructions,
+legacy jsr/ret, malformed lengths, incorrect switch payloads, invalid branch
+boundaries and fall-through beyond code. Input is bounded to 8 MiB/class and
+65,535 bytes/method. Metadata names requiring modified UTF-8 beyond ordinary
+UTF-8 fail closed. This is a **structural inventory**, not JVM verification,
+a Java decompiler, type checking, or semantic equivalence proof.
+
+The strict generator independently checks this instruction layout before its
+existing exact symbolic bytecode certificates. The layout alone cannot admit
+a class or certify a port. Exception edges are recorded separately and are
+not included in normal-flow unreachable calculations.
+
+Reproduce with a native executable (no Rust/JVM runtime is used to scan):
+
+    blood --frozen build hopper.apps.bytecode_layout.main --release -o hopper-bytecode-layout
+    ./hopper-bytecode-layout < path/to/LegalInput.class
+    python3 classfile/proof/layout_differential.py --binary ./hopper-bytecode-layout --jdk /path/to/jdk-25.0.2 --fixture-root /path/to/authored/fixtures --out result.json
+
+Official JDK25 javap differential: 19 authored classes, 67 methods,
+2,109 instruction boundaries and 36 explicit branch targets matched exactly;
+14 malformed class inputs refused, with no JSON output. The authored wide/switch/
+exception fixture was compiled with actual JDK25, and the other 18 classes
+came from the controlled Java mod fixtures built against the official SDK API
+dependencies. No protected third-party source or code is redistributed.

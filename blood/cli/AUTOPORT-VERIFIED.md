@@ -1,5 +1,7 @@
 # One-command verified autoport
 
+If you start with independently trusted local JAR/source archives and metadata capture rather than an existing analysis ZIP, use [autoport-local-verified](AUTOPORT-LOCAL-VERIFIED.md); it performs the offline analysis step privately as well.
+
 Use this for the supported complete Java source shapes. It runs the existing independently verified source-candidate and actual official stock-package steps together, without exposing an intermediate candidate:
 
 ```sh

@@ -121,7 +121,7 @@ def main():
             case=a.out/f'{name}-{target}';case.mkdir()
             package=a.archives/f'{name}-{target}.{ext}'
             m=json.loads((a.guard_manifest if name=='guard' else a.fixtures/name/game/'manifest.json').read_text())
-            trace=m['trace'];keycount=0 if name=='guard' else 1
+            trace=m['trace'];keycount=1 if name.startswith('key') else 0
             with zipfile.ZipFile(package) as z:
                 original=z.read('src/lib.rs');manifest=tomllib.loads(z.read(f'{target}-mod.toml').decode())
                 assert manifest['native']['game']==game and manifest['id']=='autoport_fixture' and manifest['license']=='MIT'

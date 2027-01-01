@@ -34,6 +34,7 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-network --check-remote-range LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --check-remote-cache CACHE_DIR LIBRARY TARGET [GAME|-] [--private]")
     std.sys.Stdio.eprintln("hopper-network --export-remote PRIVATE_DIR FILE.zip LIBRARY TARGET horizon|sunrise BUILD_DATE GAME|- [VERIFIED_SOURCE_SPDX TARGET_GAME]")
+    std.sys.Stdio.eprintln("hopper-network --export-local PRIVATE_DIR FILE.zip LIBRARY ORIGINAL.jar TRUSTED_JAR_SHA512 SOURCE.zip TRUSTED_SOURCE_SHA512 CAPTURE.json TRUSTED_CAPTURE_SHA512 horizon|sunrise BUILD_DATE GAME")
     std.sys.Stdio.eprintln("hopper-network --source-fit-index LIBRARY TARGET VERIFIED_SOURCE_SPDX TARGET_GAME")
     std.sys.Stdio.eprintln("hopper-network --resource-local-index LIBRARY JAR SPDX horizon|sunrise BUILD_DATE")
     std.sys.Stdio.eprintln("hopper-network --resource-index LIBRARY TARGET horizon|sunrise BUILD_DATE [GAME]")
@@ -56,7 +57,7 @@ fn args_game(start:u64) -> (Option<str>,bool) needs { std.sys.Env } fails { Netw
     (game,private)
 }
 pub fn is_network_command(arg:str)->bool {
-    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
+    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--export-local" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
 }
 pub fn run_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,std.sys.Process } {
     try {
@@ -125,6 +126,25 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
             hopper.checker.LibraryError{path,message}=>fail net_error(.InvalidRequest,"$path: $message"),
         }
         out(export_remote(library,ready,ExportRequest{resources:ResourcePolicy{target:target_game,build_date:date},source},dir,filename)?)?
+        return 0u8
+    }
+    if mode == "--export-local" {
+        let .Some(dir)=std.sys.Env.arg(1u64) else {usage();return 2u8}
+        let .Some(filename)=std.sys.Env.arg(2u64) else {usage();return 2u8}
+        let .Some(root)=std.sys.Env.arg(3u64) else {usage();return 2u8}
+        let .Some(jar)=std.sys.Env.arg(4u64) else {usage();return 2u8}
+        let .Some(jar_hash)=std.sys.Env.arg(5u64) else {usage();return 2u8}
+        let .Some(source)=std.sys.Env.arg(6u64) else {usage();return 2u8}
+        let .Some(source_hash)=std.sys.Env.arg(7u64) else {usage();return 2u8}
+        let .Some(capture)=std.sys.Env.arg(8u64) else {usage();return 2u8}
+        let .Some(capture_hash)=std.sys.Env.arg(9u64) else {usage();return 2u8}
+        let .Some(target)=std.sys.Env.arg(10u64) else {usage();return 2u8}
+        let .Some(date)=std.sys.Env.arg(11u64) else {usage();return 2u8}
+        let .Some(game)=std.sys.Env.arg(12u64) else {usage();return 2u8}
+        if std.sys.Env.arg(13u64) is .Some {fail net_error(.InvalidRequest,"Unexpected extra local export argument")}
+        let target_game=match target {"horizon"=>hopper.source.original.Target.Horizon,"sunrise"=>hopper.source.original.Target.Sunrise,_=>fail net_error(.InvalidRequest,"Expected horizon or sunrise")}
+        let library=try {hopper.checker.load_library(root)?} catch {hopper.checker.LibraryError{path,message}=>fail net_error(.InvalidRequest,"$path: $message")}
+        out(export_trusted_local(library,jar,jar_hash,source,source_hash,capture,capture_hash,ResourcePolicy{target:target_game,build_date:date},game,dir,filename)?)?
         return 0u8
     }
     if mode == "--resource-local-index" {

@@ -197,6 +197,28 @@ priv fn check_native_ast(cert:JavaCompleteCert,text:str) needs {java_ast.ParserC
     }
 }
 
+/// Do not silently relabel an offline captured-metadata analysis as a live
+/// registry lookup. The source generator gets original JAR/source ZIP bytes,
+/// not the original capture, so its reported capture digest is not a new
+/// independent cryptographic assertion by this generator.
+priv fn local_analysis_provenance(report:std.json.DocNode,index:std.json.DocNode,source_digest:str)->str fails {Invalid} {
+    let .Some(evidence)=report.get("evidence") else {fail Invalid{message:"Missing analysis evidence provenance"}}
+    let basis=node_str(evidence,"basis");let mode=node_str(evidence,"download_mode");let note=node_str(index,"note")
+    if basis!="trusted_local_static_check" {
+        if mode=="local_verified" || note.starts_with("Private offline analysis only;") {fail Invalid{message:"Inconsistent offline capture provenance evidence"}}
+        return "" // preserve historical remote source candidate bytes exactly
+    }
+    if mode!="local_verified" || !(evidence.get("successful_range_bytes") is .Some(v) && v.as_u64()==.Some(0u64)) || !(evidence.get("successful_range_requests") is .Some(v) && v.as_u64()==.Some(0u64)) || node_str(evidence,"note")!="Local JAR, source ZIP and captured metadata SHA-512 matched caller-supplied independent digests. No remote registry/repository lookup, no independent live publication verification, no generated port or gameplay was tested. Source ref and source license are from the trusted capture." {
+        fail Invalid{message:"Inconsistent trusted-local static analysis provenance"}
+    }
+    let prefix="Private offline analysis only; caller supplied independently trusted JAR, source ZIP and metadata capture digests. Source SHA-512: $source_digest; capture SHA-512: "
+    let suffix=". No remote lookup or publication verification. No installed or tested port."
+    if !note.starts_with(prefix) || !note.ends_with(suffix) || note.len()!=prefix.len()+128u64+suffix.len() {fail Invalid{message:"Offline source/capture digest provenance does not match verified source ZIP"}}
+    let capture=note[prefix.len()..prefix.len()+128u64].clone()
+    for b in std.bytes.of_str(capture) {if !(b>=48u8 && b<=57u8 || b>=97u8 && b<=102u8) {fail Invalid{message:"Malformed reported offline metadata capture SHA-512"}}}
+    "\nAnalysis origin: caller-supplied offline captured metadata. Reported capture SHA-512: $capture. The trusted-local exporter/wrapper verifies capture bytes against the caller-supplied digest; this source generator independently verifies the original JAR and source ZIP but does not receive or rehash the capture. No live remote registry/repository lookup or independent publication verification was performed. Source ref and license are reported by the trusted capture.\n"
+}
+
 /// Complete-only normal Rust source package for the independently certified whole Java and executable subset.
 /// No native compilation inside Hopper; target SDK compiles Rust on the user's machine.
 pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_jar_sha512:str,mod_url:str,source_archive:[u8],trusted_source_sha512:str,source_url:str)->AutoportPackage needs {java_ast.ParserC} fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
@@ -281,6 +303,7 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
         provenance.push("\nNative Java AST nodes and source spans independently accounted for; certified one modern Fabric keyboard registration: ${k.lang_key}, default ${k.default_key} (SDL scancode ${k.default_code}), original category MISC. The target SDK registration preserves the original label translation key and modern category translation key key.category.minecraft.misc, under the target-native mod heading. The guarded callback drains only pending clicks; Sunrise uses the pinned mapping-handle API.\n")
         readme.push("\nThe certified key profile preserves one keyboard mapping, label, default and click-drain behavior. Its Controls category is target-native under the mod heading; not a claim of exact UI layout. This raw source candidate must be built with the stock pinned SDK to add API-use evidence before installation.\n")
     }
+    provenance.push(local_analysis_provenance(report.root(),root,trusted_source_sha512)?)
     let files:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",source_rust(target,lines,cert,graph.key_ids,graph.key_defaults,id)?),File{path:"LICENSE",bytes:move license},File{path:"NOTICE-Source-MIT.txt",bytes:move source_license},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(certificate)),text_file("README.md",readme)]
     let bytes=zip_stored(files)?
     AutoportPackage{bytes,certificate}

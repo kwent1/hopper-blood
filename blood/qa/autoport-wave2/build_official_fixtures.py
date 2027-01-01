@@ -54,6 +54,8 @@ public final class Helper {
     }
 }
 '''
+HUD_HOTBAR=HUD.replace("ARMOR_BAR","HOTBAR").replace('"x", "a"','"autoport_fixture", "hud"')
+HUD_CROSSHAIR=HUD_HOTBAR.replace("HOTBAR","CROSSHAIR")
 HELPER_264=HELPER_263.replace('import net.minecraft.client.DeltaTracker;\n','').replace('GuiGraphicsExtractor graphics, DeltaTracker delta','GuiGraphicsExtractor graphics')
 def sha(x):return hashlib.sha512(x).hexdigest()
 def write_sources(root,items):
@@ -95,7 +97,7 @@ public final class InputConstants { public static final int KEY_O=18; public enu
             src=src.replace('REGISTERED.add(key);return key;', 'if(REGISTERED.stream().anyMatch(x->x.name.equals(key.name)))throw new IllegalArgumentException("duplicate key");REGISTERED.add(key);return key;')
         out[path]=src
     return out
-def hud_stubs(game):
+def hud_stubs(game,hotbar=False,crosshair=False):
     out={
 "src/net/fabricmc/api/ClientModInitializer.java":STUBS["src/net/fabricmc/api/ClientModInitializer.java"],
 "src/net/minecraft/client/DeltaTracker.java":'''package net.minecraft.client; public interface DeltaTracker {}''',
@@ -173,6 +175,60 @@ public interface HudElement extends Updatable {
     void extractRenderState(GuiGraphicsExtractor graphics);
 }
 '''
+    if hotbar or crosshair:
+        vanilla='src/net/fabricmc/fabric/api/client/rendering/v1/hud/VanillaHudElements.java'
+        registry='src/net/fabricmc/fabric/api/client/rendering/v1/hud/HudElementRegistry.java'
+        runner='src/probe/Runner.java'
+        out[vanilla]=out[vanilla].replace('ARMOR_BAR','HOTBAR').replace('armor_bar','hotbar')
+        # Fabric's documented inherited Hud.isHidden condition: the attached
+        # element does not draw in a hidden HUD, independent of the anchor body.
+        out[registry]=out[registry].replace('static void after(Identifier layer){','static void after(Identifier layer,boolean hidden){\n        if(hidden)return;')
+        out[runner]='''package probe;
+import demo.Main;
+import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
+public final class Runner {
+    static void frame(boolean hidden) {
+        System.out.println("frame:"+(hidden?"hidden":"visible"));
+        System.out.println("layer:other-before");
+        HudElementRegistry.after(Identifier.withDefaultNamespace("crosshair"),hidden);
+        System.out.println("layer:hotbar");
+        HudElementRegistry.after(VanillaHudElements.HOTBAR,hidden);
+        System.out.println("layer:other-after");
+        HudElementRegistry.after(Identifier.withDefaultNamespace("effects"),hidden);
+    }
+    public static void main(String[] args) {
+        new Main().onInitializeClient();
+        System.out.println("registrations:"+HudElementRegistry.REGISTERED.size());
+        frame(false);frame(true);frame(false);
+    }
+}
+'''
+    if crosshair:
+        out[vanilla]=out[vanilla].replace('HOTBAR','CROSSHAIR').replace('hotbar','crosshair')
+        out[runner]='''package probe;
+import demo.Main;
+import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
+public final class Runner {
+    static void frame(boolean hidden,boolean vanillaCrosshairPainted) {
+        System.out.println("frame:"+(hidden?"hidden":vanillaCrosshairPainted?"visible-normal":"visible-anchor-skipped"));
+        System.out.println("layer:other-before");
+        HudElementRegistry.after(Identifier.withDefaultNamespace("misc_overlays"),hidden);
+        System.out.println("layer:crosshair");
+        // Fabric always visits the relative layer in a visible HUD walk. Its
+        // render condition is inherited from Hud.isHidden, not anchor body paint.
+        HudElementRegistry.after(VanillaHudElements.CROSSHAIR,hidden);
+        System.out.println("layer:other-after");
+        HudElementRegistry.after(Identifier.withDefaultNamespace("hotbar"),hidden);
+    }
+    public static void main(String[] args) {
+        new Main().onInitializeClient();
+        System.out.println("registrations:"+HudElementRegistry.REGISTERED.size());
+        frame(false,true);frame(false,false);frame(true,false);frame(false,true);
+    }
+}
+'''
     return out
 def build(root,jdk,api,name,game,sources,all_games):
     root.mkdir(parents=True,exist_ok=False)
@@ -180,7 +236,7 @@ def build(root,jdk,api,name,game,sources,all_games):
     files=write_sources(root,sources);classes=root/'official-classes';classes.mkdir()
     warnings=compile(java,files,classes,verified_cp(api,game))
     byteclasses={p.relative_to(classes).as_posix():p.read_bytes() for p in classes.rglob('*.class')}
-    expected={'demo/Main.class'}|({'demo/util/Helper.class'} if name.startswith('hud') else set());assert set(byteclasses)==expected
+    expected={'demo/Main.class'}|({'demo/util/Helper.class'} if len(sources)==2 else set());assert set(byteclasses)==expected
     assert all(int.from_bytes(x[6:8],'big')==69 for x in byteclasses.values())
     # All archives exclude SDK jars and recording doubles.
     label='Synthetic '+name+' fixture'
@@ -189,7 +245,7 @@ def build(root,jdk,api,name,game,sources,all_games):
     archive(jar,{**byteclasses,'fabric.mod.json':metadata,'LICENSE':MIT.encode(),'META-INF/MANIFEST.MF':b'Manifest-Version: 1.0\r\n\r\n'})
     archive(source,{'fixture-v1.0.0/LICENSE':MIT.encode(),**{'fixture-v1.0.0/'+rel:text.encode() for rel,text in sources.items()},'fixture-v1.0.0/src/main/resources/fabric.mod.json':metadata})
     # JVM playback of exact official-compiled bytes, not recompilation against stubs.
-    doubles=hud_stubs(game) if name.startswith('hud') else modern_stubs()
+    doubles=hud_stubs(game,'hotbar' in name,'crosshair' in name) if name.startswith('hud') else modern_stubs()
     stub_files=write_sources(root/'recording-inputs',doubles);stub_dir=root/'recording-classes';stub_dir.mkdir()
     stub_warnings=compile(java,stub_files,stub_dir,[jar])
     assert not list(stub_dir.glob('demo/**/*.class')) and not (stub_dir/'demo').exists()
@@ -208,16 +264,17 @@ def build(root,jdk,api,name,game,sources,all_games):
     (root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     return manifest
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--api-root',type=pathlib.Path,required=True);p.add_argument('--jdk',type=pathlib.Path,required=True);p.add_argument('--out',type=pathlib.Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--api-root',type=pathlib.Path,required=True);p.add_argument('--jdk',type=pathlib.Path,required=True);p.add_argument('--out',type=pathlib.Path,required=True);p.add_argument('--only-hotbar',action='store_true');p.add_argument('--only-crosshair',action='store_true');a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=False);rows=[]
-    for name,source in [('key',KEY),('key-multi',KEY_MULTI)]:
+    for name,source in ([] if a.only_hotbar or a.only_crosshair else [('key',KEY),('key-multi',KEY_MULTI)]):
         results=[build(a.out/name/g,a.jdk,a.api_root,name,g,{'src/main/java/demo/Main.java':source},GAMES) for g in GAMES]
         # Same published code/source across the two game releases is allowed only when actual
         # independently compiled bytes, metadata, archive and traces are all exactly equal.
         assert results[0]['jar_sha512']==results[1]['jar_sha512'] and results[0]['source_sha512']==results[1]['source_sha512'] and results[0]['trace']==results[1]['trace'],results
         rows.extend(results)
-    for name,game,helper in [('hud-sunrise','26.3',HELPER_263),('hud-horizon','26.4.1',HELPER_264)]:
-        rows.append(build(a.out/name/game,a.jdk,a.api_root,name,game,{'src/main/java/demo/Main.java':HUD,'src/main/java/demo/util/Helper.java':helper},[game]))
+    hud_cases = [('hud-crosshair-sunrise','26.3',HELPER_263),('hud-crosshair-horizon','26.4.1',HELPER_264)] if a.only_crosshair else [('hud-hotbar-sunrise','26.3',HELPER_263),('hud-hotbar-horizon','26.4.1',HELPER_264)] if a.only_hotbar else [('hud-sunrise','26.3',HELPER_263),('hud-horizon','26.4.1',HELPER_264),('hud-hotbar-sunrise','26.3',HELPER_263),('hud-hotbar-horizon','26.4.1',HELPER_264),('hud-crosshair-sunrise','26.3',HELPER_263),('hud-crosshair-horizon','26.4.1',HELPER_264)]
+    for name,game,helper in hud_cases:
+        rows.append(build(a.out/name/game,a.jdk,a.api_root,name,game,{'src/main/java/demo/Main.java':HUD_CROSSHAIR if 'crosshair' in name else HUD_HOTBAR if 'hotbar' in name else HUD,'src/main/java/demo/util/Helper.java':helper},[game]))
     (a.out/'manifest.json').write_text(json.dumps(rows,indent=2)+'\n')
     print(json.dumps(rows,indent=2))
 if __name__=='__main__':main()

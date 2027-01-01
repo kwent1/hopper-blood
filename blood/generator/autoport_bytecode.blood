@@ -62,6 +62,13 @@ priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u6
     let code_len=a.u4(data)?;if code_len==0 || code_len>8192 {fail Invalid{message:"Certified method code budget exceeded"}}
     let start=a.span(code_len)?
     let code=data[start..start+code_len].to_vec()
+    // Inventory all instruction boundaries and explicit control-flow edges
+    // independently before the per-profile symbolic JVM semantic check.
+    let layout=match try hopper.bytecode_layout.decode(code) {
+        .Ok(v)=>v.clone(),
+        .Err(e)=>fail Invalid{message:"Invalid JVM Code layout at ${e.at}: ${e.message}"}
+    }
+    if layout.unreachable.len()!=0 {fail Invalid{message:"Unaccounted unreachable executable instructions in certified method"}}
     if a.u2(data)?!=0 {fail Invalid{message:"Exception handlers outside certified Java subset"}}
     let attr_count=a.u2(data)?;if attr_count>4 {fail Invalid{message:"Unexpected code metadata"}}
     let seen=Set.new<str>()

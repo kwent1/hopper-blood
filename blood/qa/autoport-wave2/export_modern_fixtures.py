@@ -7,7 +7,7 @@ JAR/class/source bytes are the actual results of the official ABI compilation.
 import argparse,hashlib,http.server,json,os,pathlib,ssl,subprocess,tempfile,threading,urllib.parse,zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[3]
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--fixtures',type=pathlib.Path,required=True);p.add_argument('--out',type=pathlib.Path,required=True);p.add_argument('--blood',default='blood');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--fixtures',type=pathlib.Path,required=True);p.add_argument('--out',type=pathlib.Path,required=True);p.add_argument('--blood',default='blood');p.add_argument('--test-name',default='official ABI modern Java fixtures through native exporter');a=p.parse_args()
     a.out.mkdir(mode=0o700,parents=True,exist_ok=False)
     manifests=json.loads((a.fixtures/'manifest.json').read_text())
     jars={};sources={};projects={};versions={};repos={};requests=[]
@@ -53,7 +53,7 @@ def main():
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             env=dict(os.environ,HOPPER_AUTOPORT_MODERN_PORT=str(server.server_port),HOPPER_AUTOPORT_MODERN_CERT=str(cert),HOPPER_AUTOPORT_MODERN_DIR=str(a.out.resolve()),HOPPER_AUTOPORT_MODERN_LIBRARY=str(ROOT/'library'))
-            proc=subprocess.run([a.blood,'--all-errors','test','network','--engine','native','-k','official ABI modern Java fixtures through native exporter'],cwd=ROOT/'blood',env=env,capture_output=True,text=True,timeout=300)
+            proc=subprocess.run([a.blood,'--all-errors','test','network','--engine','native','-k',a.test_name],cwd=ROOT/'blood',env=env,capture_output=True,text=True,timeout=300)
         finally:
             server.shutdown();thread.join(timeout=10);server.server_close()
     result={'synthetic_registry':True,'original_classes_compiled_against_real_official_apis':True,'external_network_during_export':False,'native_test_exit':proc.returncode,'stdout':proc.stdout,'stderr':proc.stderr,'requests':requests,'fixtures':[]}

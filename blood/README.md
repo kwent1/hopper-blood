@@ -107,3 +107,31 @@ Expanded verified export supports nine bounded recipe forms, a closed resource g
 See [checkpoint](qa/autoport/AUTOPORT-CHECKPOINT.md), [source-candidate CLI](cli/AUTOPORT-FRONT.md), [stock-build CLI](cli/AUTOPORT-STOCK.md) and [actual stock-verified packages](artifacts/autoport/stock-verified/README.md). Both official SDKs and exact Rust 1.99.1 successfully compile/build/fit eight packages across the strict guarded literal-chat, modern SDL key-click and cross-file static callback Java fixtures. The key fixtures were compiled against the actual official Minecraft/Fabric APIs using JDK25. A source candidate is **not** a ready stock-verified package until the official build supplies API-use metadata. The native pinned C Tree-sitter Java parser (91 exact original comparisons), semantic AST graph and whole-source coverage classifier are the foundation for expanding supported features safely. The original compatibility path remains available; no general arbitrary Java or in-game parity claim.
 
 For supported profiles, the [one-command autoport-verified](cli/AUTOPORT-VERIFIED.md) performs certified generation and stock verification in private staging; only the final stock source archive is atomically published.
+
+## One-command offline Java autoport
+
+Use the verified local route when the original JAR, matching legal source ZIP
+and trusted captured publication information are available. It does not require
+preparing an analysis ZIP or the original Rust Hopper executable:
+
+    # Linux x86_64 verified; Windows/macOS have not been independently validated.
+    bash blood/build.sh
+    mkdir -p output
+    bash blood/run.sh autoport-local-verified horizon ./library original.jar TRUSTED_JAR_SHA512 \
+      source.zip TRUSTED_SOURCE_SHA512 capture.json TRUSTED_CAPTURE_SHA512 ./output/my-mod \
+      --stock-tool /absolute/path/to/cargo-horizon-mod TRUSTED_TOOL_SHA256
+
+The command validates the exact input hashes, license, complete Java source and
+original JVM classfiles, produces Rust source using the Blood autoporter, and
+runs the pinned official SDK check/build/fit in private staging. It publishes
+only the final source-only `.hmod` (Horizon 26.4.1 b7fad5b) or `.smod`
+(Sunrise 26.3 814d486). Use the matching stock tool and target-specific input
+release; the two targets need not accept the same original JAR. Output is a
+base path without a suffix; an existing output is refused. Stock SDK and Rust
+environment preparation remain necessary, and the user's launcher still compiles
+the Rust source. This is not a universal mod converter or gameplay test.
+
+See [exact capture inputs](network/LOCAL-EXPORT.md), [one-command options
+and trust boundaries](cli/AUTOPORT-LOCAL-VERIFIED.md), and
+[official stock tooling](cli/AUTOPORT-STOCK.md). Calibrated provenance
+distinguishes caller-trusted captures from live publication verification.

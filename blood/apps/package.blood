@@ -4,6 +4,7 @@ Package {
     src: ".",
     entry: "hopper.apps.checker.main",
     deps: [
+        Dep { name: "hopper.classfile", source: .Path { path: "../classfile" } },
         Dep { name: "hopper.checker", source: .Path { path: "../checker" } },
         Dep { name: "hopper.modrinth", source: .Path { path: "../modrinth" } },
         Dep { name: "hopper.source", source: .Path { path: "../source" } },
