@@ -108,3 +108,25 @@ test "durable cache-only scanner exactly matches verified hit and never fetches 
         assert checked_cache_hit(lib,ready,policy)? is .None
     }
 }
+
+test "owned durable Horizon worker report is exact previous compatibility round trip" {
+    provide {std.sys.Host,NativeDigest} {
+        let d=std.test.TempDir.with_prefix("hopper-worker-owned-report")?
+        defer std.test.TempDir.close_quiet(move d)
+        let policy=CachePolicy{directory:d.path(),capacity:1024u64*1024u64}
+        let a=zip.Archive.new()
+        a.put("fabric.mod.json",r#"{"id":"owned-report","name":"Owned report","version":"1","license":"MIT","environment":"client"}"#,.Stored)?
+        a.put("assets/owned-report/lang/en_us.json","{}",.Stored)?
+        let bytes=a.to_bytes();let digest=ByteDigest.sha512(bytes)?
+        let ready=cache_ready(bytes,digest,"MIT",false)
+        let lib=hopper.checker.Library.new([])
+        assert checked_cache_hit_worker_report(lib,ready,policy)? is .None
+        assert cache_put(policy,ready,bytes)?
+        let .Some(prior)=checked_cache_hit(lib,ready,policy)? else{assert false;return}
+        let old=hopper.checker.UpstreamReport.for_game(std.json.decode<hopper.checker.UpstreamReport>(std.json.encode(prior.checked.report))?,.Horizon)
+        let .Some(new)=checked_cache_hit_worker_report(lib,ready,policy)? else{assert false;return}
+        assert std.json.encode(old)==std.json.encode(new)&&new.sunrise is .None
+        std.sys.Fs.write(cache_path(policy,digest)?,[1u8])?
+        assert checked_cache_hit_worker_report(lib,ready,policy)? is .None
+    }
+}

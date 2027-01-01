@@ -211,11 +211,17 @@ fn final_worker_report(child:WorkerChild,line:[u8],response:str)->str needs {std
     if body.needs is .Some||body.error is .Some{fail front_error("Invalid mixed native worker response")}
     let job=std.json.decode<WorkerJob>(std.text.from_utf8_slice(line)?)?
     let data=std.sys.Fs.read_regular_bounded_nofollow(child.stage,64u64<<20)?
-    let report=std.json.decode<hopper.checker.UpstreamReport>(data.to_str()?)?
-    if report.verdict!=verdict||report.sunrise is .Some{fail front_error("Native worker staged report differs from successful Horizon answer")}
+    // Transfer the exact owned UTF8 bytes rather than keep a second full
+    // staging buffer. Still decode and validate *all* report fields with
+    // the same schema before publishing those exact validated bytes.
+    let text=std.bytes.Bytes.into_str(move data)?
+    {
+        let report=std.json.decode<hopper.checker.UpstreamReport>(text)?
+        if report.verdict!=verdict||report.sunrise is .Some{fail front_error("Native worker staged report differs from successful Horizon answer")}
+    }
     let dest=worker_output(child.root,job.report)?
     std.sys.Fs.remove(child.stage)?
-    try {std.sys.Fs.write_atomic(dest,data)?}catch{_=>fail front_error("this computer can't save ${job.report}: could not atomically write the worker report")}
+    try {std.sys.Fs.write_atomic(dest,text)?}catch{_=>fail front_error("this computer can't save ${job.report}: could not atomically write the worker report")}
     response.clone()
 }
 fn supervised_job(child:WorkerChild,line:[u8],budget:u64)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process} fails {std.sys.IoError}{

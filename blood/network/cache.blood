@@ -151,3 +151,22 @@ pub fn checked_cache_hit(library:hopper.checker.Library,ready:ReadyRemote,policy
     let fetched=fetched_download(library,ready,got,false)?
     .Some(CachedEnvelope{checked:fetched.report.checked.clone(),evidence:fetched.report.evidence.clone(),cache:"hit"})
 }
+
+/// Exact owned Horizon worker report on a full-digest-verified cache hit.
+/// The real scan_downloaded path still checks project/embedded license and
+/// performs the complete actual classifier, including Sunrise internally.
+/// Only the discarded compatibility/evidence and Sunrise wire construction
+/// are avoided. No Transport capability or cache bypass.
+pub fn checked_cache_hit_worker_report(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->Option<hopper.checker.UpstreamReport>
+    needs {std.sys.Fs,ByteDigest} fails {NetworkError}{
+    ensure_policy(ready.project,ready.private_port)?
+    if !public_cache_allowed(ready){return .None}
+    let _=cache_directory(policy)?
+    let scan={
+        let .Some(bytes)=cache_get(policy,ready)? else{return .None}
+        // Only the existing verified bytes enter the exact same scanner.
+        // Release the original full JAR before constructing output rows.
+        scan_downloaded(library,ready,bytes)?
+    }
+    .Some(hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port))
+}

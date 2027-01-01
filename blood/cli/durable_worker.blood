@@ -183,6 +183,14 @@ fn worker_stream_job(mut s:DurableState,base:WorkerChild,dir:str,fingerprint:Opt
 // Cache-only child core: no Transport or Process service in this function.
 // The same parsed library, scanner, metadata policy, whole SHA and staging
 // paths as the original worker; only the immutable value is retained.
+fn durable_save_horizon(root:str,path:str,move report:hopper.checker.UpstreamReport,stage:str)->str needs {std.sys.Fs} fails {FrontError}{
+    let _=worker_output(root,path)?
+    if report.sunrise is .Some{fail front_error("Native cache worker must stage Horizon-only report")}
+    let verdict=report.verdict.clone()
+    let data=std.json.encode(report)
+    std.sys.Fs.write_atomic(stage,data) catch {_=>fail front_error("this computer can't save $path: could not atomically write the worker report")}
+    "{\"done\":${std.json.encode(verdict)}}"
+}
 fn durable_child_answer(lib:hopper.checker.Library,cache:str,root:str,j:WorkerJob,stage:str,capacity:u64)->Option<str>
     needs {std.sys.Fs,hopper.network.ByteDigest} fails {FrontError,hopper.network.NetworkError,hopper.modrinth.Error,std.json.Bad}{
     let ready=match worker_metadata(j)?{
@@ -190,10 +198,9 @@ fn durable_child_answer(lib:hopper.checker.Library,cache:str,root:str,j:WorkerJo
         _=>fail front_error("Internal cache worker received non-Ready job"),
     }
     let sha=ready.version.sha512.clone()
-    let .Some(c)=hopper.network.checked_cache_hit(lib,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})? else{return .None}
+    let .Some(report)=hopper.network.checked_cache_hit_worker_report(lib,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})? else{return .None}
     if sha is .Some(d)&&hopper.network.cache_name(d) is .Some(name){let _=worker_touch_cache(std.path.join(cache,name))}
-    let report=std.json.decode<hopper.checker.UpstreamReport>(std.json.encode(c.checked.report))?
-    .Some(worker_save(root,j.report,report,.Some(stage.clone()))?)
+    .Some(durable_save_horizon(root,j.report,move report,stage)?)
 }
 fn durable_child_loop(cache:str,library:str,dir:str,expected:str,generation:u64)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Clock,std.os.Libc,hopper.network.ByteDigest} fails {FrontError,std.sys.IoError,hopper.checker.LibraryError}{
     let .Some(root)=std.sys.Env.var("HOPPER_BLOOD_WORKER_REPORT_DIR") else{fail front_error("Set HOPPER_BLOOD_WORKER_REPORT_DIR to an existing owner-controlled output directory")}
@@ -218,11 +225,14 @@ fn durable_child_loop(cache:str,library:str,dir:str,expected:str,generation:u64)
         let ct=token.to_str() catch {_=>fail front_error("Invalid native cache worker control UTF8")}
         let ctl=std.json.decode<DurableControl>(ct) catch {_=>fail front_error("Invalid native cache worker control")}
         if ctl.generation!=generation||ctl.sequence!=seq+1u64{fail front_error("Native cache worker generation/job mismatch")}
-        let line=std.sys.Fs.read_regular_bounded_nofollow(input,MAX_JOB_LINE)?
-        let .Some(size)=durable_admission(line.view_of()) else{fail front_error("Internal cache worker received inadmissible job")}
-        if size>DURABLE_MAX_BYTES-bytes{fail front_error("Native cache worker generation byte bound")}
-        let body=line.to_str() catch {_=>fail front_error("a job that can't be read: input is not UTF-8")}
-        let job=std.json.decode<WorkerJob>(body) catch {e=>fail front_error("a job that can't be read: ${e.format()}")}
+        let (size,job)={
+            let line=std.sys.Fs.read_regular_bounded_nofollow(input,MAX_JOB_LINE)?
+            let .Some(size)=durable_admission(line.view_of()) else{fail front_error("Internal cache worker received inadmissible job")}
+            if size>DURABLE_MAX_BYTES-bytes{fail front_error("Native cache worker generation byte bound")}
+            let body=std.bytes.Bytes.into_str(move line) catch {_=>fail front_error("a job that can't be read: input is not UTF-8")}
+            let job=std.json.decode<WorkerJob>(body) catch {e=>fail front_error("a job that can't be read: ${e.format()}")}
+            (size,move job)
+        }
         let existing:Option<std.sys.Stat>=try std.sys.Fs.lstat(stage)
         if existing is .Some{fail front_error("Native cache worker private stage already exists")}
         let out=try {durable_child_answer(lib,cache,root,job,stage,capacity)?} catch{
