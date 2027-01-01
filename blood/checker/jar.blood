@@ -328,11 +328,10 @@ fn grouped_other(read: Reading, neoforge: bool) -> Vec<OtherCode> {
         groups.push_entry(move pkg,c.clone())
     }
     let out: Vec<OtherCode> = []
-    for (pkg, classes) in groups.entries() {
-        let sorted = classes.clone()
-        sorted.sort()
-        out.push(OtherCode { package: pkg.clone(), classes: sorted })
-    }
+    // Classes were appended in ordered read.other key order.
+    groups.for_each(|pkg:str,classes:Vec<str>| -> (){
+        out.push(OtherCode{package:pkg.clone(),classes:classes.clone()})
+    })
     out.sort_by_key { c => c.package.clone() }
     out
 }

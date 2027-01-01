@@ -53,17 +53,18 @@ pub fn known_mod(id: str) -> bool {
     ]
     ids.contains(id)
 }
-pub fn map_class(l: Library, class: str) -> bool {
-    if l.known.contains_str(class) { return true }
-    let prefixes: Vec<str> = [
+// The broad original prefixes are unconditional mapping membership. Check them
+// first so hot Minecraft/loader refs avoid a known-vector lookup entirely.
+const MAPPED_CLASS_PREFIXES:Vec<str>=[
         "net.minecraft.", "com.mojang.", "net.fabricmc.fabric.api.", "net.neoforged.neoforge.",
         "net.neoforged.bus.api.", "net.neoforged.fml.", "me.shedaniel.clothconfig2.",
         "me.shedaniel.autoconfig.", "dev.isxander.yacl3.", "com.terraformersmc.modmenu.",
         "fuzs.forgeconfigapiport.", "dev.architectury.", "eu.midnightdust.lib.",
         "com.electronwill.nightconfig.",
     ]
-    for p in prefixes { if class.starts_with(p) { return true } }
-    false
+pub fn map_class(l:Library,class:str)->bool{
+    for p in MAPPED_CLASS_PREFIXES{if class.starts_with(p){return true}}
+    l.is_known_class(class)
 }
 pub fn compat_target(class: str) -> bool {
     let prefixes: Vec<str> = [
@@ -174,7 +175,9 @@ fn dedup_text(items: Vec<str>) -> Vec<str> {
 }
 pub fn classify(l: Library, input: Input) -> Classification {
     let refs = input.refs.clone()
-    refs.sort()
+    let refs_sorted=true
+    for i in 1u64..refs.len(){if refs[i-1u64].cmp(refs[i]) is .Greater{refs_sorted=false;break}}
+    if !refs_sorted{refs.sort()}
     let matched = std.Set.new<str>()
     for r in refs {
         if r.member is .Some && l.find_indices(r.class, r.member).len() > 0u64 {
@@ -183,9 +186,15 @@ pub fn classify(l: Library, input: Input) -> Classification {
     }
     let rows: Vec<Mapped> = []
     let seen_rows=std.Set.new<str>()
-    let own=std.Set.new<str>()
-    for c in input.own_classes{let _=own.insert(c.clone())}
-    let unknown: Map<str, Vec<str>> = Map.new()
+    let own=input.own_classes.clone()
+    let own_sorted=true
+    for i in 1u64..own.len(){if own[i-1u64].cmp(own[i]) is .Greater{own_sorted=false;break}}
+    if !own_sorted{own.sort()}
+    // Scanner inputs are ordered Ref keys. Group unknown classes without a
+    // second hash table and without cloning member vectors into output.
+    let unknown_rows:Vec<Unknown>=[]
+    let unknown_class:Option<str>=.None
+    let unknown_members:Vec<str>=[]
     for r in refs {
         if !map_class(l, r.class) { continue }
         if r.member is .None && matched.contains_str(r.class) { continue }
@@ -194,21 +203,20 @@ pub fn classify(l: Library, input: Input) -> Classification {
             add_index_rows(mut rows,mut seen_rows,l,found,r,"call",.Horizon)
             continue
         }
-        if own.contains_str(r.class) { continue }
+        if (try own.binary_search(r.class)) is .Ok{continue}
+        if unknown_class is .Some(class)&&class!=r.class{
+            if unknown_members.len()>0u64||!l.is_known_class(class){
+                unknown_rows.push(Unknown{class:class.clone(),members:move unknown_members})
+            }
+            unknown_members=[];unknown_class=.None
+        }
+        if unknown_class is .None{unknown_class=.Some(r.class.clone())}
         if r.member is .Some(m){
-            // refs is sorted by complete Ref, so member duplicates for the
-            // same unknown class are adjacent; append without cloning a vector.
-            let duplicate=false
-            if unknown.get_view_str(r.class) is .Some(members){if members.len()>0u64&&members[members.len()-1u64]==m{duplicate=true}}
-            if !duplicate{unknown.push_entry(r.class.clone(),m.clone())}
-        }else if unknown.get_view_str(r.class) is .None{unknown.insert(r.class.clone(),[])}
+            if unknown_members.len()==0u64||unknown_members[unknown_members.len()-1u64]!=m{unknown_members.push(m.clone())}
+        }
     }
-    let unknown_rows: Vec<Unknown> = []
-    for (class, members) in unknown.entries() {
-        if members.len() == 0u64 && l.known.contains_str(class) { continue }
-        let sorted = members.clone()
-        sorted.sort()
-        unknown_rows.push(Unknown { class: class.clone(), members: sorted })
+    if unknown_class is .Some(class){
+        if unknown_members.len()>0u64||!l.is_known_class(class){unknown_rows.push(Unknown{class:class.clone(),members:move unknown_members})}
     }
     unknown_rows.sort_by { (a: Unknown, b: Unknown) -> std.Ordering =>
         if a.members.len() != b.members.len() { b.members.len().cmp(a.members.len()) } else { a.class.cmp(b.class) }

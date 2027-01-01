@@ -41,16 +41,17 @@ pub struct On { hook: Option<str>, host: Option<str>, shown: str, notes: str, st
 @derive(Show)
 pub struct LibraryError { path: str, message: str }
 
-// One compact contiguous member bucket per class, sorted by member then source
-// order. Avoid one hash table/vector allocation per full Ref on small fresh
-// library loads, while retaining logarithmic exact-member lookup.
+// One flat exact key index. Avoid a separate heap vector per class or full
+// Ref; structural class/member sort and source index preserve lookup order.
 @derive(Eq, Ord, Show)
-struct NamedIndex {member:Option<str>,at:u64}
+struct NamedIndex {class:str,member:Option<str>,at:u64}
 pub struct Library {
     entries: Vec<Entry>,
-    by_class: Map<str, Vec<NamedIndex>>,
-    by_id: Map<str, u64>,
-    known: std.Set<str>,
+    named: Vec<NamedIndex>,
+    // Filesystem mappings and sorted JSON need no duplicate ID hash table.
+    // Unsorted JSON preserves its original order and last-ID lookup via Map.
+    by_id: Option<Map<str,u64>>,
+    known: Vec<str>,
 }
 
 pub fn status_text(s: Status) -> str {
@@ -78,6 +79,7 @@ fn word_char(s: str) -> bool {
 }
 pub fn target_words(t: Target, text: str) -> str {
     if t is .Horizon { return text.clone() }
+    if !text.contains("Horizon")&&!text.contains("#[mod_api::horizon_mod]"){return text.clone()}
     let input = text.replace("#[mod_api::horizon_mod]", "#[mod_api::sunrise_mod]")
     let out: str = ""
     let at: u64 = 0
@@ -213,57 +215,82 @@ pub fn parse_entry(text: str, id: str) -> Entry fails { LibraryError } {
         LibraryError { message, .. } => fail LibraryError { path: id.clone(), message: message.clone() },
     }
 }
-pub fn Library.new(move entries: Vec<Entry>) -> Library {
-    let by_class = Map.new<str, Vec<NamedIndex>>()
-    let by_id = Map.new<str, u64>()
-    let known = std.Set.new<str>()
-    for at in 0u64..entries.len() {
-        let e = entries[at]
-        by_id.insert(e.id.clone(), at)
-        let keys=e.keys()
-        if keys.len()>1u64{keys.sort();keys.dedup()}
-        for key in keys {
-            // Dedup only identical full structural keys of this source entry;
-            // unlike a composite string, the class/member boundary is exact.
-            let bucket=by_class.ensure_str(key.class,[])
-            by_class.push_at(bucket,NamedIndex{member:key.member.clone(),at})
-            let class = key.class.clone()
-            loop {
-                // Previously known classes already have their full ancestor
-                // chain in this set; stop once the existing chain is reached.
-                if !known.insert(class.clone()){break}
-                if (try std.text.rfind(class, r#"$"#)) is .Ok(n) {
-                    class = class[0u64..n].clone()
-                } else { break }
-            }
+fn append_named(mut named:Vec<NamedIndex>,class:str,member:Option<str>,at:u64){
+    named.push(NamedIndex{class:class.clone(),member:member.clone(),at})
+}
+// Derive the exact existing known-class set from structural index rows, once
+// per unique class. No hash table retained beside the flat exact key index.
+// Nested Java class ancestors, including unusual dollar-name boundaries, are
+// still included exactly as before; sort/dedup yields deterministic lookup.
+fn known_from_named(named:Vec<NamedIndex>)->Vec<str>{
+    let known:Vec<str>=[]
+    let previous:Option<str>=.None
+    for row in named{
+        if previous is .Some(p)&&p==row.class{continue}
+        previous=.Some(row.class.clone())
+        let ancestor=row.class.clone()
+        loop{
+            known.push(ancestor.clone())
+            if (try std.text.rfind(ancestor,r#"$"#)) is .Ok(n){ancestor=ancestor[0u64..n].clone()}
+            else{break}
         }
     }
-    by_class.for_each_mut(|class:str,mut indices:Vec<NamedIndex>| -> () {
-        if indices.len()>1u64{indices.sort()}
-    })
-    Library { entries, by_class, by_id, known }
+    known.sort();known.dedup();known
+}
+pub fn Library.new(move entries: Vec<Entry>) -> Library {
+    let named:Vec<NamedIndex>=Vec.with_capacity(entries.len())
+    let sorted=true
+    for i in 1u64..entries.len(){if entries[i-1u64].id.cmp(entries[i].id) is .Greater{sorted=false;break}}
+    let by_id:Option<Map<str,u64>>=.None
+    if !sorted{
+        let ids=Map.new<str,u64>()
+        for at in 0u64..entries.len(){ids.insert(entries[at].id.clone(),at)}
+        by_id=.Some(move ids)
+    }
+    for at in 0u64..entries.len(){
+        let e=entries[at]
+        // Index primary and aliases directly, without building an Entry.keys
+        // temporary Vec for every parsed mapping. Global structural dedup
+        // removes repeated aliases of the same entry, not duplicate public IDs.
+        append_named(mut named,e.from.class,e.from.member,at)
+        for alias in e.from.aliases{
+            let key=split_key(alias)
+            append_named(mut named,key.class,key.member,at)
+        }
+    }
+    named.sort();named.dedup()
+    let known=known_from_named(named)
+    Library{entries,named,by_id,known}
 }
 pub fn Library.entry(l: Library, id: str) -> Option<Entry> {
-    if l.by_id.lookup(id) is .Some(at) { .Some(l.entries[at].clone()) } else { .None }
+    if l.by_id is .Some(ids){
+        if ids.lookup(id) is .Some(at){return .Some(l.entries[at].clone())}
+        return .None
+    }
+    // Upper bound preserves Map.insert's last duplicate-id semantics.
+    let lo=0u64;let hi=l.entries.len()
+    while lo<hi{
+        let mid=lo+(hi-lo)/2u64
+        if l.entries[mid].id.cmp(id) is .Greater{hi=mid}else{lo=mid+1u64}
+    }
+    if lo>0u64&&l.entries[lo-1u64].id==id{.Some(l.entries[lo-1u64].clone())}else{.None}
 }
-pub fn Library.known_classes(l: Library) -> Vec<str> {
-    let classes: Vec<str> = []
-    for c in l.known.items_view() { classes.push(c.clone()) }
-    classes.sort()
-    classes
-}
+pub fn Library.known_classes(l:Library)->Vec<str>{l.known.clone()}
+pub fn Library.is_known_class(l:Library,class:str)->bool{(try l.known.binary_search(class)) is .Ok}
 fn named(l: Library, class: str, member: Option<str>) -> Vec<u64> {
     let out:Vec<u64>=[]
-    if l.by_class.get_view_str(class) is .Some(indices){
-        // Lower bound then contiguous equal-member range. The secondary source
-        // index sort preserves precisely the previous public lookup order.
-        let lo=0u64;let hi=indices.len()
-        while lo<hi{
-            let mid=lo+(hi-lo)/2u64
-            if indices[mid].member.cmp(member) is .Less{lo=mid+1u64}else{hi=mid}
-        }
-        let i=lo
-        while i<indices.len()&&indices[i].member==member{out.push(indices[i].at);i+=1u64}
+    let lo=0u64;let hi=l.named.len()
+    while lo<hi{
+        let mid=lo+(hi-lo)/2u64
+        let k=l.named[mid]
+        let order=k.class.cmp(class)
+        if order is .Less||(order is .Equal&&k.member.cmp(member) is .Less){lo=mid+1u64}else{hi=mid}
+    }
+    let i=lo
+    while i<l.named.len(){
+        let k=l.named[i]
+        if k.class!=class||k.member!=member{break}
+        out.push(k.at);i+=1u64
     }
     out
 }
@@ -323,7 +350,7 @@ fn library_paths(dir:str)->LibraryPaths needs {std.sys.Fs}{
     LibraryPaths{files:paths}
 }
 fn load_library_part(dir:str,files:[str],start:u64,end:u64)->Result<Vec<Entry>,LibraryError> needs {std.sys.Fs}{
-    let entries:Vec<Entry>=[]
+    let entries:Vec<Entry>=Vec.with_capacity(end-start)
     for i in start..end{
         let parsed:Result<Entry,LibraryError>=try read_library_entry(dir,files[i])
         match move parsed{
@@ -333,12 +360,12 @@ fn load_library_part(dir:str,files:[str],start:u64,end:u64)->Result<Vec<Entry>,L
     }
     .Ok(entries)
 }
-pub fn Library.load_parallel(dir: str) -> Library needs { std.sys.Fs,std.tasks.Tasks } fails { LibraryError } {
+fn parallel_entries(dir:str)->Vec<Entry> needs {std.sys.Fs,std.tasks.Tasks} fails {LibraryError}{
     let paths=library_paths(dir);let n=paths.files.len()
-    let entries:Vec<Entry>=[]
+    let entries:Vec<Entry>=Vec.with_capacity(n)
     if n<128u64{
         match load_library_part(dir,paths.files,0u64,n){
-            .Ok(rows)=>{for e in rows{entries.push(e.clone())}},
+            .Ok(rows)=>{for e in move rows{entries.push(move e)}},
             .Err(e)=>fail e,
         }
     }else{
@@ -353,16 +380,20 @@ pub fn Library.load_parallel(dir: str) -> Library needs { std.sys.Fs,std.tasks.T
                 load_library_part(dir,paths.files,n*i/workers,n*(i+1u64)/workers)
             })
         }
-        for part in parts{
-            match part{
-                .Ok(rows)=>{for e in rows{entries.push(e.clone())}},
-                .Err(e)=>fail e.clone(),
+        for part in move parts{
+            match move part{
+                .Ok(rows)=>{for e in move rows{entries.push(move e)}},
+                .Err(e)=>fail e,
             }
         }
     }
     if paths.pending is .Some(e){fail e}
     entries.sort_by_key { e => e.id.clone() }
-    Library.new(move entries)
+    move entries
+}
+pub fn Library.load_parallel(dir:str)->Library needs {std.sys.Fs,std.tasks.Tasks} fails {LibraryError}{
+    // Drop file path strings and completed shard vectors before index build.
+    Library.new(parallel_entries(dir)?)
 }
 
 pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryError } {
