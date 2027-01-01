@@ -727,3 +727,79 @@ qualifier/ownership-aware drafts, oracle vectors, comparison receipts
 and earlier-draft stability. This developer tooling does not alter any
 production port ledger status or claim the generated adapters are
 already wired to the production Java converter.
+
+### Real retained-context Result/Option adapters (wave 11)
+
+The aggregate module now also audits a complex owner's actual receiver.
+If the original receiver is an immutable reference and the AST proves
+that neither the method nor its resolved calls access the receiver,
+the generated function omits it and records the **complete original
+owner declaration** as provenance. The same proof is checked for
+recursive calls (notably `Writer::cast`); a self call that depends on
+unknown or mutable owner state is refused. An alternative, narrow
+read-only projection accepts only the exact touched, independently
+Copy-capable scalar/record fields of the owner. It passes those fields
+as named inputs, not a reconstructed or incomplete owner. Mixed
+unresolved method/field effects, foreign calls, hidden or mutable
+receiver operations are refused.
+
+New actual original families are:
+
+- `Writer::{id,place,same_game,game_field,cast}` and `is_id`:
+  receiver-independent identifier expressions, index checks, game
+  field access and comparison, and the original recursive number-cast
+  rules, including nonnumeric and malformed original input behavior;
+- `Writer::path`: read-only `class` and `outside` receiver projection;
+- `Class::place`: read-only `Place` receiver projection, emitting the
+  actual `Place { file, class }` layout.
+
+The AST lowerer supports exact `Result<T,String>` aliases (including
+the real original `Res<T>` alias), `Option<T>` constructors, typed
+fallible return/propagation, tuple patterns and read-only projected
+field expressions. It checks the original generic error helper
+declaration's actual body before lowering the helper, and does not
+assume that every function with a familiar name has standard error
+semantics. Signed-decimal parse acceptance is checked using the
+original width, exact ASCII sign/digit rules and bounded accumulation;
+unknown number widths and effectful conversions are refused. Older
+field, enum, string and closed aggregate drafts are preserved.
+
+The proof copies the **complete original core workspace** and appends
+private fixture-only instrumentation; it does not recreate a reduced
+`Writer`, `Own`, `Class`, `Ty` or `Ex`. Rust compiles the actual
+upstream source using the original pinned Cargo lock, builds real
+tree-sitter AST sources, constructs the original `Own` and `Writer`
+with their genuine constructors, and invokes the original method
+bodies. Test wrappers merely make private fields/results observable.
+The generated Blood modules then compare complete returned record
+fields, precise errors/absence, original tag/literal/form state,
+whitespace, arbitrary UTF-8, signed decimal boundaries, huge values
+and real per-file/nested class ownership cases. The original full-core
+reference passed, and **3,597 actual-derived input vectors, 17,387
+assertions, and 150/150 test groups** passed on both Blood VM and native.
+All 30 Rust unit tests and 54 prior negative/reference/compiler checks
+passed. Eight new actual methods were compiler-tested; all 69 prior
+actual draft bodies and all eight final new draft bodies remain
+byte-identical after structural hardening. Shared immutable AST module
+cache and a structural preflight prevent unsupported large methods
+from exhausting the ledger scan deadline. The pinned snapshot had
+476 pending rows, all 476 matched, 56 draftable (+8), 420 refused,
+and zero unmatched. There is no production
+migration or wiring claim.
+
+Reproduce under pinned Rust/Blood/LLVM:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/context_result_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/context-result-proof-new
+```
+
+An optional `--target` reuses an already pinned local Cargo build
+cache; the original crate dependencies must be cached for the offline
+test run. The proof receipt is
+[proof/translator-wave11-proof-summary.json](proof/translator-wave11-proof-summary.json).

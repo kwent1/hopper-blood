@@ -8,6 +8,10 @@ enum A {
     Bool,
     U8,
     U64,
+    I32,
+    Result(Box<A>, Box<A>),
+    Option(Box<A>),
+    Tuple(Vec<A>),
     Named(String),
     Boxed(Box<A>),
     Unit,
@@ -19,13 +23,17 @@ impl A {
             A::Bool => "bool".into(),
             A::U8 => "u8".into(),
             A::U64 => "u64".into(),
+            A::I32 => "i32".into(),
+            A::Result(a, b) => format!("Result<{},{}>", a.blood(), b.blood()),
+            A::Option(a) => format!("Option<{}>", a.blood()),
+            A::Tuple(xs) => format!("({})", xs.iter().map(A::blood).collect::<Vec<_>>().join(",")),
             A::Named(n) => n.clone(),
             A::Boxed(a) => format!("Box<{}>", a.blood()),
             A::Unit => "()".into(),
         }
     }
     fn scalar(&self) -> bool {
-        matches!(self, A::Text | A::Bool | A::U8 | A::U64)
+        matches!(self, A::Text | A::Bool | A::U8 | A::U64 | A::I32)
     }
 }
 #[derive(Clone)]
@@ -129,18 +137,159 @@ fn moddir(path: &str) -> Option<std::path::PathBuf> {
         Some(par.join(p.file_stem()?))
     }
 }
+fn lifetime_impl(im: &ItemImpl, own: &str) -> bool {
+    if !im.attrs.iter().all(doc) || im.generics.where_clause.is_some() || im.trait_.is_some() {
+        return false;
+    }
+    let Type::Path(p) = im.self_ty.as_ref() else { return false };
+    if p.qself.is_some() || p.path.segments.len() != 1 || p.path.segments[0].ident != own {
+        return false;
+    }
+    let names = im
+        .generics
+        .params
+        .iter()
+        .map(|p| match p {
+            GenericParam::Lifetime(l) if l.bounds.is_empty() => Some(l.lifetime.ident.to_string()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>();
+    let Some(names) = names else { return false };
+    match &p.path.segments[0].arguments {
+        PathArguments::None => names.is_empty(),
+        PathArguments::AngleBracketed(a) => {
+            let actual = a
+                .args
+                .iter()
+                .map(|a| match a {
+                    GenericArgument::Lifetime(l) => Some(l.ident.to_string()),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>();
+            actual.is_some_and(|xs| {
+                xs.iter().all(|x| x == "_" || names.contains(x))
+                    && names.iter().all(|n| xs.iter().filter(|x| *x == n).count() == 1)
+            })
+        }
+        _ => false,
+    }
+}
+fn receiver_plan(body: &Block) -> Option<BTreeSet<String>> {
+    struct Scan {
+        ok: bool,
+        fields: BTreeSet<String>,
+        calls: bool,
+    }
+    impl<'a> Visit<'a> for Scan {
+        fn visit_expr_method_call(&mut self, m: &'a ExprMethodCall) {
+            if matches!(m.receiver.as_ref(),Expr::Path(p) if p.path.is_ident("self")) {
+                self.calls = true;
+                for a in &m.args {
+                    self.visit_expr(a)
+                }
+            } else {
+                visit::visit_expr_method_call(self, m)
+            }
+        }
+        fn visit_expr_field(&mut self, f: &'a ExprField) {
+            if matches!(f.base.as_ref(),Expr::Path(p) if p.path.is_ident("self")) {
+                if let Member::Named(n) = &f.member {
+                    self.fields.insert(n.to_string());
+                } else {
+                    self.ok = false
+                }
+            } else {
+                visit::visit_expr_field(self, f)
+            }
+        }
+        fn visit_expr_assign(&mut self, a: &'a ExprAssign) {
+            if tokens(&a.left).split_whitespace().any(|n| n == "self") {
+                self.ok = false
+            }
+            visit::visit_expr_assign(self, a)
+        }
+        fn visit_path(&mut self, p: &'a syn::Path) {
+            if p.segments.iter().any(|s| s.ident == "self" || s.ident == "Self") {
+                self.ok = false
+            }
+            visit::visit_path(self, p)
+        }
+        fn visit_macro(&mut self, m: &'a Macro) {
+            fn bad(t: proc_macro2::TokenStream) -> bool {
+                t.into_iter().any(|x| match x {
+                    proc_macro2::TokenTree::Ident(i) => i == "self" || i == "Self",
+                    proc_macro2::TokenTree::Group(g) => bad(g.stream()),
+                    _ => false,
+                })
+            }
+            if bad(m.tokens.clone()) {
+                self.ok = false
+            }
+        }
+    }
+    let mut scan = Scan { ok: true, fields: BTreeSet::new(), calls: false };
+    scan.visit_block(body);
+    (scan.ok && (!scan.calls || scan.fields.is_empty())).then_some(scan.fields)
+}
+// Cheap fail-closed structural preflight prevents unsupported large Writer
+// methods from repeatedly reparsing an entire source module.
+fn closed_expr_subset(body: &Block) -> bool {
+    struct Shape(bool);
+    impl<'a> Visit<'a> for Shape {
+        fn visit_expr(&mut self, e: &'a Expr) {
+            if !matches!(
+                e,
+                Expr::Tuple(_)
+                    | Expr::Path(_)
+                    | Expr::Lit(_)
+                    | Expr::Paren(_)
+                    | Expr::Group(_)
+                    | Expr::Reference(_)
+                    | Expr::Field(_)
+                    | Expr::Unary(_)
+                    | Expr::Binary(_)
+                    | Expr::MethodCall(_)
+                    | Expr::Call(_)
+                    | Expr::Struct(_)
+                    | Expr::If(_)
+                    | Expr::Block(_)
+                    | Expr::Match(_)
+                    | Expr::Macro(_)
+                    | Expr::Return(_)
+                    | Expr::Assign(_)
+                    | Expr::Try(_)
+            ) {
+                self.0 = false;
+                return;
+            }
+            visit::visit_expr(self, e)
+        }
+        fn visit_macro(&mut self, m: &'a Macro) {
+            if !m.path.is_ident("format") && !m.path.is_ident("matches") {
+                self.0 = false
+            }
+        }
+    }
+    let mut s = Shape(true);
+    s.visit_block(body);
+    s.0
+}
 struct R {
     root: String,
-    modules: BTreeMap<String, Module>,
+    modules: BTreeMap<String, std::rc::Rc<Module>>,
     schemas: BTreeMap<String, Schema>,
     busy: BTreeMap<String, String>,
     functions: BTreeMap<String, Function>,
     rendered: BTreeMap<String, String>,
     rendering: BTreeSet<String>,
     root_fn: String,
+    context_owner: Option<String>,
+    context_fields: BTreeMap<String, A>,
+    evidence: BTreeMap<(String, String), Evidence>,
+    helpers: BTreeMap<String, String>,
 }
 impl R {
-    fn module(&mut self, path: &str) -> Option<Module> {
+    fn module(&mut self, path: &str) -> Option<std::rc::Rc<Module>> {
         if let Some(m) = self.modules.get(path) {
             return Some(m.clone());
         }
@@ -167,7 +316,7 @@ impl R {
             return None;
         }
         let imports = im.into_iter().map(|(n, v)| (n, v.into_iter().next().unwrap())).collect();
-        let m = Module { text, items: parsed.items, imports };
+        let m = std::rc::Rc::new(Module { text, items: parsed.items, imports });
         self.modules.insert(path.into(), m.clone());
         Some(m)
     }
@@ -195,6 +344,8 @@ impl R {
             .filter(|i| match i {
                 Item::Struct(x) => x.ident == name,
                 Item::Enum(x) => x.ident == name,
+                Item::Type(x) => x.ident == name,
+                Item::Fn(x) => x.sig.ident == name,
                 _ => false,
             })
             .cloned()
@@ -297,6 +448,9 @@ impl R {
                 Item::Type(x) => x.ident == n,
                 Item::Trait(x) => x.ident == n,
                 Item::Mod(x) => x.ident == n,
+                Item::Fn(x) => x.sig.ident == n,
+                Item::Const(x) => x.ident == n,
+                Item::Static(x) => x.ident == n,
                 _ => false,
             })
         {
@@ -309,6 +463,9 @@ impl R {
         match t {
             Type::Reference(r) if r.mutability.is_none() => self.kind(module, &r.elem, owner),
             Type::Tuple(t) if t.elems.is_empty() => Some(A::Unit),
+            Type::Tuple(t) if t.elems.len() >= 2 => {
+                Some(A::Tuple(t.elems.iter().map(|x| self.kind(module, x, owner)).collect::<Option<Vec<_>>>()?))
+            }
             Type::ImplTrait(t) => {
                 // Explicit adapter: caller performs original Into<String>
                 // coercion. Arbitrary trait code is never synthesized.
@@ -336,6 +493,56 @@ impl R {
             Type::Path(p) if p.qself.is_none() && p.path.leading_colon.is_none() && p.path.segments.len() == 1 => {
                 let s = p.path.segments.first()?;
                 let n = s.ident.to_string();
+                if n == "Option" || n == "Result" {
+                    self.unshadowed(module, &n)?;
+                    let PathArguments::AngleBracketed(a) = &s.arguments else { return None };
+                    let ts = a
+                        .args
+                        .iter()
+                        .map(|x| match x {
+                            GenericArgument::Type(t) => self.kind(module, t, owner),
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>()?;
+                    return match (n.as_str(), ts.as_slice()) {
+                        ("Option", [a]) => Some(A::Option(Box::new(a.clone()))),
+                        ("Result", [a, b]) => Some(A::Result(Box::new(a.clone()), Box::new(b.clone()))),
+                        _ => None,
+                    };
+                }
+                if !s.arguments.is_none() && n != "Box" {
+                    let (path, item) = self.resolve(module, &n, 0)?;
+                    let Item::Type(alias) = item else { return None };
+                    if !alias.attrs.iter().all(doc) || alias.generics.params.len() != 1 || alias.generics.where_clause.is_some() {
+                        return None;
+                    }
+                    let GenericParam::Type(g) = alias.generics.params.first()? else { return None };
+                    if !g.bounds.is_empty() || g.default.is_some() {
+                        return None;
+                    }
+                    let Type::Path(p) = alias.ty.as_ref() else { return None };
+                    if p.path.segments.len() != 1 || p.path.segments[0].ident != "Result" {
+                        return None;
+                    }
+                    self.unshadowed(&path, "Result")?;
+                    self.unshadowed(&path, "String")?;
+                    let PathArguments::AngleBracketed(ps) = &p.path.segments[0].arguments else { return None };
+                    if ps.args.len() != 2
+                        || !matches!(&ps.args[0],GenericArgument::Type(Type::Path(p)) if p.path.is_ident(&g.ident))
+                        || !matches!(&ps.args[1],GenericArgument::Type(Type::Path(p)) if p.path.is_ident("String"))
+                    {
+                        return None;
+                    }
+                    let PathArguments::AngleBracketed(a) = &s.arguments else { return None };
+                    if a.args.len() != 1 {
+                        return None;
+                    };
+                    let GenericArgument::Type(t) = a.args.first()? else { return None };
+                    let value = self.kind(module, t, owner)?;
+                    let src = span_text(&self.module(&path)?.text, alias.span());
+                    self.evidence.insert((path.clone(), n.clone()), Evidence { path, symbol: n, source: src });
+                    return Some(A::Result(Box::new(value), Box::new(A::Text)));
+                }
                 if n == "Box" {
                     self.unshadowed(module, "Box")?;
                     let PathArguments::AngleBracketed(a) = &s.arguments else { return None };
@@ -355,6 +562,7 @@ impl R {
                     }
                     "bool" => Some(A::Bool),
                     "u8" => Some(A::U8),
+                    "i32" => Some(A::I32),
                     "usize" | "u64" => Some(A::U64),
                     "Self" => Some(A::Named(owner?.into())),
                     _ => {
@@ -487,9 +695,67 @@ impl R {
         self.schemas.insert(n.into(), Schema { module: defined, shape, copy, eq, src: span_text(&m.text, item.span()), text });
         Some(())
     }
+    fn error_helper(&mut self, module: &str, n: &str) -> Option<()> {
+        let (path, item) = self.resolve(module, n, 0)?;
+        let Item::Fn(f) = item else { return None };
+        if f.sig.ident != n
+            || !f.attrs.iter().all(doc)
+            || f.sig.asyncness.is_some()
+            || f.sig.unsafety.is_some()
+            || f.sig.abi.is_some()
+            || f.sig.generics.params.len() != 1
+            || f.sig.generics.where_clause.is_some()
+            || f.sig.inputs.len() != 1
+        {
+            return None;
+        }
+        let GenericParam::Type(g) = f.sig.generics.params.first()? else { return None };
+        if !g.bounds.is_empty() || g.default.is_some() {
+            return None;
+        }
+        let FnArg::Typed(arg) = f.sig.inputs.first()? else { return None };
+        let Pat::Ident(p) = arg.pat.as_ref() else { return None };
+        if p.by_ref.is_some() || p.mutability.is_some() || p.subpat.is_some() {
+            return None;
+        }
+        if !matches!(arg.ty.as_ref(), Type::ImplTrait(_)) || self.kind(&path, &arg.ty, None)? != A::Text {
+            return None;
+        }
+        let ReturnType::Type(_, t) = &f.sig.output else { return None };
+        let Type::Path(ret) = t.as_ref() else { return None };
+        if ret.path.segments.len() != 1 {
+            return None;
+        }
+        let r = &ret.path.segments[0];
+        let PathArguments::AngleBracketed(a) = &r.arguments else { return None };
+        if a.args.len() != 1 || !matches!(a.args.first()?,GenericArgument::Type(Type::Path(p)) if p.path.is_ident(&g.ident)) {
+            return None;
+        }
+        let alias = &r.ident;
+        let synthetic: Type = parse_quote!(#alias<String>);
+        if self.kind(&path, &synthetic, None)? != A::Result(Box::new(A::Text), Box::new(A::Text)) {
+            return None;
+        }
+        self.unshadowed(&path, "Err")?;
+        let [Stmt::Expr(Expr::Call(c), None)] = f.block.stmts.as_slice() else { return None };
+        if !matches!(c.func.as_ref(),Expr::Path(p) if p.path.is_ident("Err")) || c.args.len() != 1 {
+            return None;
+        }
+        let Expr::MethodCall(m) = c.args.first()? else { return None };
+        if m.method != "into"
+            || m.turbofish.is_some()
+            || !m.args.is_empty()
+            || !matches!(m.receiver.as_ref(),Expr::Path(x) if x.path.is_ident(&p.ident))
+        {
+            return None;
+        }
+        let src = span_text(&self.module(&path)?.text, f.span());
+        self.evidence.insert((path.clone(), n.into()), Evidence { path, symbol: n.into(), source: src });
+        Some(())
+    }
     fn copy(&self, k: &A) -> bool {
         match k {
-            A::Bool | A::U8 | A::U64 | A::Unit => true,
+            A::Bool | A::U8 | A::U64 | A::I32 | A::Unit => true,
             A::Named(n) => self.schemas.get(n).is_some_and(|s| s.copy),
             _ => false,
         }
@@ -510,15 +776,23 @@ impl R {
             return None;
         }
         let m = self.module(module)?;
+        let context = own.is_some_and(|o| self.context_owner.as_deref() == Some(o));
         let mut candidates = vec![];
         for i in &m.items {
             match i {
                 Item::Impl(im)
                     if own.is_some()
                         && im.trait_.is_none()
-                        && matches!(im.self_ty.as_ref(),Type::Path(p) if p.path.is_ident(own.unwrap())) =>
+                        && (if context {
+                            lifetime_impl(im, own.unwrap())
+                        } else {
+                            matches!(im.self_ty.as_ref(),Type::Path(p) if p.path.is_ident(own.unwrap()))
+                        }) =>
                 {
-                    if !im.attrs.iter().all(doc) || !im.generics.params.is_empty() || im.generics.where_clause.is_some() {
+                    if !im.attrs.iter().all(doc)
+                        || (!context && !im.generics.params.is_empty())
+                        || im.generics.where_clause.is_some()
+                    {
                         return None;
                     }
                     for it in &im.items {
@@ -550,9 +824,22 @@ impl R {
         {
             return None;
         }
+        if context && receiver_plan(&body)? != self.context_fields.keys().cloned().collect() {
+            return None;
+        }
         let mut params = vec![];
+        if context {
+            for (n, k) in &self.context_fields {
+                params.push(Param { n: format!("hopper_field_{n}"), k: k.clone(), by_move: false, mutable: false })
+            }
+        }
         for p in &sig.inputs {
             match p {
+                FnArg::Receiver(r) if context => {
+                    if r.colon_token.is_some() || r.reference.is_none() || r.mutability.is_some() {
+                        return None;
+                    }
+                }
                 FnArg::Receiver(r) if r.colon_token.is_none() && !(r.reference.is_some() && r.mutability.is_some()) => params
                     .push(Param {
                         n: "self".into(),
@@ -683,9 +970,28 @@ impl<'a> L<'a> {
         let owner = if path.segments.len() == 2 {
             path.segments.first()?.ident.to_string()
         } else if path.segments.len() == 1 {
-            let A::Named(t) = expected? else { return None };
-            self.r.variant_import(&self.f.module, &n, t, 0)?;
-            t.clone()
+            if let Some(A::Named(t)) = expected {
+                self.r.variant_import(&self.f.module, &n, t, 0)?;
+                t.clone()
+            } else if expected.is_none() && self.r.context_owner.is_some() {
+                let schemas = self.r.schemas.keys().cloned().collect::<Vec<_>>();
+                let matches = schemas
+                    .into_iter()
+                    .filter(|t| matches!(&self.r.schemas[t].shape,Shape::Enum(v) if v.contains_key(&n)))
+                    .collect::<Vec<_>>();
+                let mut resolved = vec![];
+                for t in matches {
+                    if self.r.variant_import(&self.f.module, &n, &t, 0).is_some() {
+                        resolved.push(t)
+                    }
+                }
+                if resolved.len() != 1 {
+                    return None;
+                }
+                resolved.pop()?
+            } else {
+                return None;
+            }
         } else {
             return None;
         };
@@ -703,14 +1009,15 @@ impl<'a> L<'a> {
                 let k = match i.suffix() {
                     "u8" => A::U8,
                     "usize" | "u64" => A::U64,
+                    "i32" => A::I32,
                     "" => expected?.clone(),
                     _ => return None,
                 };
-                if !matches!(k, A::U8 | A::U64) {
+                if !matches!(k, A::U8 | A::U64 | A::I32) {
                     return None;
                 }
                 let x = i.base10_parse::<u64>().ok()?;
-                if k == A::U8 && x > 255 {
+                if (k == A::U8 && x > 255) || (k == A::I32 && x > i32::MAX as u64) {
                     return None;
                 }
                 V::new(format!("{x}{}", k.blood()), k)
@@ -746,6 +1053,12 @@ impl<'a> L<'a> {
                 return Some(v);
             }
         }
+        if p.path.is_ident("None") {
+            self.r.unshadowed(&self.f.module, "Option")?;
+            if let Some(A::Option(k)) = expected {
+                return Some(V::new(".None", A::Option(k.clone())));
+            }
+        }
         let (o, n, ks) = self.variant(&p.path, expected)?;
         if !ks.is_empty() {
             return None;
@@ -757,6 +1070,23 @@ impl<'a> L<'a> {
     }
     fn expr(&mut self, e: &Expr, expected: Option<&A>) -> Option<V> {
         match e {
+            Expr::Tuple(t) if t.elems.len() >= 2 => {
+                let kinds = match expected {
+                    Some(A::Tuple(xs)) if xs.len() == t.elems.len() => Some(xs),
+                    None => None,
+                    _ => return None,
+                };
+                let mut vals = vec![];
+                for (i, e) in t.elems.iter().enumerate() {
+                    vals.push(self.expr(e, kinds.map(|xs| &xs[i]))?)
+                }
+                let k = A::Tuple(vals.iter().map(|v| v.k.clone()).collect());
+                Some(V {
+                    code: format!("({})", vals.iter().map(|v| v.code.clone()).collect::<Vec<_>>().join(", ")),
+                    k,
+                    owned: false,
+                })
+            }
             Expr::Path(p) => self.path(p, expected),
             Expr::Lit(l) => self.literal(&l.lit, expected),
             Expr::Paren(p) => self.expr(&p.expr, expected).map(|mut v| {
@@ -769,6 +1099,14 @@ impl<'a> L<'a> {
                 v
             }),
             Expr::Field(f) => {
+                if self.f.owner.as_ref() == self.r.context_owner.as_ref()
+                    && self.r.context_owner.is_some()
+                    && matches!(f.base.as_ref(),Expr::Path(p) if p.path.is_ident("self"))
+                {
+                    let Member::Named(n) = &f.member else { return None };
+                    let k = self.r.context_fields.get(&n.to_string())?.clone();
+                    return Some(V { code: format!("hopper_field_{n}"), owned: self.r.copy(&k), k });
+                }
                 let v = self.expr(&f.base, None)?;
                 let v = self.autoderef(v);
                 let A::Named(n) = &v.k else { return None };
@@ -824,6 +1162,63 @@ impl<'a> L<'a> {
                 if m.turbofish.is_some() {
                     return None;
                 }
+                if m.method == "is_ok" && m.args.is_empty() {
+                    if let Expr::MethodCall(p) = m.receiver.as_ref() {
+                        if p.method == "parse" && p.args.is_empty() {
+                            let g = p.turbofish.as_ref()?;
+                            if g.args.len() != 1 {
+                                return None;
+                            }
+                            let GenericArgument::Type(Type::Path(t)) = g.args.first()? else { return None };
+                            let bits = if t.path.is_ident("i8") {
+                                8
+                            } else if t.path.is_ident("i16") {
+                                16
+                            } else if t.path.is_ident("i32") {
+                                32
+                            } else {
+                                return None;
+                            };
+                            let text = self.read(&p.receiver, &A::Text)?;
+                            let helper = r#"priv fn hopper_signed_decimal_fits(s:str,positive:u64,negative:u64)->bool {
+    if s.is_empty(){return false}
+    let sign=s.starts_with("-")
+    let start=if sign||s.starts_with("+"){1u64}else{0u64}
+    if start==s.len(){return false}
+    let limit=if sign{negative}else{positive}
+    let n=0u64
+    for (i,c) in s.char_indices(){
+        if i<start{continue}
+        if c<48u32||c>57u32{return false}
+        let d=(c-48u32).to_u64()
+        if n>(limit-d)/10u64{return false}
+        n=n*10u64+d
+    }
+    true
+}"#;
+                            self.r.helpers.insert("signed_decimal_fits".into(), helper.into());
+                            let limit = 1u64 << (bits - 1);
+                            return Some(V::new(
+                                format!("hopper_signed_decimal_fits({},{}u64,{}u64)", text.code, limit - 1, limit),
+                                A::Bool,
+                            ));
+                        }
+                    }
+                }
+
+                if self.f.owner.as_ref() == self.r.context_owner.as_ref()
+                    && self.r.context_owner.is_some()
+                    && matches!(m.receiver.as_ref(),Expr::Path(p) if p.path.is_ident("self"))
+                {
+                    let own = self.f.owner.as_ref()?;
+                    let key = self.r.fn_load(&self.f.module, Some(own), &m.method.to_string())?;
+                    let def = self.r.functions.get(&key)?.clone();
+                    if def.params.len() != m.args.len() {
+                        return None;
+                    }
+                    let vals = m.args.iter().zip(&def.params).map(|(a, p)| self.read(a, &p.k)).collect::<Option<Vec<_>>>()?;
+                    return self.call(key, vals);
+                }
                 let v = self.expr(&m.receiver, None)?;
                 let method = m.method.to_string();
                 if method == "clone" && matches!(v.k, A::Boxed(_)) {
@@ -871,6 +1266,33 @@ impl<'a> L<'a> {
                     self.r.unshadowed(&self.f.module, "String")?;
                     return Some(V::new("\"\"", A::Text));
                 }
+                if s.len() == 1 && c.args.len() == 1 {
+                    let variant = s[0].ident.to_string();
+                    let k = match (variant.as_str(), expected) {
+                        ("Ok", Some(A::Result(a, _))) => Some((a.as_ref(), "Result")),
+                        ("Err", Some(A::Result(_, b))) => Some((b.as_ref(), "Result")),
+                        ("Some", Some(A::Option(a))) => Some((a.as_ref(), "Option")),
+                        _ => None,
+                    };
+                    if let Some((k, prelude)) = k {
+                        self.r.unshadowed(&self.f.module, prelude)?;
+                        self.r.unshadowed(&self.f.module, &variant)?;
+                        let v = self.read(c.args.first()?, k)?;
+                        if !v.owned && !self.r.copy(k) {
+                            return None;
+                        }
+                        return Some(V::new(format!(".{variant}({})", v.code), expected?.clone()));
+                    }
+                    if let Some(A::Result(_, err)) = expected {
+                        if **err == A::Text && self.r.error_helper(&self.f.module, &variant).is_some() {
+                            let v = self.read(c.args.first()?, &A::Text)?;
+                            return Some(V::new(
+                                format!(".Err({})", if v.owned { v.code } else { format!("{}.clone()", v.code) }),
+                                expected?.clone(),
+                            ));
+                        }
+                    }
+                }
                 if let Some((o, n, ks)) = self.variant(&p.path, expected) {
                     if ks.len() != c.args.len() {
                         return None;
@@ -885,7 +1307,11 @@ impl<'a> L<'a> {
                     let module = self.r.schemas.get(&own)?.module.clone();
                     self.r.fn_load(&module, Some(&own), &s[1].ident.to_string())?
                 } else if s.len() == 1 {
-                    self.r.fn_load(&self.f.module, None, &s[0].ident.to_string())?
+                    {
+                        let n = s[0].ident.to_string();
+                        let (module, _) = self.r.resolve(&self.f.module, &n, 0)?;
+                        self.r.fn_load(&module, None, &n)?
+                    }
                 } else {
                     return None;
                 };
@@ -931,7 +1357,19 @@ impl<'a> L<'a> {
             }
             Expr::If(i) => {
                 let cond = self.condition(&i.cond)?;
-                let k = expected?.clone();
+                let k = if let Some(k) = expected {
+                    k.clone()
+                } else if self.r.context_owner.is_some() {
+                    let (_, e) = i.else_branch.as_ref()?;
+                    if let Expr::Block(b) = e.as_ref() {
+                        let [Stmt::Expr(x, None)] = b.block.stmts.as_slice() else { return None };
+                        self.expr(x, None)?.k
+                    } else {
+                        self.expr(e, None)?.k
+                    }
+                } else {
+                    return None;
+                };
                 let then = self.block(&i.then_branch, &k)?;
                 let other = if let Some((_, e)) = &i.else_branch {
                     let v = self.read(e, &k)?;
@@ -972,6 +1410,18 @@ impl<'a> L<'a> {
                 }
                 Some(V::new(format!("match {} {{ {} }}", v.code, arms.join(", ")), k))
             }
+            Expr::Try(t) => {
+                let v = self.expr(&t.expr, None)?;
+                if !v.owned {
+                    return None;
+                }
+                let A::Result(ok, err) = v.k else { return None };
+                let A::Result(_, outer) = &self.f.ret else { return None };
+                if err != *outer {
+                    return None;
+                };
+                Some(V::new(format!("({})?", v.code), *ok))
+            }
             Expr::Macro(m) => self.mac(&m.mac, expected),
             Expr::Return(r) => {
                 let k = self.f.ret.clone();
@@ -1002,6 +1452,20 @@ impl<'a> L<'a> {
     }
     fn pattern(&mut self, p: &Pat, k: &A) -> Option<String> {
         match p {
+            Pat::Tuple(p) => {
+                let A::Tuple(ks) = k else { return None };
+                if p.elems.len() != ks.len() {
+                    return None;
+                }
+                Some(format!(
+                    "({})",
+                    p.elems.iter().zip(ks).map(|(p, k)| self.pattern(p, k)).collect::<Option<Vec<_>>>()?.join(", ")
+                ))
+            }
+            Pat::Lit(l) => {
+                let v = self.literal(&l.lit, Some(k))?;
+                (v.k == *k).then_some(v.code)
+            }
             Pat::Wild(_) => Some("_".into()),
             Pat::Ident(i) if i.mutability.is_none() && i.by_ref.is_none() && i.subpat.is_none() => {
                 let n = i.ident.to_string();
@@ -1180,7 +1644,11 @@ impl<'a> L<'a> {
                                 return None;
                             }
                         }
-                        let v = self.expr(&init.expr, None).or_else(|| self.expr(&init.expr, Some(&A::Text)))?;
+                        let v = self.expr(&init.expr, None).or_else(|| self.expr(&init.expr, Some(&A::Text))).or_else(||{
+                            if matches!(init.expr.as_ref(),Expr::Match(m) if m.arms.iter().all(|a|matches!(a.body.as_ref(),Expr::Lit(l) if matches!(&l.lit,Lit::Int(n) if n.suffix().is_empty()))||matches!(a.body.as_ref(),Expr::Return(_)))) {
+                                self.expr(&init.expr,Some(&A::I32))
+                            }else{None}
+                        }).or_else(||if self.r.context_owner.is_some(){self.expr(&init.expr,Some(&A::Bool))}else{None})?;
                         if !v.owned && !self.r.copy(&v.k) {
                             return None;
                         }
@@ -1223,24 +1691,38 @@ impl<'a> L<'a> {
     }
 }
 pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
-    if f.kind != "method" || f.symbol.matches("::").count() != 1 {
-        return None;
-    }
     let (root, module) = f.source_context.as_ref()?;
-    let (owner, name) = f.symbol.split_once("::")?;
-    let local = f.local_structs.get(owner)?;
-    if !local.attrs.iter().any(|a| {
-        a.path().is_ident("derive")
-            && a.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
-                .ok()
-                .is_some_and(|ps| ps.iter().any(|p| p.is_ident("Clone")))
-    }) {
+    let (owner, name) = if f.kind == "method" && f.symbol.matches("::").count() == 1 {
+        let (o, n) = f.symbol.split_once("::")?;
+        (Some(o), n)
+    } else if f.kind == "function" && !f.symbol.contains("::") {
+        (None, f.symbol.as_str())
+    } else {
+        return None;
+    };
+    let record = owner.and_then(|o| f.local_structs.get(o)).is_some_and(|s| {
+        s.generics.params.is_empty()
+            && s.attrs.iter().any(|a| {
+                a.path().is_ident("derive")
+                    && a.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
+                        .ok()
+                        .is_some_and(|ps| ps.iter().any(|p| p.is_ident("Clone")))
+            })
+    });
+    let context = owner.is_some() && !record;
+    if !record && !closed_expr_subset(f.body.as_ref()?) {
         return None;
     }
-    if !local.generics.params.is_empty() {
+    let planned = if context { receiver_plan(f.body.as_ref()?)? } else { BTreeSet::new() };
+    if context
+        && (!matches!(f.sig.inputs.first(),Some(FnArg::Receiver(r)) if r.reference.is_some()&&r.mutability.is_none()&&r.colon_token.is_none()))
+    {
         return None;
     }
-    let key = f.symbol.clone();
+    // Avoid repeatedly attempting primitive-only roots already owned by the
+    // text/enum modules. Context-free helpers require a named aggregate input.
+    if !record && planned.is_empty() && !f.sig.inputs.iter().any(|p|matches!(p,FnArg::Typed(t) if matches!(t.ty.as_ref(),Type::Reference(r) if matches!(r.elem.as_ref(),Type::Path(p) if p.path.segments.len()==1&&p.path.segments[0].ident.to_string().as_bytes().first().is_some_and(u8::is_ascii_uppercase)))||matches!(t.ty.as_ref(),Type::Path(p) if p.path.segments.len()==1&&p.path.segments[0].ident.to_string().as_bytes().first().is_some_and(u8::is_ascii_uppercase)))){return None}
+    let key = owner.map(|o| format!("{o}::{name}")).unwrap_or_else(|| format!("free::{name}"));
     let mut r = R {
         root: root.clone(),
         modules: BTreeMap::new(),
@@ -1250,16 +1732,49 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
         rendered: BTreeMap::new(),
         rendering: BTreeSet::new(),
         root_fn: key.clone(),
+        context_owner: if context { owner.map(str::to_string) } else { None },
+        context_fields: BTreeMap::new(),
+        evidence: BTreeMap::new(),
+        helpers: BTreeMap::new(),
     };
-    r.schema(module, owner)?;
-    if r.schemas.get(owner)?.module != *module {
-        return None;
+    if let Some(owner) = owner {
+        if record {
+            r.schema(module, owner)?;
+            if r.schemas.get(owner)?.module != *module || !matches!(r.schemas.get(owner)?.shape, Shape::Record(_)) {
+                return None;
+            }
+        } else {
+            let (path, item) = r.resolve(module, owner, 0)?;
+            let Item::Struct(s) = item else { return None };
+            if s.ident != owner
+                || !s.attrs.iter().all(doc)
+                || s.generics.where_clause.is_some()
+                || !s.generics.params.iter().all(|p| matches!(p, GenericParam::Lifetime(_)))
+            {
+                return None;
+            }
+            let Fields::Named(fields) = &s.fields else { return None };
+            for field in &fields.named {
+                let n = field.ident.as_ref()?.to_string();
+                if planned.contains(&n) {
+                    if !field.attrs.iter().all(doc) || matches!(field.ty, Type::Reference(_)) {
+                        return None;
+                    }
+                    let k = r.kind(&path, &field.ty, None)?;
+                    if !r.copy(&k) {
+                        return None;
+                    }
+                    r.context_fields.insert(n, k);
+                }
+            }
+            if r.context_fields.keys().cloned().collect::<BTreeSet<_>>() != planned {
+                return None;
+            }
+            let src = span_text(&r.module(&path)?.text, s.span());
+            r.evidence.insert((path.clone(), owner.into()), Evidence { path, symbol: owner.into(), source: src });
+        }
     }
-    // Focus closed record owners, not prior enum-only drafts.
-    if !matches!(r.schemas.get(owner)?.shape, Shape::Record(_)) {
-        return None;
-    }
-    let k = r.fn_load(module, Some(owner), name)?;
+    let k = r.fn_load(module, owner, name)?;
     let actual = r.functions.get(&k)?;
     if tokens(&actual.sig) != tokens(&f.sig) || tokens(&actual.body) != tokens(f.body.as_ref()?) {
         return None;
@@ -1292,6 +1807,21 @@ pub(super) fn emit(f: &Found, ns: &str) -> Option<(String, Vec<Evidence>)> {
             source: f.src.clone(),
         });
     }
+    if r.context_owner.is_some() {
+        if r.context_fields.is_empty() {
+            code.push_str("// Receiver-free adapter: original immutable self is not accessed, including transitive calls.\n")
+        } else {
+            code.push_str(&format!(
+                "// Read-only receiver projection: exact fields {}. Other owner state is untouched.\n",
+                r.context_fields.keys().cloned().collect::<Vec<_>>().join(", ")
+            ))
+        }
+    }
+    for helper in r.helpers.values() {
+        code.push_str(helper);
+        code.push('\n');
+    }
+    ev.extend(r.evidence.into_values());
     Some((code, ev))
 }
 
@@ -1350,6 +1880,79 @@ mod tests {
             r#"#[derive(Clone)] struct A{v:Box<String>} impl A{fn a(&self)->Box<String>{self.v.clone()}}"#,
         ] {
             assert!(fixture(src, "A::a").is_none(), "accepted unsupported: {src}")
+        }
+    }
+    #[test]
+    fn receiver_free_context_with_lifetimes_and_exact_result_alias() {
+        let source = r#"
+            type Res<T>=Result<T,String>;
+            fn no<T>(why:impl Into<String>)->Res<T>{Err(why.into())}
+            #[derive(Clone)] struct Item{code:String}
+            struct Owner<'a>{foreign:&'a str}
+            impl<'a> Owner<'a>{
+                fn call(&self,x:&Item)->Res<String>{if x.code.is_empty(){return no("empty")};Ok(x.code.clone())}
+            }"#;
+        let (blood, evidence) = fixture(source, "Owner::call").unwrap();
+        assert!(
+            blood.contains("pub fn call(x:Item) -> Result<str,str>")
+                && blood.contains(".Err(")
+                && !blood.contains("hopper_self:Owner")
+        );
+        assert!(
+            evidence.iter().any(|e| e.symbol == "Owner")
+                && evidence.iter().any(|e| e.symbol == "Res")
+                && evidence.iter().any(|e| e.symbol == "no")
+        );
+    }
+    #[test]
+    fn copy_field_projection_and_recursive_receiver_audit() {
+        let source = r#"
+            #[derive(Clone,Copy,PartialEq,Eq)] struct Place{file:usize,class:Option<usize>}
+            struct Owner<'a>{foreign:&'a str,place:Place}
+            impl Owner<'_>{fn copy_place(&self,index:usize)->Place{Place{file:self.place.file,class:Some(index)}}}"#;
+        let (code, evidence) = fixture(source, "Owner::copy_place").unwrap();
+        assert!(
+            code.contains("hopper_field_place:Place")
+                && code.contains("exact fields place")
+                && evidence.iter().any(|e| e.symbol == "Owner")
+        );
+        let source = r#"
+            #[derive(Clone)] struct Item{code:String}
+            struct Owner<'a>{foreign:&'a str}
+            impl Owner<'_>{
+                fn check(&self,x:&Item)->Result<bool,String>{
+                    if x.code.is_empty(){return Ok(false)}
+                    Ok(x.code.parse::<i16>().is_ok())
+                }
+            }"#;
+        let (code, _) = fixture(source, "Owner::check").unwrap();
+        assert!(code.contains("hopper_signed_decimal_fits") && code.contains("32767u64,32768u64"));
+    }
+    #[test]
+    fn refuses_indirect_owner_effects_wrong_alias_and_unknown_parse() {
+        for src in [
+            r#"#[derive(Clone)] struct Item{code:String}
+            struct Owner<'a>{foreign:&'a str}
+            impl Owner<'_>{fn a(&self,x:&Item)->String{self.hidden(x)} fn hidden(&self,_:&Item)->String{self.foreign.to_string()}}"#,
+            r#"#[derive(Clone)] struct Item{code:String}
+            struct Owner<'a>{foreign:&'a str}
+            impl Owner<'_>{fn a(&self,x:&Item)->String{format!("{self:?}")}}"#,
+            r#"type Res<T>=Result<T,u64>; fn no<T>(why:impl Into<String>)->Res<T>{Err(1)}
+            #[derive(Clone)] struct Item{code:String} struct Owner{}
+            impl Owner{fn a(&self,x:&Item)->Res<String>{no(x.code.clone())}}"#,
+            r#"type Res<T>=Result<T,String>; fn no<T>(why:impl Into<String>)->Res<T>{println!("effect");Err(why.into())}
+            #[derive(Clone)] struct Item{code:String} struct Owner{}
+            impl Owner{fn a(&self,x:&Item)->Res<String>{no(x.code.clone())}}"#,
+            r#"#[derive(Clone)] struct Item{code:String} struct Owner{}
+            impl Owner{fn a(&self,x:&Item)->bool{x.code.parse::<u32>().is_ok()}}"#,
+            r#"#[derive(Clone)] struct Item{code:String} struct Owner{}
+            impl Owner{fn a(&mut self,x:&Item)->bool{x.code.is_empty()}}"#,
+            r#"#[derive(Clone)] struct Item{code:String} struct Owner{v:String}
+            impl Owner{fn a(&self,x:&Item)->String{self.v.clone()}}"#,
+            r#"#[derive(Clone)] struct Item{code:String} struct Owner{v:bool}
+            impl Owner{fn a(&self,x:&Item)->bool{self.v&&self.b(x)} fn b(&self,x:&Item)->bool{x.code.is_empty()}}"#,
+        ] {
+            assert!(fixture(src, "Owner::a").is_none(), "accepted unsafe context draft: {src}")
         }
     }
 }
