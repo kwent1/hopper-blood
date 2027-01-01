@@ -117,8 +117,9 @@ selection as the remote route; the original game/ref fitting, 95% rule and
 default-branch fallback are reused. No CDN JAR download is performed. The
 network CLI returns the selected path index and provenance URL, not source
 contents; internal authorized callers receive the selected source files and
-notices. This is not a generated project, SDK build, certified autoport or
-automatic source acquisition in the main user-facing `port` command.
+notices. This diagnostic is not a generated project, SDK build or certified autoport.
+The explicit local-published `port --fetch-source` route separately uses the
+strict staged MIT admission described in the [CLI README](../cli/README.md).
 
 Reproduce the [local fitting proof](proof/local-source-fit-results.json) with
 the pinned Blood compiler and Rust/Cargo on PATH:
@@ -136,8 +137,8 @@ archive bytes; no external service is contacted. Seven selected-source cases
 matched exactly, including a non-primary file, fallback/tie/404 cases, the 95%
 cutoff, and NeoForge prerelease selection. Eleven integrity/license/rate/absence
 guards passed. There were 54 actual metadata/Git requests and zero CDN JAR
-requests. The remaining main-port source acquisition integration and actual
-SDK/gameplay proof are separate.
+requests. The main-port opt-in integration has a separate actual CLI loopback proof;
+SDK/gameplay proof remains separate.
 
 ### Original resources
 

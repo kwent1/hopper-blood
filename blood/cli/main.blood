@@ -10,6 +10,7 @@ pub struct Args {
     pub target: str = ""
     pub out: Option<str> = .None
     pub license: Option<str> = .None
+    pub fetch_source: bool = false
     pub source_archive: Option<str> = .None
     pub source_sha512: Option<str> = .None
     pub source_license: Option<str> = .None
@@ -170,6 +171,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
             "--json" => { a.json = true },
             "--all" => { a.all = true },
             "--private" => { a.private_port = true },
+            "--fetch-source" => { a.fetch_source = true },
             "--yes" => { a.yes = true },
             _ => {
                 if arg.starts_with("--") { fail .Bad { message: "unknown option ${arg}\n\n${USAGE}" } }
@@ -181,7 +183,10 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
     if a.target == "" { fail .Bad { message: USAGE } }
     if (verb == .Port || verb==.PortReview || verb==.PortSource) && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
     let any_source=a.source_archive is .Some||a.source_sha512 is .Some||a.source_license is .Some||a.source_url is .Some||a.jar_sha512 is .Some
-    if any_source||verb==.PortSource{
+    if a.fetch_source {
+        if verb!=.Port||!local_intent(a.target)||a.source_license!=.Some("MIT")||a.source_url is .None||a.source_archive is .Some||a.source_sha512 is .Some||a.jar_sha512 is .Some{fail .Bad{message:PORT_FETCH_USAGE}}
+        if a.private_port{fail .Bad{message:"A private port cannot read or copy source code"}}
+    }else if any_source||verb==.PortSource{
         if verb!=.Port&&verb!=.PortSource{fail .Bad{message:"Local source archive options are valid only for port or port-source"}}
         if a.source_archive is .None||a.source_sha512 is .None||a.source_license!=.Some("MIT")||a.source_url is .None{fail .Bad{message:PORT_SOURCE_USAGE}}
         if verb==.PortSource&&(a.jar_sha512 is .None||a.license!=.Some("MIT")){fail .Bad{message:PORT_SOURCE_USAGE}}
@@ -344,6 +349,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     if a.verb==.Worker && worker_native_requested(){
         return provide {std.tasks.PoolTasks}{native_worker(words)}
     }
+    if a.verb==.Port&&a.fetch_source{return provide {java_ast.ParserC}{native_online_source_port(a)}}
     if a.verb==.PortSource{return provide {java_ast.ParserC}{native_offline_source_port(a)}}
     if a.verb==.Port&&a.source_archive is .Some{return provide {java_ast.ParserC}{native_published_port(a)}}
     if a.verb==.PortVerified{return port_verified(words)}

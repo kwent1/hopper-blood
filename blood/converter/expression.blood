@@ -4,7 +4,7 @@ namespace converter
 // No arbitrary method/cast, reference equality, boxing, Java text blocks, unresolved
 // names or mutable new locals are inferred. A failed expression leaves the statement Java.
 priv struct HookValue {rust:str,kind:str,owned:bool=false,whole:Option<i64>=.None,level:u64=8u64,repeatable:bool=true,text_fresh:bool=false}
-priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false}
+priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false,unique_text:bool=false}
 priv fn hvalue(rust:str,kind:str)->HookValue{HookValue{rust:rust.clone(),kind:kind.clone()}}
 priv fn hnumeric(v:HookValue)->bool{v.kind=="int"||v.kind=="long"||v.kind=="double"||v.kind=="float"}
 priv fn hwrap(v:HookValue,level:u64)->str{if v.level<level{"(${v.rust})"}else{v.rust.clone()}}
@@ -519,13 +519,14 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         for other in locals{if other.java==name||other.rust==rust{bad=true}}
         for key in ctx.ints.keys_cloned(){if key!=name&&(ctx.ints.get_cloned(key)??"")==rust{bad=true}}
         for key in ctx.bools.keys_cloned(){if key!=name&&(ctx.bools.get_cloned(key)??"")==rust{bad=true}}
-        if bad||uses==0u64||changed&&(ctx.ints.contains(name)||!(ty=="int"||ty=="long"||ty=="boolean"||ty=="String")){i=e;continue}
+        if bad||uses==0u64||changed&&(ctx.ints.contains(name)||!(ty=="int"||ty=="long"||ty=="boolean"||ty=="String"||ty=="float"||ty=="double")){i=e;continue}
         let r=Range{a:i+3,b:e-1}
         active.hook_locals=locals.clone();active.sunrise=false
         if hook_expression(ts,r,active) is .Some(v)&&hook_decl_kind(ty,v) is .Some(value){
             active.sunrise=true
             if hook_expression(ts,r,active) is .Some(sv)&&hook_decl_kind(ty,sv) is .Some(sun)&&sun.kind==value.kind&&sun.owned==value.owned{
-                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64,mutable:changed})
+                let unique=value.kind=="Text"&&owned_text_local(ts,l,i,e,ty,name,active,value)
+                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64&&!unique,mutable:changed||unique,unique_text:unique})
             }
         }
         i=e
@@ -537,6 +538,7 @@ priv fn hook_local_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     if b<=a+1u64{return .None}
     let local=hlocal(ts,Range{a,b:a+1u64},ctx)?
     if !local.mutable{return .None}
+    if local.unique_text{return owned_text_mutation(ts,a,b,ctx,local)}
     let name=local.rust
     let op=t(ts,a+1u64)
     if local.kind=="boolean"{
@@ -559,6 +561,7 @@ priv fn hook_local_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
         }
         return .None
     }
+    if local.kind=="float"||local.kind=="double"{return hook_float_mutation(ts,a,b,ctx,local)}
     if !(local.kind=="int"||local.kind=="long"){return .None}
     let ty=if local.kind=="long"{"i64"}else{"i32"}
     if (op=="++"||op=="--")&&b==a+2u64{

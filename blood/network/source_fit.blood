@@ -57,14 +57,14 @@ pub fn select_sources(files:Vec<hopper.source.archive.JavaFile>,classes:Vec<str>
     converter.one_of_each(filtered,game,std.text.ascii_lower_str(loader.name()))
 }
 @derive(Eq,Show)
-pub struct SourceFitRequest {target_game:str,verified_source_license:str,max:u64}
-pub struct SelectedSource {files:Vec<converter.JavaFile>,source_url:str,ref_value:Option<hopper.modrinth.Ref>,game:str,class_count:u64,notices:Vec<ResourceEntry>}
-pub struct FittedFiles {files:Vec<converter.JavaFile>,notices:Vec<ResourceEntry>}
+pub struct SourceFitRequest {target_game:str,verified_source_license:str,max:u64,strict_mit:bool=false}
+pub struct SelectedSource {files:Vec<converter.JavaFile>,source_url:str,ref_value:Option<hopper.modrinth.Ref>,game:str,class_count:u64,notices:Vec<ResourceEntry>,archive_sha512:Option<str>=.None}
+pub struct FittedFiles {files:Vec<converter.JavaFile>,notices:Vec<ResourceEntry>,archive_sha512:Option<str>=.None}
 fn select_ref_source(ready:ReadyRemote,request:SourceFitRequest,at:Option<hopper.modrinth.Ref>,
     classes:Vec<str>,game:str,loader:hopper_metadata.meta.Loader)->FittedFiles
     needs {Transport} fails {NetworkError} {
-    let source=source_contents(ready,SourceSelection{ref_value:at.clone(),loader,verified_source_license:request.verified_source_license.clone(),max:request.max})?
-    FittedFiles{files:select_sources(source.files,classes,game,loader),notices:source.notices}
+    let source=source_contents(ready,SourceSelection{ref_value:at.clone(),loader,verified_source_license:request.verified_source_license.clone(),max:request.max,strict_mit:request.strict_mit})?
+    FittedFiles{files:select_sources(source.files,classes,game,loader),notices:source.notices,archive_sha512:source.archive_sha512}
 }
 // Match the exact local publication, not the newest or primary JAR of that
 // version. Only the independently fetched registry response and actual local
@@ -96,13 +96,20 @@ priv fn local_source_ready(publication:Publication,digest:str,size:u64)->ReadyRe
 // Local original read_source equivalent: acquire only publication metadata
 // plus Git refs/selected source archives. No CDN JAR request and no change
 // in the source licensing, metadata scan or class-selection gates.
-pub fn fitted_sources_local(library:hopper.checker.Library,jar:[u8],request:SourceFitRequest)->SelectedSource
-    needs {Transport} fails {NetworkError}{
-    if hopper_metadata.license.check(request.verified_source_license).verdict is .Stop{
+// The staged strict starter admission is opaque to callers; the data used
+// for its ready/scan/classes always comes from one actual local SHA-512 lookup.
+// It exposes immutable identity for SDK selection before any GitHub request.
+pub struct LocalStarterAdmission {
+    priv ready:ReadyRemote,priv scan:hopper.checker.JarScan,priv classes:Vec<str>,priv digest:str,
+}
+pub fn LocalStarterAdmission.project(admitted:LocalStarterAdmission)->hopper.modrinth.Project {admitted.ready.project.clone()}
+pub fn LocalStarterAdmission.games(admitted:LocalStarterAdmission)->Vec<str>{admitted.ready.version.games.clone()}
+pub fn LocalStarterAdmission.scan(admitted:LocalStarterAdmission)->hopper.checker.JarScan{admitted.scan.clone()}
+pub fn LocalStarterAdmission.digest(admitted:LocalStarterAdmission)->str{admitted.digest.clone()}
+
+priv fn resolve_local_source(jar:[u8],spdx:str)->ReadyRemote needs {Transport} fails {NetworkError}{
+    if hopper_metadata.license.check(spdx).verdict is .Stop{
         fail net_error(.License,"An independently verified source license permitting a public port is required")
-    }
-    if request.max==0u64||request.max>MAX_FILE||request.target_game==""{
-        fail net_error(.InvalidRequest,"Invalid source archive limit or target game")
     }
     if jar.len()==0u64||jar.len()>MAX_FILE{fail net_error(.TooLarge,"The local JAR is empty or exceeds the publication lookup budget")}
     let digest=std.enc.hex_str(std.crypto.sha512(jar))
@@ -110,9 +117,42 @@ pub fn fitted_sources_local(library:hopper.checker.Library,jar:[u8],request:Sour
         fail net_error(.InvalidRequest,"Modrinth doesn't know this local JAR's publication")
     }
     let ready=local_source_ready(publication,digest,jar.len())?
-    source_policy(ready,request.verified_source_license)?
+    source_policy(ready,spdx)?
     let .Some(url)=ready.project.source_url else{fail net_error(.InvalidRequest,"The project has no source repository URL")}
     if hopper.modrinth.github_repo(url) is .None{fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now")}
+    ready
+}
+pub fn prepare_local_source_starter(library:hopper.checker.Library,jar:[u8],spdx:str,expected_repo:str)->LocalStarterAdmission needs {Transport} fails {NetworkError}{
+    if spdx!="MIT"{fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")}
+    let .Some(repo)=hopper.modrinth.github_repo(expected_repo) else{fail net_error(.InvalidRequest,"Expected canonical HTTPS GitHub repository URL")}
+    if expected_repo!="https://github.com/${repo.owner}/${repo.repo}"||repo.owner=="."||repo.owner==".."||repo.repo=="."||repo.repo==".."{
+        fail net_error(.InvalidRequest,"Expected canonical HTTPS GitHub repository URL")
+    }
+    let ready=resolve_local_source(jar,spdx)?
+    if ready.project.license!="MIT"{fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")}
+    let .Some(link)=hopper.modrinth.github_repo(ready.project.source_url??"") else{fail net_error(.InvalidRequest,"Published source link is not a supported GitHub repository")}
+    if !std.text.eq_ignore_ascii_case(link.owner,repo.owner)||!std.text.eq_ignore_ascii_case(link.repo,repo.repo){
+        fail net_error(.Integrity,"Supplied source repository differs from published source link")
+    }
+    let scan=scan_downloaded(library,ready,jar)?
+    if scan.info.obfuscated||scan.classification.verdict.overall is .CantPort{fail net_error(.BadResponse,scan.classification.verdict.summary)}
+    let _=strict_mit_notices(jar,false)?
+    let classes=jar_classes(jar,ready)?
+    if classes.is_empty(){fail net_error(.BadResponse,"the mod has no code of its own")}
+    LocalStarterAdmission{ready:ready.clone(),scan,classes,digest:ready.version.sha512??""}
+}
+pub fn fit_local_source_starter(admitted:LocalStarterAdmission,target_game:str)->SelectedSource needs {Transport} fails {NetworkError}{
+    if target_game==""{fail net_error(.InvalidRequest,"Invalid target game")}
+    fitted_sources_from_scan(admitted.ready,SourceFitRequest{target_game:target_game.clone(),verified_source_license:"MIT",max:64u64<<20,strict_mit:true},admitted.scan,admitted.classes)?
+}
+pub fn fitted_sources_local(library:hopper.checker.Library,jar:[u8],request:SourceFitRequest)->SelectedSource
+    needs {Transport} fails {NetworkError}{
+    if request.max==0u64||request.max>MAX_FILE||request.target_game==""{
+        fail net_error(.InvalidRequest,"Invalid source archive limit or target game")
+    }
+    // Public diagnostic route retains its original independent SPDX contract.
+    if request.strict_mit{fail net_error(.InvalidRequest,"Use the exact local source starter admission for strict MIT fitting")}
+    let ready=resolve_local_source(jar,request.verified_source_license)?
     let scan=scan_downloaded(library,ready,jar)?
     let classes=jar_classes(jar,ready)?
     fitted_sources_from_scan(ready,request,scan,classes)?
@@ -145,7 +185,7 @@ priv fn fitted_sources_from_scan(ready:ReadyRemote,request:SourceFitRequest,scan
     let game=source_game(ready.version.games,request.target_game)
     if classes.len()==0u64{fail net_error(.BadResponse,"the mod has no code of its own")}
     let loader=if scan.info.loader=="neoforge" {hopper_metadata.meta.Loader.NeoForge}else{hopper_metadata.meta.Loader.Fabric}
-    let refs=github_refs_maybe(ready,request.verified_source_license)?
+    let refs=github_refs_maybe(ready,request.verified_source_license,request.strict_mit)?
     let at:Option<hopper.modrinth.Ref>=.None
     if refs is .Some(list){at=fitting_ref(list,scan.info.version,game,loader)}
     if at is .Some(ref){
@@ -155,16 +195,16 @@ priv fn fitted_sources_from_scan(ready:ReadyRemote,request:SourceFitRequest,scan
                 if candidate.files.len()>0u64 {
                     let from="https://github.com/${repo.owner}/${repo.repo}/tree/${ref.name}"
                     if candidate.files.len()*20u64>=classes.len()*19u64{
-                        return SelectedSource{files:candidate.files,source_url:from,ref_value:at,game,class_count:classes.len(),notices:candidate.notices}
+                        return SelectedSource{files:candidate.files,source_url:from,ref_value:at,game,class_count:classes.len(),notices:candidate.notices,archive_sha512:candidate.archive_sha512}
                     }
                     let defaults=try select_ref_source(ready,request,.None,classes,game,loader)
                     match defaults {
                         .Ok(other)=>{
-                            if other.files.len()>candidate.files.len(){return SelectedSource{files:other.files,source_url:source.clone(),ref_value:.None,game,class_count:classes.len(),notices:other.notices}}
+                            if other.files.len()>candidate.files.len(){return SelectedSource{files:other.files,source_url:source.clone(),ref_value:.None,game,class_count:classes.len(),notices:other.notices,archive_sha512:other.archive_sha512}}
                         },
                         .Err(e)=>{if !fallback_eligible(e){fail e}},
                     }
-                    return SelectedSource{files:candidate.files,source_url:from,ref_value:at,game,class_count:classes.len(),notices:candidate.notices}
+                    return SelectedSource{files:candidate.files,source_url:from,ref_value:at,game,class_count:classes.len(),notices:candidate.notices,archive_sha512:candidate.archive_sha512}
                 }
             },
             .Err(e)=>{if !fallback_eligible(e){fail e}},
@@ -172,5 +212,5 @@ priv fn fitted_sources_from_scan(ready:ReadyRemote,request:SourceFitRequest,scan
     }
     let final_source=select_ref_source(ready,request,.None,classes,game,loader)?
     if final_source.files.len()==0u64 {fail net_error(.BadResponse,"the source at $source has none of the mod's classes as Java")}
-    SelectedSource{files:final_source.files,source_url:source.clone(),ref_value:.None,game,class_count:classes.len(),notices:final_source.notices}
+    SelectedSource{files:final_source.files,source_url:source.clone(),ref_value:.None,game,class_count:classes.len(),notices:final_source.notices,archive_sha512:final_source.archive_sha512}
 }

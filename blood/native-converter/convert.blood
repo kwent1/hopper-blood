@@ -95,6 +95,7 @@ priv fn augment_native_selected_cached(pure:converter.Converted,request:converte
     legacy=augment_linked_class_hooks_cached(legacy,request,mut cache)
     legacy=augment_config_persistence_cached(legacy,request,mut cache)
     legacy=augment_sibling_scopes_cached(legacy,request,mut cache)
+    legacy=augment_owned_arrays_cached(legacy,request,mut cache)
     let todo=false
     for hook in legacy.hooks.keys_cloned(){for block in legacy.hooks.get_cloned(hook)??[]{if has_todo(block){todo=true}}}
     if !todo{return legacy}

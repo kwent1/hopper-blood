@@ -93,13 +93,14 @@ priv fn flow_safe_updates(ts:Vec<Token>,before:u64,r:Range,ctx:Context,iteration
     for i in r.a..r.b{if t(ts,i)=="for"||t(ts,i)=="while"||t(ts,i)=="do"{nested=true}}
     for name in ctx.ints.keys_cloned(){
         if name==counter{continue}
-        let changes:u64=0;let other_write=false
+        let changes:u64=0;let other_write=false;let arithmetic_write=false
         for i in r.a..r.b{
             if t(ts,i)!=name{continue}
             if flow_other_write(ts,i){other_write=true}
+            if t(ts,i+2u64)=="="&&ct_in(["+","-","*","/"],t(ts,i+1u64)){arithmetic_write=true}
             if t(ts,i+1)=="++"||t(ts,i+1)=="--"||(i>0&&(t(ts,i-1)=="++"||t(ts,i-1)=="--")){changes+=1}
         }
-        if changes==0{continue}
+        if changes==0{if arithmetic_write{return false};continue}
         if nested||other_write{return false}
         let n=match iterations{.Some(v)=>v,.None=>return false}
         let initial=match flow_local_initial(ts,before,name){.Some(v)=>v,.None=>return false}
@@ -139,8 +140,10 @@ priv fn flow_for(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool
     if close+1>=b{return .None}
     let r=flow_body_range(ts,close+1,b)
     if flow_counted(ts,a+2,close,r,ctx) is .Some(f){
-        if !flow_safe_updates(ts,a,r,ctx,.Some(f.iterations),""){return .None}
         let scope=loop_scope(ctx,f.name,f.rust)
+        if !flow_safe_updates(ts,a,r,ctx,.Some(f.iterations),""){
+            scope=flow_wrap_scope(ts,r,scope)?
+        }
         let inside=statement(s,ts,close+1,b,scope,depth+1,tail)
         if inside.seen!=inside.done||inside.unsafe_flow{return .None}
         let from=f.from.text;let to=f.to.text
@@ -149,6 +152,7 @@ priv fn flow_for(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool
         append_lines(mut out,inside,"    ");out.lines.push("}")
         return .Some(out)
     }
+    if flow_mutating_for(s,ts,a,b,close,r,ctx,depth,tail) is .Some(proved){return .Some(proved)}
     // Enhanced for over a specifically admitted fixed-size int array, with copied elements.
     if close!=a+6||t(ts,a+2)!="int"||!ident(t(ts,a+3))||t(ts,a+4)!=":"{return .None}
     let name=t(ts,a+3);let rust=variable(name);let collection=t(ts,a+5)
@@ -214,12 +218,19 @@ priv fn flow_while(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bo
     let click=flow_click_condition(c,ctx)
     let unconditional=c=="true"&&flow_terminal_exit(ts,r)
     let proved=flow_while_proof(ts,a+2,close,close+1,b,ctx,a)
-    if !click&&!unconditional&&proved is .None{return .None}
-    if unconditional&&!flow_safe_updates(ts,a,r,ctx,.Some(1u64),""){return .None}
-    if proved is .Some(proof){
-        if !flow_safe_updates(ts,a,r,ctx,proof.iterations,proof.name){return .None}
+    if !click&&!unconditional&&proved is .None{
+        return flow_mutating_condition(s,ts,a,b,Range{a:a+2u64,b:close},r,close+1u64,b,ctx,depth,tail,false)
     }
     let scope=loop_scope(ctx,"","")
+    if unconditional&&!flow_safe_updates(ts,a,r,ctx,.Some(1u64),""){scope=flow_wrap_scope(ts,r,scope)?}
+    if proved is .Some(proof){
+        if proof.iterations is .Some(count)&&count>1000000u64{return .None}
+        if !flow_safe_updates(ts,a,r,ctx,proof.iterations,proof.name){
+            let count=proof.iterations?
+            if count>1000000u64{return .None}
+            scope=flow_wrap_scope(ts,r,scope)?
+        }
+    }
     let inside=statement(s,ts,close+1,b,scope,depth+1,tail)
     if inside.unsafe_flow{return .None}
     if inside.done<inside.seen{
@@ -239,17 +250,25 @@ priv fn flow_do(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool)
     let c=cond(ts,end+2,close,ctx)?
     let r=flow_body_range(ts,a+1,end)
     for j in r.a..r.b{if t(ts,j)=="continue"{return .None}}
-    if c=="false"{
-        if !flow_safe_updates(ts,a,r,ctx,.Some(1u64),""){return .None}
-    }else{
-        let proof=flow_while_proof(ts,end+2,close,a+1,end,ctx,a)?
-        let initial=flow_local_initial(ts,a,proof.name)?
-        if (proof.increment&&initial==2147483647i64)||(!proof.increment&&initial==-2147483648i64){return .None}
-        let count=proof.iterations?
-        let iterations=if count==0{1u64}else{count}
-        if !flow_safe_updates(ts,a,r,ctx,.Some(iterations),proof.name){return .None}
-    }
     let scope=loop_scope(ctx,"","")
+    if c=="false"{
+        if !flow_safe_updates(ts,a,r,ctx,.Some(1u64),""){scope=flow_wrap_scope(ts,r,scope)?}
+    }else{
+        let proof=flow_while_proof(ts,end+2,close,a+1,end,ctx,a)
+        let dynamic=if proof is .Some(p){
+            let initial=flow_local_initial(ts,a,p.name)?
+            (p.increment&&initial==2147483647i64)||(!p.increment&&initial==-2147483648i64)
+        }else{true}
+        if dynamic{return flow_mutating_condition(s,ts,a,b,Range{a:end+2u64,b:close},r,a+1u64,end,ctx,depth,tail,true)}
+        let p=proof?
+        let count=p.iterations?
+        let iterations=if count==0{1u64}else{count}
+        if iterations>1000000u64{return .None}
+        if !flow_safe_updates(ts,a,r,ctx,.Some(iterations),p.name){
+            if iterations>1000000u64{return .None}
+            scope=flow_wrap_scope(ts,r,scope)?
+        }
+    }
     let inside=statement(s,ts,a+1,end,scope,depth+1,tail)
     if inside.seen!=inside.done||inside.unsafe_flow{return .None}
     let out=Output{lines:["loop {"],seen:1,done:1}
@@ -362,11 +381,19 @@ priv fn flow_scope_locals(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Context{
                         if t(ts,j)==name&&flow_other_write(ts,j){other_write=true}
                         if t(ts,j)==name&&(t(ts,j+1)=="++"||t(ts,j+1)=="--"||(j>0&&(t(ts,j-1)=="++"||t(ts,j-1)=="--"))){changes+=1}
                     }
+                    let wrap=false
                     if changes>0{
                         if nested||other_write||changes>4096{safe=false}
-                        if initial is .Some(v){if v.value-changes.to_i64() < -2147483648i64||v.value+changes.to_i64()>2147483647i64{safe=false}}else{safe=false}
+                        if initial is .Some(v){wrap=v.value-changes.to_i64() < -2147483648i64||v.value+changes.to_i64()>2147483647i64}else{safe=false}
                     }
-                    if safe{out.ints.insert(name.clone(),rust);if flow_name_changed(ts,end,b,name){out.mutable_ints.push(name.clone())}}
+                    if safe{
+                        let candidate=out.clone()
+                        candidate.ints.insert(name.clone(),rust)
+                        if flow_name_changed(ts,end,b,name){candidate.mutable_ints.push(name.clone())}
+                        if wrap{
+                            if flow_wrap_names(ts,Range{a:end,b},candidate,[name.clone()]) is .Some(scoped){out=scoped}
+                        }else{out=candidate}
+                    }
                 }else if safe&&t(ts,i)=="boolean"&&(t(ts,i+3)=="true"||t(ts,i+3)=="false")&&!flow_name_changed(ts,end,b,name){
                     out.bools.insert(name.clone(),rust)
                 }

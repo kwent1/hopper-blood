@@ -1,0 +1,17 @@
+namespace hopper.cli
+
+test "explicit linked-source flag admits only independently asserted local MIT request" {
+    let args=parse(["port","original.jar","--fetch-source","--source-license","MIT","--source-url","https://github.com/a/b","--out","out"])?
+    assert args.fetch_source&&args.verb==.Port&&args.source_archive is .None
+    assert (try parse(["port","slug","--fetch-source","--source-license","MIT","--source-url","https://github.com/a/b","--out","out"])) is .Err
+    assert (try parse(["port","a.jar","--fetch-source","--source-license","MIT","--source-url","https://github.com/a/b","--private","--out","out"])) is .Err
+    assert (try parse(["port","a.jar","--fetch-source","--source-license","MIT","--source-url","https://github.com/a/b","--source-archive","s.zip","--out","out"])) is .Err
+    assert (try parse(["port","a.jar","--fetch-source","--source-license","ARR","--source-url","https://github.com/a/b","--out","out"])) is .Err
+    assert (try parse(["port","a.jar","--fetch-source","--source-license","MIT","--out","out"])) is .Err
+    assert (try parse(["port-source","a.jar","--fetch-source","--source-license","MIT","--source-url","https://github.com/a/b","--out","out"])) is .Err
+    assert (try parse(["check","a.jar","--fetch-source"])) is .Err
+    let offline=parse(["port-source","a.jar","--license","MIT","--jar-sha512","ab","--source-archive","s.zip","--source-sha512","cd","--source-license","MIT","--source-url","https://github.com/a/b","--out","out"])?
+    assert !offline.fetch_source&&offline.source_archive==.Some("s.zip")
+    let ordinary=parse(["port","a.jar","--out","out"])?
+    assert !ordinary.fetch_source&&ordinary.source_license is .None
+}

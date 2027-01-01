@@ -87,3 +87,62 @@ It verifies exact native `builds` text equality with Rust, semantic JSON equalit
 Set `HOPPER_BLOOD_NATIVE_PORT=auto` to select the already implemented Blood route for an original `port` request. A remote Modrinth slug/link selects the published path. An explicit local JAR is first checked by its exact SHA-512 to distinguish a Modrinth-known publication from an unverified local file. The selected route independently revalidates the identity and license; an uncertain or failed lookup never switches to an unverified route or invokes Rust. Local automatic selection has an extra identity lookup compared with explicitly choosing `local` or `published`. The existing consent, digest, output-path checks, source-linked restrictions and unfinished-starter boundary remain unchanged. This is not an installable-mod generator. This automatic native selection is the current default on the verified Linux build. Set `HOPPER_BLOOD_NATIVE_PORT=rust` only when explicitly comparing against the original implementation.
 
 To verify the dispatch and preflight independently of Modrinth, run `blood test --engine native -k 'native auto port'` in `blood/cli` (the tests provide explicit synthetic network responses) and `python3 blood/cli/smoke_native_port_route.py /absolute/path/to/built/hopper-blood` from the fork root. Neither exercises a complete successful source port or game launch.
+
+### Published local JAR with independently verified linked MIT source
+
+```sh
+hopper-blood port ./original.jar --fetch-source --source-license MIT \
+  --source-url https://github.com/OWNER/REPO --out ./starter \
+  --target horizon
+```
+
+The explicit flag is for a local Modrinth-published JAR. Independently verify
+the linked repository's MIT license first. The canonical repository URL must
+match Modrinth's linked repository; both the registry/JAR license and the
+downloaded source archive must satisfy the existing complete canonical MIT
+notice and archive-path rules. This route performs one exact SHA-512 file
+lookup and matching project lookup, selects the original version-specific
+source once, and never downloads the already-present JAR again. Git refs and
+source archive redirects are refused rather than trusting a different repo;
+license, identity and integrity failures do not fall back to another branch
+or produce a project.
+
+The chosen source files use the existing native AST converter and validated
+original-project renderer. The receipt records the selected ref/URL, the
+actual downloaded archive digest (not independently attested), the original
+JAR digest and pinned SDK. It preserves source notices. The generated project
+is an **incomplete Rust-source starter**, not an installable or certified mod.
+Review and compile it with the stock target SDK; source/bytecode equality and
+gameplay are not verified. Private, unknown-publication and closed-license
+ports cannot use this route. The independent offline `port-source` and
+published `--source-archive` routes remain separate; no implicit GitHub fetch
+occurs on an ordinary `port` command without this opt-in.
+
+The [linked-source CLI loopback proof](proof/online-source-port-results.json)
+executed four real native starter writes: exact preferred tag and better
+default-branch source on both Horizon and Sunrise. Original Rust source
+selection agreed on the URL, game and ordered Java files. The original
+project comparison found **44/48 exact members**; the only differences were
+four copies of the same existing Helper class writer output: empty constructor
+spacing and Java-width wrapping addition rather than Rust's bare addition.
+Both emitted Rust modules were compiled and compared over 401 nonoverflowing
+inputs per project (1,604 matched pairs). The receipt preserves the actual
+diffs, not a blanket ZIP or full gameplay equivalence claim.
+
+Nineteen denial/no-write controls passed, including both same-host redirect
+attempts (no follow/fallback), unknown or wrong identity, closed/absent MIT
+notices, a case collision, symlink, rate limit, invalid flags, existing output,
+and a default source-linked port without opt-in. An independently hashed
+offline starter retained its schema-1 receipt and source notices with no
+network activity. All 54 observed metadata/Git requests used the disposable
+test-only authenticated loopback listener; **no CDN JAR requests** occurred.
+
+To reproduce, use a separate disposable checkout with the same source and
+materialized pinned Blood parser dependencies (the harness inserts only a
+test-only TLS socket/CA routing shim into that copy and restores it):
+
+```sh
+python3 blood/cli/proof/online_source_port_tls.py \
+  --repo . --build-tree /path/to/disposable-checkout \
+  --out /tmp/online-source-port-results.json
+```

@@ -481,7 +481,7 @@ the prior native backend emitted none: direct Screen, an imported local
 ancestor, and raw AbstractContainerScreen. Six scalar observations per target
 and all recorded rendering traces match the original generated Rust on both
 SDK adapter doubles. Original and Blood class modules also typecheck against
-both actual SDK crates. For the container's non-shadow text, the Horizon
+both actual SDK crates. For the container's zero-alpha text (color 7), the Horizon
 adapter emits no draw, consistently with original Hopper; Sunrise records
 the text. Sixteen out-of-scope and shadow/cycle fixtures are refused. This is
 source/runtime-oracle evidence, not actual gameplay or package admission.

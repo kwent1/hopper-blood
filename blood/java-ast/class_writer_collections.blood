@@ -58,14 +58,26 @@ pub fn cw_array_creation(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
     }
     if sizes.len()!=1{return .Err("[]")}
     let list=class_children(f,sizes[0])
-    if list.len()!=1||f.nodes[list[0]].kind!="decimal_integer_literal"{return .Err("unproved array size")}
-    let size=cw_whole(f,list[0])?
-    let number:Option<i64>=try std.num.parse_i64(size.code)
-    let n=cw_need(number,"[]")?
-    if !cw_tag(size.ty,"Int")||n<0i64||n>4096i64{return .Err("array size")}
+    if list.len()!=1{return .Err("unproved array size")}
+    let arg=list[0]
+    let rendered=""
+    if f.nodes[arg].kind=="decimal_integer_literal"{
+        let size=cw_whole(f,arg)?
+        let number:Option<i64>=try std.num.parse_i64(size.code)
+        let n=cw_need(number,"[]")?
+        if !cw_tag(size.ty,"Int")||n<0i64||n>4096i64{return .Err("array size")}
+        rendered=size.code.clone()
+    }else{
+        let proved=false
+        for proof in w.array_sizes{if proof.node==e&&proof.length<=4096u64{proved=true;break}}
+        if !proved{return .Err("unproved array size")}
+        let size=cw_expr(f,arg,mut w)?
+        if !cw_tag(size.ty,"Int"){return .Err("array size")}
+        rendered=cw_place(size)?
+    }
     let zero=cw_need(ty.desc.zero,"[]")?
     let value=if ty.desc.number{cw_ex_typed(cw_ex_number(zero,ty)).code.clone()}else{zero.clone()}
-    .Ok(cw_ex_atom("vec![$value; ${size.code}]",of))
+    .Ok(cw_ex_atom("vec![$value; $rendered]",of))
 }
 pub fn cw_made(f:AstFile,e:u64,ty:CWType,mut w:CWContext)->Result<Option<CWEx>,str>{
     let n=class_inner(f,e)

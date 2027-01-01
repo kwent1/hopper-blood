@@ -55,7 +55,7 @@ test "Java f32 width NaN signed zero and mutable wide integer wrap" {
     assert lines.contains("a.is_nan()")&&lines.contains("is_sign_negative()")&&lines.contains("wide = (wide as i64).wrapping_add(1);")
 }
 test "unsupported and side-effectful hook values remain complete Java TODO" {
-    for body in ["String label=\"alpha\"; if(label==\"alpha\")client.player.sendSystemMessage(Component.literal(\"yes\"));", "int n=10; int zero=0; int q=n/zero; if(q==0)client.player.sendSystemMessage(Component.literal(\"yes\"));", "int n=client.getUnsupportedValue(); if(n>0)client.player.sendSystemMessage(Component.literal(\"yes\"));", "float n=0.5f; n++; if(n>0.0)client.player.sendSystemMessage(Component.literal(\"yes\"));"]{
+    for body in ["String label=\"alpha\"; if(label==\"alpha\")client.player.sendSystemMessage(Component.literal(\"yes\"));", "int n=10; int zero=0; int q=n/zero; if(q==0)client.player.sendSystemMessage(Component.literal(\"yes\"));", "int n=client.getUnsupportedValue(); if(n>0)client.player.sendSystemMessage(Component.literal(\"yes\"));", "float n=0.5f; n+=unknown(); if(n>0.0)client.player.sendSystemMessage(Component.literal(\"yes\"));"]{
         let c=expr_tick(body)
         assert c.converted==0u64&&expr_lines(c).contains("// TODO (Java):")
     }

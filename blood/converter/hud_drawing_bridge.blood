@@ -6,7 +6,7 @@ namespace converter
 // Java object handle passed to an arbitrary method.
 priv struct HudBridgeParam {java:str,rust:str,kind:str}
 priv struct HudBridgeMethod {java:str,rust:str,params:Vec<HudBridgeParam>,ret:str,lines:Vec<str>,seen:u64,draws:bool}
-priv struct HudBridgeClass {java:str,module:str,owner:ClassSite,decl:u64,a:u64,b:u64,methods:Vec<HudBridgeMethod>,code:str,seen:u64}
+priv struct HudBridgeClass {java:str,module:str,owner:ClassSite,decl:u64,a:u64,b:u64,methods:Vec<HudBridgeMethod>,code:str,seen:u64,scalar_extension:bool=false}
 priv struct HudBridgePiece {lines:Vec<str>,kind:str,a:u64,b:u64,name:str=""}
 priv struct HudBridgeBody {lines:Vec<str>=[],pieces:Vec<HudBridgePiece>=[],seen:u64=0,special:bool=false}
 priv struct HudBridgeStacks {pose:u64=0,clip:u64=0,pose_base:u64=0,clip_base:u64=0}
@@ -382,11 +382,11 @@ priv fn hud_bridge_class(file:JavaFile,ts:Vec<Token>)->Option<HudBridgeClass>{
     if hud_bridge_import(ts,"Minecraft","net.minecraft.client.Minecraft"){safe_imp.insert("Minecraft","net.minecraft.client.Minecraft")}
     if hud_bridge_import(ts,"Window","com.mojang.blaze3d.platform.Window"){safe_imp.insert("Window","com.mojang.blaze3d.platform.Window")}
     if imp.get_cloned("String") is .Some(x){safe_imp.insert("String",x)}
-    let methods:Vec<HudBridgeMethod>=[];let draws=false;let seen:u64=0
+    let methods:Vec<HudBridgeMethod>=[];let draws=false;let seen:u64=0;let scalar_extension=false
     let i=start
     while i<end{
         if methods.len()>=16{return .None}
-        let (m,next)=hud_bridge_method(ts,i,end,safe_imp,name,methods)?
+        let (m,next)=if hud_bridge_method(ts,i,end,safe_imp,name,methods) is .Some(old){old}else{scalar_extension=true;hs_method(ts,i,end,safe_imp,name,methods)?}
         for old in methods{if old.java==m.java||old.rust==m.rust{return .None}}
         draws=draws||m.draws;seen+=m.seen;methods.push(m);i=next
     }
@@ -396,7 +396,7 @@ priv fn hud_bridge_class(file:JavaFile,ts:Vec<Token>)->Option<HudBridgeClass>{
     let parts:Vec<str>=[]
     for m in methods{parts.push(ct_indent(std.text.join(m.lines,"\n")))}
     let code="//! Converted from ${file.path} by Hopper's rules: check it.\n\n#[derive(Debug, Clone)]\npub struct $name {}\n\nimpl $name {\n${std.text.join(parts,"\n\n")}\n}\n"
-    .Some(HudBridgeClass{java:name,module,owner,decl,a:start,b:end,methods,code,seen})
+    .Some(HudBridgeClass{java:name,module,owner,decl,a:start,b:end,methods,code,seen,scalar_extension})
 }
 priv fn hud_bridge_classes(files:Vec<JavaFile>,mut out:Classes){
     if files.len()>256{return}
@@ -409,12 +409,18 @@ priv fn hud_bridge_classes(files:Vec<JavaFile>,mut out:Classes){
             if i==j{continue}
             if ct_module(files[j].path)==plan.module{unique=false;break}
             for tok in inputs[j]{if tok.text==plan.java{unique=false;break}}
+            if plan.scalar_extension{
+                for k in 0..inputs[j].len(){
+                    if ct_in(["class","record","interface","enum"],t(inputs[j],k))&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String"],t(inputs[j],k+1)){unique=false;break}
+                }
+            }
         }
         for (name,_) in out.files{if name==plan.module{unique=false}}
         if !unique{continue}
         out.files.push((plan.module.clone(),plan.code.clone()))
         out.draws=true;out.methods+=plan.methods.len();out.statements+=plan.seen
     }
+    hs_top_classes(files,mut out)
 }
 priv fn hud_bridge_callback(ts:Vec<Token>,l:Listener,shape:Shape)->bool{
     if shape.hook!="render_gui_post"||shape.flow||shape.neo||shape.origin!=""||shape.guard!=""||l.params.len()!=2||l.a<5||l.b>=ts.len(){return false}

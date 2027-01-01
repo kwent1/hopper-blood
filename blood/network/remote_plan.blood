@@ -120,21 +120,41 @@ fn source_policy(ready: ReadyRemote, source_license: str) fails { NetworkError }
         fail net_error(.License,"An independently verified source license permitting a public port is required")
     }
 }
-pub fn github_refs(ready: ReadyRemote, source_license: str) -> hopper.modrinth.Refs
+// A caller independently verified this repository identity, not another
+// GitHub path. Strict starter requests cannot follow even same-host redirects.
+priv fn fetch_exact_repository(request:Request)->Response needs {Transport} fails {NetworkError}{
+    validate(request)?
+    let response=Transport.send(request)?
+    if response.body.len()>request.limit{fail net_error(.TooLarge,"Response exceeded the configured body limit")}
+    if response.status>=300u16&&response.status<400u16{fail net_error(.Integrity,"The independently verified repository redirected; refusing a different source endpoint")}
+    response
+}
+priv fn strict_source_ref(name:str)->bool{
+    if name==""||name.len>1024u64||name.contains("..")||name.contains("@{")||name.ends_with(".")||name=="@"{return false}
+    for segment in name.split("/"){
+        if segment==""||segment.starts_with(".")||segment.ends_with(".lock"){return false}
+        for b in std.bytes.of_str(segment){
+            if b<=32u8||b==127u8||b==126u8||b==94u8||b==58u8||b==63u8||b==42u8||b==91u8||b==92u8{return false}
+        }
+    }
+    true
+}
+pub fn github_refs(ready: ReadyRemote, source_license: str,strict:bool=false) -> hopper.modrinth.Refs
     needs { Transport } fails { NetworkError } {
     source_policy(ready,source_license)?
     let .Some(url) = ready.project.source_url else { fail net_error(.InvalidRequest,"The project has no source repository URL") }
     let .Some(repo) = hopper.modrinth.github_repo(url) else { fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now") }
-    let answer = fetch(Request { purpose:.GitRefs,url:hopper.modrinth.git_upload_pack_url(repo),limit:hopper.modrinth.MAX_REFS })?
+    let request=Request { purpose:.GitRefs,url:hopper.modrinth.git_upload_pack_url(repo),limit:hopper.modrinth.MAX_REFS }
+    let answer=if strict{fetch_exact_repository(request)?}else{fetch(request)?}
     let body = expect_ok(answer,"GitHub")?
     hopper.modrinth.read_refs(body)
 }
 // Original refs() is optional on an unavailable source lookup. Keep that
 // contract for fitting only, while never turning a policy, 429, integrity or
 // unsafe URL failure into permission to make another request.
-pub fn github_refs_maybe(ready:ReadyRemote,source_license:str)->Option<hopper.modrinth.Refs>
+pub fn github_refs_maybe(ready:ReadyRemote,source_license:str,strict:bool=false)->Option<hopper.modrinth.Refs>
     needs {Transport} fails {NetworkError}{
-    match try github_refs(ready,source_license){
+    match try github_refs(ready,source_license,strict){
         .Ok(refs)=>.Some(refs),
         .Err(e)=>{if fallback_eligible(e){.None}else{fail e}},
     }
@@ -170,20 +190,24 @@ fn license_notices(body:Vec<u8>,source:bool)->Vec<ResourceEntry> fails {NetworkE
 @derive(Eq, Show)
 pub struct SourceSelection {
     ref_value: Option<hopper.modrinth.Ref>, loader: hopper_metadata.meta.Loader,
-    verified_source_license: str, max: u64,
+    verified_source_license: str, max: u64, strict_mit:bool=false,
 }
-struct SourceContents {files:Vec<hopper.source.archive.JavaFile>,notices:Vec<ResourceEntry>}
+struct SourceContents {files:Vec<hopper.source.archive.JavaFile>,notices:Vec<ResourceEntry>,archive_sha512:Option<str>=.None}
 pub fn source_files(ready:ReadyRemote,selection:SourceSelection)->Vec<hopper.source.archive.JavaFile>
     needs {Transport} fails {NetworkError} {source_contents(ready,selection)?.files}
 priv fn source_contents(ready: ReadyRemote, selection: SourceSelection) -> SourceContents
     needs { Transport } fails { NetworkError } {
+    if selection.strict_mit&&(selection.verified_source_license!="MIT"||ready.project.license!="MIT"){
+        fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")
+    }
     let body=java_sources_archive(ready,selection)?
-    let notices=license_notices(body,true)?
+    let notices=if selection.strict_mit{strict_mit_notices(body,true)?}else{license_notices(body,true)?}
+    let archive_sha512:Option<str>=if selection.strict_mit{.Some(std.enc.hex_str(std.crypto.sha512(body)))}else{.None}
     let files=try { hopper.source.archive.java_files(body,selection.loader,selection.verified_source_license,false,selection.max)? } catch {
         hopper.source.archive.SourceError { message } => fail net_error(.BadResponse,message),
         _ => fail net_error(.BadResponse,"Cannot read the source archive"),
     }
-    SourceContents{files,notices}
+    SourceContents{files,notices,archive_sha512}
 }
 // Real source download boundary with the original user-facing status
 // distinctions. Source permission and bounds must pass before the request.
@@ -196,10 +220,12 @@ pub fn java_sources_archive(ready:ReadyRemote,selection:SourceSelection)->Vec<u8
         fail net_error(.InvalidRequest,"Invalid source archive limit")
     }
     let .Some(source) = ready.project.source_url else { fail net_error(.InvalidRequest,"The project has no source repository URL") }
+    if selection.strict_mit&&selection.ref_value is .Some(ref)&&!strict_source_ref(ref.name){fail net_error(.Integrity,"The selected repository ref is not a valid bounded Git ref")}
     let url = try { hopper.modrinth.source_archive_url(source,selection.ref_value)? } catch {
         hopper.modrinth.Error { message } => fail net_error(.InvalidRequest,message),
     }
-    let response=fetch(Request{purpose:.SourceArchive,url,limit:selection.max}) catch {
+    let request=Request{purpose:.SourceArchive,url,limit:selection.max}
+    let response=try {if selection.strict_mit{fetch_exact_repository(request)?}else{fetch(request)?}} catch {
         NetworkError{kind,message}=>{if kind is .Transport{fail net_error(kind,"couldn't download the source: no answer from GitHub")};fail net_error(kind,message)}
     }
     if response.status==404u16{fail net_error(.BadResponse,"the repository the mod links isn't on GitHub")}

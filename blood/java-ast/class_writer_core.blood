@@ -33,6 +33,7 @@ pub struct CWVar {pub rust:str,pub ty:CWType,pub form:CWForm,pub there:bool=fals
 // A source-node-keyed binding supplied only after the semantic graph has
 // verified a concrete class method or the precisely bound hook receiver.
 pub struct CWBoundCall {pub node:u64,pub path:str,pub method:CWSignature,pub item:u64}
+pub struct CWArraySizeProof{pub node:u64,pub length:u64}
 pub struct CWContext {
     pub vars:std.BTreeMap<str,CWVar>,
     pub assigned:std.BTreeSet<str>,
@@ -43,7 +44,7 @@ pub struct CWContext {
     pub alone:Option<(u64,u64)>=.None,
     pub wraps:bool=false,
     pub left:u64=50000,pub info:CWClass=CWClass{},pub receiver:str="",
-    pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[]
+    pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[],pub array_sizes:Vec<CWArraySizeProof>=[]
 }
 pub fn cw_no<T>(why:str)->Result<T,str>{.Err(why.clone())}
 pub fn cw_leaf(desc:OriginalTy)->CWType{CWType{desc:desc.clone()}}
@@ -910,6 +911,11 @@ priv fn cw_from_body(f:AstFile,body:u64)->CWContext{
 pub fn cw_hook_frame(f:AstFile,body:u64,bindings:Vec<CWBoundCall>)->CWContext{
     let w=cw_from_body(f,body)
     w.hook_bindings=.Some(bindings.clone())
+    w
+}
+pub fn cw_array_frame(f:AstFile,body:u64,bindings:Vec<CWBoundCall>,sizes:Vec<CWArraySizeProof>)->CWContext{
+    let w=cw_hook_frame(f,body,bindings)
+    w.array_sizes=sizes.clone()
     w
 }
 pub fn cw_module_name(path:str)->Option<str>{enum_module(path)}

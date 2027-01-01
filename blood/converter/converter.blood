@@ -628,10 +628,13 @@ priv fn linear_int_updates(ts:Vec<Token>,l:Listener,ctx:Context)->std.BTreeMap<u
             if !found||t(ts,at)!=java||t(ts,e-1u64)!=";"{valid=false;break}
             let op=t(ts,at+1u64)
             if e==at+3u64&&(op=="++"||op=="--"){
-                value+=if op=="++"{1i64}else{-1i64}
-                // The older local ++/-- rule emits plain += 1. Retain it only if
-                // this sequence cannot bring that existing rule to overflow.
-                if value< -2147483648i64||value>2147483647i64{valid=false;break}
+                let wide=value+(if op=="++"{1i64}else{-1i64})
+                let next=wide.to_i32().to_i64()
+                if wide!=next{
+                    let method=if op=="++"{"wrapping_add"}else{"wrapping_sub"}
+                    rows.push((at,"$rust = i32::$method($rust, 1);"))
+                }
+                value=next
             }else if e>at+4u64&&t(ts,at+2u64)=="="&&(op=="+"||op=="-"||op=="*"){
                 let rhs=local_recovery_rhs(ts,Range{a:at+3u64,b:e-1u64},ctx,l,java)
                 if rhs is .Some(n)&&n.kind=="int"{

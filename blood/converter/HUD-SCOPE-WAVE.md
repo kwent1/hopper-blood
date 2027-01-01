@@ -21,3 +21,46 @@ python3 converter/hud_scope_wave_proof.py --blood /tmp/hud-convert --rust-hopper
 The JVM check is independently reproducible with `python3 converter/hud_scope_wave_jdk.py`. The same JSON corpus may be replayed through the integrated native Java front door. Optional `--sdk-horizon` and `--sdk-sunrise` run an additional real source-level Cargo check against local SDK snapshot directories.
 
 The original Graphics adapters remain responsible for renderer operations and represent the original project's target semantics, not all of Minecraft's rendering behavior. Hard limits still apply to parser size, nesting, class methods and scope depths.
+
+### Scalar-returning drawing helpers
+
+The reusable `hud_scalar_helpers.blood` extension handles closed, static
+drawing helpers which return a proved scalar after rendering, including the
+actual original class-writer `line(Graphics, Font, String, int)` case. Later
+siblings may invoke an earlier proved scalar helper as a value or discard
+its result. Nested arguments are staged left to right into lexical owned
+String/Text and scalar temporaries before acquiring the mutable Graphics
+borrow. A nested drawing call inside a font-width query similarly completes
+before the immutable width borrow. Java integer arithmetic, decimal/hex
+int colors, inherited font line-height and scoped font/window size queries
+retain their typed meanings. Exact Component imports allow a borrowed
+Text argument to the helper.
+
+The dedicated top-level class path admits only uniquely named static helper
+members with proved Graphics/Font imports; a static-final exact Minecraft
+singleton supplies a local Font alias. Unsupported static fields and whole
+methods remain TODO. The legacy nested utility bridge also uses the new rule
+when its original bounded method parser cannot emit a scalar-returning
+drawing helper. Earlier sibling methods alone are callable; overloaded,
+recursive, forward, shadowed/competing and arbitrary external calls, mutable
+receiver escape, unsupported texture calls and unscoped/unbalanced pose
+operations are not guessed.
+
+The captured original drawing class now emits `line`, not its unproved
+texture/unscoped-pose `draw` or `other` methods. A scoped derivative removes
+the unsupported texture and open pose operations, preserving the nested
+scalar drawing calls, balanced pose/scissor, aliases and measured Text.
+This is deterministic class source, not a verified finished mod or a
+Minecraft rendering implementation.
+
+The [runtime differential](hud-scalar-helpers-differential-results.json)
+checks the actual captured original class (one added method and three
+explicit remaining TODOs) and the scoped derivative (two added methods,
+zero remaining TODOs). On each target, compiled original and native Rust
+produce the same eight-event draw trace, including inner-before-outer
+calls, and return 17. Real JVM execution of the scoped Java with recording
+API doubles yields those same draw values. A separate nested mutable call
+inside font width returns 48 and records one draw, matching real JVM output.
+Both generated source variants typecheck against the pinned official
+Horizon and Sunrise SDK crates. Nine unsafe/unsupported derivatives retain
+their refusals. [Reproducer](hud_scalar_helpers_differential.py).
