@@ -41,6 +41,14 @@ pub struct Classification {
     sunrise_verdict: Verdict,
 }
 
+// Exact target-specific result only for callers that publish Horizon. No
+// fake/empty Sunrise fields: those continue to exist in Classification for
+// all ordinary checker/API/generator routes.
+pub struct HorizonClassification {
+    mapped:Vec<Mapped>,unknown:Vec<Unknown>,mixin_targets:Vec<str>,unknown_mixins:Vec<str>,compat_mixins:Vec<str>,verdict:Verdict,
+}
+struct CallRows {rows:Vec<Mapped>,seen_rows:std.Set<str>,unknown_rows:Vec<Unknown>}
+
 pub fn overall_text(v: Overall) -> str {
     match v { .FullyPortable => "fully_portable", .Easy => "easy", .Partial => "partial",
         .NeedsAPerson => "needs_a_person", .CantPort => "cant_port" }
@@ -185,7 +193,7 @@ pub fn classify(l: Library, input: Input) -> Classification {
     let own=input.own_classes.clone();if !own_sorted{own.sort()}
     classify_ordered(l,input,refs,own)
 }
-fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classification {
+fn classify_calls(l:Library,refs:Vec<Ref>,own:Vec<str>)->CallRows {
     let matched = std.Set.new<str>()
     for r in refs {
         if r.member is .Some && l.find_indices(r.class, r.member).len() > 0u64 {
@@ -225,6 +233,17 @@ fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classific
     unknown_rows.sort_by { (a: Unknown, b: Unknown) -> std.Ordering =>
         if a.members.len() != b.members.len() { b.members.len().cmp(a.members.len()) } else { a.class.cmp(b.class) }
     }
+    CallRows{rows:move rows,seen_rows:move seen_rows,unknown_rows:move unknown_rows}
+}
+// Single actual target mapping operation, shared by full dual output and
+// the Horizon-only worker. No changed alias/fallback/unknown behavior.
+fn add_target_mixin(l:Library,r:Ref,name:str,mut rows:Vec<Mapped>,mut seen:std.Set<str>,mut unknown:Vec<str>,target:Target){
+    let found=l.find_mixin(r.class,r.member,target)
+    if found.len()==0u64{unknown.push(name.clone())}
+    add_rows(mut rows,mut seen,found,r,"mixin",target)
+}
+fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classification {
+    let CallRows{rows,seen_rows,unknown_rows}=move classify_calls(l,refs,own)
     let sun_rows: Vec<Mapped> = []
     let seen_sun=std.Set.new<str>()
     for r in rows {
@@ -238,12 +257,8 @@ fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classific
         let r = split_key(name)
         if compat_target(r.class) { compat.push(name.clone()); continue }
         targets.push(name.clone())
-        let horizon = l.find_mixin(r.class, r.member, .Horizon)
-        let sunrise = l.find_mixin(r.class, r.member, .Sunrise)
-        if horizon.len() == 0u64 { unknown_mixins.push(name.clone()) }
-        if sunrise.len() == 0u64 { unknown_sun.push(name.clone()) }
-        add_rows(mut rows,mut seen_rows,horizon,r,"mixin",.Horizon)
-        add_rows(mut sun_rows,mut seen_sun,sunrise,r,"mixin",.Sunrise)
+        add_target_mixin(l,r,name,mut rows,mut seen_rows,mut unknown_mixins,.Horizon)
+        add_target_mixin(l,r,name,mut sun_rows,mut seen_sun,mut unknown_sun,.Sunrise)
     }
     sort_rows(mut rows)
     sort_rows(mut sun_rows)
@@ -252,6 +267,32 @@ fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classific
     Classification { mapped: rows, unknown: unknown_rows, mixin_targets: targets,
         unknown_mixins, compat_mixins: compat, verdict,
         sunrise_mapped: sun_rows, sunrise_unknown_mixins: unknown_sun, sunrise_verdict }
+}
+// The worker's final report has always been Horizon-only. Reuse the exact
+// ordered calls/unknowns, target mixin resolution and judge. Never allocate
+// the unused Sunrise row/seen/unknown vectors in this explicit typed route.
+pub fn classify_horizon(l:Library,input:Input)->HorizonClassification{
+    let refs_sorted=true
+    for i in 1u64..input.refs.len(){if input.refs[i-1u64].cmp(input.refs[i]) is .Greater{refs_sorted=false;break}}
+    let own_sorted=true
+    for i in 1u64..input.own_classes.len(){if input.own_classes[i-1u64].cmp(input.own_classes[i]) is .Greater{own_sorted=false;break}}
+    if refs_sorted&&own_sorted{return classify_horizon_ordered(l,input,input.refs,input.own_classes)}
+    let refs=input.refs.clone();if !refs_sorted{refs.sort()}
+    let own=input.own_classes.clone();if !own_sorted{own.sort()}
+    classify_horizon_ordered(l,input,refs,own)
+}
+fn classify_horizon_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->HorizonClassification{
+    let CallRows{rows,seen_rows,unknown_rows}=move classify_calls(l,refs,own)
+    let targets:Vec<str>=[];let compat:Vec<str>=[];let unknown_mixins:Vec<str>=[]
+    for name in dedup_text(input.mixin_targets){
+        let r=split_key(name)
+        if compat_target(r.class){compat.push(name.clone());continue}
+        targets.push(name.clone())
+        add_target_mixin(l,r,name,mut rows,mut seen_rows,mut unknown_mixins,.Horizon)
+    }
+    sort_rows(mut rows)
+    let verdict=judge(input,rows,unknown_rows.len(),unknown_mixins.len(),targets.len(),compat.len(),.Horizon)
+    HorizonClassification{mapped:move rows,unknown:move unknown_rows,mixin_targets:move targets,unknown_mixins:move unknown_mixins,compat_mixins:move compat,verdict}
 }
 pub fn judge(input: Input, rows: Vec<Mapped>, unknown_classes: u64, unknown_mixins: u64,
     mixin_targets: u64, compat_mixins: u64, game: Target) -> Verdict {

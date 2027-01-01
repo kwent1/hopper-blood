@@ -16,6 +16,8 @@ pub struct JarInfo {
     other_code: Vec<OtherCode>, optional_code: Vec<OtherCode>, limitations: Vec<str>,
 }
 pub struct JarScan { info: JarInfo, classification: Classification, bundled_at:Vec<u64>=[] }
+// No fabricated Sunrise fields in Horizon-only worker output.
+pub struct HorizonJarScan {info:JarInfo,classification:HorizonClassification}
 pub struct Reading {
     classes: u64 = 0, mixins: u64 = 0, works: bool = false, short_names: u64 = 0,
     // Like the Rust scanner's BTreeSets, these keys are ordered, deduplicated
@@ -411,6 +413,22 @@ pub fn scan_jar(library: Library, data: [u8], private_port: bool = false, input:
 /// budget for the complete operation instead of resetting it for each scan.
 pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->JarScan
     fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    let (info,classification_input,bundled_at)=scan_jar_inputs_within(library,data,private_port,input,mut limits)?
+    let classification=classify(library,classification_input)
+    JarScan{info,classification,bundled_at}
+}
+/// Only the explicit verified cached worker requests a Horizon report. The
+/// identical bounded ZIP/JVM/metadata parser, reachability and limits still
+/// run; the result has only the actual target classification it declares.
+pub fn scan_jar_horizon(library:Library,data:[u8],private_port:bool=false,input:JarInput=.PublishedArchive)->HorizonJarScan
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    let limits=hopper.limits.Limits.default()
+    let (info,classification_input,_)=scan_jar_inputs_within(library,data,private_port,input,mut limits)?
+    let classification=classify_horizon(library,classification_input)
+    HorizonJarScan{info,classification}
+}
+fn scan_jar_inputs_within(library:Library,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
     // A record is at least 22 bytes. Do not assign this message to larger
     // malformed ZIP structures whose specific cause was not proven.
     if data.len()<22u64 {fail ScanError {message:"not a jar: invalid Zip archive: Could not find EOCD"}}
@@ -519,7 +537,6 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
     (move info,move input,move bundled_at)
     }
     // Archive, class metadata, reachability maps and read-key arenas are no
-    // longer live while the mapping/report projection allocates output.
-    let classification=classify(library,classification_input)
-    JarScan{info,classification,bundled_at}
+    // longer live before either actual target classifier allocates output.
+    (move info,move classification_input,move bundled_at)
 }

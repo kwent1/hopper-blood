@@ -98,6 +98,18 @@ priv fn scan_downloaded(library:hopper.checker.Library,ready:ReadyRemote,bytes:V
     }
     scan
 }
+// Same validated full downloaded bytes and exact project/embedded-license
+// error policy, but only materialize the target the durable worker publishes.
+priv fn scan_downloaded_horizon(library:hopper.checker.Library,ready:ReadyRemote,bytes:Vec<u8>)->hopper.checker.HorizonJarScan fails {NetworkError}{
+    ensure_policy(ready.project,ready.private_port)?
+    let scan=try {hopper.checker.scan_jar_horizon(library,bytes,ready.private_port)?} catch{
+        hopper.checker.ScanError{message}=>fail net_error(.BadResponse,message),
+        hopper.limits.LimitError{message}=>fail net_error(.TooLarge,message),
+        _=>fail net_error(.BadResponse,"The downloaded JAR cannot be parsed"),
+    }
+    if hopper.checker.local_license_conflict(scan.info,ready.project.license) is .Some((_,why)){fail net_error(.License,why)}
+    scan
+}
 fn source_policy(ready: ReadyRemote, source_license: str) fails { NetworkError } {
     ensure_policy(ready.project,ready.private_port)?
     if ready.private_port {

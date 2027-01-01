@@ -130,3 +130,25 @@ test "owned durable Horizon worker report is exact previous compatibility round 
         assert checked_cache_hit_worker_report(lib,ready,policy)? is .None
     }
 }
+
+test "Horizon-only durable scan retains actual embedded license refusal and malformed archive" {
+    provide {std.sys.Host,NativeDigest} {
+        let d=std.test.TempDir.with_prefix("hopper-horizon-policy")?
+        defer std.test.TempDir.close_quiet(move d)
+        let policy=CachePolicy{directory:d.path(),capacity:1024u64*1024u64}
+        let l=hopper.checker.Library.new([])
+        let a=zip.Archive.new()
+        a.put("fabric.mod.json",r#"{"id":"closed","version":"1","license":"All-Rights-Reserved"}"#,.Stored)?
+        let bytes=a.to_bytes();let digest=ByteDigest.sha512(bytes)?;let ready=cache_ready(bytes,digest,"MIT",false)
+        // Cache file integrity alone does not allow an embedded closed license.
+        assert cache_put(policy,ready,bytes)?
+        let .Err(old)=try checked_cache_hit(l,ready,policy) else{assert false;return}
+        let .Err(new)=try checked_cache_hit_worker_report(l,ready,policy) else{assert false;return}
+        assert old.kind is .License&&new.kind==old.kind&&new.message==old.message
+        let malformed:Vec<u8>=[1u8,2u8,3u8];let bad_digest=ByteDigest.sha512(malformed)?;let bad=cache_ready(malformed,bad_digest,"MIT",false)
+        assert cache_put(policy,bad,malformed)?
+        let .Err(old_bad)=try checked_cache_hit(l,bad,policy) else{assert false;return}
+        let .Err(new_bad)=try checked_cache_hit_worker_report(l,bad,policy) else{assert false;return}
+        assert old_bad.kind is .BadResponse&&new_bad.kind==old_bad.kind&&new_bad.message==old_bad.message
+    }
+}
