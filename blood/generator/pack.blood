@@ -178,7 +178,7 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
     if command=="upstream-project" {
         let library=required(1)?;let data=required(2)?;let request=required(3)?;let jar=required(4)?;let output=required(5)?
         if !output.ends_with(".zip")||std.sys.Env.arg(6) is .Some{fail Usage{reason:"upstream-project LIBRARY_DIR CORE_DATA_DIR REQUEST.json ORIGINAL.jar OUTPUT.zip"}}
-        run_upstream_project(library,data,request,jar,output)?
+        provide {std.tasks.PoolTasks}{run_upstream_project(library,data,request,jar,output)?}
     } else if command == "demo" {
         let id = required(1)?
         let name = required(2)?

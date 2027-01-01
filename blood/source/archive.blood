@@ -161,6 +161,13 @@ pub fn classes(data:[u8],license:str,private:bool)->Vec<str> fails {SourceError,
     if !analysis_allowed(license,private){fail SourceError{message:"License does not allow analysis for this port"}}
     let l=hopper.limits.Limits.default()
     let a=hopper.limits.open(data,mut l)?
+    classes_within(a,license,private,mut l)?
+}
+/// Same class-path policy for an already opened archive; the caller supplies
+/// the resource budget from that exact validated open. Still reads and
+/// checks every directly bundled JAR: do not stop at the first class.
+pub fn classes_within(a:zip.Archive,license:str,private:bool,mut l:hopper.limits.Limits)->Vec<str> fails {SourceError,hopper.limits.LimitError,zip.Error} {
+    if !analysis_allowed(license,private){fail SourceError{message:"License does not allow analysis for this port"}}
     let found=Set.new<str>()
     let entries=a.entries()
     for i in 0..entries.len() {

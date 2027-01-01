@@ -82,7 +82,7 @@ pub fn toml_str(s: str) -> str {
 }
 
 pub fn comment_line(s: str) -> str {
-    let words = s.split_whitespace()
+    let words = std.text.words_views(s)
     let out = ""
     for w in words {
         if out != "" { out.push(" ") }

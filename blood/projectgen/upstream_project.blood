@@ -57,16 +57,22 @@ pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.c
     let j=hopper.checker.scan_jar(library,jar,private_port)?
     if hopper.checker.local_license_conflict(j.info,source.license) is .Some((_,why)){fail Invalid{message:why.clone()}}
     if j.info.obfuscated{fail Invalid{message:"This mod is obfuscated, so Hopper doesn't port it."}}
-    let meta=hopper.checker.generation_metadata(jar)?
-    let loader_name=meta.loader.name()
-    let c=UpstreamContext{source,library:library.clone(),target,catalog:catalog.clone(),index,build:catalog.builds[index].clone(),scan:j.clone(),
-        loader_name,rows:hopper.checker.upstream_generation_rows(library,j.classification,target),
-        unknown_mixins:if target is .Horizon{j.classification.unknown_mixins.clone()}else{j.classification.sunrise_unknown_mixins.clone()}}
     let limits=hopper.limits.Limits.default();let ar=hopper.limits.open(jar,mut limits)?
+    // The previous metadata/classes/notice reads each reopened the same
+    // immutable bytes with a fresh budget. A validated archive plus exact
+    // post-open independent budget snapshots preserve those bounds without
+    // rebuilding the directory or copying the packed entries three times.
+    let metadata_limits=limits.clone();let class_limits=limits.clone()
+    let meta=hopper.checker.generation_metadata_within(ar,mut metadata_limits)?
+    let loader_name=meta.loader.name()
+    let sunrise_rows=if target is .Sunrise{hopper.checker.upstream_generation_rows(library,j.classification,target)}else{Vec.new<hopper.checker.Mapped>()}
+    let rows:view Vec<hopper.checker.Mapped>=if target is .Horizon{j.classification.mapped}else{sunrise_rows}
+    let unknown:view Vec<str>=if target is .Horizon{j.classification.unknown_mixins}else{j.classification.sunrise_unknown_mixins}
+    let c=UpstreamContext{source,library,target,catalog,index,build:catalog.builds[index],scan:j,loader_name,rows,unknown_mixins:unknown}
     let original_manifest:Option<str>=.None;let original_docs:Option<str>=.None
     if !private_port&&c.source.sha512 is .Some(digest){
         let names:Vec<str>=[];for e in ar.entries(){names.push(e.path.clone())}
-        let own=!j.info.only_files&&!hopper.source.archive.classes(jar,license.id,false)?.is_empty()
+        let own=!j.info.only_files&&!hopper.source.archive.classes_within(ar,license.id,false,mut class_limits)?.is_empty()
         let ot:hopper.source.original.Target=if target is .Horizon{.Horizon}else{.Sunrise}
         if hopper.source.original.original(names,own,ot,c.build.date) is .Some(o){
             original_manifest=o.manifest(meta.id,meta.version,digest)
@@ -90,21 +96,21 @@ pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.c
     let by=if meta.authors.is_empty(){""}else{" by ${std.text.join(meta.authors,", ")}"}
     let terms=if c.source.url==""{license.id.clone()}else{"${license.id}, ${c.source.url}"}
     let credits=if private_port{"Private port of $name$by ($terms), started with Hopper: for personal use only, not to be published. Not affiliated with $name."}else{"Port of $name$by ($terms), started with Hopper. Not affiliated with $name."}
-    let named:Vec<str>=[]
+    let named:Vec<str>=[];let named_seen=Set.new<str>()
     if lang is .Some(bytes){
         let parsed:Option<std.json.Doc>=try std.json.Doc.parse_bytes(bytes)
         if parsed is .Some(d){
             let node=d.root()
-            if node.is_object(){let it=node.fields();while it.next(node) is .Some(f){let k=f.key_str();if !named.contains(k){named.push(k.clone())}}}
+            if node.is_object(){let it=node.fields();while it.next(node) is .Some(f){let k=f.key_str();if named_seen.insert_str_view(k){named.push(k.clone())}}}
         }
     }
     named.sort()
-    let keys:Vec<str>=[];let key_ids=Map.new<str,str>()
-    for k in named{if k.starts_with("key.")&&!k.starts_with("key.categories")&&!k.starts_with("key.category"){keys.push(k.clone())}}
+    let keys:Vec<str>=[];let key_ids=Map.new<str,str>();let key_seen=Set.new<str>()
+    for k in named{if k.starts_with("key.")&&!k.starts_with("key.categories")&&!k.starts_with("key.category"){key_seen.insert_str_view(k);keys.push(k.clone())}}
     let settings:Vec<str>=[]
     let converted_hooks:Vec<hopper.checker.ConvertedHookInput>=[]
     if c.source.converted is .Some(v){
-        for k in v.keys{if !keys.contains(k){keys.push(k.clone())}}
+        for k in v.keys{if key_seen.insert_str_view(k){keys.push(k.clone())}}
         for k in v.key_ids.keys_cloned(){key_ids.insert(k.clone(),v.key_ids.get_cloned(k)??"")}
         if j.info.environment!="server"{for value in v.settings{settings.push(up_setting(value,named)?)}}
         for hook in v.hooks.keys_cloned(){
@@ -114,7 +120,7 @@ pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.c
     }
     assign_key_ids(keys,mut key_ids)
     let code=up_lib_rs(id,name,c,key_ids,settings)
-    let logs=for line in code.lines(){if !line.trim_start().starts_with("//")&&line.contains("log::"){break true}}else{false}
+    let logs=for line in std.text.lines_views(code){if !std.text.trim_start_view(line).starts_with("//")&&line.contains("log::"){break true}}else{false}
     let desc=if private_port{""}else{meta.description.clone()}
     let manifest=up_manifest(id,name,desc,license.id,credits,side,c)
     manifest.push(original_manifest??"")

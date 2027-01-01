@@ -9,10 +9,13 @@ pub struct UpstreamSource {
     pub unconverted:Option<str>=.None, pub source_code:Option<str>=.None, pub sha512:Option<str>=.None,
     pub private:bool=false, pub java_files:Option<Vec<converter.JavaFile>>=.None,
 }
+// Everything besides the source request and its small loader name is
+// immutable for rendering. Borrow the already-loaded/scanned data rather
+// than duplicating the mapping library, build catalogue and scan report.
 struct UpstreamContext {
-    source:UpstreamSource, target:hopper.checker.Target, catalog:hopper.checker.BuildCatalog, index:u64,
-    build:hopper.checker.CatalogBuild, scan:hopper.checker.JarScan, library:hopper.checker.Library,
-    loader_name:str, rows:Vec<hopper.checker.Mapped>, unknown_mixins:Vec<str>,
+    source:UpstreamSource, target:hopper.checker.Target, catalog:view hopper.checker.BuildCatalog, index:u64,
+    build:view hopper.checker.CatalogBuild, scan:view hopper.checker.JarScan, library:view hopper.checker.Library,
+    loader_name:str, rows:view Vec<hopper.checker.Mapped>, unknown_mixins:view Vec<str>,
 }
 fn up_target(c:UpstreamContext)->str {hopper.checker.target_name(c.target)}
 fn up_link(name:str,url:str)->str {if url==""{name.clone()}else{"[$name]($url)"}}
@@ -66,6 +69,9 @@ fn up_contains(s:str,name:str,right:bool)->bool{
     false
 }
 fn up_variables(c:converter.Converted,lib:str)->(str,str){
+    // Without any converted state the result is always empty; avoid
+    // allocating a normalized copy of every generated Rust source line.
+    if c.variables.is_empty(){return ("","")}
     let lines=Set.new<str>()
     for line in lib.lines(){let l=line.trim();if !l.starts_with("//"){let _=lines.insert(l.clone())}}
     let out=""
@@ -121,13 +127,18 @@ fn up_setting(value:std.json.Value,named:Vec<str>)->str fails {std.json.Bad,Inva
     "        // `${s.java}` in the original.\n        let _ = r.register_setting(SettingSpec::$spec);"
 }
 fn up_ends(l:str)->bool{let code=l.trim_start();code=="return;"||code=="return Flow::Continue;"}
-fn up_method(c:UpstreamContext,hook:str,signature:str,rows:Vec<hopper.checker.Mapped>,mut s:str) {
+fn up_method(c:UpstreamContext,hook:str,signature:str,rows:Vec<(u64,hopper.checker.Status)>,mut s:str) {
     let blocks=up_blocks(c,hook)
     let sig=signature.clone()
     let uses_host=false;let uses_event=false
     let active:Vec<str>=[]
+    // Analyze each callback's required API once, then use the same result
+    // for both signature inference and emitted compatibility diagnostics.
+    let newer_by_block=Vec.with_capacity<Vec<str>>(blocks.len())
     for b in blocks {
-        if !hopper.checker.upstream_newer(b.lines,c.build).is_empty(){continue}
+        let newer=hopper.checker.upstream_newer(b.lines,c.build)
+        let usable=newer.is_empty();newer_by_block.push(move newer)
+        if !usable{continue}
         let inner:Option<u64>=.None
         for l in b.lines{
             let code=l.trim_start();let pad=l.len-code.len
@@ -145,15 +156,19 @@ fn up_method(c:UpstreamContext,hook:str,signature:str,rows:Vec<hopper.checker.Ma
         if !named{let found:Option<u64>=try std.text.find(sig,"$name:");let .Some(i)=found else{continue};sig="${sig[..i]}_${sig[i..]}"}
     }
     s.push("\n    $sig {\n")
-    for m in rows{
+    for (at,status) in rows{
+        let m=c.rows[at]
         let via=if m.via=="mixin"{"a mixin on "}else{""}
-        let said=hopper.checker.generation_said(c.library,m,c.target,c.build)
-        s.push("        // TODO: port $via`${m.fabric}` (${said.status}).\n")
-        if said.status!="direct"{s.push("        //   ${comment_line(said.notes)}\n")}
+        s.push("        // TODO: port $via`${m.fabric}` (${hopper.checker.status_text(status)}).\n")
+        // A direct mapping never renders its long compatibility notes here.
+        if status!=.Direct{
+            let said=hopper.checker.generation_said(c.library,m,c.target,c.build)
+            s.push("        //   ${comment_line(said.notes)}\n")
+        }
     }
     let ends_in_return=false
     for i in 0u64..blocks.len(){
-        let b=blocks[i];let newer=hopper.checker.upstream_newer(b.lines,c.build)
+        let b=blocks[i];let newer=newer_by_block[i]
         if !newer.is_empty(){
             s.push("        // TODO: converted from ${b.file}, but it calls ${up_names(newer)}, which ${up_target(c)} ${c.build.label()} doesn't have.\n")
             for l in b.lines{s.push("        // $l\n")}
@@ -176,18 +191,25 @@ fn up_method(c:UpstreamContext,hook:str,signature:str,rows:Vec<hopper.checker.Ma
     s.push("    }\n")
 }
 fn up_lib_rs(id:str,name:str,c:UpstreamContext,keys:Map<str,str>,settings:Vec<str>)->str{
-    let sigs=up_sigs(c);let by_hook=std.BTreeMap.new<str,Vec<hopper.checker.Mapped>>()
-    for m in c.rows{
+    let sigs=up_sigs(c);let by_hook=Map.new<str,Vec<(u64,hopper.checker.Status)>>()
+    // The former BTreeMap get_cloned/push/insert pattern cloned each entire
+    // growing row list. Group stable row indices instead, mutating each list
+    // in place, and sort the distinct hook names once to preserve exact output.
+    for at in 0u64..c.rows.len(){
+        let m=c.rows[at]
         let .Some(e)=c.library.entry(m.entry) else{continue}
-        if e.on(c.target).hook is .Some(h)&&sigs.contains(h)&&h!="register"{
-            let list=by_hook.get_cloned(h)??[];list.push(m.clone());by_hook.insert(h.clone(),list)
+        let on=e.on(c.target)
+        if on.hook is .Some(h)&&sigs.contains(h)&&h!="register"{
+            let slot=by_hook.ensure_str(h,Vec.new<(u64,hopper.checker.Status)>())
+            by_hook.push_at(slot,(at,on.status))
         }
     }
-    if c.source.converted is .Some(v){for h in v.hooks.keys_cloned(){if sigs.contains(h)&&!by_hook.contains(h){by_hook.insert(h.clone(),[])}}}
+    if c.source.converted is .Some(v){for h in v.hooks.keys_cloned(){if sigs.contains(h){let _=by_hook.ensure_str(h,Vec.new<(u64,hopper.checker.Status)>())}}}
+    let ordered_hooks=by_hook.keys();ordered_hooks.sort()
     let register=sigs.get_cloned("register")??"fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext)"
     let used:Vec<str>=[register.clone()]
     let by_part=std.BTreeMap.new<str,Vec<str>>()
-    for h in by_hook.keys_cloned(){
+    for h in ordered_hooks{
         used.push(sigs.get_cloned(h)??"")
         if c.catalog.parts.get_cloned(h) is .Some(part){let list=by_part.get_cloned(part)??[];list.push(h.clone());by_part.insert(part.clone(),list)}
     }
@@ -197,7 +219,7 @@ fn up_lib_rs(id:str,name:str,c:UpstreamContext,keys:Map<str,str>,settings:Vec<st
     if keys.len()>0u64{extra.push("KeyRegistration")}
     if settings.len()>0u64{extra.push("SettingSpec")}
     for (word,ty) in [("Text::","Text"),("Command::new","Command"),("CommandArgumentValue::","CommandArgumentValue")] {
-        let any=false;for h in by_hook.keys_cloned(){for b in up_blocks(c,h){for l in b.lines{if l.contains(word){any=true}}}}
+        let any=false;for h in ordered_hooks{for b in up_blocks(c,h){for l in b.lines{if l.contains(word){any=true}}}}
         if any{extra.push(ty.clone())}
     }
     let page=if c.source.url==""{""}else{" (${c.source.url})"}
@@ -229,7 +251,7 @@ fn up_lib_rs(id:str,name:str,c:UpstreamContext,keys:Map<str,str>,settings:Vec<st
     for part in by_part.keys_cloned(){s.push("        // TODO: attach `HopperPort$part` (below) to ${hopper.checker.upstream_owner(part)} it is for: r.${hopper.checker.upstream_part_call(part)}(...).\n")}
     if keys.len()==0u64&&settings.is_empty()&&!config&&by_part.len()==0u64{s.push("        // Nothing to register: the original has no key mappings or config screen Hopper found.\n")}
     s.push("    }\n")
-    for h in by_hook.keys_cloned(){if !c.catalog.parts.contains(h){up_method(c,h,sigs.get_cloned(h)??"",by_hook.get_cloned(h)??[],mut s)}}
+    for h in ordered_hooks{if !c.catalog.parts.contains(h){up_method(c,h,sigs.get_cloned(h)??"",by_hook.get_cloned(h)??[],mut s)}}
     s.push("}\n")
     for p in by_part.keys_cloned(){
         s.push("\n// TODO: the code of ${hopper.checker.upstream_owner(p)} the original changes or adds, attached in `register`.\n// Remove `allow(dead_code)` then.\n#[allow(dead_code)]\nstruct HopperPort$p;\n\n")

@@ -1,12 +1,12 @@
 namespace generator
 
-pub fn run_upstream_project(library_root:str,data_root:str,request:str,original:str,output:str) needs {std.sys.Fs,std.sys.Stdio} fails {Invalid,std.sys.IoError,std.Malformed,zip.Error}{
+pub fn run_upstream_project(library_root:str,data_root:str,request:str,original:str,output:str) needs {std.sys.Fs,std.sys.Stdio,std.tasks.Tasks} fails {Invalid,std.sys.IoError,std.Malformed,zip.Error}{
     let q=std.sys.Fs.read_regular_bounded_nofollow(request,16u64<<20)?
     let source=std.json.decode<projectgen.UpstreamSource>(q.to_str()?) catch{_=>fail Invalid{message:"Malformed original source-project request"}}
     let .Some(target)=hopper.checker.parse_target(source.target) else{fail Invalid{message:"Unknown upstream target"}}
     let cat=hopper.checker.upstream_catalog(data_root,target) catch{_=>fail Invalid{message:"Cannot load pinned upstream build catalogue"}}
     let .Some(i)=cat.find(source.build) else{fail Invalid{message:"Unknown pinned upstream target build"}}
-    let lib=hopper.checker.load_library(library_root) catch{_=>fail Invalid{message:"Cannot load original mapping library"}}
+    let lib=hopper.checker.load_library_parallel(library_root) catch{_=>fail Invalid{message:"Cannot load original mapping library"}}
     let jar=std.sys.Fs.read_regular_bounded_nofollow(original,200u64<<20)?
     let p=projectgen.generate_upstream_project(lib,cat,i,source,jar.view_of()) catch{
         projectgen.Invalid {message}=>fail Invalid{message:message.clone()},

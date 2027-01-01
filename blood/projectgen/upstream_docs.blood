@@ -6,7 +6,11 @@ fn up_limit(c:UpstreamContext,id:str)->str{
     let newer=false;let client=false
     if on.hook is .Some(h){
         if !c.build.has(h){newer=true}
-        for (name,sig) in c.catalog.hooks{if name==h&&!up_side(c,h,sig){client=true}}
+        // Non-server sources always admit client hooks; avoid scanning the
+        // catalogue for every mapped row in the common client/both case.
+        if c.scan.info.environment=="server"{
+            for (name,sig) in c.catalog.hooks{if name==h&&!up_side(c,h,sig){client=true;break}}
+        }
     }
     if on.host is .Some(h){
         for n in hopper.checker.upstream_calls(h){if !c.build.has(n){newer=true}}
@@ -90,7 +94,15 @@ fn up_readme(id:str,name:str,c:UpstreamContext,license:str,credits:str,license_n
     }
     s.push("## Not ported\n\n")
     let missing:Vec<(str,str)>=[]
-    for m in c.rows {let said=hopper.checker.generation_said(c.library,m,c.target,c.build);if said.status=="missing"{missing.push((m.fabric.clone(),said.notes.clone()))}}
+    for m in c.rows {
+        // Match generation_said's exact entry/fallback status without
+        // rendering every direct/partial note merely to discard it.
+        let status=if c.library.entry(m.entry) is .Some(e){e.on(c.target).status}else{m.status}
+        if status is .Missing{
+            let said=hopper.checker.generation_said(c.library,m,c.target,c.build)
+            missing.push((m.fabric.clone(),said.notes.clone()))
+        }
+    }
     if missing.is_empty()&&klass.unknown.is_empty()&&c.unknown_mixins.is_empty(){s.push("Hopper found a mapping for everything the original uses.\n\n")}
     if !missing.is_empty(){
         s.push("No $game API yet (as far as Hopper's library knows):\n\n")

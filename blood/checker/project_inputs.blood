@@ -5,6 +5,11 @@ namespace hopper.checker
 pub fn generation_metadata(data:[u8])->hopper_metadata.meta.Meta fails {ScanError,hopper.limits.LimitError,zip.Error}{
     let limits=hopper.limits.Limits.default()
     let ar=hopper.limits.open(data,mut limits)?
+    generation_metadata_within(ar,mut limits)?
+}
+// Caller has validated the same archive with `limits`. This keeps the
+// generator's three-name extraction/error rules without opening it twice.
+pub fn generation_metadata_within(ar:zip.Archive,mut limits:hopper.limits.Limits)->hopper_metadata.meta.Meta fails {ScanError,hopper.limits.LimitError,zip.Error}{
     let f=hopper_metadata.meta.Files.new()
     for name in ["fabric.mod.json","META-INF/neoforge.mods.toml","META-INF/MANIFEST.MF"] {
         if ar.find(name) is .Some(i){
