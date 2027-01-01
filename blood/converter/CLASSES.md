@@ -626,3 +626,8 @@ exact generated method typechecking on both pinned SDKs, and all three
 native folder outputs equal to the app backend. The
 [69 original class capture replay](class-owned-text-original-regression-results.json)
 checks retention of all earlier public methods and exact module lists.
+
+The [source-resolved key class helper route](KEY-CLASS-HELPERS.md) covers
+class methods called from a tick listener with verified KeyMapping/client
+arguments, the exact registered key identity, and closed source-scoped
+delegation. It is separate from the general immutable class module writer.

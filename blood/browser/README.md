@@ -193,3 +193,7 @@ four original refusals ([private regression](checked-corpus-private-regression.j
 This is
 fixture-bounded static report and frontend input parity, not a real game port,
 all-input serde equivalence, or a production browser deployment claim.
+
+## Latest independent published-checkpoint replay
+
+Fresh native release WASM built from published `c4da298` with Blood 0.0.29 and LLVM wasm-ld 19.1.7. [Actual Node smoke](wasm-wave12-regression.json) passed with **zero imports**, 2,328,258 bytes and all 6,343 mappings fetched from an actual unchanged original Rust server. The [private/public starter regression](private-starter-wave12-regression.json), using a freshly compiled original Rust web starter oracle and actual release WASM, again matched every member in 16 successful packages plus all four license/refusal cases. This is the original pure browser workflow, not Java-source conversion, game or launcher verification.

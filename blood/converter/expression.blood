@@ -497,6 +497,13 @@ priv fn hook_local_stmt(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     }
     let value=hook_decl_kind(t(ts,a),hook_expression(ts,Range{a:a+3,b},ctx)?)?
     if value.kind!=l.kind||value.owned!=l.owned&&!(l.mutable&&l.kind=="String"&&l.owned){return .None}
+    // A single proved atomic int field read is already an atomic Rust
+    // operand. Widen this exact source declaration as the original does.
+    if t(ts,a)=="long"&&l.kind=="long"&&ctx.loop_depth==0u64{
+        if state_ref(ts,Range{a:a+3,b},ctx) is .Some(field)&&field.kind=="int"&&!field.constant{
+            return .Some("let ${if l.mutable{"mut "}else{""}}${l.rust} = ${field_read(field)} as i64;")
+        }
+    }
     // Inferred Rust float literals default to f64. An explicit type is necessary for
     // non-default long expressions; hcast emits the literal suffix/cast as required.
     let transferred=if l.mutable&&l.kind=="String"&&!value.owned{"${hwrap(value,8u64)}.to_string()"}else{howned_transfer(ts,Range{a:a+3,b},ctx,value)}
@@ -567,6 +574,7 @@ priv fn hook_local_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     let name=local.rust
     let op=t(ts,a+1u64)
     if local.kind=="boolean"{
+        if (op=="&"||op=="|"||op=="^")&&t(ts,a+2u64)=="="&&b>a+3u64{return retained_local_compound(ts,Range{a:a+3u64,b},ctx,local,op)}
         if op!="="||b<=a+2u64{return .None}
         let v=hook_expression(ts,Range{a:a+2u64,b},ctx)?
         if v.kind!="boolean"{return .None}
@@ -598,10 +606,15 @@ priv fn hook_local_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
         return .Some("$name = ${value.rust};")
     }
     if b>a+3u64&&t(ts,a+2u64)=="="&&(op=="+"||op=="-"||op=="*"){
-        let value=hook_decl_kind(local.kind,hook_expression(ts,Range{a:a+3u64,b},ctx)?)?
-        let method=if op=="+"{"wrapping_add"}else if op=="-"{"wrapping_sub"}else{"wrapping_mul"}
-        return .Some("$name = ($name as $ty).$method(${value.rust});")
+        let r=Range{a:a+3u64,b}
+        let raw=hook_expression(ts,r,ctx)?
+        if hook_decl_kind(local.kind,raw) is .Some(value){
+            let method=if op=="+"{"wrapping_add"}else if op=="-"{"wrapping_sub"}else{"wrapping_mul"}
+            return .Some("$name = ($name as $ty).$method(${value.rust});")
+        }
+        return retained_local_compound(ts,r,ctx,local,op)
     }
+    if b>a+3u64&&t(ts,a+2u64)=="="&&(op=="&"||op=="|"||op=="^"){return retained_local_compound(ts,Range{a:a+3u64,b},ctx,local,op)}
     .None
 }
 // Do not resolve a standard Java type through a conflicting declaration in the source.

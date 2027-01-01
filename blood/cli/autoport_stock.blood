@@ -2,7 +2,7 @@ namespace hopper.cli
 
 pub const AUTOPORT_BUILD_USAGE:str="Usage: hopper autoport-build horizon|sunrise SOURCE_CANDIDATE TRUSTED_CANDIDATE_SHA256 OUTPUT_BASE --stock-tool ABSOLUTE_CARGO_MOD_TOOL TRUSTED_TOOL_SHA256"
 priv struct StockSourceFile {name:str,bytes:Vec<u8>}
-priv struct StockCandidate {id:str,files:Vec<StockSourceFile>,key:bool=false,start:bool=false}
+priv struct StockCandidate {id:str,files:Vec<StockSourceFile>,key:bool=false,start:bool=false,multi:bool=false}
 @derive(std.Json)
 priv struct StockUse {id:str}
 @derive(std.Json)
@@ -82,6 +82,38 @@ pub fn stock_body_certified(code:str,p:AutoportPin,count:u64,start:bool=false)->
         if messages>(if start{16u64}else{64u64}){return false}
     }
     messages>0u64&&count==messages+2u64
+}
+// The graph's exact bounded dispatch with independent listener-local
+// labeled breaks. The final listener may return from the hook, only after
+// all earlier listeners have independently run or returned.
+pub fn stock_multi_end_body_certified(code:str,p:AutoportPin,count:u64)->bool{
+    let prefix="// Automatically emitted from fully certified ordered Java END client-tick callbacks via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n"
+    let tail="    }\n}\n"
+    if !code.starts_with(prefix)||!code.ends_with(tail)||code.len<=prefix.len+tail.len{return false}
+    let lines=code[prefix.len..code.len-tail.len].lines()
+    let at=0u64;let listeners=0u64;let total=0u64;let final_seen=false
+    while at<lines.len(){
+        if listeners>=4u64||final_seen{return false}
+        let labeled=lines[at]=="        'listener${listeners}: {"
+        let indent=if labeled{"            "}else{"        "}
+        let exit=if labeled{"${indent}    break 'listener${listeners};"}else{"${indent}    return;"}
+        if labeled{at+=1u64}else{final_seen=true}
+        if at+3u64>lines.len()||lines[at]!="${indent}if host.local_player().is_none() {"||lines[at+1u64]!=exit||lines[at+2u64]!="${indent}}"{return false}
+        at+=3u64
+        let messages=0u64
+        while at<lines.len()&&(!labeled||lines[at]!="        }"){
+            let call="${indent}let _ = host.chat_line(Text::literal(\"";let close="\"));"
+            let line=lines[at]
+            if !line.starts_with(call)||!line.ends_with(close)||line.len<call.len+close.len{return false}
+            let literal=line[call.len..line.len-close.len];if literal.len>256u64{return false}
+            for i in 0u64..literal.len{let b=literal.byte(i);if b<32u8||b>=127u8||b==34u8||b==92u8{return false}}
+            messages+=1u64;if messages>16u64{return false};at+=1u64
+        }
+        if messages==0u64{return false}
+        if labeled{if at>=lines.len()||lines[at]!="        }"{return false};at+=1u64;if at>=lines.len(){return false}}
+        listeners+=1u64;total+=messages+2u64
+    }
+    final_seen&&listeners>=2u64&&listeners<=4u64&&count==total
 }
 pub fn stock_cross_body_certified(code:str,p:AutoportPin,count:u64)->bool{
     let header="// Automatically emitted from certified cross-file Java client-tick method reference via the local semantic graph.\n"
@@ -301,10 +333,11 @@ priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
     let code=stock_text(files,"src/lib.rs")?
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let start=c.certification=="strict_fabric_start_guarded_literal_chat_v1"
+    let multi=c.certification=="strict_fabric_ordered_multi_end_guarded_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else{stock_body_certified(code,p,c.converter_statements,start)}
+    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else if multi{stock_multi_end_body_certified(code,p,c.converter_statements)}else{stock_body_certified(code,p,c.converter_statements,start)}
     if !admitted{fail front_error("Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler")}
-    StockCandidate{id,files,key,start}
+    StockCandidate{id,files,key,start,multi}
 }
 priv fn verify_stock_package(data:[u8],p:AutoportPin,source:StockCandidate,stock_lock:Vec<u8>)->bool
     fails {hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
@@ -328,7 +361,7 @@ priv fn verify_stock_package(data:[u8],p:AutoportPin,source:StockCandidate,stock
     let uses=std.json.decode<StockUses>(hopper.limits.extract(a,i,mut l,4u64<<20)?.to_str()?)?
     if uses.schema!=if p.target=="sunrise"{3u64}else{1u64}||uses.made_for!=p.sdk||uses.entries.is_empty(){return false}
     let ids=Set.new<str>()
-    for e in uses.entries{let _=ids.insert(e.id.clone())}
+    for e in uses.entries{if source.multi&&e.id.starts_with("hook:")&&e.id!="hook:client_tick_post"{return false};let _=ids.insert(e.id.clone())}
     let expected_hook=if source.start {"hook:client_tick_pre"}else{"hook:client_tick_post"}
     if !ids.contains_str(expected_hook)||(source.start&&ids.contains_str("hook:client_tick_post"))||!ids.contains_str("macro:${p.target}_mod"){return false}
     // The actual SDK tables classify registration as Hooks::register METHOD,

@@ -108,3 +108,5 @@ See the subsequent [owned live enhanced collection iteration](LIVE-COLLECTIONS.m
 See [source-ordered owned collection calls](BOUNDED-COLLECTION-CALLS.md) for the subsequent fresh List/Map/Set linear proof, exact per-use bounds and non-null literal key membership, and runtime-verified default/mutation semantics. The prior live iteration proof remains separate.
 
 See the [source-proven nullable hook String](NULLABLE-HOOK-STRING.md) checkpoint for exact local identity and conditional non-null reads, guarded nullable map lookups, short-circuit and direct early-return dominance. The existing whole-listener refusal and sibling-scope proof remain distinct.
+
+See [retained primitive state and source-typed local writes](RETAINED-PRIMITIVES.md) for the exact original mixed-width and overflow captures, prior declaration identity, typed integral and primitive boolean compound writes, plus verified Java-width state and observation order. Closed ownership and repeated-scope guards still apply.

@@ -267,6 +267,7 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
             if (try certify_java_source(path,text,true)) is .Ok(start) {start.clone()}else{
             let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
             let provenance=CertifiedCodeInputs{jar_digest:trusted_jar_sha512.clone(),source_digest:trusted_source_sha512.clone(),mod_url:mod_url.clone(),source_url:source_url.clone(),ref_name:ref_name.clone(),source_root:source_root.clone()}
+            if (try certify_multi_java_source(path,text)) is .Ok(multi) {return prepare_complete_multi_end(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,multi,text)?}
             match java_coverage.certify_fabric_counter_tick(files,target.game) {
                 .Ok(counter)=>return prepare_complete_counter(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,counter,text)?,
                 .Err(counter_error)=>{

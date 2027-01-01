@@ -141,3 +141,32 @@ pub fn certify_java_source(path:str,source:str,start:bool=false)->JavaCompleteCe
     if path!="src/main/java/$class_path.java" {fail Invalid{message:"Source path does not exactly match certified Java type"}}
     JavaCompleteCert{class_name:"$package.$class",class_path,source_path:path.clone(),messages,key,start}
 }
+
+// Multiple-END lexical verifier stays beside its private cursor methods.
+struct MultiChatCert {class_name:str,class_path:str,source_path:str,callbacks:Vec<Vec<str>>}
+
+// Exact independent lexical whole source: no state, key, START or extra work.
+priv fn certify_multi_java_source(path:str,text:str)->MultiChatCert fails {Invalid} {
+    let c=CertCursor{tokens:lex_complete(text)?,at:0}
+    c.expect("package")?;let package=c.qualified()?;c.expect(";")?
+    let imports=Set.new<str>();let allowed:Vec<str>=["net.fabricmc.api.ClientModInitializer","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","net.minecraft.network.chat.Component"]
+    while c.peek()=="import" {
+        c.expect("import")?;let imp=c.qualified()?;c.expect(";")?
+        if !imports.insert(imp.clone())||!allowed.contains(imp) {fail Invalid{message:"Unexpected multiple-END import"}}
+    }
+    if imports.len()!=3 {fail Invalid{message:"Multiple END certificate requires exact three imports"}}
+    c.sequence(["public","final","class"])?;let cls=c.ident()?
+    c.sequence(["implements","ClientModInitializer","{","@","Override","public","void","onInitializeClient","(",")","{"])?
+    let callbacks:Vec<Vec<str>>=[]
+    while c.peek()!="}" {
+        if callbacks.len()>=4 {fail Invalid{message:"Multiple END callback budget exceeded"}}
+        c.sequence(["ClientTickEvents",".","END_CLIENT_TICK",".","register","("])?;let client=c.ident()?
+        c.sequence(["->","{","if","(",client.clone(),".","player","==","null",")","return",";"])?
+        callbacks.push(complete_chat_messages(mut c,client)?)
+        c.sequence(["}",")",";"])?
+    }
+    c.sequence(["}","}"])?
+    let class_path="${package.replace(".","/")}/$cls"
+    if callbacks.len()<2||c.at!=c.tokens.len()||path!="src/main/java/$class_path.java" {fail Invalid{message:"Multiple END certificate requires exactly 2..4 complete callbacks and one source owner"}}
+    MultiChatCert{class_name:"$package.$cls",class_path,source_path:path.clone(),callbacks}
+}

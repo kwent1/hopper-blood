@@ -149,4 +149,8 @@ packages; neither claim is gameplay.
 A distinct [certified START_CLIENT_TICK guarded literal-chat profile](AUTOPORT-START.md)
 now maps the exact independent original START JVM registration to the pinned
 native `client_tick_pre` hook. The original END-only source/key/stateful
-profiles remain separate, and unsupported/multiple callbacks refuse.
+profiles remain separate. The independently certified
+[ordered multi-END literal-chat profile](AUTOPORT-MULTI-END.md) additionally
+accepts a bounded group of distinct whole-source/JVM listeners with exact
+source registration order and listener-local return isolation. Other multiple
+callbacks remain unsupported.

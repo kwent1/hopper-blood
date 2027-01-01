@@ -266,7 +266,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
     for k in initializer_registered_keys(ts){out.push(k.clone())}
     out
 }
-priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false}
+priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false,key_helpers:Vec<KeyClassHelperPlan>=[]}
 priv fn fabric(full:str,field:str)->Option<Shape>{
     match (full,field){
         ("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","END_CLIENT_TICK")=>.Some(Shape{hook:"client_tick_post",roles:["client"]}),
@@ -708,6 +708,7 @@ priv fn finite_counting_loop(ts:Vec<Token>,a:u64,close:u64,start:u64,end:u64,ctx
 priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool)->Output{
     let out=Output{}
     if a>=b{return out}
+    if key_class_helper_effect(a,b,ctx) is .Some(proved){return proved}
     let first=t(ts,a)
     if tail&&ctx.execute_depth==0u64&&ctx.loop_depth==0u64&&depth<=64&&(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")&&ctx.client!=""&&first==ctx.client{
         if terminal_clock_execute(ts,a,b,ctx) is .Some(lines){out.lines=lines;out.seen=4;out.done=4;return out}
@@ -890,6 +891,10 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
                 if changed||name_changed(ts,i+5,l.b,java)|| (t(ts,i+3)!="true"&&t(ts,i+3)!="false"){continue}
                 names.push(rust.clone());ctx.bools.insert(java.clone(),rust);continue
             }
+            // Retained-state typed locals initialized by a field/known local
+            // are not the legacy literal-int loop bindings. Keep their real
+            // declaration/source position for the typed local pass.
+            if ctx.shape.state_fields.len()>0u64&&numeric(ts,Range{a:i+3u64,b:i+4u64}) is .None{continue}
             names.push(rust.clone());ctx.ints.insert(java.clone(),rust)
             if changed{ctx.mutable_ints.push(java.clone())}
         }

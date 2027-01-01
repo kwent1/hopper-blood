@@ -210,10 +210,15 @@ priv fn field_read(field:StateField)->str{
 }
 priv fn state_bool(ts:Vec<Token>,r:Range,ctx:Context)->Option<str>{
     let negative=t(ts,r.a)=="!"
-    let field=state_ref(ts,Range{a:if negative{r.a+1}else{r.a},b:r.b},ctx)?
-    if field.kind!="boolean"{return .None}
-    let value=field_read(field)
-    .Some(if negative{"!$value"}else{value})
+    let value_range=Range{a:if negative{r.a+1}else{r.a},b:r.b}
+    if state_ref(ts,value_range,ctx) is .Some(field){
+        if field.kind!="boolean"{return .None}
+        let value=field_read(field)
+        return .Some(if negative{"!$value"}else{value})
+    }
+    let local=retained_local(ts,value_range,ctx)?
+    if local.kind!="boolean"{return .None}
+    .Some(if negative{"!${local.rust}"}else{local.rust.clone()})
 }
 priv fn state_num(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
     if r.a>=r.b{return .None}
@@ -223,6 +228,9 @@ priv fn state_num(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
     }
     if r.b==r.a+1{
         if ctx.ints.get_cloned(t(ts,r.a)) is .Some(name){return .Some(NumberExpr{text:name,kind:"int"})}
+    }
+    if retained_local(ts,r,ctx) is .Some(local)&&(local.kind=="int"||local.kind=="long"){
+        return .Some(NumberExpr{text:local.rust.clone(),kind:local.kind.clone()})
     }
     if collection_num(ts,r,ctx) is .Some(c){return .Some(c)}
     if decimal_integer(ts,r) is .Some(v){return .Some(NumberExpr{text:v.text.clone(),kind:v.kind.clone()})}
@@ -247,6 +255,9 @@ priv fn state_num_atom(ts:Vec<Token>,r:Range,ctx:Context)->Option<NumberExpr>{
         return .None
     }
     if r.b==r.a+1{if ctx.ints.get_cloned(t(ts,r.a)) is .Some(name){return .Some(NumberExpr{text:name,kind:"int"})}}
+    if retained_local(ts,r,ctx) is .Some(local)&&(local.kind=="int"||local.kind=="long"){
+        return .Some(NumberExpr{text:local.rust.clone(),kind:local.kind.clone()})
+    }
     let n=decimal_integer(ts,r)?
     .Some(NumberExpr{text:n.text.clone(),kind:n.kind.clone()})
 }
@@ -346,24 +357,42 @@ priv fn state_write(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<str>{
     while i<b{
         let op=t(ts,i)
         if t(ts,i)=="("||t(ts,i)=="["{i=ts[i].pair+1;continue}
-        if i>a&&(op=="="||((op=="+"||op=="-")&&t(ts,i+1)=="=")){
+        let extended=ctx.loop_depth==0u64&&(op=="*"||op=="&"||op=="|"||op=="^")
+        if i>a&&(op=="="||((op=="+"||op=="-"||extended)&&t(ts,i+1)=="=")){
             let field=state_ref(ts,Range{a,b:i},ctx)?
             if field.constant{return .None}
             let rhs=if op=="="{i+1}else{i+2}
+            let range=Range{a:rhs,b}
             if field.kind=="boolean"{
-                if op!="="{return .None}
-                let value=if b==rhs+1&&(t(ts,rhs)=="true"||t(ts,rhs)=="false"){t(ts,rhs)}else{state_bool(ts,Range{a:rhs,b},ctx)?}
-                return .Some("${field.rust}.store($value, Relaxed);")
+                if op!="="&&!(extended&&(op=="&"||op=="|"||op=="^")){return .None}
+                let value=if b==rhs+1&&(t(ts,rhs)=="true"||t(ts,rhs)=="false"){t(ts,rhs)}else if state_bool(ts,range,ctx) is .Some(old){old}else{retained_boolean(ts,range,ctx)?}
+                if op=="="{return .Some("${field.rust}.store($value, Relaxed);")}
+                // Boolean compound assignment evaluates its already-proven
+                // RHS eagerly; this is not a short-circuit rewrite.
+                let method=if op=="&"{"and"}else if op=="|"{"or"}else{"xor"}
+                return .Some("${field.rust}.fetch_$method($value, Relaxed);")
             }
-            let n=if state_num(ts,Range{a:rhs,b},ctx) is .Some(value){value}else{state_ternary(ts,rhs,b,ctx)?}
+            let n=if state_num(ts,range,ctx) is .Some(value){value}else if state_ternary(ts,rhs,b,ctx) is .Some(value){value}else{retained_number(ts,range,ctx)?}
             if n.kind=="long"&&field.kind=="int"&&op=="="{return .None}
             // Java compound assignment performs its implicit narrowing only
             // after arithmetic promotion; the low 32 bits are equivalent.
             let txt=n.text.clone()
             let text=if n.kind=="long"&&field.kind=="int"{"($txt) as i32"}
                 else if n.kind=="int"&&field.kind=="long"&&!all_digits(txt)&&!(txt.starts_with("-")&&all_digits(txt[1..])){"($txt) as i64"}
+                else if field.kind=="long"&&n.kind=="long"&&retained_local(ts,range,ctx) is .Some(_){"($txt) as i64"}
                 else{txt}
             if op=="="{return .Some("${field.rust}.store($text, Relaxed);")}
+            if op=="*"{
+                // Java reads the left value before the side-effect-free RHS,
+                // wraps at the declared width, and writes the resulting bits.
+                if !retained_primitive_shape(ts,range,ctx){return .None}
+                return .Some("${field.rust}.store(${field.rust}.load(Relaxed).wrapping_mul($text), Relaxed);")
+            }
+            if op=="&"||op=="|"||op=="^"{
+                if !retained_primitive_shape(ts,range,ctx){return .None}
+                let method=if op=="&"{"and"}else if op=="|"{"or"}else{"xor"}
+                return .Some("${field.rust}.fetch_$method($text, Relaxed);")
+            }
             return .Some("${field.rust}.fetch_${if op=="+"{"add"}else{"sub"}}($text, Relaxed);")
         }
         i+=1

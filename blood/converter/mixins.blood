@@ -193,7 +193,7 @@ priv fn injection_kind(name:str)->bool{
     let kinds:Vec<str>=["Inject","Redirect","Overwrite","ModifyArg","ModifyArgs","ModifyConstant","ModifyExpressionValue","ModifyReturnValue","ModifyVariable","WrapMethod","WrapOperation","WrapWithCondition"]
     kinds.contains(name)
 }
-priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets:Vec<str>,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>,hooks:Vec<EventHook>,force_inert:bool,mut influence:EventMapInfluence){
+priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets:Vec<str>,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>,hooks:Vec<EventHook>,force_inert:bool,mut influence:EventMapInfluence,exact_class:bool=false){
     let end=ts[open].pair
     let shadow=mixin_player_field(ts,open+1,end,imp)
     let i=open+1
@@ -217,7 +217,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
             if t(ts,j)=="static"{unsure=true;j+=1;continue}
             break
         }
-        if !ident(t(ts,j))||!ident(t(ts,j+1))||t(ts,j+2)!="("{
+        if !ident(t(ts,j))||!mixin_java_ident(t(ts,j+1))||t(ts,j+2)!="("{
             out.warnings.push("${file.path}: unsupported Mixin handler signature; original source retained")
             continue
         }
@@ -229,6 +229,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
         let methods=mixin_method_targets(ts,a,kind,t(ts,j+1))
         let at=""
         let precise_at=false
+        let exact_point:Option<Annotation>=.None
         if annotation_arg(ts,a,"at") is .Some(value){
             if annotation_values(ts,value) is .Some(points)&&points.len()==1u64{
                 let item=points[0]
@@ -237,6 +238,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
                         if annotation_arg(ts,point,"value") is .Some(v){
                             at=annotated_string(ts,v)??""
                             precise_at=split_args(ts,point.params.a,point.params.b).len()==1u64
+                            exact_point=.Some(point.clone())
                         }
                     }
                 }
@@ -244,15 +246,17 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
         }
         let .Some(names)=methods else{out.warnings.push("${file.path}: ambiguous Mixin method target; original source retained");continue}
         if names.len()*targets.len()>128u64{out.warnings.push("${file.path}: Mixin target/method association budget exhausted");continue}
+        let arg_ranges=split_args(ts,j+3,close)
         let params:Vec<str>=[];let roles:Vec<str>=[]
         let param_ok=true
         let draws=false
         let callback_seen=false
         let cancels=false
-        for p in split_args(ts,j+3,close){
+        for p in arg_ranges{
             if p.b<=p.a+1||!ident(t(ts,p.b-1)){param_ok=false;break}
             let name=t(ts,p.b-1)
-            let written=compact(ts,p.a,p.b-1)
+            let start=if t(ts,p.a)=="final"{p.a+1u64}else{p.a}
+            let written=compact(ts,start,p.b-1)
             let ty=last_part(written,".")
             let full=if ty==written{imp.get_cloned(ty)??ty.clone()}else{written.clone()}
             if params.contains(name){param_ok=false;break}
@@ -272,14 +276,39 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
         let simple=last_part(target,".")
         let origin="@$kind in $simple.$method$from"
         let cancellation_declared=!cancels||(annotation_arg(ts,a,"cancellable") is .Some(flag)&&compact(ts,flag.a,flag.b)=="true")
-        let sure=kind=="Inject"&&targets.len()==1u64&&names.len()==1u64&&precise_at&&param_ok&&!unsure&&cancellation_declared&&!annotation_has(ts,a,"slice")
+        let exact=exact_class&&(if exact_point is .Some(point){mixin_exact_inject(ts,a,point,target,method,arg_ranges)}else{false})
+        // The legacy literal-name compatibility route remains bounded.
+        // Newly admitted '$' handlers and explicit JVM descriptors must
+        // not bypass exact target/signature or import proof.
+        let dollar=!ident(t(ts,j+1))
+        let strict=if exact_point is .Some(point){mixin_strict_requested(ts,a,point,exact_class,arg_ranges)}else{false}
+        let sure=kind=="Inject"&&targets.len()==1u64&&names.len()==1u64&&precise_at&&param_ok&&!unsure&&cancellation_declared&&!annotation_has(ts,a,"slice")&&mixin_selector_safe(ts,a,target,method)&&(!(dollar||strict)||exact)
         if sure&&precise_mixin(target,method,at,draws,cancels) is .Some(shape){
-            shape.origin=origin
+            shape.origin=origin.clone()
             shape.mixin_mc=target=="net.minecraft.client.Minecraft"
             shape.mixin_player=shape.mixin_mc&&shadow&&!params.contains("player")
             shape.mixin_lookup=(imp.get_cloned("Minecraft")??"")=="net.minecraft.client.Minecraft"
             for role in roles{shape.roles.push(if role=="draw"&&shape.hook=="render_gui_pre"{"other"}else{role.clone()})}
-            record(mut out,file,ts,shape,Listener{params:params.clone(),a:body_start,b:body_end},keys,toggles)
+            if exact&&method=="extractRenderState"&&shape.hook=="gui_layer_pre"{
+                preserve_mixin(mut out,file,ts,"render_gui_pre",origin,body_start,body_end)
+                out.warnings.push("${file.path}: whole HUD HEAD draw has no exact whole-HUD pre-draw context; original retained as TODO")
+                continue
+            }
+            if exact&&shape.guard!=""{
+                let layer=mixin_layer(method)??""
+                if layer!=""{shape.guard="event.layer == \"minecraft:$layer\""}
+            }
+            let listener=Listener{params:params.clone(),a:body_start,b:body_end}
+            if exact&&mixin_tick_record(mut out,file,ts,shape,listener,open,t(ts,j+1)){continue}
+            if exact&&mixin_cancel_record(mut out,file,ts,shape,listener){continue}
+            if exact&&dollar&&cancels&&shape.flow{
+                // This hook has no draw context. A failed closed-cancel
+                // proof may be a replacement HUD body; never suppress the
+                // HUD while silently losing its unknown drawing/effects.
+                preserve_mixin(mut out,file,ts,shape.hook,origin,body_start,body_end)
+                continue
+            }
+            record(mut out,file,ts,shape,listener,keys,toggles)
         }else if kept_mixin(target,method,at,hooks,mut influence) is .Some(hook){
             preserve_mixin(mut out,file,ts,hook,origin,body_start,body_end)
             out.warnings.push("${file.path}: Mixin $kind $method has no exact injection rule; body retained as TODO")
@@ -312,7 +341,8 @@ priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BT
         if t(ts,open)!="{"{continue}
         i=ts[open].pair+1
         if mixin_targets(ts,a,imp) is .Some(targets){
-            convert_injections(mut out,file,ts,targets,open,keys,toggles,imp,hooks,t(ts,j)=="interface",mut influence)
+            let exact=mixin_exact_class_target(ts,a,targets)
+            convert_injections(mut out,file,ts,targets,open,keys,toggles,imp,hooks,t(ts,j)=="interface",mut influence,exact)
         }else{out.warnings.push("${file.path}: ambiguous or unsupported Mixin class targets; original source retained")}
     }
     if !found{

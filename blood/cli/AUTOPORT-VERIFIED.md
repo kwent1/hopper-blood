@@ -63,3 +63,9 @@ fit or gameplay evidence. Actual Horizon START multi and all three Sunrise
 START representative fixtures passed official stock check/build/fit with the
 pre hook and no post hook in the generated uses metadata; see the actual
 [source-only artifacts](../artifacts/autoport-start/README.md).
+
+The separate [ordered multiple END_CLIENT_TICK certificate](../generator/AUTOPORT-MULTI-END.md)
+certifies 2..4 bounded distinct source/JVM listener callbacks with separate
+null-player early returns. The exact ordered post dispatch is independently
+compared to original Java and Hopper Rust; only actual stock-authenticated
+source archives are claimed as fit. See the [real source-only artifacts](../artifacts/autoport-multi-end/README.md).

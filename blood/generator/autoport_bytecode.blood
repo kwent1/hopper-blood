@@ -546,3 +546,86 @@ priv fn bc_window_lambda(code:[u8],stackmap:[u8],pool:[BCConst],class_path:str,f
     if c.at!=c.end {fail Invalid{message:"Extra executable typed local/boolean window behavior"}}
     bc_window_frames(stackmap,guard,false_at,bool_join,else_at,return_at)?
 }
+
+// Ordered multi-END class verifier stays beside the private BCReader methods.
+priv fn multi_lambda_name(i:u64)->str {
+    let dollar=std.text.from_utf8_slice([36u8])??""
+    "lambda${dollar}onInitializeClient${dollar}$i"
+}
+priv fn bc_multi_initializer(code:[u8],pool:[BCConst],count:u64) fails {Invalid} {
+    let r=BCReader{end:code.len()}
+    for i in 0..count {
+        bc_member_op(mut r,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents","END_CLIENT_TICK","Lnet/fabricmc/fabric/api/event/Event;")?
+        r.op(code,0xba)?
+        let dyn=bc_get(pool,r.u2(code)?,18)?
+        // Registration order must select each distinct bootstrap in order;
+        // no duplicated/scrambled listener or alternate callback type.
+        if dyn.a!=i||!bc_name_desc(pool,dyn.b,"onEndTick","()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick;")?||r.u2(code)?!=0 {fail Invalid{message:"Unexpected multiple-END registration bootstrap order or identity"}}
+        bc_member_op(mut r,code,pool,0xb6,10,"net/fabricmc/fabric/api/event/Event","register","(Ljava/lang/Object;)V")?
+    }
+    r.op(code,0xb1)?
+    if r.at!=r.end {fail Invalid{message:"Extra initializer behavior outside multiple-END certificate"}}
+}
+priv fn bc_multi_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,c:MultiChatCert) fails {Invalid} {
+    if r.u2(data)?!=c.callbacks.len() {fail Invalid{message:"Multiple-END bootstrap inventory differs from source registration count"}}
+    let desc="(Lnet/minecraft/client/Minecraft;)V"
+    for i in 0..c.callbacks.len() {
+        let mh=bc_get(pool,r.u2(data)?,15)?;if mh.a!=6 {fail Invalid{message:"Multiple-END bootstrap must be a static handle"}}
+        bc_member(pool,mh.b,10,"java/lang/invoke/LambdaMetafactory","metafactory","(Ljava/lang/invoke/MethodHandles$$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;")?
+        if r.u2(data)?!=3 {fail Invalid{message:"Unexpected multiple-END bootstrap argument count"}}
+        let mt=bc_get(pool,r.u2(data)?,16)?;if bc_utf(pool,mt.a)?!=desc {fail Invalid{message:"Unexpected multiple-END SAM descriptor"}}
+        let target=bc_get(pool,r.u2(data)?,15)?;if target.a!=6 {fail Invalid{message:"Multiple-END implementation must be a static handle"}}
+        bc_member(pool,target.b,10,c.class_path,multi_lambda_name(i),desc)?
+        let last=bc_get(pool,r.u2(data)?,16)?;if bc_utf(pool,last.a)?!=desc {fail Invalid{message:"Unexpected multiple-END instantiated descriptor"}}
+    }
+    if r.at!=r.end {fail Invalid{message:"Trailing multiple-END bootstrap bytes"}}
+}
+priv fn certify_multi_original_class(data:[u8],c:MultiChatCert) fails {Invalid} {
+    let count=c.callbacks.len()
+    if count<2||count>4||data.len()<10||data.len()>1_048_576 {fail Invalid{message:"Multiple-END certificate class/count budget exceeded"}}
+    bc_check_class_layout(data,c.class_path,count+2u64)?
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64||r.u2(data)?!=0 {fail Invalid{message:"Unexpected multiple-END JVM header"}}
+    let major=r.u2(data)?;if major<65||major>69 {fail Invalid{message:"Only Java 21 through 25 class versions are certified"}}
+    let pool=bc_pool(mut r,data)?
+    if r.u2(data)?!=0x0031||bc_class(pool,r.u2(data)?)?!=c.class_path||bc_class(pool,r.u2(data)?)?!="java/lang/Object"||r.u2(data)?!=1||bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer"||r.u2(data)?!=0||r.u2(data)?!=count+2u64 {fail Invalid{message:"Unexpected multiple-END class/field/method/interface identity"}}
+    let seen=Set.new<str>()
+    for _ in 0..count+2u64 {
+        let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
+        if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate multiple-END executable method"}}
+        if name=="<init>"&&flags==1&&desc=="()V" {
+            bc_constructor(bc_method_code(data,pool,mut r,1,1,0)?,pool)?
+        }else if name=="onInitializeClient"&&flags==1&&desc=="()V" {
+            bc_multi_initializer(bc_method_code(data,pool,mut r,2,1,0)?,pool,count)?
+        }else if flags==0x100a&&desc=="(Lnet/minecraft/client/Minecraft;)V" {
+            // Declaration order can differ from registration order. Match the
+            // exact synthetic method name already bound by its bootstrap index.
+            let index:Option<u64>=.None
+            for i in 0..count {if name==multi_lambda_name(i){index=.Some(i);break}}
+            let .Some(i)=index else{fail Invalid{message:"Unaccounted multiple-END lambda method"}}
+            let chat=JavaCompleteCert{class_name:c.class_name.clone(),class_path:c.class_path.clone(),source_path:c.source_path.clone(),messages:c.callbacks[i].clone()}
+            bc_lambda(bc_method_code(data,pool,mut r,2,1,1)?,pool,chat)?
+        }else {fail Invalid{message:"Unaccounted multiple-END executable method: $name"}}
+    }
+    // Cardinality + distinct exact allowed names proves every lambda and the
+    // two initializer methods are present exactly once.
+    let attr_count=r.u2(data)?;if attr_count==0||attr_count>3 {fail Invalid{message:"Unexpected multiple-END class metadata"}}
+    let attrs=Set.new<str>()
+    for _ in 0..attr_count {
+        let name=bc_utf(pool,r.u2(data)?)?;let length=r.u4(data)?;let start=r.span(length)?
+        if !attrs.insert(name.clone()) {fail Invalid{message:"Duplicate multiple-END class metadata"}}
+        let a=BCReader{at:start,end:start+length}
+        if name=="BootstrapMethods" {bc_multi_bootstrap(data,pool,mut a,c)?}
+        else if name=="SourceFile" {
+            let parts=c.class_path.split("/");if bc_utf(pool,a.u2(data)?)?!="${parts[parts.len()-1]}.java"||a.at!=a.end {fail Invalid{message:"Multiple-END SourceFile identity mismatch"}}
+        }else if name=="InnerClasses" {
+            let n=a.u2(data)?;if n==0||n>2||length!=2+8*n {fail Invalid{message:"Unexpected multiple-END inner class inventory"}}
+            let inner_seen=Set.new<str>()
+            for _ in 0..n {
+                let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
+                if !inner_seen.insert(inner.clone())||!(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick"&&outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents"&&short=="EndTick"||inner=="java/lang/invoke/MethodHandles$$Lookup"&&outer=="java/lang/invoke/MethodHandles"&&short=="Lookup") {fail Invalid{message:"Unaccounted multiple-END inner class"}}
+            }
+        }else{fail Invalid{message:"Unaccounted multiple-END class attribute: $name"}}
+    }
+    if !attrs.contains("BootstrapMethods")||r.at!=r.end {fail Invalid{message:"Missing multiple-END bootstrap or trailing JVM bytes"}}
+}
