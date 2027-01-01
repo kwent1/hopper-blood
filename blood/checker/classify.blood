@@ -152,9 +152,17 @@ fn row_exists(rows: Vec<Mapped>, id: str) -> bool {
     for r in rows { if r.entry == id { return true } }
     false
 }
-fn add_rows(mut rows: Vec<Mapped>, entries: Vec<Entry>, r: Ref, via: str, target: Target) {
+fn add_rows(mut rows: Vec<Mapped>, mut seen:std.Set<str>, entries: Vec<Entry>, r: Ref, via: str, target: Target) {
     for e in entries {
-        if !row_exists(rows, e.id) { rows.push(row(e, r, via, target)) }
+        // Dedup by the original public entry id, not index: duplicate id
+        // behavior remains first encountered, including aliases and mixins.
+        if seen.insert(e.id.clone()) { rows.push(row(e, r, via, target)) }
+    }
+}
+fn add_index_rows(mut rows:Vec<Mapped>,mut seen:std.Set<str>,l:Library,indices:Vec<u64>,r:Ref,via:str,target:Target){
+    for index in indices{
+        let e=l.entries[index]
+        if seen.insert(e.id.clone()){rows.push(row(e,r,via,target))}
     }
 }
 fn dedup_text(items: Vec<str>) -> Vec<str> {
@@ -174,19 +182,26 @@ pub fn classify(l: Library, input: Input) -> Classification {
         }
     }
     let rows: Vec<Mapped> = []
+    let seen_rows=std.Set.new<str>()
+    let own=std.Set.new<str>()
+    for c in input.own_classes{let _=own.insert(c.clone())}
     let unknown: Map<str, Vec<str>> = Map.new()
     for r in refs {
         if !map_class(l, r.class) { continue }
         if r.member is .None && matched.contains_str(r.class) { continue }
-        let found = l.find(r.class, r.member)
+        let found = l.find_indices(r.class, r.member)
         if found.len() > 0u64 {
-            add_rows(mut rows, found, r, "call", .Horizon)
+            add_index_rows(mut rows,mut seen_rows,l,found,r,"call",.Horizon)
             continue
         }
-        if input.own_classes.contains(r.class) { continue }
-        let members: Vec<str> = unknown.lookup(r.class) ?? []
-        if r.member is .Some(m) && !members.contains(m) { members.push(m.clone()) }
-        unknown.insert(r.class.clone(), move members)
+        if own.contains_str(r.class) { continue }
+        if r.member is .Some(m){
+            // refs is sorted by complete Ref, so member duplicates for the
+            // same unknown class are adjacent; append without cloning a vector.
+            let duplicate=false
+            if unknown.get_view_str(r.class) is .Some(members){if members.len()>0u64&&members[members.len()-1u64]==m{duplicate=true}}
+            if !duplicate{unknown.push_entry(r.class.clone(),m.clone())}
+        }else if unknown.get_view_str(r.class) is .None{unknown.insert(r.class.clone(),[])}
     }
     let unknown_rows: Vec<Unknown> = []
     for (class, members) in unknown.entries() {
@@ -199,8 +214,9 @@ pub fn classify(l: Library, input: Input) -> Classification {
         if a.members.len() != b.members.len() { b.members.len().cmp(a.members.len()) } else { a.class.cmp(b.class) }
     }
     let sun_rows: Vec<Mapped> = []
+    let seen_sun=std.Set.new<str>()
     for r in rows {
-        if l.entry(r.entry) is .Some(e) { sun_rows.push(row(e, split_key(r.fabric), "call", .Sunrise)) }
+        if l.entry(r.entry) is .Some(e) { let _=seen_sun.insert(e.id.clone());sun_rows.push(row(e, split_key(r.fabric), "call", .Sunrise)) }
     }
     let targets: Vec<str> = []
     let compat: Vec<str> = []
@@ -214,8 +230,8 @@ pub fn classify(l: Library, input: Input) -> Classification {
         let sunrise = l.find_mixin(r.class, r.member, .Sunrise)
         if horizon.len() == 0u64 { unknown_mixins.push(name.clone()) }
         if sunrise.len() == 0u64 { unknown_sun.push(name.clone()) }
-        add_rows(mut rows, horizon, r, "mixin", .Horizon)
-        add_rows(mut sun_rows, sunrise, r, "mixin", .Sunrise)
+        add_rows(mut rows,mut seen_rows,horizon,r,"mixin",.Horizon)
+        add_rows(mut sun_rows,mut seen_sun,sunrise,r,"mixin",.Sunrise)
     }
     sort_rows(mut rows)
     sort_rows(mut sun_rows)

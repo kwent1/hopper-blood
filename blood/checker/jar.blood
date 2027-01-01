@@ -165,19 +165,21 @@ fn note_class(library: Library, mut read: Reading, cls: hopper.classfile.ClassIn
     for r in cls.refs {
         let own = read.own.contains(r.class)
         let rr = Ref { class: r.class.clone(), member: r.member.clone() }
+        let mapped=map_class(library,r.class)
+        let external=!patch&&!own&&!mapped&&other_code_class(r.class)
         if !own && !idle(rr) { read.works = true }
-        if own || (!patch && !map_class(library, r.class) && other_code_class(r.class)) {
+        if own || external {
             uses.push(r.class.clone())
         } else if !r.class.starts_with("java.") && !r.class.starts_with("net.minecraft.") && !r.class.starts_with("com.mojang.") {
             maybe.push(r.class.clone())
         }
-        if map_class(library, r.class) {
+        if mapped {
             if !read.refs.contains(rr) {
                 let length = r.class.len + (if r.member is .Some(m) { m.len } else { 0u64 })
                 if !limits.report(length) { return }
                 read.refs.insert(move rr, true)
             }
-        } else if !patch && !own && other_code_class(r.class) && !read.other.contains(r.class) {
+        } else if external && !read.other.contains(r.class) {
             if !limits.report(r.class.len) { return }
             read.other.insert(r.class.clone(), true)
         }
@@ -321,9 +323,9 @@ fn grouped_other(read: Reading, neoforge: bool) -> Vec<OtherCode> {
     for c in read.other.keys_cloned() {
         if read.own.contains(c) || !other_code_class(c, neoforge) { continue }
         let pkg = package_name(c)
-        let classes: Vec<str> = groups.lookup(pkg) ?? []
-        if !classes.contains(c) { classes.push(c.clone()) }
-        groups.insert(pkg, move classes)
+        // read.other is a unique ordered key set; no per-package repeated
+        // vector copy or linear duplicate scan is needed.
+        groups.push_entry(move pkg,c.clone())
     }
     let out: Vec<OtherCode> = []
     for (pkg, classes) in groups.entries() {

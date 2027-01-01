@@ -5,7 +5,7 @@ namespace hopper.checker
 pub enum Status { Direct, Partial, Missing }
 @derive(Copy, Eq, Show)
 pub enum Target { Horizon, Sunrise }
-@derive(Eq, Ord, Show, std.Json)
+@derive(Eq, Ord, Hash, Show, std.Json)
 pub struct Ref { class: str, member: Option<str> = .None }
 @derive(Eq, Show)
 pub struct From { loader: str, class: str, member: Option<str> = .None, aliases: Vec<str> = [] }
@@ -44,7 +44,7 @@ pub struct LibraryError { path: str, message: str }
 // The index is built eagerly; this model does not require a OnceLock in Blood.
 pub struct Library {
     entries: Vec<Entry>,
-    by_class: Map<str, Vec<u64>>,
+    by_ref: Map<Ref, Vec<u64>>,
     by_id: Map<str, u64>,
     known: std.Set<str>,
 }
@@ -210,18 +210,19 @@ pub fn parse_entry(text: str, id: str) -> Entry fails { LibraryError } {
     }
 }
 pub fn Library.new(move entries: Vec<Entry>) -> Library {
-    let by_class = Map.new<str, Vec<u64>>()
+    let by_ref = Map.new<Ref, Vec<u64>>()
     let by_id = Map.new<str, u64>()
     let known = std.Set.new<str>()
     for at in 0u64..entries.len() {
         let e = entries[at]
         by_id.insert(e.id.clone(), at)
         for key in e.keys() {
-            let found = by_class.lookup(key.class) ?? []
-            if !found.contains(at) {
-                found.push(at)
-                by_class.insert(key.class.clone(), move found)
-            }
+            // Exact key index preserves source-entry order and handles arbitrary
+            // alias/member strings structurally. Each entry is visited once in
+            // increasing index order, so only the tail can be a duplicate.
+            let duplicate=false
+            if by_ref.get_view(key) is .Some(found){if found.len()>0u64&&found[found.len()-1u64]==at{duplicate=true}}
+            if !duplicate{by_ref.push_entry(key.clone(),at)}
             let class = key.class.clone()
             loop {
                 let _ = known.insert(class.clone())
@@ -231,7 +232,7 @@ pub fn Library.new(move entries: Vec<Entry>) -> Library {
             }
         }
     }
-    Library { entries, by_class, by_id, known }
+    Library { entries, by_ref, by_id, known }
 }
 pub fn Library.entry(l: Library, id: str) -> Option<Entry> {
     if l.by_id.lookup(id) is .Some(at) { .Some(l.entries[at].clone()) } else { .None }
@@ -243,16 +244,7 @@ pub fn Library.known_classes(l: Library) -> Vec<str> {
     classes
 }
 fn named(l: Library, class: str, member: Option<str>) -> Vec<u64> {
-    let found: Vec<u64> = []
-    if l.by_class.get_view_str(class) is .Some(index) {
-        for at in index {
-            let e = l.entries[at]
-            for key in e.keys() {
-                if key.class == class && key.member == member { found.push(at); break }
-            }
-        }
-    }
-    found
+    l.by_ref.lookup(Ref{class:class.clone(),member:member.clone()}) ?? []
 }
 pub fn Library.find_indices(l: Library, class: str, member: Option<str>) -> Vec<u64> {
     let out = named(l, class, member)
