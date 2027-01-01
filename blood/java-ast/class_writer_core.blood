@@ -30,6 +30,9 @@ pub struct CWEx {
     pub form:CWForm=.New,pub literal:bool=false
 }
 pub struct CWVar {pub rust:str,pub ty:CWType,pub form:CWForm,pub there:bool=false}
+// A source-node-keyed binding supplied only after the semantic graph has
+// verified a concrete class method or the precisely bound hook receiver.
+pub struct CWBoundCall {pub node:u64,pub path:str,pub method:CWSignature,pub item:u64}
 pub struct CWContext {
     pub vars:std.BTreeMap<str,CWVar>,
     pub assigned:std.BTreeSet<str>,
@@ -39,7 +42,8 @@ pub struct CWContext {
     pub loops:Vec<Option<Vec<str>>>=[],
     pub alone:Option<(u64,u64)>=.None,
     pub wraps:bool=false,
-    pub left:u64=50000,pub info:CWClass=CWClass{},pub receiver:str=""
+    pub left:u64=50000,pub info:CWClass=CWClass{},pub receiver:str="",
+    pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[]
 }
 pub fn cw_no<T>(why:str)->Result<T,str>{.Err(why.clone())}
 pub fn cw_leaf(desc:OriginalTy)->CWType{CWType{desc:desc.clone()}}
@@ -763,6 +767,16 @@ pub fn cw_of_value(w:CWContext,of:CWEx,name:str,given:[CWEx])->Result<CWEx,str>{
     .Err(".$name()")
 }
 priv fn cw_call(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
+    if w.hook_bindings is .Some(bindings){
+        for b in bindings {
+            if b.node!=e{continue}
+            let given=cw_given(f,mut w,b.method,cw_arguments(f,e))?
+            if !w.hook_used.contains(b.item){w.hook_used.push(b.item)}
+            let ty=if b.method.gives is .Some(t){t.clone()}else{cw_leaf(OriginalTy{tag:"Void",debug:"Void",rust:"()",borrowed:"()",copy:true})}
+            return .Ok(cw_ex_atom("${b.path}($given)",ty))
+        }
+        return .Err("unproved hook call")
+    }
     let name=source_text(f,class_part(f,e,"name")?)
     if cw_own_call(f,e,mut w)? is .Some(done){return .Ok(done.clone())}
     let object=class_part(f,e,"object")?
@@ -892,6 +906,17 @@ priv fn cw_from_body(f:AstFile,body:u64)->CWContext{
     }
     let w=cw_context(wraps);w.assigned=cw_written_vars(f,nodes);w.changed=cw_collection_mutations(f,nodes)
     w
+}
+pub fn cw_hook_frame(f:AstFile,body:u64,bindings:Vec<CWBoundCall>)->CWContext{
+    let w=cw_from_body(f,body)
+    w.hook_bindings=.Some(bindings.clone())
+    w
+}
+pub fn cw_module_name(path:str)->Option<str>{enum_module(path)}
+pub fn cw_closed_class_name(name:str)->Option<str>{
+    let c=class_pascal(name)
+    if !enum_ident(c)||enum_reserved(c){return .None}
+    .Some(c)
 }
 pub fn cw_target(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
     let n=class_inner(f,e)

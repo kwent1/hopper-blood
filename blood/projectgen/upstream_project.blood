@@ -36,8 +36,23 @@ pub fn event_hooks(lib:hopper.checker.Library)->Vec<converter.EventHook> {
     out
 }
 
+// Browser and embedded pure clients do not gain the parser/FFI service.
+// Native generator commands wire the same hook-aware native converter used
+// by the verified source port route. Both use one admitted project renderer.
+pub service SourceConversion {
+    fn convert(files:Vec<converter.JavaFile>,hooks:Vec<converter.EventHook>,source_game:str,loader:str)->converter.Converted
+}
+pub layer PureSourceConversion:SourceConversion {
+    fn convert(files:Vec<converter.JavaFile>,hooks:Vec<converter.EventHook>,source_game:str,loader:str)->converter.Converted {
+        converter.convert_with_hooks(files,hooks)
+    }
+}
 pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.checker.BuildCatalog,index:u64,move source:UpstreamSource,jar:[u8])->Project
     fails {Invalid, std.json.Bad, hopper.checker.ScanError, hopper.limits.LimitError, zip.Error, hopper.source.archive.SourceError} {
+    provide {PureSourceConversion}{generate_upstream_project_with_converter(library,catalog,index,move source,jar)?}
+}
+pub fn generate_upstream_project_with_converter(library:hopper.checker.Library,catalog:hopper.checker.BuildCatalog,index:u64,move source:UpstreamSource,jar:[u8])->Project
+    needs {SourceConversion} fails {Invalid, std.json.Bad, hopper.checker.ScanError, hopper.limits.LimitError, zip.Error, hopper.source.archive.SourceError} {
     let .Some(target)=hopper.checker.parse_target(source.target) else{fail Invalid{message:"Unknown generation target"}}
     if index>=catalog.builds.len(){fail Invalid{message:"Invalid target build index"}}
     let license=hopper_metadata.license.check(source.license)
@@ -47,16 +62,21 @@ pub fn generate_upstream_project(library:hopper.checker.Library,catalog:hopper.c
     if private_port {
         source.converted=.None;source.java_files=.None
         source.unconverted=.Some("This is a private port, so Hopper didn't read or convert the mod's source code: write the logic from what the TODOs say.")
-    }else{
-        if source.java_files is .Some(files){
-            if source.converted is .Some(_){fail Invalid{message:"Specify raw Java files or original typed conversion, not both"}}
-            source.converted=.Some(converter.convert_with_hooks(files,event_hooks(library)))
-        }
-        if source.converted is .Some(v){source.converted=.Some(up_for_build(v.clone(),target))}
+    }else if source.java_files is .Some(_) && source.converted is .Some(_){
+        fail Invalid{message:"Specify raw Java files or original typed conversion, not both"}
     }
     let j=hopper.checker.scan_jar(library,jar,private_port)?
     if hopper.checker.local_license_conflict(j.info,source.license) is .Some((_,why)){fail Invalid{message:why.clone()}}
     if j.info.obfuscated{fail Invalid{message:"This mod is obfuscated, so Hopper doesn't port it."}}
+    // Refuse stopped/contradictory licenses and obfuscated inputs before the
+    // converter sees raw source. No private or typed-only path enters it.
+    if !private_port{
+        if source.java_files is .Some(files){
+            source.converted=.Some(SourceConversion.convert(files,event_hooks(library),source.source_game,j.info.loader))
+            source.java_files=.None
+        }
+        if source.converted is .Some(v){source.converted=.Some(up_for_build(v.clone(),target))}
+    }
     // Release the validated archive and its packed input before rendering
     // the potentially large generated source and mapping documents.
     let (meta,original_manifest,original_docs,lang,licenses)={

@@ -37,7 +37,7 @@ pub fn class_needs_extended_values(files:Vec<JavaFile>)->bool{
     if files.len()!=1{return false}
     let src=files[0].text
     let possible=false
-    for name in ["for","contains","startsWith","endsWith","concat","repeat","replace","trim","toString"]{
+    for name in ["for","contains","startsWith","endsWith","concat","repeat","replace","trim","toString","format","ARGB"]{
         if src.contains(name){possible=true;break}
     }
     if !possible{return false}

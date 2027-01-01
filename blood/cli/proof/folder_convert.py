@@ -46,9 +46,9 @@ with tempfile.TemporaryDirectory(prefix='hopper-folder-convert-') as t:
  opt=run(a.blood,'convert',work/'empty_folder',True,env=os.environ|{'HOPPER_BLOOD_NATIVE_CONVERT':'native'})
  direct=run(a.blood,'convert-native',work/'empty_folder',True)
  guards.append({'case':'explicit original verb native opt-in','pass':opt.returncode==0 and opt.stdout==direct.stdout and 'Native Blood conversion analysis only' in opt.stderr})
- fallback=run(a.blood,'convert',work/'empty_folder',True,env=os.environ|{'HOPPER_RUST_BIN':str(a.rust.resolve()),'HOPPER_BLOOD_NATIVE_CONVERT':''})
+ fallback=run(a.blood,'convert',work/'empty_folder',True,env=os.environ|{'HOPPER_RUST_BIN':str(a.rust.resolve()),'HOPPER_BLOOD_NATIVE_CONVERT':'rust'})
  original=run(a.rust,'convert',work/'empty_folder',True)
- guards.append({'case':'traditional original verb fallback unchanged','pass':fallback.returncode==0 and fallback.stdout==original.stdout})
+ guards.append({'case':'traditional original verb fallback unchanged','pass':fallback.returncode==0 and fallback.stdout==original.stdout and 'explicitly delegating via HOPPER_RUST_BIN' in fallback.stderr})
 summary={'cases':len(rows),'exact_json_fields':sum(x['json_fields_exact'] for x in rows),'exact_json_bytes':sum(x['json_text_exact'] for x in rows),'exact_text_reports':sum(x['text_report_exact'] for x in rows),'guard_count':len(guards),'guards_passed':sum(x['pass'] for x in guards),'rows':rows,'guards':guards,'boundary':'The native analysis projection matches original CLI on the exact subset; converter semantic differences are listed and no complete mod is claimed.'}
 a.out.write_text(json.dumps(summary,indent=2)+'\n');print({k:v for k,v in summary.items() if k not in ('rows','guards')})
 assert all(x['pass'] for x in guards) and summary['exact_json_fields']>=10 and summary['exact_text_reports']>=10

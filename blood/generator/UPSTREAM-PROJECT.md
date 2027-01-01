@@ -17,6 +17,14 @@ Request fields: `target` (horizon/sunrise), `build` (newest/commit/prefix),
 JAR reference, not independent attestation), `source_code`, `unconverted`,
 `converted_from`, and either `converted` (trusted typed precomputed converter
 result) or `java_files` (actual Blood converter source files, path/text).
+For a raw Java request, optional `source_game` is the independently known Java
+source game (empty if unknown). It is not inferred from the selected SDK.
+The native command now routes these inputs through the same mapping-aware AST
+converter service as the verified native source-port entry point. The original
+browser/pure renderer remains a pure converter; the native command requests
+the parser service explicitly, without calling the converter for private
+ports, contradictory-license, obfuscated, or conflicting raw/typed requests. Caller-supplied Java text here
+does not independently attest source ownership, JAR matching or target compilation.
 The CLI reads regular bounded files and creates a new ZIP without overwriting.
 Inside the ZIP all files live under the normalized original mod ID. The public pure API now lives in hopper.projectgen: projectgen.generate_upstream_project(library,catalog,index,source,jar) returns Project{id,files}; projectgen.upstream_project_zip creates the ZIP. This same renderer is used by CLI, browser WASM and starter driver.
 
@@ -126,3 +134,32 @@ python3 blood/generator/proof/setting_stock_regression.py "$WORK/hopper-generato
 Receipts: [settings](proof/setting-renderer-results.json),
 [full starter regression](proof/setting-starters-regression.json),
 [stock source archive regression](proof/setting-stock-regression.json).
+
+### Native raw-source converter service (wave 6)
+
+The native generator command was tested against its frozen previous release and
+a freshly compiled independent driver of original Rust
+`convert::convert` and `generate::generate`. Both targets used actual
+generator ZIP output, not an injected converter projection. Across twelve
+projects, exact member sets/content improved from **6/12 to 10/12 projects,
+108/120 to 118/120 members**, with no additional difference paths. Switches
+and Bag now match all original project files on both targets. Meter's only
+remaining difference is equivalent constructor text: emitted assignment
+before returning instead of the original struct literal. Fresh compiled Rust
+modules agreed on 861 runtime input pairs per target. Literal-hook, no-source,
+and empty typed requests remain exact; conflicting raw/typed requests and
+closed-license inputs produce no ZIP, and private output excludes both source
+and notices. Browser remains the pure provider (compiler check passed).
+
+Receipt: [native-upstream-source-differential-results.json](proof/native-upstream-source-differential-results.json).
+Reproduce using the frozen old and new native generator release binaries, with
+the Rust compiler and Cargo on PATH:
+
+```sh
+python3 blood/generator/proof/native_upstream_source_differential.py \
+  --repo . --old /path/to/old-generator --new /path/to/new-generator \
+  --out /tmp/native-generator-results.json
+```
+
+This measures source generation only, not SDK compilation, gameplay, or a
+complete certified autoport.

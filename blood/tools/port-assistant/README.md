@@ -353,3 +353,64 @@ matches all 479 partial/not-ported declarations, 18 draftable, 461 refused.
 Resolving names does not turn any refusal into a ported function. The draft
 tool also rejects inherited and nested conditional compilation attributes
 instead of guessing the active target.
+
+## Sixth wave: closed algebraic queries and persistent map entries
+
+The [enum query module](src/enum_queries.rs) derives a Blood enum from the
+actual same-Rust-module AST declaration, including unit, tuple and named
+variants with explicitly supported primitive/string/Option payloads. It
+translates borrowed enum slices through `iter().any/all`, closed
+`matches!` and typed variant guards, and `iter().zip` with the original
+ordered match and Boolean return behavior. Zip stops at the shorter slice;
+the source's subsequent length comparison remains a separate expression.
+
+A second rule within the module recognizes the original typed
+`BTreeMap<(usize, String), usize>` entry walk. It requires a proven,
+same-module one-map struct, actual std collection import/path,
+exhaustive or-pattern extraction of one string from every enum variant,
+and the exact original key/entry/update/push shape. Rust's `&mut self`
+becomes an explicit Blood mutable receiver parameter. The key is cloned
+before storage; existing IDs are reused and new IDs inserted in order.
+No original enum, field, argument name or literal is hard-coded. Ambiguous
+patterns, custom/aliased collections, conditional or generic declarations,
+unresolved effects, other entry updates and non-exhaustive extraction refuse.
+
+Each successful draft includes the generated supporting enum/struct
+declarations. Its JSON `supporting_types` and exact
+`supporting_type_sources` map allow a reviewer to audit the source schema.
+These are isolated draft types: merge into the actual target's reviewed
+types and ownership conventions, rather than pasting duplicate declarations.
+
+**Actual original proof:** the untouched bodies of
+`commands.rs::has_quoted`, `commands.rs::exposed` and
+`commands.rs::Tried::order` compiled as Rust along with their exact original
+`Part` and `Tried` declarations. The assistant-generated Blood passed
+**1,261/1,261** Rust-derived vectors in both Blood VM and native engines:
+157 quoted queries, 970 overlap queries, and 134 persistent registrations.
+The stateful proof checks every map key/value and total size after each
+registration, not merely the returned order. Thirteen compiler test groups
+passed in each engine. Renamed synthetic enums with numeric/Boolean/string
+payloads, changed field and type names, and a separate mutable map owner
+passed another **174/174** vectors in both engines. The original 33 Wave 5
+drafts and their 1,182 inputs remained byte-identical; 21 Rust unit tests
+passed. Scoped ledger triage resolves all 479 remaining rows, 21 draftable
+and 458 refused. Those are developer-tool counts, not production parity.
+No runtime Hopper behavior or release readiness is inferred from drafts.
+
+Reproduce, using the existing pinned Cargo.lock, compiler and Clang/LLD:
+```sh
+cargo test --locked --manifest-path blood/tools/port-assistant/Cargo.toml
+cargo build --locked --manifest-path blood/tools/port-assistant/Cargo.toml
+DIR=blood/tools/port-assistant
+TOOL="$PWD/$DIR/target/debug/hopper-port-assistant"
+python3 "$DIR/proof/enum_query_proof.py" --assistant "$TOOL" --upstream "$PWD" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/enum-proof-new
+python3 "$DIR/proof/enum_synthetic_proof.py" --assistant "$TOOL" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/enum-synthetic-new
+```
+
+See [proof/translator-wave6-proof-summary.json](proof/translator-wave6-proof-summary.json)
+for exact schemas, original body source, emitted Blood, individual cases,
+compiler receipts, scope and ledger snapshot digest. The remaining
+`usage_text` command formatter calls an unresolved cross-module Rust
+`snake` helper and is deliberately refused by this closed module.

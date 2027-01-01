@@ -411,3 +411,42 @@ are byte-identical for these two fixtures. The compiled Rust outputs agree on
 Java 21 using the root locale. A lookalike ARGB import and unsupported float
 precision remain unconverted by the tested Blood route. This is not evidence
 of game execution or every locale and format.
+
+### Portable static color and formatting rules
+
+The shared class writer now admits the original ARGB calculation subset
+in multi-file helpers through `class_static_values.blood`: the three-/four-
+channel color forms, packed alpha color, white/black/opaque and individual
+alpha/red/green/blue extracts. The exact Mojang ARGB import and typed scalar
+arguments are required; lookalikes, conflicting imports, declared competing
+types and unresolved/wider numeric arguments are not inferred. The f32
+alpha route preserves the float intermediate.
+
+The same module admits literal `String.format` using the original Hopper
+locale-neutral subset: `%s` for non-null strings, integral or boolean values,
+`%d` for integral values, optional single-digit zero-padded widths from
+`%01d` to `%09d`, and `%%`. Rust brace escaping is independent of Java
+format delimiters. Numeric formatting is compared using Java's root locale,
+not claimed for differing default locales; explicit locale arguments,
+runtime format strings, precision/other flags, nullables and mismatched or
+malformed directives are refused. These rules are not a generic Java
+Formatter implementation. Same-name project declarations, ambiguous imports
+and local/field names prevent static-provider guessing. The previous
+single-file native AST path remains the canonical choice where it already
+emitted a complete class.
+
+The [two-file executable differential](classes-static-multifile-differential-results.json)
+covers 21 public methods including dependent calls from a second source file,
+versus zero emitted methods in those two projects on the preceding native
+class backend. All 23 runtime observations match the original Hopper CLI's
+compiled Rust and the native Blood converter's compiled Rust. JVM observations
+also match: formatting executes Java 21's real formatter with the root locale,
+while color uses an independently authored Java bit/f32 arithmetic model of
+the original converter's scalar contract (not the Minecraft runtime API).
+Both previously working singleton class results remain unchanged. Nineteen
+unsupported or shadowed inputs retain explicit refusals in the final native backend. The reproducible
+driver is [classes_static_multifile_differential.py](classes_static_multifile_differential.py).
+
+The 19 refusals include four unsupported shadow declaration shapes (generic
+fields named ARGB/String, array fields and compound fields) so they do not
+slip through when the class parser cannot record their bindings.

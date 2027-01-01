@@ -8,6 +8,9 @@ pub struct UpstreamSource {
     pub license:str, pub converted:Option<converter.Converted>=.None, pub converted_from:Option<str>=.None,
     pub unconverted:Option<str>=.None, pub source_code:Option<str>=.None, pub sha512:Option<str>=.None,
     pub private:bool=false, pub java_files:Option<Vec<converter.JavaFile>>=.None,
+    // Raw-source native callers may supply their independently known Java
+    // source game. Never infer it from the selected target SDK.
+    pub source_game:str="",
 }
 // Everything besides the source request and its small loader name is
 // immutable for rendering. Borrow the already-loaded/scanned data rather

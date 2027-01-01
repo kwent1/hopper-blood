@@ -313,10 +313,10 @@ priv struct CM {java:str,rust:str,ty:CT,static_:bool,constructor:bool=false,disp
 priv struct CF {java:str,rust:str,ty:CT,static_:bool,fixed:bool,private_:bool,value:Option<Range>,record_component:bool=false,public_:bool=false}
 priv fn cf_kept(f:CF)->bool{f.static_&&(!f.fixed||ct_container(f.ty))}
 priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_container(f.ty)}
-priv struct CClass {extended_values:bool=true,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
+priv struct CClass {extended_values:bool=true,string_static:bool=false,argb_static:bool=false,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
 priv struct CSeed {name:str,module:str,path:str,slot:u64,pkg:str,public_:bool,may_value:bool}
 priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
-priv struct CEnv { extended_values:bool=true,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
+priv struct CEnv { extended_values:bool=true,string_static:bool=false,argb_static:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
     for i in 0..e.vars.len(){let v=e.vars[e.vars.len()-1-i];if v.java==name{return .Some(v.clone())}}
     .None
@@ -1010,6 +1010,14 @@ priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
         let close=ts[a+3].pair
         if close>=b{return .None}
         out=ct_cross_call(ext,t(ts,a+2),ce_args(ts,a+4,close,e,depth+1)?,e)?;at=close+1
+    }else if a+3<b&&t(ts,a+1)=="."&&t(ts,a+3)=="("&&(first=="ARGB"||first=="String")&&ct_static_provider(e,first){
+        let name=t(ts,a+2);let close=ts[a+3].pair
+        if close>=b{return .None}
+        let args=ce_args(ts,a+4,close,e,depth+1)?
+        if first=="ARGB"{out=ct_color_static(name,args)?}
+        else if name=="format"{out=ct_format_static(args)?}
+        else{return .None}
+        at=close+1
     }else if a+2<b&&t(ts,a+1)=="."&&ct_type(first,e.imp) is .Some(ty)&&cv_find(e,first) is .None{
         let member=t(ts,a+2)
         if a+3<b&&t(ts,a+3)=="("{
@@ -1325,8 +1333,8 @@ priv fn ct_container_init(ts:Vec<Token>,r:Range,ty:CT,e:CEnv,allow_braces:bool)-
 }
 priv fn ct_field(c:CClass,f:CF,vars:Vec<CV>,cross:Vec<CExternal>)->Option<(str,str)>{
     if ct_foreign(f.ty)&&(!ct_type_ready(cross,f.ty)||f.static_||!f.fixed){return .None}
-    let _=cv_find(CEnv{extended_values:c.extended_values,class_name:c.name.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:[],ready:[],static_:true},f.java)?
-    let e=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:[],methods:[],ready:[],static_:true}
+    let _=cv_find(CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,class_name:c.name.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:[],ready:[],static_:true},f.java)?
+    let e=CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:[],methods:[],ready:[],static_:true}
     if f.record_component{return .Some((ct_cat(["    pub ",f.rust.clone(),": ",ct_rust(f.ty),","]),""))}
     // A blank final known immutable reference can be initialized by a proved constructor prefix.
     if !f.static_&&f.fixed&&f.value is .None&&c.constructor_declared&&ct_value_field(f.ty)&&ct_zero(f.ty) is .None{
@@ -1872,7 +1880,7 @@ priv fn ct_ctor_prepare(c:CClass,m:CM,e:CEnv,vars:Vec<CV>,normal:Vec<str>,cross:
         }
         prep.values.push(ct_cat([f.rust.clone(),": ",tmp]))
     }
-    let init_env=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:m.params.clone(),methods:[],ready:[],static_:true,in_ctor:true}
+    let init_env=CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:m.params.clone(),methods:[],ready:[],static_:true,in_ctor:true}
     let start=m.body.a
     while missing.len()>0{
         let at=start
@@ -1904,7 +1912,7 @@ priv fn ct_method(c:CClass,m:CM,vars:Vec<CV>,ready:Vec<str>,ready_mut:Vec<str>,i
     if (m.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,m.ty){return .None}
     for p in m.params{if (p.ty==.SelfObj&&!c.value_type)||!ct_type_ready(cross,p.ty){return .None}}
     let receiver=if m.constructor{"hopper_this"}else{"self"}
-    let e=CEnv{extended_values:c.extended_values,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
+    let e=CEnv{extended_values:c.extended_values,string_static:c.string_static,argb_static:c.argb_static,class_name:c.name.clone(),class_pkg:c.pkg.clone(),class_slot:c.slot,cross:cross.clone(),imp:c.imp.clone(),vars:vars.clone(),methods:c.methods.clone(),ready:ready.clone(),ready_mut:ready_mut.clone(),static_:m.static_,receiver:receiver.clone(),in_ctor:m.constructor,self_value:c.value_type&&allow_ctor,record_:c.record_,unknown_names:c.left.clone(),self_ctor:allow_ctor&&(c.record_||!c.constructor_declared||ready.contains("new"))}
     let sig:Vec<str>=[]
     let prologue:Vec<str>=[]
     for p in m.params{
@@ -2141,6 +2149,7 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
     let file_refs:Vec<CFileRefs>=[]
     let inputs:Vec<CInput>=[]
     let seeds:Vec<CSeed>=[]
+    let no_string_static=false;let no_argb_static=false
     for i in 0..files.len(){
         let f=files[i]
         total+=f.text.len()
@@ -2150,6 +2159,10 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
         if lex(f.text) is .Some(ts){
             for j in 0..ts.len(){
                 let token=t(ts,j)
+                if ct_in(["class","interface","enum","record"],token){
+                    if t(ts,j+1)=="String"{no_string_static=true}
+                    if t(ts,j+1)=="ARGB"{no_argb_static=true}
+                }
                 if ident(token){
                     names.insert(token.clone())
                     if t(ts,j+1)=="."{qualifications.insert(token)}
@@ -2161,7 +2174,12 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
                 seeds.push(seed)
             }
             inputs.push(CInput{index:i,ts})
-        }else{file_refs.push(CFileRefs{path:f.path.clone(),known:false,qualified:qualifications,names,index:i})}
+        }else{
+            // An unparsed source may hide a competing definition.
+            if f.text.contains("String"){no_string_static=true}
+            if f.text.contains("ARGB"){no_argb_static=true}
+            file_refs.push(CFileRefs{path:f.path.clone(),known:false,qualified:qualifications,names,index:i})
+        }
     }
     let identities=Set.new<str>()
     let modules=Set.new<str>()
@@ -2177,6 +2195,8 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
     let has_references=false
     for c in move parsed{
         c.extended_values=extended_values
+        c.string_static=extended_values&&!no_string_static&&ct_static_provider_file(c.ts,"String","java.lang.String")
+        c.argb_static=extended_values&&!no_argb_static&&ct_static_provider_file(c.ts,"ARGB","net.minecraft.util.ARGB")
         let unsafe_kept=false
         let referenced=false
         for other in file_refs{

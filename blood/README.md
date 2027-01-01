@@ -1,6 +1,6 @@
 # Hopper Blood — experimental migration
 
-> **Current validated native checkpoint (2027-01-01):** [883 passing native workspace tests and six-module parity wave](reports/PARITY-WAVE-2027-01-01-LATE.md). The earlier [755-test workflow checkpoint](reports/CURRENT-HOPPER-PORT-2027-01-01.md) records detailed native entry-point and stock SDK proofs; those are historical receipts, not reruns on the latest tree.
+> **Current validated native checkpoint (2027-01-01):** [897 passing native workspace tests, graphics, class hooks, config and native generator](reports/PARITY-WAVE-2027-01-01-GRAPHICS.md). Earlier [883-test parity](reports/PARITY-WAVE-2027-01-01-LATE.md) and [755-test workflow](reports/CURRENT-HOPPER-PORT-2027-01-01.md) reports remain historical receipts. The five new scoped drawing fixtures pass actual official Horizon and Sunrise SDK Cargo checks; gameplay and full feature parity are not claimed.
 
 
 > **2027-01-01 functional native checkpoint.** On the verified Linux build, the current default CLI check, convert, port, worker (with an explicitly admitted report directory), and server routes use Blood, not the original Hopper Rust executable. The server backend must be built and supplied through the normal run script; live Modrinth access remains explicit. Native source-bearing port now shares the admitted AST conversion path; custom library mappings retain their existing policy. Existing Rust compatibility is only an explicit escape hatch. See [functional checkpoint evidence](reports/FUNCTIONAL-CHECKPOINT-2027-01-01.md) for the actual fixture and stock-tool results and remaining limits. This is not universal Java conversion or complete runtime parity.
@@ -97,7 +97,7 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 
-The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 352 implemented-tested, 462 partial, 17 not ported, no unreviewed declarations. It is not a completion percentage.
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 352 implemented-tested, 469 partial, 10 not ported, no unreviewed declarations. It is not a completion percentage.
 
 For optimized actual Hopper measurements, see [parity-gated benchmark harness and pilot](../benchmarks/hopper/README.md) and the [strict final benchmark](../benchmarks/hopper/strict-final/README.md). Results are workload-specific, not a blanket language speedup.
 

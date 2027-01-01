@@ -200,20 +200,176 @@ pub fn java_hook_key_var(file:AstFile,node:u64,frame:JavaHookFrame,keys:JavaHook
     if kind=="method_invocation"&&jrf_text(file,node,"name")=="get"&&java_hook_arg_nodes(file,node).len()==0{return java_hook_key_var(file,child_by_field(file,node,"object")?,frame,keys,depth+1u64)}
     .None
 }
+// Proven owner IDs are project-local identities, not a receiver's spelling.
+// Writes are admitted only once their field and receiver have been resolved.
 pub struct JavaConfigFacts {
-    classes:std.BTreeMap<u64,u64>=std.BTreeMap.new<u64,u64>(),
-    configured_classes:Set<u64>=Set.new<u64>(),
-    held_config_classes:Set<u64>=Set.new<u64>(),
-    config_objects:Set<u64>=Set.new<u64>(),
-    holder_options:Set<u64>=Set.new<u64>(),
+    write_owners:std.BTreeMap<u64,u64>=std.BTreeMap.new<u64,u64>(),
+    save_owners:std.BTreeMap<u64,u64>=std.BTreeMap.new<u64,u64>(),
 }
 pub fn java_hook_saves_config(file:AstFile,node:u64,sunrise:bool,facts:JavaConfigFacts)->bool{
     if sunrise||node>=file.nodes.len()||file.nodes[node].kind!="method_invocation"||java_hook_arg_nodes(file,node).len()!=0{return false}
     let name=jrf_text(file,node,"name");if name!="save"&&name!="saveConfig"&&name!="write"{return false}
-    let .Some(o)=child_by_field(file,node,"object") else{return false}
-    if file.nodes[o].kind=="method_invocation"&&jrf_text(file,o,"name")=="getConfigHolder"{return true}
-    if facts.classes.get_cloned(o) is .Some(c){if facts.configured_classes.contains(c)||facts.held_config_classes.contains(c){return true}}
-    facts.config_objects.contains(o)||facts.holder_options.contains(o)
+    let .Some(owner)=facts.save_owners.get_cloned(node) else{return false}
+    let .Some(statement)=file.nodes[node].parent else{return false}
+    if file.nodes[statement].kind!="expression_statement"{return false}
+    let .Some(block)=file.nodes[statement].parent else{return false}
+    if file.nodes[block].kind!="block"{return false}
+    let statements=java_named(file,block)
+    for i in 1u64..statements.len(){
+        if statements[i]!=statement||file.nodes[statements[i-1u64]].kind!="expression_statement"{continue}
+        let prev=java_named(file,statements[i-1u64])
+        if prev.len()==1&&facts.write_owners.get_cloned(prev[0])==.Some(owner){return true}
+    }
+    false
+}
+// One actual AST pair; the emitter must still verify that the write was
+// rendered to the corresponding, admitted Horizon setting before dropping
+// the redundant Java save. This is not a claim of Java callback equivalence.
+pub struct ConfigPersistencePair {pub file:str,pub hook:str,pub owner:str,pub field:str,pub value:str,pub write_java:str,pub save_java:str}
+priv fn cp_text(file:AstFile,node:u64)->str{rust_without_space(source_text(file,node))}
+priv fn cp_imported(file:AstFile,name:str,full:str)->bool{
+    let count=0u64
+    for n in java_named(file,file.root){
+        if file.nodes[n].kind!="import_declaration"{continue}
+        let s=cp_text(file,n)
+        if s.ends_with(".$name;"){
+            if s!="import$full;"{return false};count+=1u64
+        }
+        if s.ends_with(".*;"){return false}
+    }
+    count==1u64
+}
+priv fn cp_pkg(file:AstFile)->str{
+    for n in java_named(file,file.root){if file.nodes[n].kind=="package_declaration"{let s=cp_text(file,n);return s[7u64..s.len()-1u64].clone()}}
+    ""
+}
+priv fn cp_static_method(file:AstFile,owner:OriginalClass,name:str,want_type:str,want_body:str)->bool{
+    let .Some(body)=child_by_field(file,owner.node,"body") else{return false}
+    let count=0u64
+    for m in java_named(file,body){
+        if file.nodes[m].kind!="method_declaration"||jrf_text(file,m,"name")!=name{continue}
+        if !own_is(file,m,"public")||!own_is(file,m,"static")||own_is(file,m,"synchronized")||
+            jrf_text(file,m,"type")!=want_type||rust_without_space(jrf_text(file,m,"parameters"))!="()"||
+            rust_without_space(jrf_text(file,m,"body"))!=want_body{return false}
+        // A save wrapper with modifiers/annotations other than public/static
+        // may be instrumented; only the exact ordinary declaration is admitted.
+        let mods=file.nodes[m].children[0]
+        if file.nodes[mods].kind!="modifiers"||file.nodes[mods].children.len()!=2u64{return false}
+        count+=1u64
+    }
+    count==1u64
+}
+priv fn cp_shadowed(file:AstFile,name:str)->bool{
+    for n in 0u64..file.nodes.len(){
+        let kind=file.nodes[n].kind
+        if kind=="variable_declarator"||kind=="formal_parameter"||kind=="spread_parameter"||kind=="catch_formal_parameter"||kind=="method_declaration"{
+            if jrf_text(file,n,"name")==name{return true}
+        }
+        if kind=="lambda_expression"{
+            let params=jrf_text(file,n,"parameters")
+            if params==name||params=="($name)"{return true}
+            if params.contains(name){return true}
+        }
+    }
+    false
+}
+priv fn cp_field(file:AstFile,owner:OriginalClass,name:str)->bool{
+    let count=0u64
+    for field in owner.declared{
+        if field.java!=name{continue}
+        if source_text(file,field.ty)!="boolean"||!own_is(file,field.declaration,"public")||own_is(file,field.declaration,"static")||
+            own_is(file,field.declaration,"final")||own_is(file,field.declaration,"transient"){return false}
+        let mods=file.nodes[field.declaration].children[0]
+        if file.nodes[mods].kind!="modifiers"||file.nodes[mods].children.len()!=1u64{return false}
+        count+=1u64
+    }
+    count==1u64
+}
+priv fn cp_tick(file:AstFile,block:u64)->Option<str>{
+    let l=file.nodes[block].parent?
+    if file.nodes[l].kind!="lambda_expression"||child_by_field(file,l,"body")!=.Some(block){return .None}
+    let args=file.nodes[l].parent?;let register=file.nodes[args].parent?
+    if file.nodes[register].kind!="method_invocation"||jrf_text(file,register,"name")!="register"||java_hook_arg_nodes(file,register)!=[l]{return .None}
+    if !cp_imported(file,"ClientTickEvents","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents"){return .None}
+    let object=child_by_field(file,register,"object")?
+    match cp_text(file,object){
+        "ClientTickEvents.END_CLIENT_TICK"=>.Some("client_tick_post"),
+        "ClientTickEvents.START_CLIENT_TICK"=>.Some("client_tick_pre"),
+        _=>.None,
+    }
+}
+pub fn java_config_persistence_pairs(project:AstProject)->Vec<ConfigPersistencePair>{
+    let pairs:Vec<ConfigPersistencePair>=[]
+    if project.files.len()>128u64{return pairs}
+    let total=0u64
+    for file in project.files{
+        if file.nodes[file.root].has_error{return []}
+        total+=file.nodes.len()
+        if total>100000u64{return []}
+        // External save callbacks have their own effects. Do not erase their
+        // dispatch or user-defined lookalike API classes.
+        for node in 0u64..file.nodes.len(){
+            let n=file.nodes[node]
+            if n.kind=="method_invocation"||n.kind=="method_declaration"{
+                let name=jrf_text(file,node,"name")
+                if name=="registerSaveListener"||name=="registerLoadListener"||name=="validatePostLoad"{return []}
+                if name=="register"&&rust_without_space(jrf_text(file,node,"object"))=="AutoConfig"{
+                    let args=java_hook_arg_nodes(file,node)
+                    if args.len()!=2u64||!cp_imported(file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return []}
+                    let ordinary=false
+                    for serializer in ["GsonConfigSerializer","JanksonConfigSerializer","Toml4jConfigSerializer"]{
+                        if cp_text(file,args[1])=="$serializer::new"&&cp_imported(file,serializer,"me.shedaniel.autoconfig.serializer.$serializer")&&!cp_shadowed(file,serializer){ordinary=true}
+                    }
+                    if !ordinary{return []}
+                }
+            }
+        }
+    }
+    let classes=original_classes(project.files)
+    for c in classes{if c.written=="AutoConfig"||c.written=="ConfigData"||c.written=="ClientTickEvents"||c.written=="GsonConfigSerializer"||c.written=="JanksonConfigSerializer"||c.written=="Toml4jConfigSerializer"{return []}}
+    for owner_id in 0u64..classes.len(){
+        let owner=classes[owner_id]
+        if owner.outer is .Some||owner.interface||owner.extends||owner.open{continue}
+        let src=project.files[owner.file];let name=owner.written
+        let duplicates=0u64
+        for c in classes{if c.written==name{duplicates+=1u64}}
+        if duplicates!=1u64||!own_is(src,owner.node,"public")||rust_without_space(jrf_text(src,owner.node,"interfaces"))!="implementsConfigData"||
+            !cp_imported(src,"ConfigData","me.shedaniel.autoconfig.ConfigData")||!cp_imported(src,"AutoConfig","me.shedaniel.autoconfig.AutoConfig")||
+            cp_shadowed(src,"AutoConfig"){continue}
+        let holder="AutoConfig.getConfigHolder($name.class)"
+        if !cp_static_method(src,owner,"get",name,"{return$holder.getConfig();}"){continue}
+        let wrapper=cp_static_method(src,owner,"save","void","{$holder.save();}")
+        for file in project.files{
+            // Require the same package or an unambiguous explicit type import.
+            if (cp_pkg(file)!=cp_pkg(src)&&!cp_imported(file,name,owner.name))||cp_shadowed(file,name)||cp_shadowed(file,"AutoConfig")||cp_shadowed(file,"ClientTickEvents"){continue}
+            if cp_pkg(file)==cp_pkg(src)&&original_imports(file).get_cloned(name) is .Some(other)&&other!=owner.name{continue}
+            for block in 0u64..file.nodes.len(){
+                if file.nodes[block].kind!="block"{continue}
+                let .Some(hook)=cp_tick(file,block) else{continue}
+                let stmts=java_named(file,block)
+                // Only a closed two-statement tick block. Avoid matching a
+                // repeated spelling in a different or conditional branch.
+                if stmts.len()!=2u64||file.nodes[stmts[0]].kind!="expression_statement"||file.nodes[stmts[1]].kind!="expression_statement"{continue}
+                let lhs=java_named(file,stmts[0]);let rhs=java_named(file,stmts[1])
+                if lhs.len()!=1u64||rhs.len()!=1u64{continue}
+                let write=lhs[0];let save=rhs[0]
+                if file.nodes[write].kind!="assignment_expression"||file.nodes[save].kind!="method_invocation"{continue}
+                let .Some(left)=child_by_field(file,write,"left") else{continue}
+                let .Some(value)=child_by_field(file,write,"right") else{continue}
+                if file.nodes[left].kind!="field_access"||!(source_text(file,value)=="true"||source_text(file,value)=="false"){continue}
+                let field=jrf_text(file,left,"field");let v=source_text(file,value)
+                if rust_without_space(jrf_text(file,left,"object"))!="$name.get()"||cp_text(file,write)!="$name.get().$field=$v"||!cp_field(src,owner,field){continue}
+                let saving=cp_text(file,save)
+                if !(wrapper&&saving=="$name.save()")&&!(saving=="$holder.save()"&&cp_imported(file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig")){continue}
+                let facts=JavaConfigFacts{}
+                facts.write_owners.insert(write,owner_id);facts.save_owners.insert(save,owner_id)
+                if !java_hook_saves_config(file,save,false,facts){continue}
+                pairs.push(ConfigPersistencePair{file:file.path.clone(),hook,owner:name.clone(),field,value:v,write_java:source_text(file,stmts[0]),save_java:source_text(file,stmts[1])})
+                if pairs.len()>64u64{return []}
+            }
+        }
+    }
+    pairs
 }
 pub fn java_hook_condition(file:AstFile,node:u64,facts:JavaHookFacts)->Option<str>{
     if node>=file.nodes.len(){return .None}

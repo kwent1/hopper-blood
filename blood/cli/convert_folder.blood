@@ -44,6 +44,7 @@ pub fn folder_event_hooks(lib:hopper.checker.Library)->Vec<converter.EventHook>{
 pub fn folder_files(dir:str)->Vec<converter.JavaFile> needs {std.sys.Fs} fails {FolderError,std.sys.IoError,std.Malformed}{
     let info:Option<std.sys.Stat>=try std.sys.Fs.lstat(dir)
     let .Some(root)=info else{fail FolderError{message:"$dir: No such file or directory (os error 2)"}}
+    if root.kind==.File{fail FolderError{message:"$dir: Not a directory (os error 20)"}}
     if root.kind!=.Dir{fail FolderError{message:"$dir: not a regular source directory (symlinks are not followed)"}}
     let stack:Vec<FolderItem>=[FolderItem{relative:"",path:dir.clone(),depth:0u64}]
     let out:Vec<converter.JavaFile>=[]
@@ -78,7 +79,15 @@ pub fn folder_files(dir:str)->Vec<converter.JavaFile> needs {std.sys.Fs} fails {
 }
 fn run_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process,java_ast.ParserC,std.tasks.Tasks}
     fails {FolderError,hopper.checker.LibraryError,std.sys.IoError,std.Malformed,std.json.Bad}{
-    let hooks=folder_ref_hooks(hopper.checker.load_event_hook_refs(cli_library_dir(a.library))?)
+    let library=cli_library_dir(a.library)
+    // Preserve original root-directory errors without converting other I/O
+    // failures into missing-path errors or loosening the loader's own checks.
+    let lib_stat:Result<std.sys.Stat,std.sys.IoError>=try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(library))
+    match lib_stat{
+        .Err(e)=>{if e.kind==.NotFound{fail FolderError{message:"$library: No such file or directory (os error 2)"}}},
+        .Ok(st)=>{if st.kind==.File{fail FolderError{message:"$library: Not a directory (os error 20)"}}},
+    }
+    let hooks=folder_ref_hooks(hopper.checker.load_event_hook_refs(library)?)
     let files=folder_files(a.target)?
     let c=hopper.native_converter.convert_verified_port_sources(files,hooks,"","")
     // Preserve the original report on stdout for tooling; expose explicit scope

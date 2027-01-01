@@ -1,5 +1,6 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
+mod enum_queries;
 mod option_dispatch;
 mod text_iter;
 use proc_macro2::Span;
@@ -103,6 +104,11 @@ struct Found {
     span: Span,
     attrs: Vec<Attribute>,
     constants: BTreeMap<String, Expr>,
+    local_enums: BTreeMap<String, ItemEnum>,
+    local_structs: BTreeMap<String, ItemStruct>,
+    btree_map_imported: bool,
+    local_names: BTreeSet<String>,
+    glob_import: bool,
 }
 fn last_path(p: &syn::Path) -> String {
     p.segments.last().map(|s| s.ident.to_string()).unwrap_or_default()
@@ -123,6 +129,104 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
             constants.insert(c.ident.to_string(), (*c.expr).clone());
         }
     }
+    // Only declarations in this exact Rust module, never inherited from an
+    // ancestor or guessed from an import. Ambiguous type names are refused.
+    let mut local_enums = BTreeMap::new();
+    let mut duplicate_enums = BTreeSet::new();
+    for i in items {
+        if let Item::Enum(e) = i {
+            let name = e.ident.to_string();
+            if local_enums.insert(name.clone(), e.clone()).is_some() {
+                duplicate_enums.insert(name);
+            }
+        }
+    }
+    for name in duplicate_enums {
+        local_enums.remove(&name);
+    }
+    let mut local_structs = BTreeMap::new();
+    let mut seen_structs = BTreeSet::new();
+    let mut btree_map_imported = false;
+    for i in items {
+        match i {
+            Item::Struct(st) => {
+                let n = st.ident.to_string();
+                if seen_structs.insert(n.clone()) {
+                    local_structs.insert(n, st.clone());
+                } else {
+                    local_structs.remove(&n);
+                }
+            }
+            Item::Use(u)
+                if u.attrs.iter().all(|a| a.path().is_ident("doc")) && tokens(&u.tree) == "std :: collections :: BTreeMap" =>
+            {
+                btree_map_imported = true
+            }
+            _ => {}
+        }
+    }
+    // No aliased/custom BTreeMap or conditional local collection schema.
+    if items.iter().any(|i| match i {
+        Item::Struct(s) => s.ident == "BTreeMap",
+        Item::Type(t) => t.ident == "BTreeMap",
+        Item::Enum(e) => e.ident == "BTreeMap",
+        _ => false,
+    }) {
+        btree_map_imported = false
+    }
+    fn imported_names(t: &UseTree, names: &mut BTreeSet<String>, glob: &mut bool) {
+        match t {
+            UseTree::Path(p) => imported_names(&p.tree, names, glob),
+            UseTree::Name(n) => {
+                if n.ident == "self" {
+                    *glob = true;
+                } else {
+                    names.insert(n.ident.to_string());
+                }
+            }
+            UseTree::Rename(n) => {
+                names.insert(n.rename.to_string());
+            }
+            UseTree::Group(g) => {
+                for t in &g.items {
+                    imported_names(t, names, glob)
+                }
+            }
+            UseTree::Glob(_) => *glob = true,
+        }
+    }
+    let mut local_names = BTreeSet::new();
+    let mut glob_import = false;
+    for i in items {
+        match i {
+            Item::Use(u) => imported_names(&u.tree, &mut local_names, &mut glob_import),
+            Item::Const(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Static(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Struct(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Enum(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Type(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Mod(c) => {
+                local_names.insert(c.ident.to_string());
+            }
+            Item::Macro(c) => {
+                if let Some(n) = &c.ident {
+                    local_names.insert(n.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    local_names.extend(constants.keys().cloned());
     let qualify = |s: &str| {
         if prefix.is_empty() { s.to_owned() } else { format!("{prefix}::{s}") }
     };
@@ -137,6 +241,11 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                 span: f.span(),
                 attrs: ancestor_cfg.iter().chain(&f.attrs).cloned().collect(),
                 constants: constants.clone(),
+                local_enums: local_enums.clone(),
+                local_structs: local_structs.clone(),
+                btree_map_imported,
+                local_names: local_names.clone(),
+                glob_import,
             }),
             Item::Impl(im) => {
                 let o = if let Some((_, path, _)) = &im.trait_ {
@@ -167,6 +276,11 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             span: f.span(),
                             attrs: extend_cfg(ancestor_cfg, &im.attrs).into_iter().chain(f.attrs.iter().cloned()).collect(),
                             constants: constants.clone(),
+                            local_enums: local_enums.clone(),
+                            local_structs: local_structs.clone(),
+                            btree_map_imported,
+                            local_names: local_names.clone(),
+                            glob_import,
                         });
                     }
                 }
@@ -183,6 +297,11 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             span: f.span(),
                             attrs: extend_cfg(ancestor_cfg, &tr.attrs).into_iter().chain(f.attrs.iter().cloned()).collect(),
                             constants: constants.clone(),
+                            local_enums: local_enums.clone(),
+                            local_structs: local_structs.clone(),
+                            btree_map_imported,
+                            local_names: local_names.clone(),
+                            glob_import,
                         });
                     }
                 }
@@ -1889,6 +2008,8 @@ struct Draft {
     blood: Option<String>,
     issues: Vec<Issue>,
     assumptions: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    supporting_types: Vec<String>,
 }
 fn draft(f: &Found, namespace: &str) -> Draft {
     let mut e = E {
@@ -1929,6 +2050,17 @@ fn draft(f: &Found, namespace: &str) -> Draft {
             "signature",
             "Async/unsafe/extern/generic/variadic signatures require manual effect/ABI mapping",
         ))
+    }
+    if e.issues.is_empty() {
+        if let Some((code, supporting_types)) = enum_queries::emit(f, namespace) {
+            return Draft {
+                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, assumptions:vec![
+                    "Same-module enum/struct declarations are emitted. Read-only queries preserve source order; recognized map-entry methods have explicit mutable receiver adapters.".into(),
+                    "Rust String and immutable &str map to Blood str; usize maps to u64. Review integration ownership and compiler-check the draft.".into(),
+                    "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+                ]
+            };
+        }
     }
     for a in &f.sig.inputs {
         match a {
@@ -1986,6 +2118,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
         status: if code.is_some() { "draft" } else { "refused" }.into(),
         blood: code,
         issues: e.issues,
+        supporting_types: vec![],
         assumptions: vec![
             "Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),
             "usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),
@@ -2010,6 +2143,8 @@ struct Record {
     source: String,
     attributes: Vec<String>,
     dependencies: Dependencies,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    supporting_type_sources: BTreeMap<String, String>,
     draft: Option<Draft>,
 }
 fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
@@ -2021,6 +2156,21 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
     let source = span_text(src, f.span);
     let body = f.body.as_ref().map(|b| span_text(src, b.span()));
     let declaration = body.as_ref().and_then(|b| source.strip_suffix(b)).unwrap_or(&source).to_owned();
+    let draft = ns.map(|n| draft(f, n));
+    let supporting_type_sources = draft
+        .as_ref()
+        .map(|draft| {
+            draft
+                .supporting_types
+                .iter()
+                .filter_map(|name| {
+                    let span =
+                        f.local_enums.get(name).map(Spanned::span).or_else(|| f.local_structs.get(name).map(Spanned::span))?;
+                    Some((name.clone(), span_text(src, span)))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     Record {
         ledger_id: format!("{path}::{}", f.symbol),
         rust_file: path.into(),
@@ -2036,7 +2186,8 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
         source,
         attributes: f.attrs.iter().map(tokens).collect(),
         dependencies: d,
-        draft: ns.map(|n| draft(f, n)),
+        supporting_type_sources,
+        draft,
     }
 }
 fn safe_rel(s: &str) -> Result<(), String> {
@@ -2293,6 +2444,65 @@ mod tests {
         draft(&functions[0], "proof.assistant")
     }
 
+    #[test]
+    fn local_enum_queries_emit_structural_patterns_and_refuse_ambiguous_effects() {
+        for src in [
+            "enum Token{Literal(String), Named{kind:String}} fn f(xs:&[Token])->bool{xs.iter().any(|x|matches!(x,Token::Named{kind, ..} if kind==\"yes\"))}",
+            "enum Token{One,Two}fn f(xs:&[Token])->bool{xs.iter().all(|x|matches!(x,Token::One|Token::Two))}",
+            "enum Thing{One(String),Two{a:String}}fn f(xs:&[Thing],ys:&[Thing])->bool{for (x,y) in xs.iter().zip(ys){match (x,y){(Thing::One(a),Thing::One(b)) if a==b=>{},_=>return false}}xs.len()==ys.len()}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "draft", "{src}");
+            assert!(d.blood.unwrap().contains("pub enum"));
+        }
+        for src in [
+            "enum Token{Literal(String), Named{kind:String}} fn f(xs:&[Token])->bool{xs.iter().any(|x|{println!(\"call\");matches!(x,Token::Literal(_))})}",
+            "enum Token{Named{kind:String}} const v:&str=\"x\"; fn f(xs:&[Token])->bool{xs.iter().any(|x|matches!(x,Token::Named{kind:v}))}",
+            "use imported::*;enum Token{Literal(String)} fn f(xs:&[Token])->bool{xs.iter().all(|x|matches!(x,Token::Literal(_)))}",
+            "enum Token<T>{Literal(T)}fn f(xs:&[Token<String>])->bool{xs.iter().any(|x|matches!(x,Token::Literal(_)))}",
+            "enum Token{#[cfg(windows)] One,Two}fn f(xs:&[Token])->bool{xs.iter().any(|x|matches!(x,Token::Two))}",
+            "type String = usize; enum Token{Literal(String)}fn f(xs:&[Token])->bool{xs.iter().any(|x|matches!(x,Token::Literal(_)))}",
+            "enum Token{Literal(String)} fn f(xs:&[Token])->bool{xs.iter().rev().any(|x|matches!(x,Token::Literal(_)))}",
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none());
+        }
+    }
+    #[test]
+    fn enum_entry_state_walk_requires_original_typed_map_and_exact_update() {
+        let model = r#"use std::collections::BTreeMap;
+enum Key{Plain(String),Other{label:String,kind:bool}}
+struct Index{entries:BTreeMap<(usize,String),usize>}
+impl Index{
+fn add(&mut self,keys:&[Key])->Vec<usize>{
+    let mut parent=0;
+    let mut ids=Vec::with_capacity(keys.len());
+    for key in keys{
+        let (Key::Plain(label)|Key::Other{label,..})=key;
+        let next=self.entries.len()+1;
+        parent=*self.entries.entry((parent,label.clone())).or_insert(next);
+        ids.push(if matches!(key,Key::Plain(_)){0}else{parent});
+    }
+    ids
+}}"#;
+        let yes = one(model);
+        assert_eq!(yes.status, "draft");
+        assert_eq!(yes.supporting_types, vec!["Key", "Index"]);
+        for src in [
+            model.replace("or_insert(next)", "or_insert(9)"),
+            model.replace("len()+1", "len()+2"),
+            model.replace("let (Key::Plain(label)|Key::Other{label,..})", "let Key::Plain(label)"),
+            model.replace("BTreeMap<(usize,String),usize>", "BTreeMap<(usize,String),u64>"),
+            model.replace("use std::collections::BTreeMap;", "use foreign::BTreeMap;"),
+            model.replace("ids.push(if", "println!(\"x\");ids.push(if"),
+            model.replace("if matches!(key,Key::Plain(_))", "if external(key)"),
+        ] {
+            let no = one(&src);
+            assert_eq!(no.status, "refused", "{src}");
+            assert!(no.blood.is_none())
+        }
+    }
     #[test]
     fn conditional_subtrees_and_trait_impls_remain_refused() {
         for src in [
