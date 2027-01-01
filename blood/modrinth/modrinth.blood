@@ -232,7 +232,12 @@ pub fn no_version(title: str, game: Option<str>, loaders: Vec<str>) -> str {
 
 // Identical metadata and file-selection policy, except that returned strings are owned Blood values.
 pub fn plan(p: std.json.Value, project: Project, versions: std.json.Value, game: Option<str>, max_jar: u64) -> Ready fails { Error } {
-    let values = list(versions)
+    let values=list(versions)
+    plan_values(p,project,values,game,max_jar)?
+}
+/// Same exact selector on already decoded/sorted versions. The caller's
+/// JSON values are not serialized and decoded a second time.
+pub fn plan_values(p:std.json.Value,project:Project,values:Vec<std.json.Value>,game:Option<str>,max_jar:u64)->Ready fails {Error}{
     let index = if game is .Some(g) { pick_for_game(values, g) } else { pick(values) }
     let .Some(i) = index else {
         fail missing(no_version(project.title, game, strings(child(p, "loaders"))))

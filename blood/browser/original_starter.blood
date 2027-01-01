@@ -27,6 +27,6 @@ fn original_starter(v:std.json.Value,p:Selected,library:hopper.checker.Library,j
         std.json.Bad{..}=>failure("Invalid original-format starter metadata"),
         hopper.limits.LimitError{message}=>failure(message),
         hopper.source.archive.SourceError{message}=>failure(message),
-        zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing=>failure("Cannot create bounded original-format starter ZIP")
+        zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing | zip.Error.Unretained=>failure("Cannot create bounded original-format starter ZIP")
     }
 }

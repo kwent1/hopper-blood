@@ -71,6 +71,7 @@ pub enum Error {
     SizeMismatch
     CrcMismatch
     Missing
+    Unretained
 }
 
 /// Default ceiling on central-directory entries.
@@ -291,6 +292,7 @@ pub struct IndexedEntry {
     pub version_made_by: u16,
     pub external_attrs: u32,
     priv payload_start: u64,
+    priv retained: bool = true,
 }
 
 /// Validated layout for a caller-owned, immutable backing byte sequence.
@@ -300,14 +302,18 @@ pub struct IndexedEntry {
 pub struct IndexedArchive { priv items: Vec<IndexedEntry>, priv index: NameIndex, priv data_len: u64 }
 
 pub fn IndexedArchive.from_bytes_with(data: [u8], opts: Options) -> IndexedArchive fails { Error } {
-    let ParsedLayout { items, index, spans } = move read_layout(data, opts, false)?
+    let parsed=read_layout(data,opts,false)?
+    indexed_from_layout(move parsed,data.len())
+}
+priv fn indexed_from_layout(move parsed:ParsedLayout,length:u64)->IndexedArchive {
+    let ParsedLayout { items, index, spans } = move parsed
     let indexed: Vec<IndexedEntry> = Vec.with_capacity<IndexedEntry>(items.len())
     for i in 0u64..items.len() {
         let e=items[i]; let span=spans[i]
         indexed.push(IndexedEntry { path:e.path.clone(), method:e.method, crc32:e.crc32, uncompressed_size:e.uncompressed_size,
             compressed_size:span.end-span.start, version_made_by:e.version_made_by, external_attrs:e.external_attrs, payload_start:span.start })
     }
-    IndexedArchive { items: move indexed, index: move index, data_len:data.len() }
+    IndexedArchive { items: move indexed, index: move index, data_len:length }
 }
 
 pub fn IndexedArchive.entries(ar: IndexedArchive) -> [IndexedEntry] { ar.items.view_of() }
@@ -323,6 +329,7 @@ pub fn IndexedArchive.raw(ar: IndexedArchive, data:[u8], index:u64) -> [u8] fail
     if data.len()!=ar.data_len { fail Error.SizeMismatch }
     if index>=ar.items.len() { fail Error.Missing }
     let e=ar.items[index]
+    if !e.retained {fail Error.Unretained}
     if e.payload_start>data.len() || e.compressed_size>data.len()-e.payload_start { fail Error.Truncated }
     data[e.payload_start..e.payload_start+e.compressed_size]
 }

@@ -36,17 +36,25 @@ fn durable_identity()->Option<str> needs {std.sys.Env} fails {FrontError}{
     if !hopper.checker.immutable_snapshot_sha_ok(expected){fail front_error("HOPPER_BLOOD_WORKER_IMMUTABLE_LIBRARY_SHA256 must be the exact 64 lowercase hex canonical mapping digest")}
     .Some(expected.clone())
 }
-fn durable_admission(line:[u8])->Option<u64>{
-    // Keep parsing in supervisor demonstrably bounded; larger, malformed,
-    // unknown metadata or any unknown file size retains isolated one-shot.
+// Same already-established 64KiB/depth24 parse boundary. Preserve
+// the resolved pure metadata decision instead of discarding it and spawning
+// a child that would return exactly the same metadata-only response.
+fn durable_parse(line:[u8])->Option<(WorkerJob,WorkerMetadata)>{
     if !worker_bounded(line,DURABLE_META_BYTES,DURABLE_META_DEPTH){return .None}
     let text=std.text.from_utf8_slice(line) catch {_=>return .None}
     let j=std.json.decode<WorkerJob>(text) catch {_=>return .None}
     let r=worker_metadata(j) catch {_=>return .None}
-    let .Ready(ready)=r else{return .None}
+    .Some((move j,move r))
+}
+fn durable_ready_size(ready:hopper.network.ReadyRemote)->Option<u64>{
     let .Some(digest)=ready.version.sha512 else{return .None}
     if hopper.network.cache_name(digest) is .None||ready.version.size==0u64||ready.version.size>hopper.network.MAX_FILE||ready.private_port{return .None}
     .Some(ready.version.size)
+}
+fn durable_admission(line:[u8])->Option<u64>{
+    let .Some((_,r))=durable_parse(line) else{return .None}
+    let .Ready(ready)=r else{return .None}
+    durable_ready_size(ready)
 }
 fn durable_files(base:WorkerChild,dir:str)->DurableFiles{
     DurableFiles{child:WorkerChild{exe:base.exe.clone(),cwd:base.cwd.clone(),cache:base.cache.clone(),lib:base.lib.clone(),root:base.root.clone(),file:std.path.join(dir,"durable-input.json"),stage:std.path.join(dir,"durable-report.json")},control:std.path.join(dir,"durable-control.json"),dir:dir.clone()}
@@ -175,7 +183,26 @@ fn worker_stream_job(mut s:DurableState,base:WorkerChild,dir:str,fingerprint:Opt
     let .Some(identity)=fingerprint else{return worker_job(base,line,budget)?}
     durable_idle_reap(mut s)
     if worker_inline_reply(base.root,line) is .Some(reply){std.sys.Stdio.write_out("$reply\n")?;return 0u8}
-    if durable_admission(line) is .Some(size){return durable_job(mut s,base,dir,identity,line,size,budget)?}
+    let parsed=durable_parse(line)
+    if move parsed is .Some((job,result)){
+        match move result{
+            .Reply(reply)=>{std.sys.Stdio.write_out("$reply\n")?;return 0u8},
+            .Stopped(report)=>{
+                // Same trusted bounded supervisor operation as the existing
+                // 4KiB inline path: owner path checks and atomic final save.
+                // Metadata needs no JAR/library/Transport and leaves any
+                // admitted child idle (normal age/idle caps still apply).
+                let response=worker_save(base.root,job.report,report) catch{
+                    FrontError{message}=>"{\"error\":${std.json.encode(message)}}",
+                }
+                std.sys.Stdio.write_out("$response\n")?;return 0u8
+            },
+            .Ready(ready)=>{if durable_ready_size(ready) is .Some(size){return durable_job(mut s,base,dir,identity,line,size,budget)?}},
+        }
+    }
+    // Malformed/deep/oversized/errors/unknown size or digest/effectful
+    // remain the unchanged isolated one-shot route. Default mode never
+    // reaches the new bounded metadata path.
     durable_abort(mut s)
     supervised_job(base,line,budget)?
 }
@@ -191,14 +218,10 @@ fn durable_save_horizon(root:str,path:str,move report:hopper.checker.UpstreamRep
     std.sys.Fs.write_atomic(stage,data) catch {_=>fail front_error("this computer can't save $path: could not atomically write the worker report")}
     "{\"done\":${std.json.encode(verdict)}}"
 }
-fn durable_child_answer(lib:hopper.checker.Library,cache:str,root:str,j:WorkerJob,stage:str,capacity:u64)->Option<str>
-    needs {std.sys.Fs,hopper.network.ByteDigest} fails {FrontError,hopper.network.NetworkError,hopper.modrinth.Error,std.json.Bad}{
-    let ready=match worker_metadata(j)?{
-        .Ready(r)=>r.clone(),
-        _=>fail front_error("Internal cache worker received non-Ready job"),
-    }
+fn durable_child_answer(lib:hopper.checker.Library,cache:str,root:str,j:WorkerJob,ready:hopper.network.ReadyRemote,stage:str,capacity:u64)->Option<str>
+    needs {std.sys.Fs,hopper.network.ByteDigest} fails {FrontError,hopper.network.NetworkError}{
     let sha=ready.version.sha512.clone()
-    let .Some(report)=hopper.network.checked_cache_hit_worker_report(lib,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})? else{return .None}
+    let .Some(report)=hopper.network.checked_cache_hit_worker_report_classic(lib,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})? else{return .None}
     if sha is .Some(d)&&hopper.network.cache_name(d) is .Some(name){let _=worker_touch_cache(std.path.join(cache,name))}
     .Some(durable_save_horizon(root,j.report,move report,stage)?)
 }
@@ -225,21 +248,22 @@ fn durable_child_loop(cache:str,library:str,dir:str,expected:str,generation:u64)
         let ct=token.to_str() catch {_=>fail front_error("Invalid native cache worker control UTF8")}
         let ctl=std.json.decode<DurableControl>(ct) catch {_=>fail front_error("Invalid native cache worker control")}
         if ctl.generation!=generation||ctl.sequence!=seq+1u64{fail front_error("Native cache worker generation/job mismatch")}
-        let (size,job)={
+        let (size,job,ready)={
             let line=std.sys.Fs.read_regular_bounded_nofollow(input,MAX_JOB_LINE)?
-            let .Some(size)=durable_admission(line.view_of()) else{fail front_error("Internal cache worker received inadmissible job")}
+            // Child independently validates exactly the same bounded source
+            // metadata as the supervisor, once; no trusted parent plan.
+            let parsed=durable_parse(line.view_of())
+            let .Some((job,meta))=move parsed else{fail front_error("Internal cache worker received inadmissible job")}
+            let .Ready(ready)=move meta else{fail front_error("Internal cache worker received inadmissible job")}
+            let .Some(size)=durable_ready_size(ready) else{fail front_error("Internal cache worker received inadmissible job")}
             if size>DURABLE_MAX_BYTES-bytes{fail front_error("Native cache worker generation byte bound")}
-            let body=std.bytes.Bytes.into_str(move line) catch {_=>fail front_error("a job that can't be read: input is not UTF-8")}
-            let job=std.json.decode<WorkerJob>(body) catch {e=>fail front_error("a job that can't be read: ${e.format()}")}
-            (size,move job)
+            (size,move job,move ready)
         }
         let existing:Option<std.sys.Stat>=try std.sys.Fs.lstat(stage)
         if existing is .Some{fail front_error("Native cache worker private stage already exists")}
-        let out=try {durable_child_answer(lib,cache,root,job,stage,capacity)?} catch{
+        let out=try {durable_child_answer(lib,cache,root,job,ready,stage,capacity)?} catch{
             FrontError{message}=>.Some("{\"error\":${std.json.encode(message)}}"),
-            hopper.modrinth.Error{message}=>.Some("{\"error\":${std.json.encode(message)}}"),
             hopper.network.NetworkError{message,kind}=>.Some("{\"error\":${std.json.encode(worker_network_message(kind,message))}}"),
-            e=>.Some("{\"error\":${std.json.encode(e.format())}}"),
         }
         seq=ctl.sequence;bytes+=size
         let retire=seq>=DURABLE_MAX_JOBS||bytes>=DURABLE_MAX_BYTES||durable_remaining(started,DURABLE_MAX_AGE_NS)==0u64

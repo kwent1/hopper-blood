@@ -212,17 +212,22 @@ fn indexed_named_bytes(ar:zip.IndexedArchive,backing:[u8],i:u64,name:str,metadat
         e => fail e,
     }
 }
+fn indexed_optional(ar:zip.IndexedArchive,backing:[u8],i:u64,metadata:bool,max:u64,mut limits:hopper.limits.Limits)->Option<Vec<u8>> fails {zip.Error}{
+    try {
+        .Some(if metadata{hopper.limits.extract_metadata_indexed(ar,backing,i,mut limits)?}else{hopper.limits.extract_indexed(ar,backing,i,mut limits,max)?})
+    }catch{zip.Error.Unretained=>fail zip.Error.Unretained,_=>.None}
+}
 fn read_class_or_service(library:Library,ar:zip.IndexedArchive,backing:[u8],i:u64,inner:bool,mut read:Reading,mut limits:hopper.limits.Limits)
     fails {ScanError,zip.Error} {
     let name=ar.entries()[i].path
     if name.starts_with("META-INF/services/") {
-        let bytes:Option<Vec<u8>>=try hopper.limits.extract_indexed(ar,backing,i,mut limits,hopper.limits.MAX_FILE)
+        let bytes=indexed_optional(ar,backing,i,false,hopper.limits.MAX_FILE,mut limits)?
         if bytes is .Some(content) {read.links.service(name[18u64..name.len].clone(),std.text.from_utf8_lossy(content))}
         return
     }
     if !name.ends_with(".class") || name.starts_with("META-INF/") {return}
     let data=if inner {
-        let bytes:Option<Vec<u8>>=try hopper.limits.extract_indexed(ar,backing,i,mut limits,hopper.limits.MAX_FILE)
+        let bytes=indexed_optional(ar,backing,i,false,hopper.limits.MAX_FILE,mut limits)?
         let .Some(plain)=bytes else {return}
         plain.clone()
     } else {indexed_named_bytes(ar,backing,i,name,false,hopper.limits.MAX_FILE,mut limits)?}
@@ -237,13 +242,13 @@ fn read_class_or_service(library:Library,ar:zip.IndexedArchive,backing:[u8],i:u6
 
 // A missing metadata file differs from a present unreadable file. Mark the
 // latter with a deliberately invalid JSON/TOML token, as upstream does.
-fn indexed_bundle_meta(ar:zip.IndexedArchive,backing:[u8],name:str,mut limits:hopper.limits.Limits) -> Option<str> {
+fn indexed_bundle_meta(ar:zip.IndexedArchive,backing:[u8],name:str,mut limits:hopper.limits.Limits) -> Option<str> fails {zip.Error} {
     let .Some(i)=ar.find(name) else {return .None}
-    let bytes:Option<Vec<u8>>=try hopper.limits.extract_metadata_indexed(ar,backing,i,mut limits)
+    let bytes=indexed_optional(ar,backing,i,true,hopper.limits.MAX_METADATA,mut limits)?
     if bytes is .Some(data) {return .Some(data.to_str() ?? "?")}
     .Some("?")
 }
-fn starts(files: hopper_metadata.meta.Files, ar: zip.IndexedArchive, backing:[u8], mut read: Reading, mut limits: hopper.limits.Limits) {
+fn starts(files: hopper_metadata.meta.Files, ar: zip.IndexedArchive, backing:[u8], mut read: Reading, mut limits: hopper.limits.Limits) fails {zip.Error} {
     read.forge = read.forge || files.neoforge is .Some || files.forge is .Some
     if files.fabric is .Some(s) {
         let start = hopper_metadata.meta.starts(s)
@@ -253,7 +258,7 @@ fn starts(files: hopper_metadata.meta.Files, ar: zip.IndexedArchive, backing:[u8
         for class in start.adapters { read.links.start(class) }
         for config in start.configs {
             if ar.find(config) is .Some(i) {
-                let content: Option<Vec<u8>> = try hopper.limits.extract_indexed(ar,backing,i, mut limits, hopper.limits.MAX_FILE)
+                let content=indexed_optional(ar,backing,i,false,hopper.limits.MAX_FILE,mut limits)?
                 if content is .Some(bytes) {
                     match hopper_metadata.meta.mixin_plugin(std.text.from_utf8_lossy(bytes)) {
                         .Ok(.Some(plugin)) => read.links.start(plugin),
@@ -299,25 +304,25 @@ fn indexed_own_code(ar: zip.IndexedArchive) -> bool {
     false
 }
 fn read_bundle_ids(loader: hopper_metadata.meta.Loader, ar: zip.IndexedArchive, backing:[u8], text: str,
-    depth: u64, mut read: Reading, mut limits: hopper.limits.Limits) {
+    depth: u64, mut read: Reading, mut limits: hopper.limits.Limits) fails {zip.Error} {
     if depth > 8u64 { return }
     let paths = hopper_metadata.meta.BundlePaths.new(loader, text)
     for i in 0u64..ar.entries().len() {
         let name = ar.entries()[i].path
         if !paths.has(name) { continue }
-        let bytes: Option<Vec<u8>> = try hopper.limits.extract_indexed(ar,backing,i, mut limits, std.u64.MAX)
+        let bytes=indexed_optional(ar,backing,i,false,std.u64.MAX,mut limits)?
         if bytes is .Some(raw) {
             let opened: Option<zip.IndexedArchive> = try hopper.limits.open_indexed(raw, mut limits)
             if opened is .Some(inner) {
                 let metadata = ""
                 if inner.find(loader.metadata_file()) is .Some(at) {
-                    let content: Option<Vec<u8>> = try hopper.limits.extract_metadata_indexed(inner,raw,at, mut limits)
+                    let content=indexed_optional(inner,raw,at,true,hopper.limits.MAX_METADATA,mut limits)?
                     if content is .Some(b) { metadata = std.text.from_utf8_lossy(b) }
                 }
                 for id in hopper_metadata.meta.bundled_ids(loader, metadata) {
                     if !read.bundle_ids.contains(id) { read.bundle_ids.push(id.clone()) }
                 }
-                read_bundle_ids(loader,inner,raw,metadata, depth + 1u64, mut read, mut limits)
+                read_bundle_ids(loader,inner,raw,metadata,depth+1u64,mut read,mut limits)?
             }
         }
     }
@@ -372,8 +377,8 @@ fn read_bundled_mod(library:Library,short:str,bytes:[u8],loader:hopper_metadata.
     let primary=loader.metadata_file()
     let opened:Option<zip.IndexedArchive>=try hopper.limits.open_indexed(bytes,mut limits)
     let .Some(inner)=opened else {read.unread=true;return false}
-    let main=indexed_bundle_meta(inner,bytes,primary,mut limits)
-    read_bundle_ids(loader,inner,bytes,main ?? "",2u64,mut read,mut limits)
+    let main=indexed_bundle_meta(inner,bytes,primary,mut limits)?
+    read_bundle_ids(loader,inner,bytes,main ?? "",2u64,mut read,mut limits)?
     let .Some(metadata)=main else {read.unread=true;return false}
     for id in hopper_metadata.meta.bundled_ids(loader,metadata) {
         if !read.bundle_ids.contains(id) {read.bundle_ids.push(id.clone())}
@@ -386,14 +391,14 @@ fn read_bundled_mod(library:Library,short:str,bytes:[u8],loader:hopper_metadata.
     for id in part.r#requires {if !read.requires_ids.contains(id){read.requires_ids.push(id.clone())}}
     let inner_files=hopper_metadata.meta.Files.new()
     for other in ["fabric.mod.json","META-INF/neoforge.mods.toml","META-INF/mods.toml"]{
-        if other!=primary&&indexed_bundle_meta(inner,bytes,other,mut limits) is .Some(value){inner_files.add(other,value.clone())}
+        if other!=primary&&indexed_bundle_meta(inner,bytes,other,mut limits)? is .Some(value){inner_files.add(other,value.clone())}
     }
     inner_files.add(primary,metadata.clone())
     for license in inner_files.licenses(){read.stated.push(StatedLicense{file:"$short's ${license.file}",license:license.license.clone()})}
     if read.closed_license_file is .None{
         if closed_in(inner,bytes,mut limits)? is .Some(file){read.closed_license_file=.Some("$short's $file")}
     }
-    starts(inner_files,inner,bytes,mut read,mut limits)
+    starts(inner_files,inner,bytes,mut read,mut limits)?
     own_classes(inner,mut read)
     for i in 0..inner.entries().len(){read_class_or_service(library,inner,bytes,i,true,mut read,mut limits)?}
     true
@@ -432,8 +437,12 @@ fn scan_jar_inputs_within(library:Library,data:[u8],private_port:bool,input:JarI
     // A record is at least 22 bytes. Do not assign this message to larger
     // malformed ZIP structures whose specific cause was not proven.
     if data.len()<22u64 {fail ScanError {message:"not a jar: invalid Zip archive: Could not find EOCD"}}
+    let ar=hopper.limits.open_indexed(data,mut limits)?
+    scan_indexed_inputs(library,ar,data,private_port,input,mut limits)?
+}
+fn scan_indexed_inputs(library:Library,ar:zip.IndexedArchive,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
+    fails {hopper.limits.LimitError,zip.Error,ScanError}{
     let (info,classification_input,bundled_at)={
-    let ar = hopper.limits.open_indexed(data, mut limits)?
     let files=hopper_metadata.meta.Files.new()
     let loader:hopper_metadata.meta.Loader=if ar.find("fabric.mod.json") is .None && ar.find("META-INF/neoforge.mods.toml") is .Some {.NeoForge} else {.Fabric}
     let primary=loader.metadata_file()
@@ -472,7 +481,7 @@ fn scan_jar_inputs_within(library:Library,data:[u8],private_port:bool,input:JarI
             bundled_at.push(i)
         }
     }
-    starts(files,ar,data,mut read, mut limits)
+    starts(files,ar,data,mut read,mut limits)?
     if read.forge && !read.forge_starts { read.links.give_up() }
     limits.check()?
     if leave_out_old_names(mut read) is .Some(old) {
@@ -567,4 +576,39 @@ fn own_code(ar: zip.Archive) -> bool {
         if entry.path.ends_with(".class") && !entry.path.starts_with("META-INF/") { return true }
     }
     false
+}
+
+
+/// Certified classic random source uses identical full scanner logic and
+/// exact compact *actual requested* payloads. On any error (even a future
+/// unretained-needed entry), the native caller returns to old verified path.
+pub fn scan_jar_horizon_classic(library:Library,length:u64,private_port:bool=false)->HorizonJarScan
+    needs {zip.ArchiveSource} fails {hopper.limits.LimitError,zip.Error,ScanError}{
+    let limits=hopper.limits.Limits.default()
+    let (info,input,_ )={
+        let classic=hopper.limits.open_classic_source(length,mut limits)?
+        let loader:hopper_metadata.meta.Loader=if classic.find("fabric.mod.json") is .None&&classic.find("META-INF/neoforge.mods.toml") is .Some{.NeoForge}else{.Fabric}
+        let primary=loader.metadata_file()
+        // The primary metadata is the exact source for dynamic bundle and
+        // Fabric mixin config paths. This planning peek is bounded and CRC
+        // checked; the real scanner later performs its normal budget/decode.
+        let text=if classic.find(primary) is .Some(i){
+            let raw=classic.plain_at(i,zip.Options{max_entry_bytes:hopper.limits.MAX_METADATA,max_inflate_bytes:hopper.limits.MAX_METADATA,validate_paths:false})?
+            std.text.from_utf8_lossy(raw)
+        }else{""}
+        let bundles=hopper_metadata.meta.BundlePaths.new(loader,text)
+        let configs=if loader is .Fabric&&classic.find(primary) is .Some{hopper_metadata.meta.starts(text).configs}else{[]}
+        let wanted:Vec<bool>=Vec.with_capacity<bool>(classic.entries().len())
+        for e in classic.entries(){
+            let name=e.path
+            wanted.push(hopper_metadata.meta.Files.wants(name)||is_license_file(name)||name.starts_with("META-INF/services/")||
+                (name.ends_with(".class")&&!name.starts_with("META-INF/"))||bundles.has(name)||configs.contains(name))
+        }
+        // Resource names and all metadata remain in the certified index;
+        // large required compressed data falls back to old owning path.
+        let (ar,backing)=zip.CertifiedClassic.project(move classic,wanted.view_of(),32u64<<20)?
+        scan_indexed_inputs(library,ar,backing,private_port,.PublishedArchive,mut limits)?
+    }
+    let classification=classify_horizon(library,input)
+    HorizonJarScan{info,classification}
 }

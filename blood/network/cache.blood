@@ -170,3 +170,43 @@ pub fn checked_cache_hit_worker_report(library:hopper.checker.Library,ready:Read
     }
     .Some(hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port))
 }
+
+// Exact native-cache-only certified classic random source. All uncertain
+// directory shapes, source mutations, parser/extraction errors and compact
+// payload cap misses go back through the existing full authenticated path;
+// no synthetic refusals or shortened authentication. Linux durable caller
+// keeps the same process/remaining deadline and final report authority.
+pub const CLASSIC_RANDOM_MIN:u64=16u64<<20
+priv fn checked_cache_hit_worker_report_classic_only(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->Option<hopper.checker.UpstreamReport>
+    needs {std.sys.Fs,ByteDigest} fails {NetworkError}{
+    ensure_policy(ready.project,ready.private_port)?
+    if !public_cache_allowed(ready){return .None}
+    if ready.max_jar==0u64||ready.max_jar>MAX_FILE||ready.version.size>ready.max_jar||ready.version.size>policy.capacity{return .None}
+    let digest=expected_digest(ready)?;let path=cache_path(policy,digest)?
+    let candidate:Option<hopper.checker.HorizonJarScan>={
+        let opened=AuthenticatedBlocks.open(path,ready.version.size,ready.max_jar,digest)
+        if move opened is .Some(file){
+            defer AuthenticatedBlocks.close(move file)
+            let cache=std.sync.Mutex.new(AuthBlockCache{})
+            provide {ClassicAuthenticatedSource(file,move cache)} {
+                let scan:Option<hopper.checker.HorizonJarScan>=try hopper.checker.scan_jar_horizon_classic(library,ready.version.size,ready.private_port)
+                move scan
+            }
+        }else{.None}
+    }
+    if move candidate is .Some(scan){
+        if hopper.checker.local_license_conflict(scan.info,ready.project.license) is .Some((_,why)){fail net_error(.License,why)}
+        return .Some(hopper.checker.worker_horizon_report(move scan,ready.project.license,ready.private_port))
+    }
+    .None
+}
+pub fn checked_cache_hit_worker_report_classic(library:hopper.checker.Library,ready:ReadyRemote,policy:CachePolicy)->Option<hopper.checker.UpstreamReport>
+    needs {std.sys.Fs,ByteDigest} fails {NetworkError}{
+    if ready.version.size>=CLASSIC_RANDOM_MIN{
+        let certified=checked_cache_hit_worker_report_classic_only(library,ready,policy)?
+        if move certified is .Some(report){return .Some(move report)}
+    }
+    // Original full verification is not bypassed on fallback, and exact
+    // original failure formatting remains authoritative for all rare cases.
+    checked_cache_hit_worker_report(library,ready,policy)?
+}

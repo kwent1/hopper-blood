@@ -38,7 +38,7 @@ fn batch_row(q:BatchCase,folder:str,mapping:Option<Library>) -> BatchRow needs {
     } catch {
         ScanError {message} => BatchRow {file:q.file.clone(),report:.None,error:.Some(message.clone())},
         hopper.limits.LimitError {message} => BatchRow {file:q.file.clone(),report:.None,error:.Some(message.clone())},
-        zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing => BatchRow {file:q.file.clone(),report:.None,error:.Some("Could not read or write checker data")},
+        zip.Error.Truncated | zip.Error.Malformed | zip.Error.InvalidName{..} | zip.Error.DuplicateEntry | zip.Error.Overlap | zip.Error.Unsupported{..} | zip.Error.TooManyEntries{..} | zip.Error.ArchiveTooLarge{..} | zip.Error.EntryTooLarge{..} | zip.Error.AggregateTooLarge{..} | zip.Error.InflatedTooLarge{..} | zip.Error.SizeMismatch | zip.Error.CrcMismatch | zip.Error.Missing | zip.Error.Unretained => BatchRow {file:q.file.clone(),report:.None,error:.Some("Could not read or write checker data")},
     }
     move report
 }

@@ -77,6 +77,13 @@ priv fn preflight(data: [u8], mut l: Limits) fails { LimitError, zip.Error } {
     }
     if entries > l.files { l.stop("it has too many files"); l.check()? }
     if start > pos || size > pos - start { fail malformed() }
+    preflight_directory_fields(data,start,size,entries,extra,mut l)?
+}
+
+
+// Exact central-directory and budget walk shared by the full and certified
+// classic random source, independent of absolute backing offset.
+priv fn preflight_directory_fields(data:[u8],start:u64,size:u64,entries:u64,extra:u64,mut l:Limits) fails {LimitError,zip.Error}{
     let _ = l.read(extra)
     let _ = l.read(size)
     l.check()?
@@ -372,4 +379,28 @@ pub fn extract_metadata_indexed(archive: zip.IndexedArchive, backing:[u8], index
         l.check()?
     }
     move data
+}
+
+
+/// Native certified ordinary ZIP candidate. Charge the identical original
+/// opening budgets and exact central records; unsupported shape or any
+/// error is handled by caller's original full verified fallback.
+pub fn open_classic_source(length:u64,mut l:Limits)->zip.CertifiedClassic needs {zip.ArchiveSource} fails {LimitError,zip.Error}{
+    l.check()?
+    if length>(256u64<<20){l.stop("it unpacks to too much");l.check()?}
+    l.opening_begin()
+    let d=try {
+        let dir=zip.ClassicDirectory.read(length,std.num.min<u64>(l.list,8u64<<20))?
+        let _=l.check_field(0u64);l.check()?
+        let entries=dir.count()
+        if entries>l.files{l.stop("it has too many files");l.check()?}
+        let cd=dir.bytes()
+        preflight_directory_fields(cd,0u64,cd.len(),entries,22u64,mut l)?
+        move dir
+    }catch{e=>{l.opening_end();fail e}}
+    l.opening_end()
+    let opts=zip.Options{max_entries:l.files,max_archive_bytes:256u64<<20,max_entry_bytes:std.u64.MAX,max_inflated_bytes:std.u64.MAX,max_inflate_bytes:l.unpacked,validate_paths:false}
+    let result=zip.CertifiedClassic.from_directory(d,opts)?
+    let _=l.finish_open(result.entries().len());l.check()?
+    move result
 }

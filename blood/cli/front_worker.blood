@@ -85,13 +85,14 @@ enum WorkerMetadata {Reply(str),Stopped(hopper.checker.UpstreamReport),Ready(hop
 fn worker_metadata(j:WorkerJob)->WorkerMetadata fails {hopper.modrinth.Error,std.json.Bad}{
     let project=hopper.modrinth.read_project(j.project,j.slug)?
     if hopper.checker.checked_stopped(project,false) is .Some(stopped){return .Stopped(stopped.report.clone())}
-    let versions=match worker_versions(j){
+    let versions=match move worker_versions(j){
         .NeedsNewest=>{return .Reply("{\"needs\":\"newest\"}")},
         .NeedsAll=>{return .Reply("{\"needs\":\"all\"}")},
-        .Versions(v)=>v.clone(),
+        .Versions(v)=>move v,
     }
-    let r=hopper.modrinth.plan(j.project,project,std.json.decode<std.json.Value>(std.json.encode(versions))?,.None,hopper.network.MAX_FILE)?
-    .Ready(hopper.network.ReadyRemote{project:r.project.clone(),version:r.version.clone(),private_port:false,max_jar:hopper.network.MAX_FILE})
+    let r=hopper.modrinth.plan_values(j.project,project,versions,.None,hopper.network.MAX_FILE)?
+    let hopper.modrinth.Ready{project,version}=move r
+    .Ready(hopper.network.ReadyRemote{project:move project,version:move version,private_port:false,max_jar:hopper.network.MAX_FILE})
 }
 fn worker_answer(cache:str,root:str,library:str,j:WorkerJob,stage:Option<str>=.None,capacity:u64=hopper.network.DEFAULT_CACHE_CAP)->str needs {std.sys.Fs,hopper.network.Transport,hopper.network.ByteDigest}
     fails {FrontError,hopper.checker.LibraryError,hopper.network.NetworkError,hopper.modrinth.Error,std.json.Bad}{
