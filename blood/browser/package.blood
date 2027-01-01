@@ -4,6 +4,8 @@ Package {
     entry: "hopper.browser.main"
     ffi: Ffi { symbols: ["hopper_browser_request", "hopper_browser_check"] }
     deps: [
+        Dep { name: "hopper.source", source: .Path { path: "../source" } },
+        Dep { name: "hopper.projectgen", source: .Path { path: "../projectgen" } },
         Dep { name: "hopper.network", source: .Path { path: "../network" } },
         Dep { name: "hopper_metadata", source: .Path { path: "../metadata" } },
         Dep { name: "hopper.modrinth", source: .Path { path: "../modrinth" } },

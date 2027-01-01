@@ -15,6 +15,6 @@ The parser uses Rust's `syn` syntax tree, not regular expressions that would mis
 
 ## Final rolling-wave audit
 
-All **831** pinned non-test Rust declarations now have an individually reviewed status: **338 implemented-tested**, **457 partial**, **36 not ported**, **0 unverified**. The first category is bounded to the stated evidence, not mathematical proof, and a reviewed absence or partial is not a complete port. See [front-door and generator gaps](PHASE3-FRONTIER.md), [class-writer evidence](../converter/CLASSES-EVIDENCE.md), and the full TSV. Retained original Rust template helpers are not counted as Blood-native implementations.
+All **831** pinned non-test Rust declarations now have an individually reviewed status: **350 implemented-tested**, **454 partial**, **27 not ported**, **0 unverified**. The first category is bounded to the stated evidence, not mathematical proof, and a reviewed absence or partial is not a complete port. See [front-door and generator gaps](PHASE3-FRONTIER.md), [class-writer evidence](../converter/CLASSES-EVIDENCE.md), and the full TSV. Retained original Rust template helpers are not counted as Blood-native implementations.
 
 Current ledger also includes exact AST/type utilities, native starter fixture/generator rendering, native default CLI and worker comparisons, original browser/private starter expansions, and bounded counted-reader evidence. The [conveyor](CONVEYOR.md) plans the outstanding work from this ledger; the separate upstream data-sync branch is tracked in [upstream-sync.json](upstream-sync.json).

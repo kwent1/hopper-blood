@@ -263,6 +263,7 @@ priv fn find_keys(ts:Vec<Token>)->Vec<Key> {
             out.push(Key{name:name.clone(),lang,default_key,lazy:t(ts,i-1)!="=",class,pkg:pkg.clone(),public_static:pub_found&&static_found&&final_found})
         }
     }
+    for k in initializer_registered_keys(ts){out.push(k.clone())}
     out
 }
 priv struct Shape {hook:str,roles:Vec<str>,flow:bool=false,allow:bool=false,guard:str="",sun_guard:str="",neo:bool=false,cancel:bool=false,origin:str="",mixin_mc:bool=false,mixin_player:bool=false,mixin_lookup:bool=false,state_fields:Vec<StateField>=[],kept:bool=false}
@@ -314,7 +315,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",loop_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
+priv struct Context {shape:Shape,client:str="",client_singleton:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",loop_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -383,19 +384,20 @@ priv fn cond_depth(ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64)->Option<str>
             if x=="$alias!=null"||x=="null!=$alias"{return .Some("host.local_player().is_some()")}
         }
     }
-    if ctx.client!=""{
-        if x=="${ctx.client}==null"||x=="null==${ctx.client}"{return .Some("false")}
-        if x=="${ctx.client}!=null"||x=="null!=${ctx.client}"{return .Some("true")}
-        if x=="${ctx.client}.getConnection()==null"||x=="null==${ctx.client}.getConnection()"||x=="${ctx.client}.getNetworkHandler()==null"||x=="null==${ctx.client}.getNetworkHandler()"{return .Some("host.local_player().is_none()")}
-        if x=="${ctx.client}.getConnection()!=null"||x=="null!=${ctx.client}.getConnection()"||x=="${ctx.client}.getNetworkHandler()!=null"||x=="null!=${ctx.client}.getNetworkHandler()"{return .Some("host.local_player().is_some()")}
-        if x=="${ctx.client}.gui.screen()==null" || x=="${ctx.client}.screen==null" {return .Some("host.playing()")}
+    for client in [ctx.client.clone(),ctx.client_singleton.clone()]{
+        if client==""{continue}
+        if x=="$client==null"||x=="null==$client"{return .Some("false")}
+        if x=="$client!=null"||x=="null!=$client"{return .Some("true")}
+        if x=="$client.getConnection()==null"||x=="null==$client.getConnection()"||x=="$client.getNetworkHandler()==null"||x=="null==$client.getNetworkHandler()"{return .Some("host.local_player().is_none()")}
+        if x=="$client.getConnection()!=null"||x=="null!=$client.getConnection()"||x=="$client.getNetworkHandler()!=null"||x=="null!=$client.getNetworkHandler()"{return .Some("host.local_player().is_some()")}
+        if x=="$client.gui.screen()==null" || x=="$client.screen==null" {return .Some("host.playing()")}
         for part in ["player","level","world"]{
-            let value="${ctx.client}.$part"
+            let value="$client.$part"
             if x=="$value==null"||x=="null==$value"{return .Some("host.local_player().is_none()")}
             if x=="$value!=null"||x=="null!=$value"{return .Some("host.local_player().is_some()")}
         }
-        if x=="${ctx.client}.isPaused()"{return .Some("host.is_paused()")}
-        if x=="!${ctx.client}.isPaused()"{return .Some("!host.is_paused()")}
+        if x=="$client.isPaused()"{return .Some("host.is_paused()")}
+        if x=="!$client.isPaused()"{return .Some("!host.is_paused()")}
     }
     if x=="true"||x=="false"{return .Some(x)}
     if ctx.bools.get_cloned(x) is .Some(name){return .Some(name.clone())}
@@ -774,6 +776,10 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         let yarn=imp.get_cloned("MinecraftClient")??"net.minecraft.client.MinecraftClient"
         ctx.minecraft_known=mojang=="net.minecraft.client.Minecraft"&&yarn=="net.minecraft.client.MinecraftClient"
         for site in class_sites(ts){if site.name=="Minecraft"||site.name=="MinecraftClient"{ctx.minecraft_known=false}}
+        if ctx.minecraft_known&&rich_client_hook(ctx){
+            ctx.client_singleton=static_client_alias(ts,l)
+            if ctx.client==""{ctx.client=ctx.client_singleton.clone()}
+        }
         for key in ctx.keys.keys_cloned(){
             let field=if key.ends_with(".get()"){key[..key.len()-6].clone()}else{key.clone()}
             if name_changed(ts,l.a,l.b,last_part(field,".")){let _=ctx.keys.remove(key)}
@@ -849,9 +855,10 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             ctx.sunrise=false
         }
         let invalid=false
+        let inert_mixin=shape.origin!=""&&shape.hook=="render_gui_pre"&&inert_paused_mixin(b.lines)&&inert_paused_mixin(sun.lines)
         for line in b.lines{
             if !line.trim().starts_with("// TODO"){continue}
-            if shape.origin!=""&&ctx.callback!=""&&line.contains(ctx.callback){invalid=true}
+            if shape.origin!=""&&ctx.callback!=""&&line.contains(ctx.callback)&&!inert_mixin{invalid=true}
             for name in ctx.ints.keys_cloned(){
                 if line.contains(name){invalid=true}
             }
@@ -954,6 +961,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                         }
                     }else{preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)}
                 }else{preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)}
+                continue
             }
             let shape:Option<Shape>=match fabric(full,field){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,full,.Some(field))}
             if shape is .Some(sh){

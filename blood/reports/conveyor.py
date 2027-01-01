@@ -152,6 +152,45 @@ def verify(all_tests,components):
         print(f"{'PASS' if r.returncode==0 else 'FAIL'} {' '.join(command)}",file=sys.stderr)
         if r.returncode:break
     return {"base_commit":git("rev-parse","HEAD").decode().strip(),"results":results,"pass":len(results)==len(commands) and all(r["exit"]==0 for r in results)}
+def upstream_delta(repo,base,head):
+    # Explicit local references; never fetch/push/merge from this command.
+    # The caller verifies the external upstream SHA before supplying these.
+    def g(*a):
+        return subprocess.check_output(["git","-C",str(repo),*a])
+    old=g("rev-parse","--verify",base+"^{commit}").decode().strip()
+    new=g("rev-parse","--verify",head+"^{commit}").decode().strip()
+    raw=g("diff","--name-status","-z",old,new).decode().split("\0")
+    changed=[];i=0
+    while i<len(raw)-1:
+        status=raw[i];path=raw[i+1];i+=2
+        row={"status":status,"path":path}
+        if status.startswith(("R","C")):row["new_path"]=raw[i];i+=1
+        changed.append(row)
+    def is_data(path):
+        return path.startswith(("library/","core/data/","server/static/"))
+    rust=[x for x in changed if x["path"].endswith(".rs") or x.get("new_path","").endswith(".rs")]
+    data=[x for x in changed if is_data(x["path"]) and not x.get("new_path") and not x["path"].endswith(".rs")]
+    data_paths={x["path"] for x in data}
+    return {"base":old,"head":new,"changed":len(changed),"rust":rust,"data":data,
+            "other":[x for x in changed if x["path"] not in data_paths and x not in rust]}
+
+def check_upstream_data(repo,base,head):
+    plan=upstream_delta(repo,base,head)
+    if plan["rust"] or plan["other"]:
+        raise ValueError("Non-data upstream changes require separate original function review")
+    errors=[]
+    for row in plan["data"]:
+        rel=pathlib.PurePosixPath(row["path"])
+        if rel.is_absolute() or ".." in rel.parts:raise ValueError("Unsafe path in upstream delta")
+        path=ROOT/rel
+        if row["status"]=="D":
+            if path.exists():errors.append({"path":row["path"],"reason":"expected deletion"})
+        else:
+            raw=subprocess.check_output(["git","-C",str(repo),"show",plan["head"]+":"+row["path"]])
+            if not path.is_file() or path.is_symlink() or path.read_bytes()!=raw:
+                errors.append({"path":row["path"],"reason":"working data differs from exact upstream member"})
+    return {"base":plan["base"],"head":plan["head"],"verified_members":len(plan["data"])-len(errors),"errors":errors,"pass":not errors}
+
 def pack_staged(out,batch_bytes):
     out.mkdir(parents=True,exist_ok=False)
     entries=[];size=0;batch=0;binaries=[]
@@ -182,13 +221,85 @@ def pack_staged(out,batch_bytes):
     (out/"manifest.json").write_text(json.dumps(meta,indent=2)+"\n")
     return meta
 
+def pack_tree(out,batch_bytes):
+    """Plan independent direct-child Git tree uploads in bottom-up layers.
+
+    Parents reference their exact expected child tree SHA; a publisher must
+    verify each child exists with matching SHA before advancing. A whole
+    unchanged subtree requires no call. No connector/push is invoked here.
+    """
+    out.mkdir(parents=True,exist_ok=False)
+    parent=git("rev-parse","HEAD").decode().strip()
+    base=git("rev-parse","HEAD^{tree}").decode().strip()
+    expected=git("write-tree").decode().strip()
+    nodes=[];binaries=[];binary_by_sha={}
+    def tree_entries(sha):
+        if sha is None:return {}
+        result={}
+        for raw in git("ls-tree","-z",sha).split(b"\0"):
+            if not raw:continue
+            attrs,name=raw.split(b"\t",1);mode,kind,oid=attrs.decode().split(" ")
+            result[name.decode()]={"mode":mode,"type":kind,"sha":oid}
+        return result
+    def build(old,new,path,depth):
+        old_items=tree_entries(old);new_items=tree_entries(new)
+        entries=[];children=[]
+        for name in sorted(old_items.keys()|new_items.keys()):
+            prior=old_items.get(name);now=new_items.get(name)
+            if prior==now:continue
+            if now is None:
+                entries.append({"path":name,"mode":prior["mode"],"type":prior["type"],"sha":None});continue
+            if now["type"]=="tree":
+                prior_sha=prior["sha"] if prior and prior["type"]=="tree" else None
+                child=build(prior_sha,now["sha"],path+"/"+name,depth+1)
+                children.append(child)
+                entries.append({"path":name,"mode":now["mode"],"type":"tree","sha":now["sha"]})
+            elif now["type"]=="blob":
+                oid=now["sha"];raw=git("cat-file","blob",oid)
+                try:
+                    text=raw.decode("utf-8")
+                    if "\0" in text:raise UnicodeError()
+                    entries.append({"path":name,"mode":now["mode"],"type":"blob","content":text})
+                except UnicodeError:
+                    if oid not in binary_by_sha:
+                        leaf=f"binary-{len(binaries):03}"
+                        (out/leaf).write_bytes(raw)
+                        binary_by_sha[oid]=leaf;binaries.append({"sha":oid,"file":leaf})
+                    entries.append({"path":name,"mode":now["mode"],"type":"blob","sha":oid})
+            else:
+                # Explicit gitlinks are recorded by exact SHA; caller reviews.
+                entries.append({"path":name,"mode":now["mode"],"type":now["type"],"sha":now["sha"]})
+        ids=[];batch=[];size=0
+        node_id=f"tree-{len(nodes):03}"
+        def flush():
+            nonlocal batch,size
+            if batch:
+                name=f"{node_id}-{len(ids):02}.json"
+                (out/name).write_text(json.dumps(batch,ensure_ascii=False));ids.append(name);batch=[];size=0
+        for entry in entries:
+            n=len(json.dumps(entry,ensure_ascii=False).encode())
+            if size+n>batch_bytes:flush()
+            batch.append(entry);size+=n
+        flush()
+        nodes.append({"id":node_id,"path":path,"depth":depth,"base_tree":old,"expected_tree":new,"children":children,"batches":ids})
+        return node_id
+    root=build(base,expected,"",0)
+    result={"parent":parent,"base_tree":base,"expected_index_tree":expected,"root":root,
+            "nodes":nodes,"binary_blobs":binaries,"batches":sum(len(x["batches"]) for x in nodes),
+            "max_depth":max(x["depth"] for x in nodes)}
+    (out/"manifest.json").write_text(json.dumps(result,indent=2)+"\n")
+    return {"parent":parent,"expected_index_tree":expected,"nodes":len(nodes),"batches":result["batches"],"max_depth":result["max_depth"],"binary_blobs":len(binaries)}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="command",required=True)
     q=sub.add_parser("plan");q.add_argument("--width",type=int,default=6);q.add_argument("--batch",type=int,default=12);q.add_argument("--out",type=pathlib.Path)
     q=sub.add_parser("review-patch");q.add_argument("patch",type=pathlib.Path)
     q=sub.add_parser("evidence");q.add_argument("files",nargs="+",type=pathlib.Path);q.add_argument("--apply",action="store_true")
     q=sub.add_parser("verify");q.add_argument("--all",action="store_true");q.add_argument("--component",action="append",default=[]);q.add_argument("--out",type=pathlib.Path)
+    q=sub.add_parser("upstream-delta");q.add_argument("--repo",type=pathlib.Path,required=True);q.add_argument("--base",required=True);q.add_argument("--head",required=True);q.add_argument("--out",type=pathlib.Path)
+    q=sub.add_parser("verify-upstream-data");q.add_argument("--repo",type=pathlib.Path,required=True);q.add_argument("--base",required=True);q.add_argument("--head",required=True);q.add_argument("--out",type=pathlib.Path)
     q=sub.add_parser("pack-staged");q.add_argument("out",type=pathlib.Path);q.add_argument("--batch-bytes",type=int,default=85000)
+    q=sub.add_parser("pack-tree");q.add_argument("out",type=pathlib.Path);q.add_argument("--batch-bytes",type=int,default=85000)
     a=p.parse_args()
     if a.command=="plan":
         if not 1<=a.width<=6 or not 1<=a.batch<=40:p.error("width must be 1..6; batch 1..40")
@@ -198,12 +309,14 @@ def main():
         facts,changes=review_evidence(a.files);result={"changes":changes,"counts":dict(collections.Counter(r["status"] for r in facts.values())),"applied":a.apply}
         if a.apply:apply_evidence(facts)
     elif a.command=="verify":result=verify(a.all,a.component)
+    elif a.command=="upstream-delta":result=upstream_delta(a.repo,a.base,a.head)
+    elif a.command=="verify-upstream-data":result=check_upstream_data(a.repo,a.base,a.head)
     else:
         if not 1024<=a.batch_bytes<=100000:p.error("batch size outside 1024..100000")
-        result=pack_staged(a.out,a.batch_bytes)
+        result=pack_tree(a.out,a.batch_bytes) if a.command=="pack-tree" else pack_staged(a.out,a.batch_bytes)
     text=json.dumps(result,indent=2)+"\n"
-    if a.command in ("plan","verify") and a.out:a.out.write_text(text)
+    if a.command in ("plan","verify","upstream-delta","verify-upstream-data") and a.out:a.out.write_text(text)
     else:print(text,end="")
-    if a.command=="verify" and not result["pass"]:return 1
+    if a.command in ("verify","verify-upstream-data") and not result["pass"]:return 1
     return 0
 if __name__=="__main__":raise SystemExit(main())

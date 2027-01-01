@@ -129,17 +129,18 @@ priv fn hgame(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookValue>{
     let x=compact(ts,r.a,r.b)
     let client=ctx.client.clone()
     let client_hook=ctx.shape.hook.starts_with("client_")||ctx.shape.hook.starts_with("render_gui_")||ctx.shape.hook.starts_with("gui_layer_")
-    let from_client=client!=""&&x.starts_with("$client.")
+    let singleton=ctx.client_singleton.clone()
+    let from_client=client!=""&&x.starts_with("$client.")||singleton!=""&&x.starts_with("$singleton.")
     let global=ctx.minecraft_known&&ctx.hook_minecraft&&(x.starts_with("Minecraft.getInstance().")||x.starts_with("MinecraftClient.getInstance()."))
-    let is_player=from_client&&x.starts_with("$client.player.")||global&&(x.starts_with("Minecraft.getInstance().player.")||x.starts_with("MinecraftClient.getInstance().player."))||
+    let is_player=from_client&&(x.starts_with("$client.player.")||singleton!=""&&x.starts_with("$singleton.player."))||global&&(x.starts_with("Minecraft.getInstance().player.")||x.starts_with("MinecraftClient.getInstance().player."))||
         ctx.player_alias!=""&&x.starts_with("${ctx.player_alias}.")||ctx.shape.mixin_player&&(x.starts_with("player.")||x.starts_with("this.player."))
     if client_hook&&(from_client||global)&&x.ends_with(".isPaused()"){
         let head=x[..x.len()-11u64]
-        if head==client||head=="Minecraft.getInstance()"||head=="MinecraftClient.getInstance()"{return .Some(hvalue("host.is_paused()","boolean"))}
+        if head==client||head==singleton||head=="Minecraft.getInstance()"||head=="MinecraftClient.getInstance()"{return .Some(hvalue("host.is_paused()","boolean"))}
     }
     if client_hook&&is_player {
         // Ensure the exact receiver, not merely a prefix on an arbitrary nested field.
-        let known=["$client.player",ctx.player_alias.clone(),"player","this.player","Minecraft.getInstance().player","MinecraftClient.getInstance().player"]
+        let known=["$client.player","$singleton.player",ctx.player_alias.clone(),"player","this.player","Minecraft.getInstance().player","MinecraftClient.getInstance().player"]
         for head in known {
             if head=="" {continue}
             if x=="$head.isFallFlying()"&&!ctx.sunrise{return .Some(hvalue("host.local_is_fall_flying()","boolean"))}
@@ -152,7 +153,7 @@ priv fn hgame(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookValue>{
         }
     }
     if ctx.shape.hook=="render_gui_post"||ctx.shape.hook=="gui_layer_pre"||ctx.shape.hook=="gui_layer_post"{
-        for head in [client.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
+        for head in [client.clone(),singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
             if head==""||(!(ctx.minecraft_known&&ctx.hook_minecraft)&&head.contains("getInstance")){continue}
             if x=="$head.getWindow().getGuiScaledWidth()"{return .Some(hvalue("(event.draw.size()[0] as i32)","int"))}
             if x=="$head.getWindow().getGuiScaledHeight()"{return .Some(hvalue("(event.draw.size()[1] as i32)","int"))}

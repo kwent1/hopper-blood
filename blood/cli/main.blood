@@ -201,7 +201,7 @@ pub fn exit_code(status: std.sys.Exit) -> u8 {
     }
 }
 
-priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo: bool, quiet_stdout:bool=false) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo: bool, quiet_stdout:bool=false,quiet_diagnostic:bool=false) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let .Some(path) = std.sys.Env.var(key) else {
         std.sys.Stdio.eprintln("This command requires a separate backend executable. Set ${key} to its absolute path; no operation was performed.")
         return 69u8
@@ -259,7 +259,7 @@ priv fn launch(key: str, argv: [std.bytes.Bytes], strip_verb: bool, prepend_demo
     for i in skip..argv.len() {
         args.push(argv[i].clone())
     }
-    std.sys.Stdio.eprintln("hopper-blood: explicitly delegating via ${key}")
+    if !quiet_diagnostic{std.sys.Stdio.eprintln("hopper-blood: explicitly delegating via ${key}")}
     let raw = std.sys.RawCommand.new(move args)
     let opts = std.sys.SpawnOptions { stdin: if quiet_stdout{.Null}else{.Inherit}, stdout: if quiet_stdout{.Null}else{.Inherit}, stderr: .Inherit, own_group: false, reset_sigpipe: true }
     let result = std.sys.run_raw_inherit(raw, opts) catch {
@@ -348,6 +348,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
     if a.verb==.ConvertNative || (a.verb==.Convert && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CONVERT")==.Some("native")){
         return native_folder_convert(a)
     }
+    if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("local"){return native_local_port(a)}
+    if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("published"){return native_published_port(a)}
     if a.verb == .Port {
         if a.out is .Some(path) {
             let exists = std.sys.Fs.exists(path) catch {

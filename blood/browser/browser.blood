@@ -95,6 +95,7 @@ fn check_jar(input:[u8],jar:[u8])->str{
     if plan.version.size>0u64 && plan.version.size!=jar.len(){return failure("The downloaded file size does not match Modrinth")}
     if std.enc.hex_str(std.crypto.sha512(jar))!=std.text.ascii_lower_str(expected){return failure("SHA-512 mismatch")}
     let library=hopper.checker.Library.from_json(get(v,"library").encode()) catch {hopper.checker.LibraryError{message,..}=>{return failure(message)}}
+    if text(v,"op")=="port_original"{return original_starter(v,plan,library,jar)}
     let scan=hopper.checker.scan_jar(library,jar,plan.private_port) catch{
         hopper.checker.ScanError{message}=>{return failure(message)},
         hopper.limits.LimitError{message}=>{return failure(message)},

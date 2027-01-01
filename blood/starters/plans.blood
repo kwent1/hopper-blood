@@ -137,10 +137,19 @@ pub fn verify_project_tree(root:str,libdir:str,data_dir:str)->Vec<ProjectCheck> 
 
 pub fn main()->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Env}{
     let args=std.os.args()
-    if args.len()!=4u64||(args[0]!="--fixtures"&&args[0]!="--verify-projects"){std.sys.Stdio.eprintln("Usage: hopper-starters --fixtures OUT LIBRARY_DIR CORE_DATA_DIR | --verify-projects PROJECTS_DIR LIBRARY_DIR CORE_DATA_DIR");return 2u8}
+    let normal=args.len()==4u64&&(args[0]=="--fixtures"||args[0]=="--verify-projects"||args[0]=="--projects"||args[0]=="--matrix")
+    let oracle=args.len()==5u64&&args[0]=="--oracle-projects"
+    if !normal&&!oracle {std.sys.Stdio.eprintln("Usage: hopper-starters --fixtures|--projects|--matrix|--verify-projects OUT LIBRARY_DIR CORE_DATA_DIR | --oracle-projects OUT LIBRARY_DIR CORE_DATA_DIR ORIGINAL_CONVERTED_JSON");return 2u8}
     try {
         if args[0]=="--fixtures"{let result=emit_fixtures(args[1],args[2],args[3])?;std.sys.Stdio.write_out("${std.json.encode(result)}\n")?}
-        else{let result=verify_project_tree(args[1],args[2],args[3])?;std.sys.Stdio.write_out("${std.json.encode(result)}\n")?}
+        else if args[0]=="--verify-projects"{let result=verify_project_tree(args[1],args[2],args[3])?;std.sys.Stdio.write_out("${std.json.encode(result)}\n")?}
+        else{
+            let projection:Option<converter.Converted>=if oracle{.Some(read_projection(args[4])?)}else{.None}
+            if oracle {std.sys.Stdio.eprintln("Generator differential only: explicit original converter projection; not native conversion.")}
+            if args[0]=="--matrix"{std.sys.Stdio.eprintln("Incomplete native conversion diagnostic matrix: no SDK compilation or gameplay claim.")}
+            let result=generate_projects(args[1],args[2],args[3],projection,args[0]=="--matrix")?
+            std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+        }
         0u8
     } catch {
         FixtureError{message}=>{std.sys.Stdio.eprintln(message);1u8},

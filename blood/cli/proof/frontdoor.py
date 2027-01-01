@@ -5,7 +5,7 @@ Production sources do not accept a TLS override, custom CA, or proof server envi
 """
 from pathlib import Path
 import argparse,hashlib,http.server,io,json,os,shutil,socket,ssl,struct,subprocess,tempfile,threading,time,urllib.parse as url,zipfile
-A=argparse.ArgumentParser(description=__doc__);A.add_argument('--out',type=Path,required=True);A.add_argument('--work',type=Path);A.add_argument('--worker-only',action='store_true');A.add_argument('--worker-out',type=Path);A.add_argument('--survey-out',type=Path);A.add_argument('--port-review-only',action='store_true');args=A.parse_args()
+A=argparse.ArgumentParser(description=__doc__);A.add_argument('--out',type=Path,required=True);A.add_argument('--work',type=Path);A.add_argument('--worker-only',action='store_true');A.add_argument('--worker-out',type=Path);A.add_argument('--survey-out',type=Path);A.add_argument('--port-review-only',action='store_true');A.add_argument('--native-local-port-only',action='store_true');A.add_argument('--native-published-port-only',action='store_true');A.add_argument('--generator',type=Path);args=A.parse_args()
 ROOT=Path(__file__).resolve().parents[3]
 def run(cmd,**kw):return subprocess.run(list(map(str,cmd)),text=True,capture_output=True,timeout=kw.pop('timeout',240),**kw)
 def ok(cmd,**kw):
@@ -95,6 +95,18 @@ with tempfile.TemporaryDirectory(prefix='hopper-cli-proof-') as td:
   ok(['cargo','build','--manifest-path',work/'Cargo.toml','-p','hopper-cli','--bin','hopper-frontdoor-oracle','--offline','--locked'],cwd=work)
   rust=Path(os.environ.get('CARGO_TARGET_DIR',work/'target'))/'debug/hopper-frontdoor-oracle';blood=work/'hopper-native-proof'
   ok(['blood','--frozen','build','hopper.cli.main','--release','-o',blood],cwd=work/'blood',timeout=300)
+  if args.native_published_port_only:
+   import runpy
+   assert args.generator,'actual native upstream-project generator required'
+   comp=runpy.run_path(str(Path(__file__).with_name('original_published_port.py')))['compare_published_port']
+   result=comp(work,rust,blood,args.generator,FILES,PROJECTS,VERS,known,version,project,LOG,run)
+   args.out.write_text(json.dumps(result,indent=2)+'\n');print({'native_published_port_pass':result['pass'],'cases':result['cases']});raise SystemExit(0 if result['pass'] else 1)
+  if args.native_local_port_only:
+   import runpy
+   assert args.generator,'actual native upstream-project generator required'
+   comp=runpy.run_path(str(Path(__file__).with_name('original_local_port.py')))['compare_local_port']
+   result=comp(work,rust,blood,args.generator,FILES,PROJECTS,known,LOG,run)
+   args.out.write_text(json.dumps(result,indent=2)+'\n');print({'native_local_port_pass':result['pass'],'cases':result['cases']});raise SystemExit(0 if result['pass'] else 1)
   if args.port_review_only:
    import runpy
    comp=runpy.run_path(str(Path(__file__).with_name('port_review.py')))['compare_port']

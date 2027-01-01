@@ -1,0 +1,30 @@
+namespace hopper.source.legacy_slim
+
+// Exact upstream FNV-1a trailer for *legacy slim cache corruption detection*.
+// It is not authentication or a SHA-512 attestation of the original full JAR.
+// Native remote verification keeps its separate full-file authenticated cache.
+pub fn checksum(jar:[u8])->Vec<u8> {
+    let sum=0xcbf29ce484222325u64
+    for byte in jar {sum=std.u64.wrapping_mul(sum^byte.to_u64(),0x0100000001b3u64)}
+    let bytes=std.bytes.Bytes.new();bytes.push_u64_le(sum);bytes.into_vec()
+}
+
+pub fn pack_trailer(slim:[u8])->Vec<u8> {
+    let result:Vec<u8>=[];result.push_bytes(slim);result.push_bytes(checksum(slim));result
+}
+pub fn verify_trailer(data:[u8])->bool {
+    if data.len()<8 {return false}
+    let end=data.len()-8
+    checksum(data[..end])==data[end..].to_vec()
+}
+
+/// A decoded legacy analysis blob is still unauthenticated. Never pass it
+/// to a native complete-port input or full SHA-512 verified cache as original.
+pub fn unpack_trailer(data:[u8])->Option<Vec<u8>> {
+    if !verify_trailer(data) {.None}else{.Some(data[..data.len()-8].to_vec())}
+}
+pub fn cache_leaf(sha512:str)->Option<str> {
+    if sha512.len()!=128 {return .None}
+    for b in std.bytes.of_str(sha512){if !(b>=48&&b<=57||b>=65&&b<=70||b>=97&&b<=102){return .None}}
+    .Some("${std.text.ascii_lower_str(sha512)}.jar")
+}

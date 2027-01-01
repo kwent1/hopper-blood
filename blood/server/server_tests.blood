@@ -1,5 +1,9 @@
 namespace hopper.server
 
+priv fn SiteSnapshot.empty()->SiteSnapshot{
+    SiteSnapshot{pages:Map.new<str,str>(),style:[],logo:[],og:[],security:[],builds:builds_json()}
+}
+
 priv fn MemoryCache.len(m:MemoryCache)->u64{m.entries.len()}
 
 priv fn PublicData.empty() -> PublicData {
@@ -19,7 +23,7 @@ priv fn Cache.memory_count(c:Cache)->u64{c.memory.len()}
 
 test "local HTTP contract" {
     provide { std.sys.MemFs, std.sys.Clock.Fixed } {
-        provide {NativeApp("/empty",PublicData.empty(),WebAssets.empty(),.Stock)} {
+        provide {NativeApp(SiteSnapshot.empty(),PublicData.empty(),WebAssets.empty())} {
             let h = http.call(.Get, "/health")
             assert h.status == 200u16
             assert h.header("X-Frame-Options") == .Some("DENY")
@@ -232,5 +236,63 @@ test "live check compatibility and evidence with bounded injected transport" {
         let _=std.sync.Mutex.into_inner(move state)
         let _=std.sync.Mutex.into_inner(move library)
         let _=std.sync.Mutex.into_inner(move gate)
+    }
+}
+
+test "production memory cap and large body policy" {
+    let m=MemoryCache.new(IN_MEMORY,true)
+    for i in 0..IN_MEMORY{m.remember("key${i}","${i}")}
+    assert m.len()==500u64
+    assert m.get("key0")==.Some("0")
+    m.remember("key500","500")
+    assert m.get("key0") is .None
+    assert m.get("key1")==.Some("1")
+    m.remember("key1","updated")
+    m.remember("key501","501")
+    assert m.get("key2") is .None && m.get("key1")==.Some("updated")
+    assert m.len()==500u64
+    let large=std.text.repeat("x",MAX_IN_MEMORY+1u64)
+    provide {std.sys.MemFs} {
+        let disk=Cache.open(.Some("/deep/nested/cache"),"aaaaaaaaaaaaaaaa",0i64)
+        assert disk.disk_enabled()
+        disk.put("mod/v1/check.json","{}")
+        disk.put("mod/v2/check.json",large)
+        assert disk.memory_count()==1u64
+        assert disk.get("mod/v2/check.json")==.Some(large.clone())
+        assert disk.memory_count()==1u64
+        let memory=Cache.open(.None,"",0i64)
+        memory.put("mod/v2/check.json",large)
+        assert memory.get("mod/v2/check.json")==.Some(large)
+        assert memory.memory_count()==1u64
+    }
+}
+
+test "cache root safety and stale report threshold" {
+    assert !expired(0i64,1i64)
+    assert !expired(UNUSED_NS,0i64)
+    assert expired(UNUSED_NS+1i64,0i64)
+    assert expired(UNUSED_NS-1i64,-2i64)
+    assert expired(std.i64.MAX,std.i64.MIN)
+    provide {std.sys.MemFs} {
+        std.sys.Fs.make_dir_all("/outside")?
+        std.sys.Fs.symlink("/outside","/redirect")?
+        let refused=Cache.open(.Some("/redirect/deep/cache"),"aaaaaaaaaaaaaaaa",0i64)
+        assert !refused.disk_enabled()
+        assert !(std.sys.Fs.exists("/outside/deep")??true)
+        let traversal=Cache.open(.Some("/not-created/../outside"),"aaaaaaaaaaaaaaaa",0i64)
+        assert !traversal.disk_enabled()
+        assert !(std.sys.Fs.exists("/not-created")??true)
+        let original=Cache.open(.Some("/safe/deep/cache"),"aaaaaaaaaaaaaaaa",0i64)
+        assert original.disk_enabled()
+        original.put("mod/v1/check.json","{}")
+        original.put("mod/v2/check.json","[]")
+        let root="/safe/deep/cache/aaaaaaaaaaaaaaaa"
+        std.sys.Fs.set_times_nofollow("${root}/mod/v1/check.json",.Omit,.At{value:std.time.Timestamp{ns:0i64}})?
+        std.sys.Fs.set_times_nofollow("${root}/mod/v2/check.json",.Omit,.At{value:std.time.Timestamp{ns:1i64}})?
+        let after=Cache.open(.Some("/safe/deep/cache"),"aaaaaaaaaaaaaaaa",UNUSED_NS+1i64)
+        assert after.disk_enabled()
+        assert after.get("mod/v1/check.json") is .None
+        assert after.get("mod/v2/check.json")==.Some("[]")
+        assert std.sys.Fs.read_text("${root}/.hopper-cache")?=="Hopper Blood cache generation\n"
     }
 }

@@ -1,0 +1,13 @@
+[from]
+loader = "fabric"
+class = "net.minecraft.client.multiplayer.ClientLevel"
+member = "tickWeatherEffects"
+aliases = ["net.minecraft.client.renderer.WeatherEffectRenderer#tickRainParticles"]
+
+[to]
+hook = "tick_weather_effects"
+
+[info]
+status = "partial"
+notes = "Runs before the client ticks rain splashes, smoke and rain sound. Cancel to skip them for this tick; drawing rain and snow columns is separate."
+since_api = "0.2"

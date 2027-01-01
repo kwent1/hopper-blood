@@ -97,9 +97,9 @@ pub fn PublicData.from_library(l: hopper.checker.Library,survey:str,road:str) ->
         summaries.push(summary(e))
     }
     let wire = std.json.encode(full)
-    let stats = std.json.encode(LibraryStats {entries:l.entries.len(),mods_checked:survey_count(survey),direct,partial,missing})
-    let summary_json = std.json.encode(summaries)
-    let data = hopper.server_data.page_data_library(survey,wire)?
+    let stats = sorted_json(std.json.encode(LibraryStats {entries:l.entries.len(),mods_checked:survey_count(survey),direct,partial,missing}))?
+    let summary_json = sorted_json(std.json.encode(summaries))?
+    let data = sorted_json(hopper.server_data.page_data_library(survey,wire)?)?
     PublicData {stats:move stats,entries_json:move summary_json,full_json:move wire,survey_json:move data,
         finder:hopper.server_data.Finder.load(survey),roadmap:hopper.server_data.render(road),library:l.clone()}
 }

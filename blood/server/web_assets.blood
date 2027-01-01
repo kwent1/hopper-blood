@@ -112,14 +112,14 @@ fn WebAssets.load(root:str,dir:Option<str>,full_json:str)->WebAssets needs {std.
     WebAssets{style_version:version_of([move css]),image_version:version_of([move og]),checker_version:move version,js:js.into_vec(),wasm:wasm.into_vec(),worker:move w}
 }
 fn WebAssets.worker_response(w:WebAssets)->http.Response{
-    if w.js.len()==0u64{return http.Response.status(404u16)}
+    if w.js.len()==0u64{return http.Response.empty(404u16)}
     http.Response.text(200u16,w.worker.clone()).with_content_type("text/javascript; charset=utf-8").with_header("Cache-Control","public, max-age=600")
 }
 fn WebAssets.js_response(w:WebAssets)->http.Response{
-    if w.js.len()==0u64{return http.Response.status(404u16)}
+    if w.js.len()==0u64{return http.Response.empty(404u16)}
     http.Response.bytes(200u16,w.js.clone()).with_content_type("text/javascript; charset=utf-8").with_header("Cache-Control","public, max-age=600")
 }
 fn WebAssets.wasm_response(w:WebAssets)->http.Response{
-    if w.wasm.len()==0u64{return http.Response.status(404u16)}
+    if w.wasm.len()==0u64{return http.Response.empty(404u16)}
     http.Response.bytes(200u16,w.wasm.clone()).with_content_type("application/wasm").with_header("Cache-Control","public, max-age=600")
 }

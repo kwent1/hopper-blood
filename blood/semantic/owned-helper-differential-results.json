@@ -8,9 +8,9 @@
     "upstream_boundary_exact": true
   },
   "source_sha512": "33d8b85faaa648c287e96b055b6216f4713a4ca47b6931af4818e5085f02317b610a51835132ae86ec67487a946082ebebdebb35417255c392d86700d79d7b4f",
-  "graph_sha512": "98c44f0533982cfaa487a024364dc7f0bc375060d8f2256e0d9657b85d62b2b47a825b09b2a11ebaf280bc1c583a5a4e287c4835d5e96e544ef26d79dd87bacb",
-  "native_converter_sha512": "37b4021cae5ac22277d1626ceb8d2d5f1ff94b85a69b3d8f4848efa11e92085c0ee3d0a08fd5cc1deca5c5fea82d90bb0df97e646cd2a31049a4e44407d3c85d",
-  "legacy_sha512": "acc223daf18c93ace2336bb816abc5b7bb294a20d51780cec921f670665e572370e71bb9acf7c6389bc596be4811b750b58e420b67530b14b000b247a0423bcc",
+  "graph_sha512": "b7cfd9a7d931a0640536ca466159a0a78934f3fa46242835f0b5ecb0b2edf74d049a36f4242cd4b418dbf1dabad42cde46de05c92432487977aaeb53aa0d71f9",
+  "native_converter_sha512": "a984a33b55bb586e7765aa0e4b25186c4abcbc0cfcdc3cbf8e47da241aa4c0a9ff4d1bd38a571751ab3c80f920d59448220cca860d25994a89b7ce977c87fbd2",
+  "legacy_sha512": "c78527626a3ab10276abb5c61ea20a5c85485fda8f7fdb9f654c098a25c4902ca2b4633249790cbeb0adf2072f61833e5b7802b48585c24301cbbb8fe1859606",
   "upstream_converter_sha512": "a56c325d24d4c8f07e1c0391d6187e02b8ffefcb55e23292374f089f47f39d555ceffd3a2ea8dd3dfeeddbbc0285f15dfdbc699be46e0b4c7ac28f6dc0a1b457",
   "original_budget_functions_sha512": "387af019e8d39a19c1787c1a432a73f1e70fd3376dda25d58732fe4543ed059f9dffd277c83f039f87aa62b88c6da74af490e1e5f3d9ef855cf0856e6803a010",
   "boundary_ops": [
@@ -474,6 +474,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 256
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 252
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 249
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048563,
         "state_variables": [],
         "variables": [],
@@ -966,6 +993,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 264
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 252
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 249
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048563,
         "state_variables": [],
         "variables": [],
@@ -1473,6 +1527,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 285
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 281
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 278
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048551,
         "state_variables": [],
         "variables": [],
@@ -2068,6 +2149,37 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 227
+              },
+              {
+                "file": 0,
+                "byte": 307
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 295
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 292
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048545,
         "state_variables": [],
         "variables": [],
@@ -2621,6 +2733,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 291
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 279
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 276
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048542,
         "state_variables": [],
         "variables": [],
@@ -3074,6 +3213,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 245
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 241
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 238
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048563,
         "state_variables": [],
         "variables": [],
@@ -3769,6 +3935,33 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 278
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 263
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 260
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048551,
         "state_variables": [],
         "variables": [],
@@ -4520,6 +4713,41 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 314
+              },
+              {
+                "file": 0,
+                "byte": 324
+              },
+              {
+                "file": 0,
+                "byte": 309
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 294
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 291
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [],
+          "rejected": []
+        },
         "owned_budget_left": 1048533,
         "state_variables": [],
         "variables": [],
@@ -5336,6 +5564,47 @@
             ]
           }
         ],
+        "original_state": {
+          "written": {
+            "converted": [
+              {
+                "file": 0,
+                "byte": 426
+              },
+              {
+                "file": 0,
+                "byte": 440
+              },
+              {
+                "file": 0,
+                "byte": 303
+              },
+              {
+                "file": 0,
+                "byte": 341
+              }
+            ],
+            "kept": [],
+            "used": [],
+            "listeners": [
+              {
+                "file": 0,
+                "byte": 268
+              }
+            ],
+            "given": [
+              {
+                "file": 0,
+                "byte": 265
+              }
+            ]
+          },
+          "covered": true,
+          "admitted": [
+            0
+          ],
+          "rejected": []
+        },
         "owned_budget_left": 1048517,
         "state_variables": [
           {

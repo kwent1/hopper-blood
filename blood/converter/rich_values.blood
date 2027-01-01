@@ -133,18 +133,18 @@ priv fn rich_text_method(ts:Vec<Token>,v:HookValue,method:str,args:Vec<Range>,ct
     .None
 }
 priv fn rich_client(name:str,ctx:Context)->bool{
-    ctx.client!=""&&name==ctx.client||ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance()"||name=="MinecraftClient.getInstance()")
+    ctx.client!=""&&name==ctx.client||ctx.client_singleton!=""&&name==ctx.client_singleton||ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance()"||name=="MinecraftClient.getInstance()")
 }
 priv fn rich_player(name:str,ctx:Context)->bool{
-    ctx.client!=""&&name=="${ctx.client}.player"||ctx.player_alias!=""&&name==ctx.player_alias||ctx.shape.mixin_player&&(name=="player"||name=="this.player")||
+    ctx.client!=""&&name=="${ctx.client}.player"||ctx.client_singleton!=""&&name=="${ctx.client_singleton}.player"||ctx.player_alias!=""&&name==ctx.player_alias||ctx.shape.mixin_player&&(name=="player"||name=="this.player")||
         ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().player"||name=="MinecraftClient.getInstance().player")
 }
 priv fn rich_level(name:str,ctx:Context)->bool{
-    ctx.client!=""&&(name=="${ctx.client}.level"||name=="${ctx.client}.world")||ctx.level_alias!=""&&name==ctx.level_alias||
+    ctx.client!=""&&(name=="${ctx.client}.level"||name=="${ctx.client}.world")||ctx.client_singleton!=""&&(name=="${ctx.client_singleton}.level"||name=="${ctx.client_singleton}.world")||ctx.level_alias!=""&&name==ctx.level_alias||
         ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().level"||name=="MinecraftClient.getInstance().world")
 }
 priv fn rich_font(name:str,ctx:Context)->bool{
-    ctx.client!=""&&(name=="${ctx.client}.font"||name=="${ctx.client}.textRenderer")||ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().font"||name=="MinecraftClient.getInstance().textRenderer")
+    ctx.client!=""&&(name=="${ctx.client}.font"||name=="${ctx.client}.textRenderer")||ctx.client_singleton!=""&&(name=="${ctx.client_singleton}.font"||name=="${ctx.client_singleton}.textRenderer")||ctx.minecraft_known&&ctx.hook_minecraft&&(name=="Minecraft.getInstance().font"||name=="MinecraftClient.getInstance().textRenderer")
 }
 priv fn rich_client_hook(ctx:Context)->bool {
     let hooks:Vec<str>=["client_tick_pre","client_tick_post","client_chat_received","client_chat","client_setup","client_stopping","client_player_logging_in","client_player_logging_out","render_gui_post","render_gui_pre","gui_layer_post","gui_layer_pre","gui_layer_draw"]
@@ -166,7 +166,7 @@ priv fn rich_getter(ts:Vec<Token>,r:Range,ctx:Context)->Option<HookValue>{
     }
     // Null screen means playing. These are exact known receiver patterns, not
     // guesses for fields that merely end with another mod's "screen" name.
-    let clients=[ctx.client.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]
+    let clients=[ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]
     for c in clients{
         if !rich_client(c,ctx){continue}
         for screen in ["$c.screen","$c.currentScreen","$c.gui.screen()"]{
@@ -233,7 +233,7 @@ priv fn hook_log_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,ctx:
     .Some("log::$method!(\"{}\", ${v.rust});")
 }
 priv fn rich_connection(receiver:str,ctx:Context)->bool{
-    for root in [ctx.client.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
+    for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
         if !rich_client(root,ctx){continue}
         if receiver=="$root.getConnection()"||receiver=="$root.getNetworkHandler()"||receiver=="$root.player.connection"||receiver=="$root.player.networkHandler"{return true}
     }
@@ -244,7 +244,7 @@ priv fn rich_effect_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,c
     if read_only(ctx)||!rich_client_hook(ctx){return .None}
     if method=="setScreen"&&args.len()==1u64&&compact(ts,args[0].a,args[0].b)=="null"{
         if rich_client(receiver,ctx){return .Some("host.close_screen();")}
-        for root in [ctx.client.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
+        for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
             if rich_client(root,ctx)&&receiver=="$root.gui"{return .Some("host.close_screen();")}
         }
     }
@@ -265,7 +265,7 @@ priv fn rich_effect_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,c
         }
     }
     if !ctx.sunrise&&method=="setOverlayMessage"&&args.len()==2u64&&compact(ts,args[1].a,args[1].b)=="false"{
-        for root in [ctx.client.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
+        for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
             if rich_client(root,ctx)&&receiver=="$root.gui"{
                 let v=text_expr(ts,args[0],ctx)?
                 return .Some("let _ = host.show_action_bar($v);")

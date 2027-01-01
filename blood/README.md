@@ -88,11 +88,11 @@ See [Anti-Bot](../benchmarks/anti-bot/README.md) and [Replay Studio](../benchmar
 ## Quality checks and remaining boundaries
 
 - The original Rust implementation remains intact; reference `cargo test --locked --workspace` passed 338 tests.
-- The combined workspace passed 611 tests in the current original parity checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
+- The combined workspace passed 641 tests in the current original parity checkpoint without skips, refusals or failures. Twelve release backends built, including standalone HTTPS, Java AST, coverage and semantic graph executables. Converter evidence lists exact matches and deliberate safety divergences; class-generated Rust executed equivalently in 101/101 fixtures, and 15/15 configuration/command generated fragments compiled and ran. Compiler check, builds and lint completed; lint has stylistic advice but no warnings.
 - Additional native and VM checks compare results against the Rust reference, not just successful compilation. See [verification report](reports/VERIFICATION.md) and [independent checker QA](qa/README.md).
 - We do not claim parity for every function, platform, third-party API or mod. Remaining differences and unsupported APIs are documented. Compilation and package admission are not substitutes for launching Horizon or Sunrise and checking actual behavior.
 
-The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 338 implemented-tested, 457 partial, 36 not ported, no unreviewed declarations. It is not a completion percentage.
+The [function-level inventory](reports/FUNCTION-INVENTORY.md) enumerates all 831 upstream production declarations with individually reviewed status: 350 implemented-tested, 454 partial, 27 not ported, no unreviewed declarations. It is not a completion percentage.
 
 For optimized actual Hopper measurements, see [parity-gated benchmark harness and pilot](../benchmarks/hopper/README.md) and the [strict final benchmark](../benchmarks/hopper/strict-final/README.md). Results are workload-specific, not a blanket language speedup.
 
@@ -155,4 +155,14 @@ or changed signatures without guessing API semantics or decompiling game code.
 
 The native original-format generator matched 27 original fixture projects, all 228 extracted member bytes when the original typed conversion projection was supplied. Actual native Java conversion remains partial on the rich original fixture; incomplete starter files retain TODOs. Native original check defaults to Blood on verified Linux, with an explicit Rust escape hatch. The actual supervised worker and original survey driver have direct differential proofs, and the native server now has a bounded concurrent worker pool and single-flight per-key cache. The starter fixture emitter regenerates the original nine JARs and all three newest-per-game build requests, with exact member payloads.
 
-[Conveyor](reports/CONVEYOR.md) assigns independent original-function batches, validates patch/evidence handoffs, runs the native tests, and prepares exact staged-tree commits. The fork's [upstream-sync branch](https://github.com/kwent1/hopper-blood/tree/upstream-sync) tracks upstream without making main a mirror. [Current upstream delta](reports/upstream-sync.json) contains 751 changed files, no Rust source changes; mapping/catalog validation is queued.
+[Conveyor](reports/CONVEYOR.md) assigns independent original-function batches, validates patch/evidence handoffs, runs the native tests, and prepares exact staged-tree commits. The fork's [upstream-sync branch](https://github.com/kwent1/hopper-blood/tree/upstream-sync) tracks upstream without making main a mirror. [Current upstream delta](reports/upstream-sync.json) contains 751 changed data/static files independently validated and imported, no Rust source changes. Current mapping library: 6,343 entries.
+
+## Shared native original generator and upstream sync
+
+The shared pure projectgen package renders the original ordinary Rust starter for CLI, browser WASM, and the original starter fixture driver. Actual WASM original-web differential: 27/27 exact original project inventories and 222/222 members, plus 16/16 private/empty/public/open-license starter matches and four refusal matches. Current native source converter still retains TODOs on unsupported rich input.
+
+The original native port route supports explicit HOPPER_BLOOD_NATIVE_PORT=local and =published modes; local/source-less published output directories were compared to actual original Rust. The Rust escape remains explicit until linked and other paths are verified.
+
+[Port assistant](tools/port-assistant/README.md) extracts original Rust syntax/dependencies, supplies conservative Blood drafts and compiler/differential gates. 15 original function drafts passed 74 actual differential inputs, 25 unsupported/error cases refused; it does not pretend remaining complex functions are translated or silently apply its output.
+
+[Upstream data sync](reports/upstream-sync-22eef516/README.md): exact Git mirror 22eef516, 6,343 mapping definitions, 26,676 lookup queries, 8,107 known classes, 1,073 availability results matched original Rust. Original 338 tests and 53 focused native checks passed; 27 exact native source project fixtures and 27 exact pure WASM fixtures independently reverified on new data.

@@ -94,11 +94,14 @@ export class BloodChecker {
     const v=typeof versions==="string"?JSON.parse(versions):versions;
     return this.blood.call({op:"check",project:p,slug,versions:v,game,private:priv,library:this.library},jar);
   }
-  port(project,slug,versions,game,jar,target,build="",priv=false) {
+  portOriginal(project,slug,versions,game,jar,target,build="",priv=false) {
+    return this.port(project,slug,versions,game,jar,target,build,priv,true);
+  }
+  port(project,slug,versions,game,jar,target,build="",priv=false,original=false) {
     if (!project || !versions || !(jar instanceof Uint8Array)) throw new Error("Native browser starter needs original project/version metadata and JAR bytes; other workloads require original Hopper.");
     const p=typeof project==="string"?JSON.parse(project):project;
     const v=typeof versions==="string"?JSON.parse(versions):versions;
-    const result=this.blood.call({op:"port",project:p,slug,versions:v,game,target,build,private:priv,library:this.library},jar);
+    const result=this.blood.call({op:original?"port_original":"port",project:p,slug,versions:v,game,target,build,private:priv,library:this.library},jar);
     const bytes=Uint8Array.from(atob(result.bytes_b64),c=>c.charCodeAt(0));
     return {name:result.name,bytes,scope:result.scope,port_verified:result.port_verified,free(){}};
   }

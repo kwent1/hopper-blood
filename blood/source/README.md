@@ -59,3 +59,12 @@ python3 blood/source/qa/compare.py --repo . --binary ./blood/hopper-source
 Set --rustc to the installed Rust compiler if necessary. The script uses the unmodified upstream original.rs and remote.rs directly through Rust's path module attribute; its small harness supplies the Build/Target fields and the upstream TOML formatter needed by original.rs. It compares actual CLI JSON to the original Rust output for seven resource cases and five range cases, including exact manifest/readme strings and byte/range traces. It also generates a synthetic source ZIP and verifies that the license refusal happens before an attempted read of a nonexistent file. An optional --mit-jar accepts the verified public Classic Notch Apple Recipe 1.0.0 JAR for a real content-only archive smoke test.
 
 Observed results: 12/12 differential cases PASS; source extraction and private/closed-license refusal PASS; analysis of actual MIT Classic Notch Apple Recipe archive PASS (no classes, expected recipe folder). The original Rust baseline tests for original and remote were also green in the existing Hopper baseline test run. None of these tests claims game compatibility or complete source/network parity.
+
+The native legacy_slim checksum now ports the original FNV-1a little-endian
+eight-byte corruption trailer exactly: 48 direct original Rust-vs-Blood
+vectors passed, including empty, all-byte, large repeated and random inputs.
+The pure pack/unpack/leaf helpers allow safe compatibility analysis of the
+legacy format. A matching FNV trailer is **not original JAR authentication**;
+native publication verification continues to use its separate full-file
+SHA-512 cache and never trusts a legacy slim blob as an original JAR.
+See qa/checksum-differential-results.json.

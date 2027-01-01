@@ -3,7 +3,7 @@ namespace converter
 // A small structural Brigadier translator. The parser must consume the entire registration
 // and every action before emitting runnable Rust. Unknown branches are not executed.
 priv struct CmdPart {name:str, kind:str="",java_type:str="",lo:Option<str>=.None,hi:Option<str>=.None}
-priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range}
+priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None}
 priv struct CmdCode {register:Vec<str>=[],run:Vec<str>=[],sunrise:Vec<str>=[],seen:u64=0,done:u64=0}
 priv fn valid_word(w:str)->bool{
     if w.len()==0{return false}
@@ -70,7 +70,7 @@ priv fn part_at(ts:Vec<Token>,a:u64,b:u64)->Option<(CmdPart,u64)>{
     }
     .Some((CmdPart{name,kind,java_type,lo,hi},close+1))
 }
-priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,mut found:Vec<Usage>,depth:u64)->bool{
+priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Option<Range>,mut found:Vec<Usage>,depth:u64)->bool{
     if depth>=16||found.len()>=128{return false}
     let before=found.len()
     let pair=part_at(ts,a,b)
@@ -80,6 +80,8 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,mut found:Vec<
     let parts=path.clone();parts.push(part.clone())
     let i=after
     let seen=false
+    let branched=false
+    let requirement=inherited
     while i<b{
         if i+2>=b||t(ts,i)!="."||t(ts,i+2)!="("{return false}
         let close=ts[i+2].pair
@@ -87,14 +89,27 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,mut found:Vec<
         let args=split_args(ts,i+3,close)
         if args.len()!=1{return false}
         let method=t(ts,i+1)
-        if method=="then"{
-            if !collect_usage(ts,args[0].a,args[0].b,parts,mut found,depth+1){return false}
+        if method=="requires"{
+            // Original Hopper retains the source requirement as a TODO.
+            // For the one known pure *client local player present* condition,
+            // retain it and introduce an actual local-presence execution guard.
+            // Unknown permission checks stay fully inert, and availability in
+            // suggestions/registration still needs manual porting.
+            if branched||requirement is .Some(_){return false}
+            let r=args[0]
+            let .Some(pred)=lambda(ts,r.a,r.b) else{return false}
+            if pred.params.len()!=1u64||!ident(pred.params[0])||compact(ts,pred.a,pred.b)!="${pred.params[0]}.getPlayer()!=null"{return false}
+            requirement=.Some(Range{a:i+2u64,b:close+1u64})
+        }else if method=="then"{
+            branched=true
+            if !collect_usage(ts,args[0].a,args[0].b,parts,requirement,mut found,depth+1){return false}
         }else if method=="executes"{
+            branched=true
             if seen{return false};seen=true
             let l=lambda(ts,args[0].a,args[0].b)
             if l is .Some(listener){
                 if listener.params.len()!=1{return false}
-                found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:close+1}})
+                found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:close+1},requires_player:requirement})
             }else{return false}
         }else{return false}
         i=close+1
@@ -229,7 +244,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         let close=ts[i+3].pair
         if close>=l.b{return .None}
         let args=split_args(ts,i+4,close)
-        if args.len()!=1||!collect_usage(ts,args[0].a,args[0].b,[],mut found,0){return .None}
+        if args.len()!=1||!collect_usage(ts,args[0].a,args[0].b,[],.None,mut found,0){return .None}
         if close+1==l.b{i=close+1}
         else if t(ts,close+1)==";"{i=close+2}
         else{return .None}
@@ -288,6 +303,12 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
                 if validate!=""{out.run.push("${"    ".repeat(depth)}if $validate {");depth+=1}
             }
         }
+        if u.requires_player is .Some(req){
+            out.seen+=1
+            let condition=std.text.join(raw(s,ts,req.a,req.b).split_whitespace()," ")
+            out.run.push("${"    ".repeat(depth)}// TODO (Java): only if .requires$condition (also preserve command availability)")
+            out.run.push("${"    ".repeat(depth)}if host.local_player().is_none() { return Flow::Continue; }")
+        }
         for line in action.lines{out.run.push("${"    ".repeat(depth)}$line")}
         while depth>0{depth-=1;out.run.push("${"    ".repeat(depth)}}")}
         // Sunrise exposes integer argument values as i32; it cannot carry arbitrary i64
@@ -307,7 +328,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
             for line in raw(s,ts,u.original.a,u.original.b).lines(){out.sunrise.push("// TODO (Java): ${line.trim()}")}
             continue
         }
-        let real=false
+        let real=u.requires_player is .Some(_)
         for line in action.lines{if line.contains("host."){real=true}}
         let host=if real{"host"}else{"_host"}
         let validates=for p in u.parts{if checked_arg(p){break true}}else{false}
@@ -322,6 +343,11 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
             out.sunrise.push("    let $v = $binding;")
             let validate=arg_validate(p,v)
             if validate!=""{out.sunrise.push("    if !($validate) { return None; }")}
+        }
+        if u.requires_player is .Some(req){
+            let condition=std.text.join(raw(s,ts,req.a,req.b).split_whitespace()," ")
+            out.sunrise.push("    // TODO (Java): only if .requires$condition (also preserve command availability)")
+            out.sunrise.push("    if host.local_player().is_none() { return None; }")
         }
         for line in action.lines{
             if line=="return Flow::Cancel;"{out.sunrise.push("    Some(1)")}

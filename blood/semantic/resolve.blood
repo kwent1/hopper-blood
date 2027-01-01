@@ -522,6 +522,25 @@ pub fn analyze_sources(files:[java_ast.SourceFile])->Result<SemanticReport,str> 
 pub fn cli_main()->u8 needs {std.sys.Stdio,java_ast.ParserC}{
     try{
         let bytes=std.sys.Stdio.read_all_bytes(134217728)?
+        let written:Option<WrittenRequest>=try std.json.decode_bytes<WrittenRequest>(bytes.view_of())
+        if written is .Some(request)&&request.mode=="written-state"{
+            if written_trace(request) is .Some(steps){std.sys.Stdio.write_out(std.json.encode(steps))?;std.sys.Stdio.write_out("\n")?;return 0u8}
+            std.sys.Stdio.eprintln("invalid Written transaction request");return 1u8
+        }
+        let fixed:Option<StateFixpointRequest>=try std.json.decode_bytes<StateFixpointRequest>(bytes.view_of())
+        if fixed is .Some(request)&&request.mode=="state-fixpoint"{
+            match fixpoint_request(request){
+                .Ok(result)=>{std.sys.Stdio.write_out(std.json.encode(result))?;std.sys.Stdio.write_out("\n")?;return 0u8},
+                .Err(why)=>{std.sys.Stdio.eprintln(why);return 1u8}
+            }
+        }
+        let state:Option<StatePassRequest>=try std.json.decode_bytes<StatePassRequest>(bytes.view_of())
+        if state is .Some(request)&&request.mode=="state-pass"{
+            match state_request(request){
+                .Ok(result)=>{std.sys.Stdio.write_out(std.json.encode(result))?;std.sys.Stdio.write_out("\n")?;return 0u8},
+                .Err(why)=>{std.sys.Stdio.eprintln(why);return 1u8}
+            }
+        }
         let emit:Option<EmitRequest>=try std.json.decode_bytes<EmitRequest>(bytes.view_of())
         if emit is .Some(request)&&request.mode=="emit"{
             let rendered=if request.source_game==""{emit_sources(request.files)}else{emit_sources_for_game(request.files,request.source_game)}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Native WASM versus original web starter behavior including requested private ports."""
 import argparse,hashlib,json,pathlib,subprocess,tempfile,zipfile,difflib
-p=argparse.ArgumentParser();p.add_argument("wasm",type=pathlib.Path);p.add_argument("library_json",type=pathlib.Path);p.add_argument("library_dir",type=pathlib.Path);p.add_argument("oracle",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument("wasm",type=pathlib.Path);p.add_argument("library_json",type=pathlib.Path);p.add_argument("library_dir",type=pathlib.Path);p.add_argument("oracle",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--full",action="store_true");a=p.parse_args()
 here=pathlib.Path(__file__).resolve().parent
 def files(path):
     with zipfile.ZipFile(path) as z:
@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="private-starter-") as td:
                 if license.startswith("LicenseRef"):z.writestr("LICENSE","Custom license text: do not copy this private notice")
         raw=jar.read_bytes();capture={"slug":"demo","project":{"project_type":"mod","slug":"demo","title":"Demo","license":{"id":license},"loaders":["fabric"],"game_versions":["26.3"]},"versions":[{"id":"abc123","version_number":"1.0","loaders":["fabric"],"game_versions":["26.3"],"files":[{"primary":True,"filename":jar.name,"url":"https://cdn.modrinth.com/data/x/"+jar.name,"size":len(raw),"hashes":{"sha512":hashlib.sha512(raw).hexdigest()}}]}],"target":target,"build":"","private":private}
         cap=d/(name+".json");cap.write_text(json.dumps(capture));native=d/(name+"-blood.zip");rust=d/(name+"-rust.zip")
-        run=subprocess.run(["node",here/"verify_starter.mjs",a.wasm.resolve(),a.library_json.resolve(),cap,jar,native,mode],capture_output=True,text=True)
+        run=subprocess.run(["node",here/("verify_full_starter.mjs" if a.full else "verify_starter.mjs"),a.wasm.resolve(),a.library_json.resolve(),cap,jar,native,("refuse" if mode=="refusal" else "success") if a.full else mode],capture_output=True,text=True)
         ref=subprocess.run([a.oracle.resolve(),a.library_dir.resolve(),cap,jar,rust],capture_output=True,text=True)
         if mode=="refusal":
             assert run.returncode==0 and ref.returncode!=0 and not native.exists() and not rust.exists(),(name,run.stdout,run.stderr,ref.stdout,ref.stderr)

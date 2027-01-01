@@ -3,7 +3,7 @@ namespace hopper.server
 @derive(Copy, Eq)
 enum BrowserMode { Stock, BloodCheck, BloodStarter }
 
-pub const SNAPSHOT: str = "188929e16228e38e2281a41d85bcfc52fd59d6f8"
+pub const SNAPSHOT: str = "22eef5165614ed58448c5fc0aec937c3d77bcf0a"
 
 fn secure(move r: http.Response) -> http.Response {
     let r1 = r.with_header("X-Frame-Options", "DENY")
@@ -26,12 +26,8 @@ fn canonical_redirect(req:http.Request)->Option<http.Response>{
 
 // No HTTP request path segment becomes a filesystem path.
 // Only fixed public files in the verified checkout are allowed.
-fn public_asset(root: str, relative: str, content_type: str) -> http.Response needs { std.sys.Fs } {
-    let file = std.path.join(root, relative)
-    let data = std.sys.Fs.read_regular_bounded_nofollow(file, 8388608u64) catch {
-        std.sys.IoError { .. } => { return http.Response.text(404u16, "Public asset unavailable") }
-    }
-    http.Response.bytes(200u16, data.into_vec()).with_content_type(content_type)
+fn public_asset(data: Vec<u8>, content_type: str) -> http.Response {
+    http.Response.bytes(200u16,data.clone()).with_content_type(content_type)
 }
 
 fn read_page(root: str, name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
@@ -39,11 +35,12 @@ fn read_page(root: str, name: str) -> str needs { std.sys.Fs } fails { std.sys.I
     f.to_str()?
 }
 
-fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: WebAssets, browser_mode:BrowserMode=.Stock) -> http.Response needs { std.sys.Fs } {
-    let dir = std.path.join(root, "server/static")
-    let body = read_page(dir, file) catch { std.sys.IoError { .. } | std.Malformed { .. } => { return http.Response.text(404u16, "Page unavailable") } }
-    let nav = read_page(dir, "nav.html") catch { std.sys.IoError { .. } | std.Malformed { .. } => { return http.Response.text(404u16, "Navigation unavailable") } }
-    let footer = read_page(dir, "footer.html") catch { std.sys.IoError { .. } | std.Malformed { .. } => { return http.Response.text(404u16, "Footer unavailable") } }
+struct PageTemplate {body:str,nav:str,footer:str,current:str}
+fn render_layout(t:PageTemplate,road:hopper.server_data.Page,web:WebAssets,browser_mode:BrowserMode)->str{
+    let body=t.body
+    let nav=t.nav
+    let footer=t.footer
+    let current=t.current
     let content = if current=="roadmap" {road.fill(body)} else {body.clone()}
     let mark = std.text.replace(nav, "data-page=\"${current}\"", "data-page=\"${current}\" aria-current=\"page\"")
     let merged = std.text.replace(std.text.replace(content, "<!--NAV-->", mark), "<!--FOOTER-->", footer)
@@ -51,10 +48,9 @@ fn page(root: str, file: str, current: str, road: hopper.server_data.Page, web: 
     if current!="not-found" {merged=insert_preview(merged,preview_tags(body,current,web.image_version))}
     if current=="check" {merged=versioned(merged,web.checker_version)}
     let notice = "<body><div style=\"background:#f7e6c8;color:#182126;padding:12px;text-align:center\">Experimental local Blood server: public library, survey and roadmap APIs are native. Server-side Modrinth requires an explicit operator opt-in; offline check fixtures are explicitly labelled. Native reports are not verified ports.</div>"
-    if browser_mode is .BloodStarter{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM supports checks and a strict public MIT Fabric resource-only and pinned hook TODO scaffold subset (including safe Flow defaults, key labels, and documented API gaps). Other starter generation requires the original Hopper browser or CLI. No generated port is verified in game.")}
+    if browser_mode is .BloodStarter{notice=std.text.replace(notice,"Native reports are not verified ports.","Blood browser WASM supports the original source starter generator, using the shared native project renderer. Generated starter projects are unfinished Rust source, including mapped hooks and TODOs. No generated port is verified in game.")}
     else if browser_mode is .BloodCheck{notice=std.text.replace(notice,"Native reports are not verified ports.","Experimental Blood browser WASM is enabled for checks only. Browser starter generation is not available; use the original Hopper browser or CLI for that. Native reports are not verified ports.")}
-    let rendered = std.text.replace(merged, "<body>", notice)
-    http.Response.text(if current=="not-found"{404u16}else{200u16}, rendered).with_content_type("text/html; charset=utf-8")
+    std.text.replace(merged, "<body>", notice)
 }
 
 fn json_body(body:str,cache:bool)->http.Response{
@@ -75,7 +71,7 @@ fn decode_path(raw:[u8])->str{
     b.push_bytes(raw)
     b.to_str()??""
 }
-layer NativeApp(root: str, move data: PublicData, move web: WebAssets, browser_mode: BrowserMode): http.App needs { std.sys.Fs } {
+layer NativeApp(move site:SiteSnapshot, move data:PublicData, move web:WebAssets):http.App {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/health", 1u32)?
         b.add(.Get, "/api/builds", 2u32)?
@@ -107,31 +103,33 @@ layer NativeApp(root: str, move data: PublicData, move web: WebAssets, browser_m
     fn handle(mut req: http.Request) -> http.Response {
         if canonical_redirect(req) is .Some(r){return secure(r)}
         if http.unmatched_response(req) is .Some(answer) {
+            if answer.status==405u16{return secure(http.Response.empty(405u16).with_header("Allow","GET,HEAD"))}
             if answer.status==404u16 {
-                let path=decode_path(req.path())
-                if path.starts_with("/ports/") && (req.method()==.Get||req.method()==.Head) {
-                    return secure(http.Response.empty(308u16).with_header("Location","/auto-porter"))
+                let path=std.bytes.to_str(req.path())??""
+                if path.starts_with("/ports/") && path.len()>7u64 {
+                    if req.method()==.Get||req.method()==.Head{return secure(http.Response.empty(308u16).with_header("Location","/auto-porter"))}
+                    return secure(http.Response.empty(405u16).with_header("Allow","GET,HEAD"))
                 }
                 if path.starts_with("/api/"){return secure(api_error(404u16,"there is nothing at this address"))}
-                if req.method()==.Get||req.method()==.Head{return secure(page(root,"not-found.html","not-found",data.roadmap,web,browser_mode))}
+                return secure(page(site,"not-found"))
             }
             return secure(move answer)
         }
         let r = match req.route_id {
             1u32 => http.Response.text(200u16, "{\"status\":\"ok\",\"mode\":\"blood-preview\"}").with_content_type("application/json; charset=utf-8"),
-            2u32 => http.Response.text(200u16, builds_json()).with_content_type("application/json; charset=utf-8"),
+            2u32 => http.Response.text(200u16,site.builds.clone()).with_content_type("application/json"),
             3u32 => json_body(data.stats,false),
-            4u32 => page(root, "index.html", "check",data.roadmap,web,browser_mode),
-            5u32 => page(root, "docs.html", "docs",data.roadmap,web,browser_mode),
-            6u32 => page(root, "auto-porter.html", "auto-porter",data.roadmap,web,browser_mode),
-            7u32 => page(root, "library.html", "library",data.roadmap,web,browser_mode),
-            8u32 => page(root, "survey.html", "survey",data.roadmap,web,browser_mode),
-            9u32 => page(root, "roadmap.html", "roadmap",data.roadmap,web,browser_mode),
+            4u32 => page(site,"check"),
+            5u32 => page(site,"docs"),
+            6u32 => page(site,"auto-porter"),
+            7u32 => page(site,"library"),
+            8u32 => page(site,"survey"),
+            9u32 => page(site,"roadmap"),
             10u32 => http.Response.empty(308u16).with_header("Location", "/auto-porter"),
-            11u32 => public_asset(root, "server/static/site.css", "text/css; charset=utf-8").with_header("Cache-Control","public, max-age=3600"),
-            12u32 | 17u32 => public_asset(root, "assets/logo.png", "image/png").with_header("Cache-Control","public, max-age=86400"),
-            13u32 => public_asset(root, "assets/og.png", "image/png").with_header("Cache-Control","public, max-age=86400"),
-            14u32 => public_asset(root, "server/static/security.txt", "text/plain; charset=utf-8").with_header("Cache-Control","public, max-age=86400"),
+            11u32 => public_asset(site.style,"text/css; charset=utf-8").with_header("Cache-Control","public, max-age=3600"),
+            12u32 | 17u32 => public_asset(site.logo,"image/png").with_header("Cache-Control","public, max-age=86400"),
+            13u32 => public_asset(site.og,"image/png").with_header("Cache-Control","public, max-age=86400"),
+            14u32 => public_asset(site.security,"text/plain; charset=utf-8").with_header("Cache-Control","public, max-age=86400"),
             15u32 => web.worker_response(),
             22u32 => web.js_response(),
             23u32 => web.wasm_response(),
@@ -139,7 +137,8 @@ layer NativeApp(root: str, move data: PublicData, move web: WebAssets, browser_m
             18u32 => json_body(data.survey_json,true),
             19u32 => {
                 if one_query(req.query(),"q") is .Some(q){
-                    http.Response.json(200u16,data.finder.find(q)).with_header("Cache-Control","public, max-age=600")
+                    let json=sorted_json(std.json.encode(data.finder.find(q))) catch {std.json.Bad{..}=>{return secure(api_error(500u16,"Cannot encode survey results"))}}
+                    json_body(json,true)
                 }else{api_error(400u16,"Say what to look for, like /api/survey/find?q=sodium.")}
             },
             20u32 => json_body(data.entries_json,true),
@@ -214,6 +213,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
     let web=WebAssets.load(root,web_dir,data.full_json) catch {
         _=>{std.sys.Stdio.eprintln("Cannot load the selected browser checker artifacts or fixed public assets");return 1u8}
     }
+    let site=SiteSnapshot.load(root,data.roadmap,web,browser_mode) catch {_=>{std.sys.Stdio.eprintln("Cannot load complete immutable public asset snapshot");return 1u8}}
     if web_dir is .Some {
         if browser_mode is .BloodStarter {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM with public MIT Fabric resource-only and pinned hook TODO scaffold subset")}
         else if browser_mode is .BloodCheck {std.sys.Stdio.eprintln("Serving experimental native Blood browser WASM; browser starter generation is unavailable")}
@@ -242,7 +242,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Net,
         provide {http.SseHub.None,hopper.network.SystemCurl,CheckWorker(move state,move library,move gate,move turns,trusted_proxy)}{
             scope {
                 let run=fork {pool.run()}
-                let stopped=provide {http.WorkerLane.FromPool(pool),NativeApp(root.clone(),move data,move web,browser_mode),http.Exchange.FromApp,http.Ticker.None,http.PipeLane.None}{
+                let stopped=provide {http.WorkerLane.FromPool(pool),NativeApp(move site,move data,move web),http.Exchange.FromApp,http.Ticker.None,http.PipeLane.None}{
                     try { bound.run_on_signals(signals)?;true } catch {std.sys.IoError{kind,..}=>{std.sys.Stdio.eprintln("HTTP server I/O failed: $kind");false},_=>{std.sys.Stdio.eprintln("HTTP routes conflict");false}}
                 }
                 pool.close()

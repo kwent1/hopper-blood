@@ -1,6 +1,6 @@
 // Compatibility shim for the unchanged Hopper check-worker. Append to the
 // self-contained hopper_browser.mjs when creating the explicit browser build.
-// It exposes only strict public MIT Fabric source-starter subsets; no translated gameplay or verified port claims.
+// It exposes the pure original-format starter renderer; no gameplay translation or verified port claims.
 let browserBlood;
 export default async function init({module_or_path} = {}) {
   if (browserBlood) return;
@@ -38,6 +38,6 @@ export class Checker {
     return JSON.stringify(this.impl.check(project,slug,versions,game,jar,priv).checked);
   }
   port(project,slug,versions,game,jar,target,build,priv) {
-    return this.impl.port(project,slug,versions,game,jar,target,build,priv);
+    return this.impl.portOriginal(project,slug,versions,game,jar,target,build,priv);
   }
 }

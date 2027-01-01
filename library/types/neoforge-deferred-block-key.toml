@@ -1,0 +1,13 @@
+[from]
+loader = "neoforge"
+class = "net.neoforged.neoforge.registries.DeferredBlock"
+member = "key"
+aliases = ["net.neoforged.neoforge.registries.DeferredBlock#getKey"]
+
+[to]
+rust = "the namespaced block id"
+
+[info]
+status = "partial"
+notes = "Keep the namespaced block id in place of the Java registry key. For a typed BlockKey, resolve the id with block_key once the block registry is complete; the slot number is not an id to save."
+since_api = "0.2"

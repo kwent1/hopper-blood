@@ -5,7 +5,7 @@
   "mirror_branch": "upstream-sync",
   "mirror_commit": "22eef5165614ed58448c5fc0aec937c3d77bcf0a",
   "mirror_verified": true,
-  "migration_main_data_status": "pending independent mapping/catalog differential",
+  "migration_main_data_status": "validated exact upstream data imported in migration checkpoint",
   "changed_files": 751,
   "groups": {
     "core": 2,
@@ -3018,5 +3018,16 @@
       "status": "M",
       "path": "server/static/index.html"
     }
-  ]
+  ],
+  "verified_members": 751,
+  "verification": {
+    "mapping_definitions_exact": 6343,
+    "lookup_keys_exact": 26676,
+    "original_rust_tests": 338,
+    "native_focused_tests": 53,
+    "generator_projects_exact": 27,
+    "generator_members_exact": 228,
+    "browser_projects_exact": 27,
+    "browser_members_exact": 222
+  }
 }

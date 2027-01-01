@@ -12,7 +12,14 @@ const m=await import("data:text/javascript;base64,"+Buffer.from(js).toString("ba
 await m.default({module_or_path:"/web/hopper_web_bg.wasm"});
 const library=await (await fetch(origin+"/api/library/full")).text();
 const checker=new m.Checker(library);
-assert.equal(checker.entries(),5680);
+const parsedLibrary=JSON.parse(library);
+assert(Array.isArray(parsedLibrary)&&parsedLibrary.length>0);
+const libraryStats=await (await fetch(origin+"/api/library")).json();
+assert.equal(libraryStats.entries,parsedLibrary.length);
+assert.equal(checker.entries(),parsedLibrary.length);
+if(process.env.HOPPER_EXPECTED_LIBRARY_ENTRIES) {
+  assert.equal(checker.entries(),Number(process.env.HOPPER_EXPECTED_LIBRARY_ENTRIES));
+}
 assert.equal(m.slug("https://modrinth.com/mod/small"),"small");
 assert.equal(m.project_url("small"),"https://api.modrinth.com/v2/project/small");
 const jar=new Uint8Array(fs.readFileSync(jarPath));
@@ -25,7 +32,7 @@ assert.equal(checked.report.verdict,"fully_portable");
 const starter=checker.port(project,"small",versions,undefined,jar,"horizon","",false);
 assert.equal(starter.name,"small-horizon.zip");
 assert.equal(Buffer.from(starter.bytes).subarray(0,4).toString("hex"),"504b0304");
-assert.equal(starter.scope,"resource_only_public_MIT_Fabric_Rust_source");
+assert.equal(starter.scope,"upstream_original_Rust_TODO_scaffold");
 assert.equal(starter.port_verified,false);
 starter.free();
 if(codeJarPath){
@@ -34,10 +41,10 @@ if(codeJarPath){
   selected[0].files[0].size=codeJar.length;
   selected[0].files[0].hashes.sha512=crypto.createHash("sha512").update(codeJar).digest("hex");
   const scaffold=checker.port(project,"small",JSON.stringify(selected),undefined,codeJar,"horizon","",false);
-  assert.equal(scaffold.scope,"known_direct_Fabric_hook_Rust_TODO_scaffold");
+  assert.equal(scaffold.scope,"upstream_original_Rust_TODO_scaffold");
   assert.equal(scaffold.port_verified,false);
   assert.equal(Buffer.from(scaffold.bytes).subarray(0,4).toString("hex"),"504b0304");
   scaffold.free();
 }
 assert.throws(()=>checker.port(),/needs original project/);
-console.log("PASS HTTP-served Blood WASM, 5,680 library entries, original worker check, resource-only starter"+(codeJarPath?" and known direct Flow/key-capable code-bearing starter":"")+" call shapes");
+console.log("PASS HTTP-served Blood WASM, "+checker.entries().toLocaleString("en-US")+" library entries, original worker check, resource-only starter"+(codeJarPath?" and known direct Flow/key-capable code-bearing starter":"")+" call shapes");

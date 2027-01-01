@@ -47,7 +47,7 @@ The `--classify` option accepts JSON containing the `refs`, `own_classes`, and `
 
 - `blood --all-errors check` in a separate integration workspace.
 - 17/17 targeted checker tests in the ordinary run and 17/17 with `--engine native`; lint succeeded with one for-else expression advisory.
-- The native executable loads the original 5,680 Hopper TOML mappings. For `com.mojang.renderpearl.api.device.GpuDevice#getDeviceInfo`, Sunrise returns partial and `host.render_capabilities`.
+- The native executable loads the original Hopper TOML mappings from the selected library directory. The baseline proof used 5,680 entries; the 22eef516 upstream data sync was independently verified with 6,343 entries. For `com.mojang.renderpearl.api.device.GpuDevice#getDeviceInfo`, Sunrise returns partial and `host.render_capabilities`.
 - Native analysis of the real `craftable-items-1.9.0.jar` (MIT) reported 0 classes, only_files=true, and fully_portable (theoretical; port_verified=false).
 - An independent agent compared 39 synthetic JARs with the Rust core oracle before the local license post-check: 31 matching normalized reports or errors, and 37/39 matching exit statuses. Ordinary valid JARs matched on common fields, summary, and Sunrise. The two initial exit-status differences were oversized MANIFEST.MF and trailing ZIP padding; six further failures differed in wording.
 - The final CLI was separately verified against JARs with supplied MIT and ARR in metadata or a LICENSE file: both returned cant_port and scan=null. Explicit All-Rights-Reserved for a nonexistent path does not open the file. A private license remains a separate branch.

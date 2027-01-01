@@ -61,6 +61,31 @@ pub fn valid_cache_key(key:str)->bool {
 fn directory(path:str)->bool needs { std.sys.Fs } {
     match (try std.sys.Fs.stat(path)) { .Ok(s)=>s.kind==.Dir,.Err(_)=>false }
 }
+// Match create_dir_all for an operator-owned Linux path without following existing
+// symlink ancestors. Reject parent-traversal segments instead of normalizing them
+// away. This is not a sandbox against concurrent hostile local replacement.
+fn cache_root(path:str)->Option<str> needs {std.sys.Fs} {
+    if !std.path.is_abs(path){return .None}
+    let parts=std.text.split(path,"/")
+    // Validate the entire path before creating any directories.
+    for name in parts {if name==".."{return .None}}
+    let current="/"
+    if !directory(current){return .None}
+    for name in parts {
+        if name==""||name=="."{continue}
+        current=std.path.join(current,name)
+        match (try std.sys.Fs.stat(current)){
+            .Ok(st)=>{if st.kind!=.Dir{return .None}},
+            .Err(e)=>{
+                if e.kind!=.NotFound{return .None}
+                // Another creator may win. Always recheck the final directory no-follow.
+                std.sys.Fs.create_dir_mode(current,448u32)??()
+                if !directory(current){return .None}
+            }
+        }
+    }
+    if current=="/"{.None}else{.Some(move current)}
+}
 fn owns(path:str)->bool needs { std.sys.Fs } {
     if !directory(path) {return false}
     let marker=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(path,OWNER),128u64) catch {std.sys.IoError{..}=>{return false}}
@@ -85,8 +110,7 @@ fn plain_tree(path:str)->bool needs { std.sys.Fs } {
     true
 }
 fn expired(now:i64,old:i64)->bool {
-    if old<0i64 {return now>UNUSED_NS}
-    now>=old && now-old>UNUSED_NS
+    now>=old && now.saturating_sub(old)>UNUSED_NS
 }
 
 fn prune(root:str,current:str,now:i64) needs {std.sys.Fs} {
@@ -142,16 +166,15 @@ pub fn Cache.open(root:Option<str>,generation:str,now:i64)->Cache needs {std.sys
     let disk:Option<str>=.None
     if root is .Some(r) {
         // Absolute, explicit, trusted root. Preserve unrelated files and reject links.
-        if std.path.is_abs(r)&&stamp_name(generation) {
-            if !directory(r){std.sys.Fs.create_dir_mode(r,448u32)??()}
-            if directory(r){
-                let g=std.path.join(r,generation)
+        if stamp_name(generation) {
+            if cache_root(r) is .Some(base){
+                let g=std.path.join(base,generation)
                 if (try std.sys.Fs.create_dir_mode(g,448u32)) is .Ok {
                     let marker=std.path.join(g,OWNER)
                     if (try std.sys.Fs.write_atomic(marker,OWNER_CONTENTS)) is .Err {std.sys.Fs.remove_tree(g)??()}
                 }
                 // Prune only within the explicit cache root and after establishing ownership.
-                if owns(g){prune(r,generation,now);disk=.Some(g)}
+                if owns(g){prune(base,generation,now);disk=.Some(g)}
             }
         }
     }

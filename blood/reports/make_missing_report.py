@@ -4,6 +4,7 @@ import argparse
 import collections
 import csv
 import json
+import hashlib
 from pathlib import Path
 import tomllib
 
@@ -11,7 +12,24 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('repo',type=Path,help='Root of the original Hopper repository')
     ap.add_argument('output',type=Path,help='Report directory')
-    a=ap.parse_args(); a.output.mkdir(parents=True,exist_ok=True)
+    ap.add_argument('--upstream-commit', help='Exact upstream data commit (required for an unknown data fingerprint)')
+    a=ap.parse_args()
+    known={
+        ('fbc3f293bf12268f6ffcfa58580d2bbf444fa05fee7c3fa822d7c74026824dff','4cff5067f8cdc899f25a84aff3ac1577289e23d9295c158bcf71278f98d8bd98','de9c4455158763bf951d1ca0b932fb34527141a7b11df8fcf861fbb5a54d5356'): '188929e16228e38e2281a41d85bcfc52fd59d6f8',
+        ('2fc456a70e59797f1c2958da89930cf0b7201b5fdd82d0c97326a12c6627bea4','bf196ce2f1ff94484b03150db4ca2db2bd15965d20694a8ff7db0dba339e34d0','1d1b5cee3b6fa3aa7aa1ff9652a9466fd70c826c6c98efa4b707ee7c2eef9ec0'): '22eef5165614ed58448c5fc0aec937c3d77bcf0a',
+    }
+    def library_digest(root):
+        digest=hashlib.sha256()
+        lib=root/'library'
+        for path in sorted(lib.rglob('*.toml')):
+            digest.update(path.relative_to(lib).as_posix().encode('utf-8')+b'\0')
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+        return digest.hexdigest()
+    pair=tuple(hashlib.sha256((a.repo/'core/data'/f).read_bytes()).hexdigest() for f in ('builds.toml','sunrise/builds.toml'))+(library_digest(a.repo),)
+    commit=a.upstream_commit or known.get(pair)
+    if not commit or len(commit)!=40 or any(c not in '0123456789abcdef' for c in commit):
+        ap.error('Supply an exact lowercase 40-hex --upstream-commit; unknown data is not labeled as the old baseline')
+    a.output.mkdir(parents=True,exist_ok=True)
     lib=a.repo/'library'
     survey=json.loads((a.repo/'survey/all/survey.json').read_text(encoding='utf-8'))
     impact=dict(survey['missing_apis'])
@@ -38,7 +56,7 @@ def main():
         w=csv.writer(f,delimiter='\t');w.writerow(['category','symbol','mod_count'])
         for k,label in [('unknown_classes','unknown class'),('unknown_members','unknown member'),('unknown_mixins','unknown mixin target'),('other_code','third-party library'),('required_mods','mod dependency')]:
             for symbol,count in survey.get(k,[]):w.writerow([label,symbol,count])
-    lines=['# Register of missing and unverified APIs','',f"Original data: hopper-rust/hopper, commit `188929e16228e38e2281a41d85bcfc52fd59d6f8`. Modrinth survey dated {survey['date']}: {len(survey['mods'])} mods.",'','These are the original Hopper records, not a new SDK audit. `missing` denotes an explicit library entry; unknown symbols are not treated as proven missing. The minor flag belongs to the original entry and does not guarantee it can safely be ignored in every mod.','', '| Target | direct | partial | missing | Names including aliases for missing entries |','|---|---:|---:|---:|---:|']
+    lines=['# Register of missing and unverified APIs','',f"Original data: hopper-rust/hopper, commit `{commit}`. Modrinth survey dated {survey['date']}: {len(survey['mods'])} mods.",'','These are the original Hopper records, not a new SDK audit. `missing` denotes an explicit library entry; unknown symbols are not treated as proven missing. The minor flag belongs to the original entry and does not guarantee it can safely be ignored in every mod.','', '| Target | direct | partial | missing | Names including aliases for missing entries |','|---|---:|---:|---:|---:|']
     for target in ('Horizon','Sunrise'):
         lines.append(f"| {target} | {tally[(target,'direct')]} | {tally[(target,'partial')]} | {tally[(target,'missing')]} | {aliases[target]} |")
     lines+=['','## Most frequent confirmed missing Horizon APIs','','| Entry ID | Number of mods in survey |','|---|---:|']

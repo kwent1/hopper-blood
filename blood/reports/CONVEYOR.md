@@ -58,3 +58,29 @@ Keep this plan refreshed after each verified batch. A genuine blocker such
 as an absent target SDK API is documented, independently tested where possible,
 and excluded from a complete-mod claim; it does not stop the unrelated native
 Hopper port.
+
+## Upstream delta tracking
+
+The fork's upstream-sync branch is the exact upstream commit reference, not
+the Blood branch. For read-only local references already fetched and verified:
+
+    python3 blood/reports/conveyor.py upstream-delta --repo /path/to/upstream-mirror --base PREVIOUS --head CURRENT --out /tmp/upstream-delta.json
+    python3 blood/reports/conveyor.py verify-upstream-data --repo /path/to/upstream-mirror --base PREVIOUS --head CURRENT --out /tmp/data-sync-proof.json
+
+The first classifies exact data, Rust code and other changes without editing
+either repository. The second accepts only an all-data delta and checks every
+working checkout file byte against the exact upstream tree, including deletions;
+it refuses mixed Rust changes so they go through the agent porting queue.
+Upstream changes are never force-pushed into Blood main; only verified
+translation/data updates are integrated. Raw original reference remains available.
+
+For large independent module or library changes, prepare the bottom-up tree
+upload plan instead of a linear sequence of root-tree updates:
+
+    python3 blood/reports/conveyor.py pack-tree /tmp/hopper-tree-pack
+
+Unchanged subtrees are skipped; changed independent directories can be
+uploaded in parallel. Every node records its exact expected Git tree SHA and
+child dependencies. The publisher must verify each child SHA before building
+its parent, compare the final root with the actual staged index tree, then
+verify the approved nonforce branch update. The local tool does not publish.

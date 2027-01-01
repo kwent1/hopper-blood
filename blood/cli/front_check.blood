@@ -14,13 +14,17 @@ fn lookup_body(url:str)->hopper.modrinth.HttpAnswer needs {hopper.network.Transp
     let text=std.text.from_utf8_slice(r.body) catch {_=>fail front_error("Modrinth returned invalid UTF-8")}
     .Body(text)
 }
-fn project_of(data:[u8])->Option<hopper.modrinth.Project> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error} {
+struct LocalPublication {project:hopper.modrinth.Project,version:std.json.Value,games:Vec<str>}
+fn local_publication(data:[u8])->Option<LocalPublication> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error} {
     let digest=std.enc.hex_str(std.crypto.sha512(data))
     let .Some(v)=hopper.modrinth.found(lookup_body(hopper.modrinth.file_url(digest))?)? else {return .None}
     let id=hopper.modrinth.project_id_of_version(v)?
     if hopper.modrinth.slug(id)!=.Some(id.clone()){fail front_error("Modrinth gave a version without a usable project id")}
     let project=hopper.modrinth.json_answer(lookup_body(hopper.modrinth.project_url(id))?)?
-    .Some(hopper.modrinth.read_project(project,id)?)
+    .Some(LocalPublication{project:hopper.modrinth.read_project(project,id)?,version:v.clone(),games:hopper.modrinth.games_of(v)})
+}
+fn project_of(data:[u8])->Option<hopper.modrinth.Project> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error}{
+    if local_publication(data)? is .Some(v){.Some(v.project.clone())}else{.None}
 }
 fn project_named(id:str)->Option<hopper.modrinth.Project> needs {hopper.network.Transport} fails {FrontError,hopper.modrinth.Error} {
     for name in hopper.modrinth.named_candidates(id){
@@ -79,6 +83,10 @@ struct FrontCheck {title:str,file:Option<str>,report:hopper.checker.UpstreamRepo
 fn check_local(lib:hopper.checker.Library,path:str,a:Args)->FrontCheck needs {std.sys.Fs,hopper.network.Transport}
     fails {FrontError,hopper.modrinth.Error,hopper.checker.ScanError,hopper.limits.LimitError,zip.Error} {
     let data=std.sys.Fs.read_regular_bounded(path,200u64<<20) catch {_=>fail front_error("Could not read this local JAR within the 200 MB limit")}
+    check_local_data(lib,path,a,data)?
+}
+fn check_local_data(lib:hopper.checker.Library,path:str,a:Args,data:[u8])->FrontCheck needs {hopper.network.Transport}
+    fails {FrontError,hopper.modrinth.Error,hopper.checker.ScanError,hopper.limits.LimitError,zip.Error}{
     let parts=path.split("/");let name=parts[parts.len()-1u64]
     let known=project_of(data)?
     let p=if known is .Some(project){project.clone()}else{

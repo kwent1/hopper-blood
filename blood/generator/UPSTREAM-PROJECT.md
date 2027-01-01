@@ -18,9 +18,7 @@ JAR reference, not independent attestation), `source_code`, `unconverted`,
 `converted_from`, and either `converted` (trusted typed precomputed converter
 result) or `java_files` (actual Blood converter source files, path/text).
 The CLI reads regular bounded files and creates a new ZIP without overwriting.
-Inside the ZIP all files live under the normalized original mod ID. The public
-pure API is `generate_upstream_project(library,catalog,index,source,jar)`,
-returning `Project{id,files}`; `upstream_project_zip` creates the ZIP.
+Inside the ZIP all files live under the normalized original mod ID. The public pure API now lives in hopper.projectgen: projectgen.generate_upstream_project(library,catalog,index,source,jar) returns Project{id,files}; projectgen.upstream_project_zip creates the ZIP. This same renderer is used by CLI, browser WASM and starter driver.
 
 The renderer implements target adaptation (Sunrise hook overrides, key handles,
 settings page TODO), build/side-filtered hook signatures and historical
