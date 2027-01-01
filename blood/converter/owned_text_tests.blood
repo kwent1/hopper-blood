@@ -24,7 +24,7 @@ test "owned text mutation refuses aliases escapes repeated observation or unknow
         r#"MutableComponent t=Component.literal("a"); unknown(t); t.append("b"); client.player.sendSystemMessage(t);"#,
         r#"MutableComponent t=Component.literal("a"); t.append(t); client.player.sendSystemMessage(t);"#,
         r#"MutableComponent t=Component.literal("a"); t.withStyle(ChatFormatting.RESET); client.player.sendSystemMessage(t);"#,
-        r#"MutableComponent t=Component.literal("a"); if(true){t.append("b");} client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); if(unknown()){t.append("b");} client.player.sendSystemMessage(t);"#,
         r#"MutableComponent t=Component.literal("a"); t.append(other); client.player.sendSystemMessage(t);"#,
         r#"MutableComponent t=existing(); t.append("b"); client.player.sendSystemMessage(t);"#
     ]{

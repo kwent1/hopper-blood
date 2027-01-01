@@ -486,3 +486,16 @@ adapter emits no draw, consistently with original Hopper; Sunrise records
 the text. Sixteen out-of-scope and shadow/cycle fixtures are refused. This is
 source/runtime-oracle evidence, not actual gameplay or package admission.
 See [the reproducer](classes_screen_inherited_differential.py).
+
+The scoped Screen writer additionally accepts the original converter's
+source-proved, exactly shaped `@Override public void extractRenderState(...)`
+helper with a GuiGraphicsExtractor and two integer coordinates plus float
+tick parameter. The Java annotation is compile-time metadata here, not an
+inferred Rust lifecycle registration. An unresolved annotation, other
+override signature or a super-lifecycle call remains unsupported. The
+original class constructor writer itself refuses `super(...)`; the Screen
+constructor therefore remains an explicit TODO. The actual native SDK
+screen render event type is used only in the source-level proof wrapper,
+not as a substitute for constructing or registering the Java Screen.
+The helper reuses the typed explicit Graphics receiver resolver and keeps
+its previous parameter name. See the [both-target receiver proof](class-graphics-receiver-differential-results.json).

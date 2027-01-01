@@ -166,6 +166,8 @@ priv fn hud_bridge_effect(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,mut stack:H
     let draw=env.draw_rust
     if env.draw==""||draw==""{return .None}
     if recv==env.draw{
+        if m=="blit"{return .Some((hs_texture_call(ts,args,env)?,true))}
+        if m=="nextStratum"&&args.is_empty()&&stack.pose==0u64&&stack.clip==0u64{return .Some(("// Java nextStratum: target draws in call order.",true))}
         let line_op=match m {
             "fill"=>if args.len()==5{"fill"}else{""},
             "fillGradient"=>if args.len()==6{"fill_gradient"}else{""},
@@ -381,6 +383,8 @@ priv fn hud_bridge_class(file:JavaFile,ts:Vec<Token>)->Option<HudBridgeClass>{
     safe_imp.insert("Font","net.minecraft.client.gui.Font")
     if hud_bridge_import(ts,"Minecraft","net.minecraft.client.Minecraft"){safe_imp.insert("Minecraft","net.minecraft.client.Minecraft")}
     if hud_bridge_import(ts,"Window","com.mojang.blaze3d.platform.Window"){safe_imp.insert("Window","com.mojang.blaze3d.platform.Window")}
+    if hud_bridge_import(ts,"Identifier","net.minecraft.resources.Identifier"){safe_imp.insert("Identifier","net.minecraft.resources.Identifier")}
+    if hud_bridge_import(ts,"RenderPipelines","net.minecraft.client.renderer.RenderPipelines"){safe_imp.insert("RenderPipelines","net.minecraft.client.renderer.RenderPipelines")}
     if imp.get_cloned("String") is .Some(x){safe_imp.insert("String",x)}
     let methods:Vec<HudBridgeMethod>=[];let draws=false;let seen:u64=0;let scalar_extension=false
     let i=start
@@ -411,7 +415,7 @@ priv fn hud_bridge_classes(files:Vec<JavaFile>,mut out:Classes){
             for tok in inputs[j]{if tok.text==plan.java{unique=false;break}}
             if plan.scalar_extension{
                 for k in 0..inputs[j].len(){
-                    if ct_in(["class","record","interface","enum"],t(inputs[j],k))&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String"],t(inputs[j],k+1)){unique=false;break}
+                    if ct_in(["class","record","interface","enum"],t(inputs[j],k))&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String","RenderPipelines","Identifier"],t(inputs[j],k+1)){unique=false;break}
                 }
             }
         }
@@ -495,7 +499,7 @@ priv fn hud_bridge_shared(ts:Vec<Token>,l:Listener)->bool{
     let draw=l.params[0]
     for i in l.a..l.b{
         if t(ts,i)!=draw{continue}
-        if t(ts,i+1)!="."||ct_in(["pose","enableScissor","disableScissor","containsPointInScissor","horizontalLine","verticalLine","outline"],t(ts,i+2)){return true}
+        if t(ts,i+1)!="."||ct_in(["pose","enableScissor","disableScissor","containsPointInScissor","horizontalLine","verticalLine","outline","blit","blitSprite"],t(ts,i+2)){return true}
     }
     false
 }
@@ -532,18 +536,22 @@ priv fn hud_bridge_stateful(ts:Vec<Token>,l:Listener)->bool{
     false
 }
 priv fn hud_bridge_record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listener)->bool{
-    if !hud_bridge_callback(ts,l,shape){return false}
+    if !hud_bridge_callback(ts,l,shape)&&!cgr_legacy_hud_registration(ts,l,shape){return false}
+    let receiver=cgr_hook(ts,l,shape)
     let draw=l.params[0]
     if !hud_bridge_name(draw)||double_hud_shadow(ts,l,draw)||!hud_bridge_name(l.params[1]){return false}
     for name in l.params{if ct_in(["HudElementRegistry","Identifier","Minecraft","Font","GuiGraphicsExtractor","Component","String"],name){return false}}
     let alias=static_client_alias(ts,l)
     let imp=std.BTreeMap.new<str,str>()
     if hud_bridge_import(ts,"Component","net.minecraft.network.chat.Component"){imp.insert("Component","net.minecraft.network.chat.Component")}
+    if hud_bridge_import(ts,"RenderPipelines","net.minecraft.client.renderer.RenderPipelines"){imp.insert("RenderPipelines","net.minecraft.client.renderer.RenderPipelines")}
+    if hud_bridge_import(ts,"Identifier","net.minecraft.resources.Identifier"){imp.insert("Identifier","net.minecraft.resources.Identifier")}
     let plan:Option<HudBridgeClass>=.None
     if hud_bridge_class(src,ts) is .Some(candidate){
         for (name,code) in out.classes.files{if name==candidate.module&&code==candidate.code&&!l.params.contains(candidate.java){plan=.Some(candidate.clone())}}
     }
-    let env=HudBridgeEnv{expr:CEnv{class_name:"",imp,vars:[],methods:[],ready:[],static_:true},draw:draw.clone(),draw_rust:ct_snake(draw),font_alias:alias,class_:plan,callback:true}
+    if receiver is .Some(scope){
+    let env=HudBridgeEnv{expr:CEnv{class_name:"",imp,vars:[],methods:[],ready:[],static_:true},draw:scope.java.clone(),draw_rust:scope.rust.clone(),font_alias:alias,class_:plan,callback:true}
     if hud_bridge_body(ts,l.a,l.b,env) is .Some(b)&&b.special{
         let make="let ${env.draw_rust} = &mut classes::Graphics::new(event.draw, host);"
         if !hud_bridge_stateful(ts,l){
@@ -559,6 +567,7 @@ priv fn hud_bridge_record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Sha
         lines.push("}");out.classes.draws=true;out.statements+=b.seen;out.converted+=b.seen
         emit_block(mut out,shape.hook,src.path,lines);emit_sunrise(mut out,shape.hook,src.path,lines)
         return true
+    }
     }
     if hud_bridge_shared(ts,l){
         let result=Output{};let i=l.a

@@ -97,7 +97,8 @@ priv fn local_source_ready(publication:Publication,digest:str,size:u64)->ReadyRe
 // plus Git refs/selected source archives. No CDN JAR request and no change
 // in the source licensing, metadata scan or class-selection gates.
 // The staged strict starter admission is opaque to callers; the data used
-// for its ready/scan/classes always comes from one actual local SHA-512 lookup.
+// for its ready/scan/classes always comes from one exact publication and its
+// measured JAR bytes (already present locally or downloaded exactly once).
 // It exposes immutable identity for SDK selection before any GitHub request.
 pub struct LocalStarterAdmission {
     priv ready:ReadyRemote,priv scan:hopper.checker.JarScan,priv classes:Vec<str>,priv digest:str,
@@ -106,6 +107,7 @@ pub fn LocalStarterAdmission.project(admitted:LocalStarterAdmission)->hopper.mod
 pub fn LocalStarterAdmission.games(admitted:LocalStarterAdmission)->Vec<str>{admitted.ready.version.games.clone()}
 pub fn LocalStarterAdmission.scan(admitted:LocalStarterAdmission)->hopper.checker.JarScan{admitted.scan.clone()}
 pub fn LocalStarterAdmission.digest(admitted:LocalStarterAdmission)->str{admitted.digest.clone()}
+pub fn LocalStarterAdmission.version(admitted:LocalStarterAdmission)->hopper.modrinth.Version{admitted.ready.version.clone()}
 
 priv fn resolve_local_source(jar:[u8],spdx:str)->ReadyRemote needs {Transport} fails {NetworkError}{
     if hopper_metadata.license.check(spdx).verdict is .Stop{
@@ -122,24 +124,102 @@ priv fn resolve_local_source(jar:[u8],spdx:str)->ReadyRemote needs {Transport} f
     if hopper.modrinth.github_repo(url) is .None{fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now")}
     ready
 }
-pub fn prepare_local_source_starter(library:hopper.checker.Library,jar:[u8],spdx:str,expected_repo:str)->LocalStarterAdmission needs {Transport} fails {NetworkError}{
+priv fn starter_repo(spdx:str,expected_repo:str)->hopper.modrinth.GitRepo fails {NetworkError}{
     if spdx!="MIT"{fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")}
     let .Some(repo)=hopper.modrinth.github_repo(expected_repo) else{fail net_error(.InvalidRequest,"Expected canonical HTTPS GitHub repository URL")}
     if expected_repo!="https://github.com/${repo.owner}/${repo.repo}"||repo.owner=="."||repo.owner==".."||repo.repo=="."||repo.repo==".."{
         fail net_error(.InvalidRequest,"Expected canonical HTTPS GitHub repository URL")
     }
-    let ready=resolve_local_source(jar,spdx)?
-    if ready.project.license!="MIT"{fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")}
-    let .Some(link)=hopper.modrinth.github_repo(ready.project.source_url??"") else{fail net_error(.InvalidRequest,"Published source link is not a supported GitHub repository")}
+    repo
+}
+priv fn starter_project(project:hopper.modrinth.Project,repo:hopper.modrinth.GitRepo) fails {NetworkError}{
+    if project.license!="MIT"{fail net_error(.License,"This native source starter requires independently verified MIT source and JAR licenses")}
+    let .Some(link)=hopper.modrinth.github_repo(project.source_url??"") else{fail net_error(.InvalidRequest,"Published source link is not a supported GitHub repository")}
     if !std.text.eq_ignore_ascii_case(link.owner,repo.owner)||!std.text.eq_ignore_ascii_case(link.repo,repo.repo){
         fail net_error(.Integrity,"Supplied source repository differs from published source link")
+    }
+}
+priv fn admit_starter_bytes(library:hopper.checker.Library,ready:ReadyRemote,jar:[u8],digest:str)->LocalStarterAdmission fails {NetworkError}{
+    source_policy(ready,"MIT")?
+    if jar.len()!=ready.version.size||!valid_sha512(digest)||!std.text.eq_ignore_ascii_case(ready.version.sha512??"",digest){
+        fail net_error(.Integrity,"The original JAR SHA-512 or byte size differs from the selected publication")
     }
     let scan=scan_downloaded(library,ready,jar)?
     if scan.info.obfuscated||scan.classification.verdict.overall is .CantPort{fail net_error(.BadResponse,scan.classification.verdict.summary)}
     let _=strict_mit_notices(jar,false)?
     let classes=jar_classes(jar,ready)?
     if classes.is_empty(){fail net_error(.BadResponse,"the mod has no code of its own")}
-    LocalStarterAdmission{ready:ready.clone(),scan,classes,digest:ready.version.sha512??""}
+    LocalStarterAdmission{ready:ready.clone(),scan,classes,digest:digest.clone()}
+}
+pub fn prepare_local_source_starter(library:hopper.checker.Library,jar:[u8],spdx:str,expected_repo:str)->LocalStarterAdmission needs {Transport} fails {NetworkError}{
+    let repo=starter_repo(spdx,expected_repo)?
+    let ready=resolve_local_source(jar,spdx)?
+    starter_project(ready.project,repo)?
+    // resolve_local_source already hashed these exact immutable local bytes.
+    admit_starter_bytes(library,ready,jar,ready.version.sha512??"")?
+}
+
+priv fn starter_registry_json(url:str)->std.json.Value needs {Transport} fails {NetworkError}{
+    let answer=fetch_exact_endpoint(Request{purpose:.ModrinthApi,url:url.clone(),limit:MAX_JSON},"The selected publication")?
+    if answer.status!=200u16{fail net_error(if answer.status==429u16{.RateLimited}else{.BadResponse},hopper.modrinth.get_error(answer.status))}
+    publication_json(answer)?
+}
+// Strictly establish the one selected publication before any CDN or GitHub
+// request. Use the same original version/primary-file selector as ordinary
+// resolve; refuse malformed or mixed project/version identities instead of
+// selecting some other version or substituting a file.
+priv fn resolve_remote_source_starter(target:str,game:Option<str>,repo:hopper.modrinth.GitRepo)->ReadyRemote needs {Transport} fails {NetworkError}{
+    let first=hopper.modrinth.request(target,game) catch{hopper.modrinth.Error{message}=>fail net_error(.InvalidRequest,message)}
+    if first.slug=="."||first.slug==".."{fail net_error(.InvalidRequest,"Invalid Modrinth project identity")}
+    let p=starter_registry_json(first.project_url)?
+    let project=hopper.modrinth.read_project(p,first.slug) catch{hopper.modrinth.Error{message}=>fail net_error(.BadResponse,message)}
+    let pid=(p.get("id")??.Null).as_str()??""
+    let slug=(p.get("slug")??.Null).as_str()??""
+    if !valid_alnum(pid,64u64)||slug==""||slug=="."||slug==".."||hopper.modrinth.slug(slug)!=.Some(slug.clone())||
+       !(first.slug==pid||std.text.eq_ignore_ascii_case(first.slug,slug)){
+        fail net_error(.Integrity,"The returned Modrinth project identity differs from the requested slug or id")
+    }
+    starter_project(project,repo)?
+    let values=starter_registry_json(hopper.modrinth.versions_url(project,game))?
+    if !values.is_array(){fail net_error(.BadResponse,"Modrinth's versions response is not an array")}
+    let listed=hopper.modrinth.list(values)
+    let ids=Set.new<str>()
+    for v in listed{
+        let id=(v.get("id")??.Null).as_str()??""
+        if !valid_alnum(id,64u64)||!ids.insert(id.clone())||(v.get("project_id")??.Null).as_str()!=.Some(pid.clone()){
+            fail net_error(.Integrity,"A returned version has an ambiguous id or differs from the selected project")
+        }
+    }
+    let planned=hopper.modrinth.plan_values(p,project,listed,game,MAX_FILE) catch{hopper.modrinth.Error{message}=>fail net_error(.BadResponse,message)}
+    let selected=planned.version
+    let .Some(expected)=selected.sha512 else{fail net_error(.Integrity,"Modrinth supplied no SHA-512 digest for this file")}
+    if !valid_sha512(expected)||selected.size==0u64{fail net_error(.Integrity,"The selected file has no usable SHA-512 or byte size")}
+    let selected_record:Option<std.json.Value>=.None
+    for v in listed{if (v.get("id")??.Null).as_str()==.Some(selected.id.clone()){selected_record=.Some(v.clone());break}}
+    let .Some(record)=selected_record else{fail net_error(.Integrity,"Selected publication version is missing")}
+    let primaries=0u64
+    for f in hopper.modrinth.list(record.get("files")??.Null){
+        if (f.get("primary")??.Null).as_bool()==.Some(true){primaries+=1u64}
+    }
+    if primaries>1u64{fail net_error(.Integrity,"The selected version has ambiguous primary files")}
+    let ready=local_source_ready(Publication{project:planned.project,version:record.clone(),games:selected.games.clone()},expected.ascii_lower_str(),selected.size)?
+    if ready.version.id!=selected.id||ready.version.file_name!=selected.file_name||ready.version.file_url!=selected.file_url{
+        fail net_error(.Integrity,"Selected original primary file identity differs from its exact publication record")
+    }
+    ready
+}
+pub struct RemoteStarterInput {admission:LocalStarterAdmission,data:Vec<u8>}
+pub fn prepare_remote_source_starter(library:hopper.checker.Library,target:str,game:Option<str>,spdx:str,expected_repo:str)->RemoteStarterInput
+    needs {Transport} fails {NetworkError}{
+    let repo=starter_repo(spdx,expected_repo)?
+    let ready=resolve_remote_source_starter(target,game,repo)?
+    // Existing verified downloader, with exact endpoint policy. Measure the
+    // received bytes independently of the adapter's reported checksum before
+    // reading classes or requesting GitHub. No subsequent download occurs.
+    let bytes=download(ready,true)?
+    let measured=std.enc.hex_str(std.crypto.sha512(bytes))
+    let admission=admit_starter_bytes(library,ready,bytes,measured)?
+    RemoteStarterInput{admission,data:move bytes}
 }
 pub fn fit_local_source_starter(admitted:LocalStarterAdmission,target_game:str)->SelectedSource needs {Transport} fails {NetworkError}{
     if target_game==""{fail net_error(.InvalidRequest,"Invalid target game")}

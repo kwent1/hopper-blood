@@ -175,3 +175,18 @@ The archive uses stored ZIP entries and is bounded to 96 MiB combined member byt
 The `proof/export_tls.py` harness uses a disposable loopback-only TLS server and generates synthetic JAR/source fixtures. It compares the complete `Checked` to the original Rust core, the external manifest and README fragments to the original full Rust generator, the branch and Java copy selection to the original Rust converter, and every extracted file byte to the fixture. It also checks no-repeat JAR acquisitions, range reconstruction, closed-project request gates, root notices and secure modes. Build the oracle in `proof/rust` using `cargo build --bin export_oracle`, then invoke `python3 network/proof/export_tls.py PATH_TO_EXPORT_ORACLE` from the Blood workspace. This is test-only endpoint injection; production TLS does not accept a custom certificate or endpoint.
 
 Verification: full workspace check and all 30 native network tests passed. The loopback export proof completed **9/9 exact original Rust `Checked`, generated manifest/README, selected source/resource bytes, notice, and private mode comparisons**, over 35 HTTPS requests including six byte ranges for the single large JAR and just one project lookup for a stopped license. The empty-directory case depends on the checker's explicit published-archive versus already-slimmed input contract; see the checker package. `proof/export-tls-results.json` contains the independently measured evidence. No external live transfer was performed.
+
+### Explicit remote published source starter
+
+The strict remote starter admission uses the same staged scan/source selection
+as the strict already-local route, after the original version/primary-file
+policy has selected a single publication. Project and version identities,
+canonical repository and MIT status are established before CDN acquisition;
+ambiguous IDs or primary files, missing digest/size and all endpoint redirects
+are refusals. The existing verified downloader retrieves the selected whole JAR
+once. Its received bytes are independently hashed and exact-size checked,
+then used for the existing class/embedded-license/canonical MIT checks and Git
+source fitting, without a second download. This explicit path is separate from
+the ordinary remote checker and default port behavior. See the
+[CLI linked-source docs](../cli/README.md) for the opt-in and measured-digest
+receipt boundaries.

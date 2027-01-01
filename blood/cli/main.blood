@@ -184,7 +184,7 @@ pub fn parse(argv: [str]) -> Args fails { ParseError } {
     if (verb == .Port || verb==.PortReview || verb==.PortSource) && a.out is .None { fail .Bad { message: "port needs --out <folder>" } }
     let any_source=a.source_archive is .Some||a.source_sha512 is .Some||a.source_license is .Some||a.source_url is .Some||a.jar_sha512 is .Some
     if a.fetch_source {
-        if verb!=.Port||!local_intent(a.target)||a.source_license!=.Some("MIT")||a.source_url is .None||a.source_archive is .Some||a.source_sha512 is .Some||a.jar_sha512 is .Some{fail .Bad{message:PORT_FETCH_USAGE}}
+        if verb!=.Port||a.source_license!=.Some("MIT")||a.source_url is .None||a.source_archive is .Some||a.source_sha512 is .Some||a.jar_sha512 is .Some{fail .Bad{message:PORT_FETCH_USAGE}}
         if a.private_port{fail .Bad{message:"A private port cannot read or copy source code"}}
     }else if any_source||verb==.PortSource{
         if verb!=.Port&&verb!=.PortSource{fail .Bad{message:"Local source archive options are valid only for port or port-source"}}

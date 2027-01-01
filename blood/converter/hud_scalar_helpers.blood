@@ -141,6 +141,8 @@ priv fn hs_call(ts:Vec<Token>,r:Range,env:HudBridgeEnv,depth:u64)->Option<HudSca
 priv fn hs_draw(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,mut stack:HudBridgeStacks)->Option<str>{
     let (recv,name,args)=hud_bridge_call(ts,a,b)?
     if recv!=env.draw||env.draw==""{return .None}
+    if name=="blit"{return hs_texture_call(ts,args,env)}
+    if name=="nextStratum"&&args.is_empty()&&stack.pose==0u64&&stack.clip==0u64{return .Some("// Java nextStratum: target draws in call order.")}
     let int_op=match name {
         "fill"=>if args.len()==5{"fill"}else{""},
         "fillGradient"=>if args.len()==6{"fill_gradient"}else{""},
@@ -277,14 +279,15 @@ priv fn hs_method(ts:Vec<Token>,a:u64,b:u64,imp:std.BTreeMap<str,str>,class_name
     .Some((HudBridgeMethod{java:name,rust,params,ret,lines,seen,draws},end+1))
 }
 
-priv struct HudTopMember{java:str,a:u64,b:u64,field:bool=false,alias:bool=false}
-priv struct HudTopPlan{java:str,module:str,code:str,methods:u64,seen:u64,left:u64}
+priv struct HudTopMember{java:str,a:u64,b:u64,field:bool=false,alias:bool=false,texture:str=""}
+priv struct HudTopPlan{java:str,module:str,code:str,methods:u64,seen:u64,left:u64,keeps:bool=false}
 priv fn hs_top_imports(ts:Vec<Token>)->Option<std.BTreeMap<str,str>>{
     let imp=std.BTreeMap.new<str,str>()
     for (name,full) in [
         ("GuiGraphicsExtractor","net.minecraft.client.gui.GuiGraphicsExtractor"),("Font","net.minecraft.client.gui.Font"),
         ("Minecraft","net.minecraft.client.Minecraft"),("Window","com.mojang.blaze3d.platform.Window"),
-        ("Component","net.minecraft.network.chat.Component")
+        ("Component","net.minecraft.network.chat.Component"),("RenderPipelines","net.minecraft.client.renderer.RenderPipelines"),
+        ("Identifier","net.minecraft.resources.Identifier")
     ]{
         if hud_bridge_import(ts,name,full){imp.insert(name.clone(),full.clone())}
     }
@@ -336,25 +339,35 @@ priv fn hs_top_plan(file:JavaFile,ts:Vec<Token>)->Option<HudTopPlan>{
             if end>=close{return .None}
             let mc=kind=="Minecraft"&&imp.get_cloned("Minecraft")==.Some("net.minecraft.client.Minecraft")&&compact(ts,p+3,end)=="Minecraft.getInstance()"
             if mc{if alias!=""{return .None};alias=java.clone()}
-            i=end+1;members.push(HudTopMember{java,a:start,b:i,field:true,alias:mc})
+            let texture=if kind=="Identifier"&&imp.get_cloned(kind)==.Some("net.minecraft.resources.Identifier"){ht_field(ts,p+1u64,Range{a:p+3u64,b:end},imp)??""}else{""}
+            i=end+1;members.push(HudTopMember{java,a:start,b:i,field:true,alias:mc,texture})
         }else{return .None}
     }
     let module=ct_module(file.path)
     if module==""||module=="mod"||file.path.contains("\n")||file.path.contains("\r"){return .None}
     let methods:Vec<HudBridgeMethod>=[];let parts:Vec<str>=[];let todo:Vec<str>=[];let seen:u64=0
+    let actual_methods:u64=0u64;let keeps=false
+    // Static final validated Identifier constants are visible to any method
+    // after class initialization, including those declared before the field.
+    for m in members{
+        if m.field&&m.texture!=""{
+            let accessor=ht_accessor(m.java,m.texture)
+            parts.push(ct_indent(std.text.join(accessor.lines,"\n")));methods.push(accessor);keeps=true
+        }
+    }
     for m in members{
         if m.field{
-            if !m.alias{todo.push("    // TODO (Java): ${m.java} (unsupported static drawing field)")}
+            if !m.alias&&m.texture==""{todo.push("    // TODO (Java): ${m.java} (unsupported static drawing field)")}
             continue
         }
         if hs_method(ts,m.a,m.b,imp,name,methods,alias) is .Some((made,next)){
             if next!=m.b{return .None}
-            parts.push(ct_indent(std.text.join(made.lines,"\n")));seen+=made.seen;methods.push(made)
+            parts.push(ct_indent(std.text.join(made.lines,"\n")));seen+=made.seen;methods.push(made);actual_methods+=1u64
         }else{todo.push("    // TODO (Java): ${m.java} (unsupported scoped drawing helper)")}
     }
-    if methods.len()==0{return .None}
+    if actual_methods==0u64{return .None}
     let code="//! Converted from ${file.path} by Hopper's rules: check it.\n\n#[derive(Debug, Clone)]\npub struct $name {}\n\nimpl $name {\n${std.text.join(parts,"\n\n")}${if todo.len()==0{""}else{"\n\n    // Still to port from the Java class:\n${std.text.join(todo,"\n")}"}}\n}\n"
-    .Some(HudTopPlan{java:name,module,code,methods:methods.len(),seen,left:todo.len()})
+    .Some(HudTopPlan{java:name,module,code,methods:actual_methods,seen,left:todo.len(),keeps})
 }
 priv fn hs_top_classes(files:Vec<JavaFile>,mut out:Classes){
     if files.len()>256{return}
@@ -372,12 +385,12 @@ priv fn hs_top_classes(files:Vec<JavaFile>,mut out:Classes){
             for k in 0..inputs[j].len(){
                 let token=t(inputs[j],k)
                 if i!=j&&token==plan.java{unique=false;break}
-                if ct_in(["class","record","interface","enum"],token)&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String"],t(inputs[j],k+1)){unique=false;break}
+                if ct_in(["class","record","interface","enum"],token)&&ct_in(["GuiGraphicsExtractor","Font","Minecraft","Window","Component","String","RenderPipelines","Identifier"],t(inputs[j],k+1)){unique=false;break}
             }
         }
         for (name,_) in out.files{if name==plan.module{unique=false}}
         if !unique||plan.code.len()>1048576||used+plan.code.len()>16777216{continue}
         used+=plan.code.len();out.files.push((plan.module.clone(),plan.code.clone()))
-        out.draws=true;out.methods+=plan.methods;out.statements+=plan.seen;out.left+=plan.left
+        out.draws=true;out.keeps=out.keeps||plan.keeps;out.methods+=plan.methods;out.statements+=plan.seen;out.left+=plan.left
     }
 }

@@ -44,7 +44,8 @@ pub struct CWContext {
     pub alone:Option<(u64,u64)>=.None,
     pub wraps:bool=false,
     pub left:u64=50000,pub info:CWClass=CWClass{},pub receiver:str="",
-    pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[],pub array_sizes:Vec<CWArraySizeProof>=[]
+    pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[],pub array_sizes:Vec<CWArraySizeProof>=[],
+    pub stateful:bool=false,pub state_fields:Vec<CWStateField>=[],pub state_calls:Vec<CWStateCall>=[]
 }
 pub fn cw_no<T>(why:str)->Result<T,str>{.Err(why.clone())}
 pub fn cw_leaf(desc:OriginalTy)->CWType{CWType{desc:desc.clone()}}
@@ -806,6 +807,7 @@ pub fn cw_expr(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
     cw_value(f,e,mut w)
 }
 pub fn cw_value(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
+    if w.stateful&&cw_state_expr(f,e,mut w)? is .Some(value){return .Ok(value.clone())}
     let k=f.nodes[e].kind
     match k{
         "parenthesized_expression"=>cw_expr(f,class_inner(f,e),mut w),
@@ -950,6 +952,7 @@ pub fn cw_target(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
     .Ok(a)
 }
 pub fn cw_act(f:AstFile,e:u64,mut w:CWContext,mut out:Vec<str>)->Result<(),str>{
+    if w.stateful&&cw_state_act(f,e,mut w,mut out)?{return .Ok(())}
     let k=f.nodes[e].kind
     if k=="assignment_expression"{
         let op=source_text(f,class_part(f,e,"operator")?)
@@ -1156,14 +1159,14 @@ pub struct CWMethodEmission{pub name:str,pub code:str,pub statements:u64,pub wor
 // Optional exact bindings are supplied only by a checked source graph. Existing
 // lexical own-class method lowering remains unchanged without them.
 pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Option<Vec<CWBoundCall>>=.None)->Result<CWMethodEmission,str>{
-    if f.nodes[node].kind!="method_declaration"&&f.nodes[node].kind!="constructor_declaration"{return .Err("method")}
+    if f.nodes[node].kind!="method_declaration"&&f.nodes[node].kind!="constructor_declaration"{return cw_no("method")}
     let body=class_part(f,node,"body")?
-    if java_height(f,body,150u64)>=150u64{return .Err("code too deep")}
+    if java_height(f,body,150u64)>=150u64{return cw_no("code too deep")}
     let nodes=class_all_nodes(f,body)
     // Nullable flow, cross-class identity, mixins and renderer operations
     // remain with the existing converter until the complete state is wired.
     for n in nodes{
-        if f.nodes[n].kind=="null_literal"||f.nodes[n].has_error{return .Err("unproved nullable or parse recovery")}
+        if f.nodes[n].kind=="null_literal"||f.nodes[n].has_error{return cw_no("unproved nullable or parse recovery")}
     }
     let w=cw_from_body(f,body);w.info=info.clone();w.gives=method.gives.clone();w.hook_bindings=bindings.clone()
     if method.gives is .Some(_)&&!cw_returns(f,body){return .Err("return")}

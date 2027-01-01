@@ -83,3 +83,5 @@ python3 blood/converter/owned_text_replay.py \
 The oracle is the existing `blood/converter/own_oracle.rs`. Use
 `--linked-sdk-runtime` to optionally attempt full SDK-linked runtime tests;
 that mode is not the basis for the checked receipt.
+
+Subsequent checkpoint: [conditional and scoped owned Text mutation](OWNED-TEXT-BRANCHES.md) adds a proof-gated exception to the historical conditional refusal, including the old fixture with a constant true arm. Unknown conditions and incomplete/escaping arms remain TODO; the original receipt above stays pinned to wave 8.

@@ -5,7 +5,7 @@ namespace converter
 // chain to those exact roots before permitting implicit receiver aliases.
 // It emits helper methods only; constructors, lifecycle and game object
 // identity are not rebuilt and no hook is registered here.
-priv struct CISMember {java:str,rust:str,start:u64,params:Range,body:Range,constructor:bool=false,static_:bool=false,ret:str=""}
+priv struct CISMember {java:str,rust:str,start:u64,params:Range,body:Range,constructor:bool=false,static_:bool=false,ret:str="",override_:bool=false}
 priv struct CISClass {java:str,pkg:str,module:str,path:str,base:str,imported:str,public_:bool,ts:Vec<Token>,members:Vec<CISMember>}
 
 priv fn ci_import(ts:Vec<Token>,name:str)->Option<str>{
@@ -35,6 +35,30 @@ priv fn ci_ctor_only(ts:Vec<Token>,r:Range)->bool{
     }
     true
 }
+// An exact Java Override annotation is compile-time metadata only. The
+// known 26.x whole-window Screen render declaration can become a helper,
+// never a registered custom screen or a Rust override of a Java object.
+priv fn ci_override(ts:Vec<Token>,member:CISMember)->bool{
+    if member.constructor||member.static_||member.java!="extractRenderState"||member.ret!="void"{return false}
+    let imported=ci_import(ts,"Override")
+    if imported!=.Some("")&&imported!=.Some("java.lang.Override"){return false}
+    if imported==.Some(""){
+        for i in 0..ts.len(){
+            if ts[i].braces!=0||t(ts,i)!="import"{continue}
+            let end=i+1;while end<ts.len()&&t(ts,end)!=";"{end+=1}
+            let path=compact(ts,i+1,end)
+            if path.ends_with(".*")&&path!="java.lang.*"{return false}
+        }
+    }
+    let expected=["GuiGraphicsExtractor","int","int","float"]
+    let ranges=split_args(ts,member.params.a,member.params.b)
+    if ranges.len()!=expected.len(){return false}
+    for i in 0..ranges.len(){
+        let r=ranges[i];let at=if t(ts,r.a)=="final"{r.a+1}else{r.a}
+        if r.b!=at+2||t(ts,at)!=expected[i]{return false}
+    }
+    ci_import(ts,"GuiGraphicsExtractor")==.Some("net.minecraft.client.gui.GuiGraphicsExtractor")
+}
 priv fn ci_parse(file:JavaFile,ts:Vec<Token>)->Option<CISClass>{
     if ts.len()>16000{return .None}
     let at:Option<u64>=.None
@@ -56,7 +80,11 @@ priv fn ci_parse(file:JavaFile,ts:Vec<Token>)->Option<CISClass>{
     let p=open+1
     while p<end{
         if members.len()>=32{return .None}
-        let start=p;let static_=false
+        let start=p;let static_=false;let override_=false
+        if t(ts,p)=="@"{
+            if t(ts,p+1)!="Override"{return .None}
+            override_=true;p+=2
+        }
         while ct_modifier(t(ts,p)){if t(ts,p)=="static"{static_=true};p+=1}
         if t(ts,p)=="@"{return .None}
         let ctor=t(ts,p)==name&&t(ts,p+1)=="("
@@ -71,7 +99,8 @@ priv fn ci_parse(file:JavaFile,ts:Vec<Token>)->Option<CISClass>{
         if finish>=end{return .None}
         let body=Range{a:close+2,b:finish}
         if ctor&&!ci_ctor_only(ts,body){return .None}
-        let m=CISMember{java:written.clone(),rust:ct_snake(written),start,params:Range{a:par+1,b:close},body,constructor:ctor,static_,ret:if ctor{""}else{t(ts,p)}}
+        let m=CISMember{java:written.clone(),rust:ct_snake(written),start,params:Range{a:par+1,b:close},body,constructor:ctor,static_,ret:if ctor{""}else{t(ts,p)},override_}
+        if override_&&!ci_override(ts,m){return .None}
         for prior in members{if prior.rust==m.rust{return .None}}
         members.push(m);p=finish+1
     }
@@ -210,13 +239,12 @@ priv fn ci_method(c:CISClass,m:CISMember)->Option<(str,u64)>{
             if ct_writes(c.ts,m.body.a,m.body.b,java,true){if borrowed{return .None};prologue.push("let mut $rust = $rust;")}
         }
     }
-    if env.screen_draw_java==""{return .None}
-    // The draw object may not escape, be reassigned, be redeclared or become
-    // a Rust identifier collision. Refuse all writes to inherited proxies.
+    let receiver=cgr_explicit(c.ts,m.body,env.screen_draw_java,env.screen_draw_rust)?
+    env.screen_draw_java=receiver.java;env.screen_draw_rust=receiver.rust
+    // Keep the explicit helper scope's original temporary-name guard.
     for i in m.body.a..m.body.b{
         let token=t(c.ts,i)
-        if token==env.screen_draw_java&&t(c.ts,i+1)!="."{return .None}
-        if ident(token)&&token!=env.screen_draw_java&&(ct_snake(token)==env.screen_draw_rust||ct_snake(token).starts_with("hopper_screen_arg_")){return .None}
+        if ident(token)&&token!=env.screen_draw_java&&ct_snake(token).starts_with("hopper_screen_arg_"){return .None}
     }
     for field in ["width","height","font","minecraft"]{if ct_writes(c.ts,m.body.a,m.body.b,field){return .None}}
     let body=ct_body(c.ts,m.body.a,m.body.b,env,ret,m.body,0,false)?
@@ -249,6 +277,10 @@ priv fn ci_append(files:Vec<JavaFile>,mut out:Classes){
         // A local lookalike Graphics type or another source with the same
         // module name makes this class path ambiguous, never guessed.
         if ci_count(declarations,"GuiGraphicsExtractor")!=0||ci_count(declarations,"String")!=0{continue}
+        if ci_count(declarations,"Override")!=0{
+            let annotated=false;for m in c.members{if m.override_{annotated=true}}
+            if annotated{continue}
+        }
         let collision=false
         for f in files{if f.path!=c.path&&ct_module(f.path)==c.module{collision=true}}
         for (name,_) in out.files{if name==c.module{collision=true}}

@@ -55,7 +55,7 @@ pub fn resolve(target: str, game: Option<str>, max_jar: u64, private_requested: 
         },
     }
 }
-pub fn download(ready: ReadyRemote) -> Vec<u8> needs { Transport } fails { NetworkError } {
+pub fn download(ready: ReadyRemote,exact:bool=false) -> Vec<u8> needs { Transport } fails { NetworkError } {
     ensure_policy(ready.project,ready.private_port)?
     if ready.max_jar == 0u64 || ready.max_jar > MAX_FILE || ready.version.size > ready.max_jar {
         fail net_error(.TooLarge,"The version exceeds the configured JAR limit")
@@ -63,7 +63,8 @@ pub fn download(ready: ReadyRemote) -> Vec<u8> needs { Transport } fails { Netwo
     // Demand a usable digest before requesting the JAR. A missing manifest digest is not verified.
     let .Some(expected) = ready.version.sha512 else { fail net_error(.Integrity,"Modrinth supplied no SHA-512 digest for this file") }
     if !valid_sha512(expected) { fail net_error(.Integrity,"Modrinth supplied an invalid SHA-512 digest") }
-    let response = fetch(Request { purpose:.ModrinthFile,url:ready.version.file_url.clone(),limit:ready.max_jar })?
+    let request=Request { purpose:.ModrinthFile,url:ready.version.file_url.clone(),limit:ready.max_jar }
+    let response=if exact{fetch_exact_endpoint(request,"The selected publication")?}else{fetch(request)?}
     let bytes = expect_ok(response,"Modrinth")?
     if ready.version.size > 0u64 && bytes.len() != ready.version.size {
         fail net_error(.Integrity,"The downloaded file size does not match Modrinth")
@@ -122,12 +123,15 @@ fn source_policy(ready: ReadyRemote, source_license: str) fails { NetworkError }
 }
 // A caller independently verified this repository identity, not another
 // GitHub path. Strict starter requests cannot follow even same-host redirects.
-priv fn fetch_exact_repository(request:Request)->Response needs {Transport} fails {NetworkError}{
+priv fn fetch_exact_endpoint(request:Request,label:str)->Response needs {Transport} fails {NetworkError}{
     validate(request)?
     let response=Transport.send(request)?
     if response.body.len()>request.limit{fail net_error(.TooLarge,"Response exceeded the configured body limit")}
-    if response.status>=300u16&&response.status<400u16{fail net_error(.Integrity,"The independently verified repository redirected; refusing a different source endpoint")}
+    if response.status>=300u16&&response.status<400u16{fail net_error(.Integrity,"$label redirected; refusing a different endpoint")}
     response
+}
+priv fn fetch_exact_repository(request:Request)->Response needs {Transport} fails {NetworkError}{
+    fetch_exact_endpoint(request,"The independently verified repository")?
 }
 priv fn strict_source_ref(name:str)->bool{
     if name==""||name.len>1024u64||name.contains("..")||name.contains("@{")||name.ends_with(".")||name=="@"{return false}

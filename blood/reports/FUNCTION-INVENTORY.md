@@ -15,7 +15,7 @@ The parser uses Rust's `syn` syntax tree, not regular expressions that would mis
 
 ## Final rolling-wave audit
 
-All **831** pinned non-test Rust declarations now have an individually reviewed status: **354 implemented-tested**, **475 partial**, **2 not ported**, **0 unverified**. The first category is bounded to the stated evidence, not mathematical proof, and a reviewed absence or partial is not a complete port. See [front-door and generator gaps](PHASE3-FRONTIER.md), [class-writer evidence](../converter/CLASSES-EVIDENCE.md), and the full TSV. Retained original Rust template helpers are not counted as Blood-native implementations.
+All **831** pinned non-test Rust declarations now have an individually reviewed status: **355 implemented-tested**, **476 partial**, **0 not ported**, **0 unverified**. The first category is bounded to the stated evidence, not mathematical proof, and a reviewed absence or partial is not a complete port. See [front-door and generator gaps](PHASE3-FRONTIER.md), [class-writer evidence](../converter/CLASSES-EVIDENCE.md), and the full TSV. Retained original Rust template helpers are not counted as Blood-native implementations.
 
 Current ledger also includes exact AST/type utilities, native starter fixture/generator rendering, native default CLI and worker comparisons, original browser/private starter expansions, and bounded counted-reader evidence. The [conveyor](CONVEYOR.md) plans the outstanding work from this ledger; the separate upstream data-sync branch is tracked in [upstream-sync.json](upstream-sync.json).
 
@@ -24,3 +24,5 @@ The 2027-01-01 late integration review moved two previously recorded absences (c
 The next graphics/class-hook wave moves seven reviewed absences to scoped partial status: class drawing/graphics, contextual hook graphics, grouped drawing and wrappers, proven configuration persistence, and typed class fallback. See [wave proof](PARITY-WAVE-2027-01-01-GRAPHICS.md). No declaration is promoted to fully implemented-tested in this wave.
 
 The linked-class, scoped inheritance, lexical lifetimes, and grouping wave reviews eight remaining absent declarations: six become bounded partial and two small original helpers (end_of_text and can_be_typed) become implemented-tested with direct and actual converter evidence. This does not prove arbitrary original functionality or near-completion; 475 reviewed rows remain partial. See [wave proof](PARITY-WAVE-2027-01-01-LINKED.md).
+
+Wave 9 verifies the original generic reason-bearing class rejection helper and a scoped canonical collision-safe Graphics receiver. The former is exact and production wired; the latter remains partial. No declaration remains entirely unported in this ledger, but 476 partials still require broader parity and verification. See [receipts](PARITY-WAVE-2027-01-01-RECEIVERS.md).

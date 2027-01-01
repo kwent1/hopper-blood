@@ -560,3 +560,99 @@ python3 "$DIR/proof/scalar_text_synthetic.py" --assistant "$TOOL" \
 See [proof/translator-wave8-proof-summary.json](proof/translator-wave8-proof-summary.json)
 for original source spans, emitted Blood and exact oracle outputs,
 Unicode version, check results, regression counts and ledger digest.
+
+## Ninth wave: typed field projection and collection ownership
+
+The [collection field module](src/collection_fields.rs) adds a distinct
+**field-projection draft** for methods of local Rust structs. It does
+not invent or replace an entire receiver type. The generated Blood
+function takes exactly the touched, disjoint BTreeMap/BTreeSet/Vec fields
+as parameters (mutable for mutations), leaving all other owner fields
+in the actual integration's owner. Each draft carries a structured
+`field_projection` with original receiver name, Rust field types,
+Blood parameter names/types, opaque payload type parameters, alias
+source evidence, and the explicit adapter contract. These are not
+drop-in methods on an invented equivalent struct: connect the
+parameters to the real target's reviewed receiver fields.
+
+A bounded resolver checks actual local and explicit relative module
+aliases/re-exports inside the supplied source root. For example, the
+original `Frame` field `Vars<'a>` resolves through the actual
+`classes::writer` alias to `BTreeMap<&'a str, Var>`; `Field<'t>`
+and `At` resolve to their real tuple aliases. No external crate type
+layout is guessed, and opaque values retain generic type parameters,
+rather than fabricated structs. The adapter must instantiate them with
+their reviewed Blood representations, preserving original value and
+drop semantics (and Clone only where declared). Known custom Drop
+effects, unknown collection implementations, unresolved keys, loan
+violations, aliases without a proven collection shape and arbitrary
+receiver effects are refused.
+
+The admitted rules include map/set membership and removal, clearing,
+Vec truncation/ordered length tuples, explicit disjoint field mutations,
+and narrow Option entry insertion. A consumed Rust Option payload is
+a Blood `move` parameter with moved pattern binding, not a guessed
+clone. Borrowed map value accessors use `get_view` and explicitly state
+the map lender with `from`; string-field views keep that provenance.
+A static-string selection emits the selected immutable text value.
+Local supporting structs are emitted only for known simple field
+layouts. Full receiver-type conversion, arbitrary Result/iterator
+effects, AST/game-dependent methods, and lazy declaration stream
+materialization are outside this rule family.
+
+The read-only `type-source ROOT FILE.rs TYPE` command extracts a unique
+exact AST struct/enum/type-alias declaration and source span, using
+the tool's same bounded-root rules. It provides the type witnesses
+needed to compile original method oracles; it does not choose,
+resolve, or modify types in the source tree.
+
+**Actual original proof:** 12 original methods from five owner families
+now emit compiler-tested isolated field adapters:
+
+- `Frame::{declare,forget}`, including the real cross-file Vars alias;
+- `Config::{any,has,option}`;
+- `State::{constant,variable,cast,give_up}`;
+- `Class::has_method`;
+- `Written::{len,cut}`.
+
+The first ten are pending production ledger rows; the two Written
+rollback methods already have independently tested production
+implementations. The exact original full owner structs, their actual
+dependent type declarations, and all method bodies compiled with
+the pinned original tree-sitter and tree-sitter-java dependencies.
+The **3,212 original-derived comparison assertions**, across 77
+test groups in each Blood VM/native engine, checked persistent
+Frame state after each mutation, Config and State lookups, borrowed
+values, map membership including an empty method vector, complete
+rollback vector contents, and no change to untouched original
+receiver fields. Opaque payload tests use explicit normalized fixture
+value representations; they are not evidence that game/AST/ABI payload
+types have already been ported. The exact original Rust payloads
+were used in the independent oracle.
+
+The safe adapter emitter was checked with 24 Rust unit tests. Previous
+54 refusal/reference/compiler checks remain part of the regression
+suite. All earlier 44 actual draft bodies and the 14,799 prior verified
+input receipts remained unchanged; all 12 final projection draft
+bodies were byte-identical to their compiler-tested sources after
+the last refusal hardening. These are development-only draft
+capabilities, not a production migration count.
+
+Reproduce using the existing pinned Rust/Blood/Clang environment:
+```sh
+DIR=blood/tools/port-assistant
+TOOL="$PWD/$DIR/target/debug/hopper-port-assistant"
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/collection_projection_proof.py" --assistant "$TOOL" --upstream "$PWD" \
+  --blood "$(command -v blood)" --cargo "$(command -v cargo)" --out /tmp/field-proof-new
+```
+The proof uses the original lock in a private temporary Rust Cargo
+workspace, normalizes only its root package entry and builds offline.
+It needs the original pinned crates cached locally. An optional
+`--rust-target` path reuses a trusted compilation cache.
+
+See [proof/translator-wave9-proof-summary.json](proof/translator-wave9-proof-summary.json)
+for the exact original owner/type declarations, emitted field adapters,
+alias provenance, assertion receipts, previous-draft stability and
+ledger snapshot digest.

@@ -64,3 +64,34 @@ inside font width returns 48 and records one draw, matching real JVM output.
 Both generated source variants typecheck against the pinned official
 Horizon and Sunrise SDK crates. Nine unsafe/unsupported derivatives retain
 their refusals. [Reproducer](hud_scalar_helpers_differential.py).
+
+### Typed hook Graphics receiver and legacy callback
+
+The [receiver resolver](class_graphics_receiver.blood) follows the original
+`Hook::graphics` contract on the proved scoped HUD routes: a real Draw role
+with no conflicting Rust-normalized local binding obtains canonical
+`graphics`. It does not infer a draw context from a method name or rewrite
+textual markers. When an ordinary Java local is already normalized to
+`graphics`, a distinct earlier-proved native explicit borrower can still be
+used; the canonical name is not claimed available. If neither is distinct,
+the shared drawing scope remains unconverted. Non-drawing lambda role
+parameters are not falsely treated as emitted Rust locals.
+
+The same closed typed helper bridge now also admits the original Fabric
+`HudRenderCallback.EVENT.register` draw-role callback, requiring its exact
+import/registration, known graphics/font types and a complete supported
+scope. Draw replacement, lookalike registrations and unresolved shared
+receivers remain refusals. The modern HudElementRegistry route retains
+its safe explicit-alias fallback and the class helper's own parameter names.
+
+The [differential](class-graphics-receiver-differential-results.json)
+covers seven real-source HUD callbacks and one source-proved screen
+render helper. Modern and legacy canonical hooks match the original
+rendered code where the canonical name is free. Distinct-alias collisions
+preserve the actual original fallback rendering behavior. All eight
+runtime traces per target agree with the original compiled Rust and actual
+JVM recording API double. Both official SDK source checks use the real
+`RenderGuiPostEvent` and `ScreenRenderPostEvent` types. Eight invalid or
+unproved receiver/override inputs remain refused. This is scoped helper
+and hook-source evidence, not gameplay or complete Minecraft lifecycle.
+[Reproducer](class_graphics_receiver_differential.py).

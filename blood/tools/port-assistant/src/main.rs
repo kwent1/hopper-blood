@@ -1,5 +1,6 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
+mod collection_fields;
 mod enum_queries;
 mod option_dispatch;
 mod option_flow;
@@ -112,6 +113,8 @@ struct Found {
     local_names: BTreeSet<String>,
     glob_import: bool,
     local_functions: std::rc::Rc<BTreeMap<String, ItemFn>>,
+    local_items: std::rc::Rc<Vec<Item>>,
+    source_context: Option<(String, String)>,
 }
 fn last_path(p: &syn::Path) -> String {
     p.segments.last().map(|s| s.ident.to_string()).unwrap_or_default()
@@ -250,6 +253,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
         local_functions.remove(&name);
     }
     let local_functions = std::rc::Rc::new(local_functions);
+    let local_items = std::rc::Rc::new(items.to_vec());
     let qualify = |s: &str| {
         if prefix.is_empty() { s.to_owned() } else { format!("{prefix}::{s}") }
     };
@@ -270,6 +274,8 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                 local_names: local_names.clone(),
                 glob_import,
                 local_functions: local_functions.clone(),
+                local_items: local_items.clone(),
+                source_context: None,
             }),
             Item::Impl(im) => {
                 let o = if let Some((_, path, _)) = &im.trait_ {
@@ -306,6 +312,8 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             local_names: local_names.clone(),
                             glob_import,
                             local_functions: local_functions.clone(),
+                            local_items: local_items.clone(),
+                            source_context: None,
                         });
                     }
                 }
@@ -328,6 +336,8 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             local_names: local_names.clone(),
                             glob_import,
                             local_functions: local_functions.clone(),
+                            local_items: local_items.clone(),
+                            source_context: None,
                         });
                     }
                 }
@@ -346,6 +356,16 @@ fn parse(src: &str) -> Result<Vec<Found>, String> {
     let mut all = vec![];
     collect(&f.items, "", &BTreeMap::new(), &f.attrs, &mut all);
     Ok(all)
+}
+fn parse_context(src: &str, root: &str, path: &str) -> Result<Vec<Found>, String> {
+    let mut f = parse(src)?;
+    for decl in &mut f {
+        // Cross-file aliases only at the file's direct module level.
+        if decl.symbol.matches("::").count() <= usize::from(decl.kind == "method") {
+            decl.source_context = Some((root.into(), path.into()));
+        }
+    }
+    Ok(f)
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum K {
@@ -2038,6 +2058,8 @@ struct Draft {
     supporting_types: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     supporting_functions: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    field_projection: Option<collection_fields::Projection>,
 }
 fn draft(f: &Found, namespace: &str) -> Draft {
     let mut e = E {
@@ -2082,7 +2104,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     if e.issues.is_empty() {
         if let Some((code, supporting_types)) = enum_queries::emit(f, namespace) {
             return Draft {
-                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, supporting_functions:vec![], assumptions:vec![
+                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, supporting_functions:vec![],field_projection:None, assumptions:vec![
                     "Same-module enum/struct declarations are emitted. Read-only queries preserve source order; recognized map-entry methods have explicit mutable receiver adapters.".into(),
                     "Rust String and immutable &str map to Blood str; usize maps to u64. Review integration ownership and compiler-check the draft.".into(),
                     "No generated code is applied or considered parity until reviewed and differential-tested.".into()
@@ -2144,8 +2166,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     };
     if code.is_none() && !conditional.0 {
         if let Some((blood, supporting_functions)) = option_flow::emit(f, namespace) {
-            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions,
-            assumptions:vec![
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions,field_projection:None, assumptions:vec![
                 "Closed Option<String> flow; all captured strings are read-only and pieces are owned where retained.".into(),
                 "Same-module pure helpers are included only from their independently accepted actual AST draft. No recursive or unresolved calls.".into(),
                 "Unicode uppercase follows this Rust compiler's char property; verify compiler versions and run differential tests before integration.".into()
@@ -2154,9 +2175,19 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     }
     if code.is_none() && !conditional.0 {
         if let Some(blood) = scalar_text::emit(f, namespace) {
-            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],assumptions:vec![
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,assumptions:vec![
                 "Closed string-builder effects on local values only. Rust immutable strings become Blood str; scalar indices and byte indices remain distinct.".into(),
                 "Full Unicode case predicates and scalar expansions derive from this actual Rust compiler. Verify using the pinned toolchain and actual oracles.".into(),
+                "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+            ]};
+        }
+    }
+    if code.is_none() && !conditional.0 {
+        if let Some((blood, supporting_types, field_projection)) = collection_fields::emit(f, namespace) {
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types,supporting_functions:vec![],field_projection:Some(field_projection),assumptions:vec![
+                "Field-projection adapter: passes only the original touched, disjoint receiver fields. Preserve all other original owner fields.".into(),
+                "Opaque value types must be mapped to reviewed Blood payloads with equivalent value/drop/clone semantics. No unresolved field layout is guessed.".into(),
+                "Borrowed accessors carry lender provenance; do not replace view results with ownership-changing copies.".into(),
                 "No generated code is applied or considered parity until reviewed and differential-tested.".into()
             ]};
         }
@@ -2167,6 +2198,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
         issues: e.issues,
         supporting_types: vec![],
         supporting_functions: vec![],
+        field_projection: None,
         assumptions: vec![
             "Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),
             "usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),
@@ -2469,9 +2501,40 @@ fn verify(blood: &str, workspace: &str, rust: &str, other: &str, cases: &str) ->
         json!({"status":if a==b{"differential_equal"}else{"differential_mismatch"},"checks":checks,"cases_input":input,"rust":a,"blood":b,"review_required":true}),
     )
 }
+// Exact source spans for local AST type declarations (no resolution or
+// source mutation). Used to compile original type/declaration witnesses.
+fn type_source(src: &str, path: &str, name: &str) -> Result<Value, String> {
+    let file = syn::parse_file(src).map_err(|e| format!("Rust parse failed: {e}"))?;
+    fn visit(items: &[Item], prefix: &str, out: &mut Vec<(String, String, Span)>) {
+        for i in items {
+            let qualify = |n: &str| if prefix.is_empty() { n.to_owned() } else { format!("{prefix}::{n}") };
+            match i {
+                Item::Struct(t) => out.push((qualify(&t.ident.to_string()), "struct".into(), t.span())),
+                Item::Enum(t) => out.push((qualify(&t.ident.to_string()), "enum".into(), t.span())),
+                Item::Type(t) => out.push((qualify(&t.ident.to_string()), "alias".into(), t.span())),
+                Item::Mod(m) => {
+                    if let Some((_, items)) = &m.content {
+                        visit(items, &qualify(&m.ident.to_string()), out)
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut all = vec![];
+    visit(&file.items, "", &mut all);
+    let matches = all.iter().filter(|(n, _, _)| n == name).collect::<Vec<_>>();
+    if matches.len() != 1 {
+        return Err(format!("Expected unique exact type declaration, found {}", matches.len()));
+    }
+    let (n, k, s) = matches[0];
+    Ok(
+        json!({"rust_file":path,"rust_symbol":n,"kind":k,"start_line":s.start().line,"end_line":s.end().line,"source":span_text(src,*s)}),
+    )
+}
 fn real_main() -> Result<(), String> {
     let a: Vec<String> = env::args().skip(1).collect();
-    let value=match a.as_slice(){[mode,root,path]if mode=="inventory"=>{let s=source(root,path)?;json!(parse(&s)?.iter().map(|f|record(&s,path,f,None)).collect::<Vec<_>>())},[mode,root,path,namespace]if mode=="draft-all"=>{validate_ns(namespace)?;let s=source(root,path)?;json!(parse(&s)?.iter().map(|f|record(&s,path,f,Some(namespace))).collect::<Vec<_>>())},[mode,root,path,symbol,namespace]if mode=="draft"=>{validate_ns(namespace)?;let s=source(root,path)?;let f=parse(&s)?;let matches=f.iter().filter(|f|f.symbol==*symbol).collect::<Vec<_>>();if matches.len()!=1{return Err(format!("Expected unique exact symbol, found {}",matches.len()))}json!(record(&s,path,matches[0],Some(namespace)))},[mode,root,old,new,prefix]if mode=="diff"=>diff(root,old,new,prefix)?,[mode,blood,ws,rust,other,cases]if mode=="verify"=>verify(blood,ws,rust,other,cases)?,_=>return Err("Usage: hopper-port-assistant inventory ROOT FILE.rs | draft-all ROOT FILE.rs NAMESPACE | draft ROOT FILE.rs SYMBOL NAMESPACE | diff REPO OLD_REF NEW_REF PREFIX | verify ABS_BLOOD WORKSPACE ABS_RUST_ORACLE ABS_BLOOD_ORACLE CASES.json".into())};
+    let value=match a.as_slice(){[mode,root,path,name]if mode=="type-source"=>{let s=source(root,path)?;type_source(&s,path,name)?},[mode,root,path]if mode=="inventory"=>{let s=source(root,path)?;json!(parse(&s)?.iter().map(|f|record(&s,path,f,None)).collect::<Vec<_>>())},[mode,root,path,namespace]if mode=="draft-all"=>{validate_ns(namespace)?;let s=source(root,path)?;json!(parse_context(&s,root,path)?.iter().map(|f|record(&s,path,f,Some(namespace))).collect::<Vec<_>>())},[mode,root,path,symbol,namespace]if mode=="draft"=>{validate_ns(namespace)?;let s=source(root,path)?;let f=parse_context(&s,root,path)?;let matches=f.iter().filter(|f|f.symbol==*symbol).collect::<Vec<_>>();if matches.len()!=1{return Err(format!("Expected unique exact symbol, found {}",matches.len()))}json!(record(&s,path,matches[0],Some(namespace)))},[mode,root,old,new,prefix]if mode=="diff"=>diff(root,old,new,prefix)?,[mode,blood,ws,rust,other,cases]if mode=="verify"=>verify(blood,ws,rust,other,cases)?,_=>return Err("Usage: hopper-port-assistant inventory ROOT FILE.rs | type-source ROOT FILE.rs TYPE | draft-all ROOT FILE.rs NAMESPACE | draft ROOT FILE.rs SYMBOL NAMESPACE | diff REPO OLD_REF NEW_REF PREFIX | verify ABS_BLOOD WORKSPACE ABS_RUST_ORACLE ABS_BLOOD_ORACLE CASES.json".into())};
     println!("{}", serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?);
     if a.first().is_some_and(|x| x == "verify") && value["status"] != "differential_equal" {
         std::process::exit(2)
@@ -2504,6 +2567,37 @@ mod tests {
         draft(&functions[0], "proof.assistant")
     }
 
+    #[test]
+    fn typed_field_projection_keeps_aliases_views_and_move_boundaries() {
+        for src in [
+            r#"use std::collections::{BTreeMap,BTreeSet};type Name<'a>=(&'a str,usize);struct State<'a>{map:BTreeMap<Name<'a>,String>,set:BTreeSet<usize>}impl<'a> State<'a>{fn get(&self,k:Name<'a>)->Option<&String>{self.map.get(&k)}}"#,
+            r#"use std::collections::BTreeMap;type Alias<'a>=BTreeMap<&'a str,String>;struct State<'a>{map:Alias<'a>}impl<'a> State<'a>{fn clear(&mut self,k:&str){self.map.remove(k);}}"#,
+            r#"use std::collections::{BTreeMap,BTreeSet};struct Payload{n:u64}struct State{map:BTreeMap<String,Payload>,set:BTreeSet<String>}impl State{fn add(&mut self,k:&str,v:Option<Payload>,flag:bool){self.map.extend(v.map(|v|(k.to_string(),v)));self.set.extend(flag.then(||k.to_string()));}}"#,
+            r#"struct State{vals:Vec<usize>,other:Vec<usize>}impl State{fn cut(&mut self,(n,m): (usize,usize)){self.vals.truncate(n);self.other.truncate(m);}}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "draft", "{src}");
+            assert!(d.field_projection.is_some());
+        }
+        for src in [
+            r#"use foreign::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn clear(&mut self){self.map.clear();}}"#,
+            r#"use std::collections::BTreeMap;struct State{#[cfg(windows)]map:BTreeMap<String,String>}impl State{fn clear(&mut self){self.map.clear();}}"#,
+            r#"use std::collections::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn clear(&self){self.map.clear();}}"#,
+            r#"use std::collections::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn clear(&mut self){self.map.clear();external(self);}}"#,
+            r#"type A=B;type B=A;struct State{map:A}impl State{fn clear(&mut self){self.map.clear();}}"#,
+            r#"use std::collections::BTreeMap;struct Hidden;struct State{map:BTreeMap<Hidden,String>}impl State{fn has(&self,k:Hidden)->bool{self.map.contains_key(&k)}}"#,
+            r#"use std::collections::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn add(&mut self,k:&str,v:Option<String>){self.map.extend(v.map(|v|(k.to_string(),v)));self.map.extend(v.map(|v|(k.to_string(),v)));}}"#,
+            r#"use std::collections::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn add(&mut self,k:&str,v:Option<String>){self.map.extend(v.map(|v|{println!("side");(k.to_string(),v)}));}}"#,
+            r#"use std::collections::BTreeMap;struct Payload{}impl Drop for Payload{fn drop(&mut self){}}struct State{map:BTreeMap<String,Payload>}impl State{fn clear(&mut self){self.map.clear();}}"#,
+            r#"use std::collections::BTreeMap;struct State{map:BTreeMap<String,String>}impl State{fn has(&self,k:&str)->bool{self.map.contains_key(k)&&external(k)}}"#,
+        ] {
+            let fs = parse(src).unwrap();
+            let f = fs.iter().find(|f| f.symbol.starts_with("State::")).unwrap();
+            let d = draft(f, "proof.fields");
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none());
+        }
+    }
     #[test]
     fn scalar_builder_bounds_mutability_case_and_imports() {
         for src in [

@@ -554,6 +554,7 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
     if depth>0{
         let nested_roles=role_aliases(ts,Listener{a,b,params:[]},active,false)
         role_install(mut active,nested_roles)
+        owned_text_scoped_locals(ts,a,b,mut active)
     }
     let out=Output{}
     if depth>64{todo(mut out,raw(s,ts,a,b));out.unsafe_flow=true;return out}
@@ -595,7 +596,7 @@ priv fn body(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,outer_tail:bo
         }
         i=e
     }
-    if depth>0&&(flow_scope_lost(ctx,active,out)||local_scope_alias_lost(ctx,active,out)){
+    if depth>0&&(flow_scope_lost(ctx,active,out)||local_scope_alias_lost(ctx,active,out)||owned_text_scope_lost(ctx,active,out)){
         let inert=Output{};todo(mut inert,raw(s,ts,a,b));inert.unsafe_flow=may_leave(ts,a,b);return inert
     }
     out

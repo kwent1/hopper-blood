@@ -96,7 +96,7 @@ hopper-blood port ./original.jar --fetch-source --source-license MIT \
   --target horizon
 ```
 
-The explicit flag is for a local Modrinth-published JAR. Independently verify
+With a local JAR, the explicit flag requires a known Modrinth publication. Independently verify
 the linked repository's MIT license first. The canonical repository URL must
 match Modrinth's linked repository; both the registry/JAR license and the
 downloaded source archive must satisfy the existing complete canonical MIT
@@ -145,4 +145,62 @@ test-only TLS socket/CA routing shim into that copy and restores it):
 python3 blood/cli/proof/online_source_port_tls.py \
   --repo . --build-tree /path/to/disposable-checkout \
   --out /tmp/online-source-port-results.json
+```
+
+The same explicit online source route also accepts a Modrinth slug or link:
+
+```sh
+hopper-blood port https://modrinth.com/mod/EXAMPLE --fetch-source \
+  --source-license MIT --source-url https://github.com/OWNER/REPO \
+  --game 26.3 --target sunrise --out ./starter
+```
+
+Independently verify the linked repository's MIT terms before using this
+command. The native route first checks the project ID, canonical slug and
+repository/license, then uses the original Hopper version and primary-file
+selection (including `--game`). Every listed version must belong to that
+project; ambiguous version IDs, primary files, exact-file identities, and
+missing SHA-512/size are refused. The chosen CDN JAR is downloaded **once**,
+with no redirects, then its bytes are independently hashed and size-checked.
+The same validated bytes and class scan enter the strict MIT source-fitting and
+starter-generation path. Git-ref and archive redirects, mismatched repo or
+digest, contradictory/missing MIT notices and unsafe paths all refuse output.
+
+Remote receipt schema 3 records the selected Modrinth version ID, file name,
+CDN URL, byte size and measured original JAR SHA-512 as well as the selected
+source ref and measured source ZIP SHA-512. Local published requests retain
+their schema-2 receipt; independently digested offline requests retain
+schema 1. The source archive digest is a measurement, not an independent
+attestation of source/bytecode equality. No automated GitHub fetch is added to
+ordinary `port` without opt-in, and no stock SDK compile, game execution or
+installable package is claimed.
+
+The [remote linked-source CLI proof](proof/remote-source-port-results.json)
+executed four real native remote starter writes (tag-full and better HEAD,
+both targets, slug and link). The unchanged original Rust version selector
+picked exactly the same Fabric primary file despite an earlier NeoForge
+record, including explicit game selection, and original source fitting
+agreed on the selected source URL/game and ordered Java paths. Each success
+made exactly one CDN JAR request and verified the measured full SHA-512 and
+length. Across 48 original project members, 44 were byte-exact; the four
+copies of one existing Helper class module differed only in empty constructor
+spacing and Java-width wrapping addition. Fresh compiled Rust helpers matched
+401 nonoverflowing inputs each (1,604 paired cases). The receipt retains the
+actual source differences and does not claim complete ZIP or game equivalence.
+
+Both prior local source routes also passed (schema 2 and no CDN requests).
+Thirty-one no-output controls passed, including dot-segment slug refusal
+before network access, mismatch/ambiguity of project/version/primary file/
+hash/size, failed hash after an actual CDN request, redirects at every strict
+endpoint, canonical MIT/source repo/private/unsafe archive/rate-limit guards,
+and ordinary remote port without source opt-in (no GitHub request). There
+were 93 total authenticated loopback requests; 14 CDN request attempts
+include negative controls and the ordinary-path check, with exactly four
+verified successful remote source-project downloads. No live services were
+contacted.
+
+```sh
+python3 blood/cli/proof/remote_source_port_tls.py --repo . \
+  --build-tree /path/to/disposable-checkout \
+  --out /tmp/remote-source-port-results.json
 ```

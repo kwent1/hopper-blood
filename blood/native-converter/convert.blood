@@ -86,6 +86,7 @@ priv fn augment_native_selected_cached(pure:converter.Converted,request:converte
     let legacy=augment_native_classes_cached(pure,request.files,request.event_hooks.len()==0&&request.selected_resources.len()==0,mut cache)
     legacy.resource_fragments=request.selected_resources.clone()
     legacy=augment_closed_classes_cached(legacy,request,mut cache)
+    legacy=augment_stateful_classes_cached(legacy,request,mut cache)
     legacy=augment_retained_nested_lists_cached(legacy,request,mut cache)
     // Explicit custom event mappings and resources stay with the established
     // route. No source game is guessed when version-qualified input omits it.

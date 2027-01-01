@@ -503,13 +503,15 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         attempts+=1u64
         let rust=variable(name)
         if name==ctx.client||name==ctx.draw||name==ctx.event||name==ctx.callback||name==ctx.overlay||name==ctx.message||role_player(ctx,name)||role_level(ctx,name){i=e;continue}
-        let bad=false;let uses=0u64;let changed=false
+        let bad=false;let uses=0u64;let changed=false;let text_else=false
         for j in l.a..l.b{
             if t(ts,j)!=name||j==i+1u64{continue}
             let prior=if j>0u64{t(ts,j-1)}else{""}
             let next=t(ts,j+1)
             if prior=="."{continue}
-            if j<i+1u64||ident(prior)&&prior!="return"||prior=="++"||prior=="--"{bad=true;break}
+            let direct_else=prior=="else"&&next=="."&&(ty=="MutableComponent"||ty=="MutableText")
+            if direct_else{text_else=true}
+            if j<i+1u64||ident(prior)&&prior!="return"&&!direct_else||prior=="++"||prior=="--"{bad=true;break}
             if next=="="||next=="++"||next=="--"||t(ts,j+2)=="="&&(next=="+"||next=="-"||next=="*"||next=="/"||next=="%"||next=="&"||next=="|"||next=="^"){
                 if !(prior==";"||prior=="{"||prior=="}"){bad=true;break}
                 changed=true
@@ -526,6 +528,7 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
             active.sunrise=true
             if hook_expression(ts,r,active) is .Some(sv)&&hook_decl_kind(ty,sv) is .Some(sun)&&sun.kind==value.kind&&sun.owned==value.owned{
                 let unique=value.kind=="Text"&&owned_text_local(ts,l,i,e,ty,name,active,value)
+                if text_else&&!unique{i=e;continue}
                 locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64&&!unique,mutable:changed||unique,unique_text:unique})
             }
         }
