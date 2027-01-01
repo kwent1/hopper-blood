@@ -136,3 +136,22 @@ deducing runtime correctness from matching counts. Newly generated receipts
 carry these exact field lists and the queue routes count-equal differences
 to separate projection lanes. Sixteen queue/projection tests pass, including
 typed JSON equality, stale hashes and inconsistent projection refusal.
+
+### Fail the integration gate on a recorded corpus regression
+
+```sh
+python blood/reports/corpus_gate.py \
+  --before blood/reports/full-original-corpus-wave13.json \
+  --after blood/reports/full-original-corpus-wave14.json \
+  --out /tmp/corpus-gate.json
+```
+
+The gate refuses missing/duplicate inputs, drift in capture or original/native
+baseline hashes, timeouts, contradictory previous counts, original/native
+exit mismatches, lost byte-exact reports and lower converted or class-file
+counts. A gate failure requires explicit isolated investigation, never a
+silent override. [Actual wave14 gate](corpus-gate-wave14.json) passed all 363
+inputs with no recorded errors/regressions. All 26 queue, projection and gate
+unit tests pass. This does not prove semantic parity when reports differ;
+the other compiler/JVM, native runtime, stock SDK and gameplay boundaries
+remain as documented.
