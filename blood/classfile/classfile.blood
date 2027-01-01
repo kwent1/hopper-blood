@@ -26,14 +26,15 @@ const NEOFORGE_MOD: str = "Lnet/neoforged/fml/common/Mod;"
 @derive(Eq, Show)
 pub struct ParseError { pub message: str }
 
-priv enum Const {
-    Utf8(str)
-    Class(u16)
-    Text(u16)
-    MemberRef(u16, u16)
-    NameAndType(u16)
-    Other
+// Compact checked constant-pool slots. Each u64 is one tag, a u32 operand
+// (UTF8 raw offset or first u16 index), and a u16 operand (UTF8 length or
+// second index). No string ownership before a name is actually consumed.
+priv fn cp_slot(tag:u8,a:u32=0u32,b:u16=0u16)->u64{
+    (tag.to_u64()<<48u64)|(a.to_u64()<<16u64)|b.to_u64()
 }
+priv fn cp_tag(s:u64)->u8{(s>>48u64).to_u8()}
+priv fn cp_a(s:u64)->u32{((s>>16u64)&4294967295u64).to_u32()}
+priv fn cp_b(s:u64)->u16{(s&65535u64).to_u16()}
 
 /// Cursor bounds only. Attribute bodies are not copied; method bytecode is not interpreted as instructions.
 @derive(Copy)
@@ -71,50 +72,72 @@ pub fn one_line(text: str) -> str {
     out
 }
 
-priv fn pool_read(mut r: Reader, data: [u8]) -> Vec<Const> fails { ParseError } {
-    let count = r.u2(data)?.to_u64()
-    let pool: Vec<Const> = [.Other]
-    while pool.len() < count {
-        let tag = r.u1(data)?
-        let c: Const = match tag {
-            1 => {
-                let len = r.u2(data)?.to_u64()
-                let p = r.span(len)?
-                .Utf8(one_line(std.text.from_utf8_lossy(data[p.0..p.1])))
+priv const PRINTABLE_ASCII:std.bytes.ByteSet=std.bytes.ByteSet.range(32u8,126u8)
+priv fn normalized_bytes(raw:[u8])->str{
+    // This exact set is valid UTF8 without a Unicode Cc scalar, so one_line
+    // is identity. The checked converter copies once. All other byte shapes
+    // retain the original lossy decoding and Unicode Cc substitutions.
+    if PRINTABLE_ASCII.find_first_not(raw,0u64) is .None{
+        return std.bytes.to_str_ascii(raw) catch{_=>one_line(std.text.from_utf8_lossy(raw))}
+    }
+    one_line(std.text.from_utf8_lossy(raw))
+}
+
+priv fn pool_read(mut r:Reader,data:[u8])->Vec<u64> fails {ParseError}{
+    let count=r.u2(data)?.to_u64()
+    let pool:Vec<u64>=Vec.with_capacity<u64>(count+1u64)
+    pool.push(0u64)
+    while pool.len()<count{
+        let tag=r.u1(data)?
+        let c=match tag{
+            1=>{
+                let len=r.u2(data)?
+                let p=r.span(len.to_u64())?
+                // A class pool has <=65534 declared constants and each
+                // costs <=65538 bytes (u16 UTF8 length plus tag+length).
+                // Header starts at offset 10; the LAST UTF8 payload START
+                // is <2^32 even at max preceding constants. The scanner's
+                // actual file ceiling is much smaller (8MiB).
+                cp_slot(1u8,p.0.to_u32(),len)
             }
-            3 | 4 => { let _ = r.u4(data)?; .Other }
-            5 | 6 => { let _ = r.span(8)?; pool.push(.Other); .Other }
-            7 => .Class(r.u2(data)?)
-            8 => .Text(r.u2(data)?)
-            9 | 10 | 11 => {
-                let owner = r.u2(data)?
-                .MemberRef(owner, r.u2(data)?)
+            3|4=>{let _=r.u4(data)?;0u64}
+            5|6=>{let _=r.span(8)?;pool.push(0u64);0u64}
+            7|8=>cp_slot(tag,r.u2(data)?.to_u32())
+            9|10|11=>{
+                let owner=r.u2(data)?
+                cp_slot(tag,owner.to_u32(),r.u2(data)?)
             }
-            12 => {
-                let name = r.u2(data)?
-                let _ = r.u2(data)?
-                .NameAndType(name)
+            12=>{
+                let name=r.u2(data)?
+                let _=r.u2(data)?
+                cp_slot(12u8,name.to_u32())
             }
-            15 => { let _ = r.u1(data)?; let _ = r.u2(data)?; .Other }
-            16 | 19 | 20 => { let _ = r.u2(data)?; .Other }
-            17 | 18 => { let _ = r.u2(data)?; let _ = r.u2(data)?; .Other }
-            _ => fail ParseError { message: "unknown constant pool tag" }
+            15=>{let _=r.u1(data)?;let _=r.u2(data)?;0u64}
+            16|19|20=>{let _=r.u2(data)?;0u64}
+            17|18=>{let _=r.u2(data)?;let _=r.u2(data)?;0u64}
+            _=>fail ParseError{message:"unknown constant pool tag"}
         }
-        pool.push(move c)
+        pool.push(c)
     }
     move pool
 }
-
-priv fn utf8(pool: Vec<Const>, i: u16, mut l: hopper.limits.Limits) -> Option<str> {
-    if i.to_u64() < pool.len() && pool[i.to_u64()] is .Utf8(text) {
-        if l.name(text) { return .Some(text.clone()) }
-    }
+priv fn pool_text(data:[u8],pool:Vec<u64>,i:u16)->Option<str>{
+    if i.to_u64()>=pool.len(){return .None}
+    let slot=pool[i.to_u64()]
+    if cp_tag(slot)!=1u8{return .None}
+    let a=cp_a(slot).to_u64()
+    let b=a+cp_b(slot).to_u64()
+    .Some(normalized_bytes(data[a..b]))
+}
+priv fn utf8(data:[u8],pool:Vec<u64>,i:u16,mut l:hopper.limits.Limits)->Option<str>{
+    let .Some(text)=pool_text(data,pool,i) else{return .None}
+    if l.name(text){return .Some(move text)}
     .None
 }
-
-priv fn class_name(pool: Vec<Const>, i: u16, mut l: hopper.limits.Limits) -> Option<str> {
-    if i.to_u64() < pool.len() && pool[i.to_u64()] is .Class(n) {
-        if utf8(pool, n, mut l) is .Some(s) { return .Some(s.replace("/", ".")) }
+priv fn class_name(data:[u8],pool:Vec<u64>,i:u16,mut l:hopper.limits.Limits)->Option<str>{
+    if i.to_u64()<pool.len()&&cp_tag(pool[i.to_u64()])==7u8{
+        let n=cp_a(pool[i.to_u64()]).to_u16()
+        if utf8(data,pool,n,mut l) is .Some(s){return .Some(s.replace_ascii_byte(47u8,46u8))}
     }
     .None
 }
@@ -199,15 +222,15 @@ priv fn classes(a: Annotation, mut out: Vec<str>) {
     }
 }
 
-priv fn element(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits, depth: u64) -> Value fails { ParseError } {
+priv fn element(mut r: Reader, data: [u8], pool: Vec<u64>, mut l: hopper.limits.Limits, depth: u64) -> Value fails { ParseError } {
     if depth == 0 { fail ParseError { message: TOO_DEEP } }
     let deeper = depth - 1
     let tag = r.u1(data)?
     let out = Value {}
     match tag {
-        's' => out.flat.push(utf8(pool, r.u2(data)?, mut l) ?? "")
+        's' => out.flat.push(utf8(data,pool, r.u2(data)?, mut l) ?? "")
         'c' => {
-            let raw = utf8(pool, r.u2(data)?, mut l) ?? ""
+            let raw = utf8(data,pool, r.u2(data)?, mut l) ?? ""
             let s = trim_arrays(raw)
             if s.starts_with("L") && s.ends_with(";") {
                 let cls: str = s[1..s.len() - 1].clone()
@@ -218,7 +241,7 @@ priv fn element(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limit
         'B' | 'C' | 'D' | 'F' | 'I' | 'J' | 'S' | 'Z' => { let _ = r.u2(data)? }
         'e' => {
             let _ = r.u2(data)?
-            out.flat.push(utf8(pool, r.u2(data)?, mut l) ?? "")
+            out.flat.push(utf8(data,pool, r.u2(data)?, mut l) ?? "")
         }
         '@' => {
             let a = annotation(mut r, data, pool, mut l, deeper)?
@@ -237,26 +260,26 @@ priv fn element(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limit
     move out
 }
 
-priv fn annotation(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits, depth: u64) -> Annotation fails { ParseError } {
-    let ty = utf8(pool, r.u2(data)?, mut l) ?? ""
+priv fn annotation(mut r: Reader, data: [u8], pool: Vec<u64>, mut l: hopper.limits.Limits, depth: u64) -> Annotation fails { ParseError } {
+    let ty = utf8(data,pool, r.u2(data)?, mut l) ?? ""
     let count = r.u2(data)?
     let values: Vec<Pair> = []
     for _ in 0..count.to_u64() {
-        let key = utf8(pool, r.u2(data)?, mut l) ?? ""
+        let key = utf8(data,pool, r.u2(data)?, mut l) ?? ""
         let v = element(mut r, data, pool, mut l, depth)?
         values.push(Pair { key, value: v })
     }
     Annotation { ty, values }
 }
 
-priv fn attributes(mut r: Reader, data: [u8], pool: Vec<Const>, mut l: hopper.limits.Limits) -> Vec<Annotation> fails { ParseError } {
+priv fn attributes(mut r: Reader, data: [u8], pool: Vec<u64>, mut l: hopper.limits.Limits) -> Vec<Annotation> fails { ParseError } {
     let out: Vec<Annotation> = []
     let n = r.u2(data)?
     for _ in 0..n.to_u64() {
         let name = r.u2(data)?
         let len = r.u4(data)?
         let body = r.span(len.to_u64())?
-        let ty = utf8(pool, name, mut l) ?? ""
+        let ty = utf8(data,pool, name, mut l) ?? ""
         if ty == "RuntimeInvisibleAnnotations" || ty == "RuntimeVisibleAnnotations" {
             let a = Reader { at: body.0, end: body.1 }
             let count = a.u2(data)?
@@ -300,34 +323,36 @@ pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { Parse
     let pool = pool_read(mut r, data)?
     let info = ClassInfo {}
     for c in pool {
-        match c {
-            .Class(n) => {
-                if utf8(pool, n, mut l) is .Some(s) {
-                    let bare = strip_object(trim_arrays(s))
-                    if bare.len() > 1 { info.refs.push(Ref { class: bare.replace("/", "."), member: .None }) }
+        match cp_tag(c) {
+            7u8 => {
+                if utf8(data,pool,cp_a(c).to_u16(),mut l) is .Some(s){
+                    let bare=strip_object(trim_arrays(s))
+                    if bare.len()>1{info.refs.push(Ref{class:bare.replace_ascii_byte(47u8,46u8),member:.None})}
                 }
             }
-            .MemberRef(owner, nat) => {
-                // Call class_name first, even when nat is invalid, because this also accounts for the name.
-                if class_name(pool, owner, mut l) is .Some(cls) {
-                    if nat.to_u64() < pool.len() && pool[nat.to_u64()] is .NameAndType(name) {
-                        if utf8(pool, name, mut l) is .Some(s) {
-                            info.refs.push(Ref { class: cls.clone(), member: .Some(s.clone()) })
+            9u8|10u8|11u8 => {
+                // Owner lookup/charge is first, even if NameAndType is invalid.
+                if class_name(data,pool,cp_a(c).to_u16(),mut l) is .Some(cls){
+                    let nat=cp_b(c).to_u64()
+                    if nat<pool.len()&&cp_tag(pool[nat])==12u8{
+                        let name=cp_a(pool[nat]).to_u16()
+                        if utf8(data,pool,name,mut l) is .Some(s){
+                            info.refs.push(Ref{class:move cls,member:.Some(move s)})
                         }
                     }
                 }
             }
-            .Text(n) => {
-                if n.to_u64() < pool.len() && pool[n.to_u64()] is .Utf8(s) {
-                    if name_like(s) && l.name(s) { info.texts.push(s.clone()) }
+            8u8 => {
+                if pool_text(data,pool,cp_a(c).to_u16()) is .Some(s){
+                    if name_like(s)&&l.name(s){info.texts.push(move s)}
                 }
             }
-            _ => ()
+            _=>()
         }
     }
     let _ = r.u2(data)?
     let this = r.u2(data)?
-    info.name = class_name(pool, this, mut l) ?? ""
+    info.name = class_name(data,pool, this, mut l) ?? ""
     let _ = r.u2(data)?
     let interfaces = r.u2(data)?
     let _ = r.span(interfaces.to_u64() * 2)?
@@ -339,7 +364,7 @@ pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { Parse
             let _ = r.u2(data)?
             let desc = r.u2(data)?
             if pass == 1 {
-                let p = neoforge_params(utf8(pool, desc, mut l) ?? "")
+                let p = neoforge_params(utf8(data,pool, desc, mut l) ?? "")
                 for cls in p {
                     if !l.name(cls) { break }
                     info.refs.push(Ref { class: cls.clone(), member: .None })
@@ -383,4 +408,38 @@ pub fn parse(data: [u8], mut l: hopper.limits.Limits) -> ClassInfo fails { Parse
         info.mixin = .Some(MixinInfo { targets: m.targets.clone(), methods })
     }
     move info
+}
+
+
+// Packed CP regression: no Unicode Cc or malformed UTF8 semantics changed.
+test "packed UTF8 normalization exactly matches eager one_line" {
+    for b in 0u64..256u64 {
+        let data:Vec<u8>=[b.to_u8()]
+        assert normalized_bytes(data)==one_line(std.text.from_utf8_lossy(data))
+    }
+    assert normalized_bytes(b"ASCII! / Class")==one_line(std.text.from_utf8_lossy(b"ASCII! / Class"))
+    assert normalized_bytes(b"\x00\x7f")==one_line(std.text.from_utf8_lossy(b"\x00\x7f"))
+    assert normalized_bytes(b"\xc2\x80\xc2\x9f")==one_line(std.text.from_utf8_lossy(b"\xc2\x80\xc2\x9f"))
+    assert normalized_bytes(b"\xe2\x80\xa8")==one_line(std.text.from_utf8_lossy(b"\xe2\x80\xa8"))
+    assert normalized_bytes(b"\xff\xe2\x82")==one_line(std.text.from_utf8_lossy(b"\xff\xe2\x82"))
+    assert normalized_bytes(b"\xf0\x9f\x98\x80")==one_line(std.text.from_utf8_lossy(b"\xf0\x9f\x98\x80"))
+}
+test "packed slots retain repeated charges and malformed wide slot behavior" {
+    let data:Vec<u8>=[0u8,4u8,1u8,0u8,3u8,65u8,47u8,66u8,7u8,0u8,1u8,1u8,0u8,2u8,255u8,10u8]
+    let cursor=Reader{at:0u64,end:data.len()}
+    let pool=pool_read(mut cursor,data)?
+    assert cursor.at==data.len()&&pool.len()==4u64
+    let limits=hopper.limits.Limits.default()
+    let before=limits.class_names
+    assert class_name(data,pool,2u16,mut limits)==.Some("A.B")
+    let once=limits.class_names
+    assert class_name(data,pool,2u16,mut limits)==.Some("A.B")
+    assert once-limits.class_names==before-once
+    assert pool_text(data,pool,3u16)==.Some(one_line(std.text.from_utf8_lossy([255u8,10u8])))
+    assert utf8(data,pool,0u16,mut limits) is .None
+    // Old parser accepts final-slot long/double overrun in its pool length.
+    let wide:Vec<u8>=[0u8,2u8,5u8,0u8,0u8,0u8,0u8,0u8,0u8,0u8,0u8]
+    let rc=Reader{at:0u64,end:wide.len()}
+    let wp=pool_read(mut rc,wide)?
+    assert wp.len()==3u64&&rc.at==wide.len()&&cp_tag(wp[2])==0u8
 }
