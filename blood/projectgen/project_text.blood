@@ -5,6 +5,12 @@ pub struct Invalid {pub message:str}
 pub struct File {pub path:str,pub bytes:Vec<u8>}
 pub struct Project {pub id:str,pub files:Vec<File>}
 pub fn text_file(path:str,text:str)->File {File{path:path.clone(),bytes:std.bytes.of_str(text)}}
+// Fresh renderer output owns its UTF-8 storage. Transfer that buffer to the
+// project instead of allocating another full copy (inline/static text still
+// receives the usual owned bytes through the standard-library conversion).
+fn text_file_owned(path:str,move text:str)->File {
+    File{path:path.clone(),bytes:std.bytes.Bytes.into_vec(std.text.into_bytes(move text))}
+}
 priv fn plain_scalar(c: u32) -> bool {
     c < 128 && std.text.is_ascii_alnum(c.to_u8())
 }
