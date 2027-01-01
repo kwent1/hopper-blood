@@ -35,3 +35,12 @@ route. It recognizes `field += N` for canonical positive N in 2..2147483647
 with the exact independent guard/equality/chat/reset and whole inventory.
 The new certified profile does not broaden ordinary incomplete starter ports.
 See the proof for exact actual stock outcomes on each target.
+
+The actual positive-stride profile is now stock verified on both targets:
+Horizon stride-two and Sunrise all four boundary/representative stride values.
+The [stock source-only artifacts](../artifacts/autoport-stride/README.md)
+contain independently checked exact candidate bytes plus only official SDK
+uses metadata (and Horizon's actual generated Cargo.lock). The profile's
+[Horizon stock proof](../generator/proof/autoport-stride-stock-horizon-results.json)
+and [Sunrise stock proof](../generator/proof/autoport-stride-stock-sunrise-results.json)
+record official fit exit 0, no overwrite, and no gameplay claim.
