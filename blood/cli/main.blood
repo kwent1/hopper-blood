@@ -341,7 +341,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         return 0u8
     }
     if a.verb==.Worker && worker_native_requested(){
-        return native_worker(words)
+        return provide {std.tasks.PoolTasks}{native_worker(words)}
     }
     if a.verb==.PortSource{return provide {java_ast.ParserC}{native_offline_source_port(a)}}
     if a.verb==.Port&&a.source_archive is .Some{return provide {java_ast.ParserC}{native_published_port(a)}}

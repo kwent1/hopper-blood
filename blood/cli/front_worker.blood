@@ -248,12 +248,15 @@ fn worker_job(child:WorkerChild,line:[u8],budget:u64)->u8 needs {std.sys.Fs,std.
     }
     supervised_job(child,line,budget)?
 }
-fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process} fails {FrontError,std.sys.IoError,hopper.network.NetworkError,hopper.checker.LibraryError}{
+fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.tasks.Tasks} fails {FrontError,std.sys.IoError,hopper.network.NetworkError,hopper.checker.LibraryError}{
     if args.len()<2u64{fail front_error("worker needs the folder for the jars it keeps")}
     let .Some(root)=std.sys.Env.var("HOPPER_BLOOD_WORKER_REPORT_DIR") else{fail front_error("Set HOPPER_BLOOD_WORKER_REPORT_DIR to an existing private output directory")}
     let lib=cli_library_dir(if args.len()>2u64{.Some(args[2].clone())}else{.None})
-    // Match the Rust startup ordering: establish a usable library, cache and report root before reading jobs.
-    let _=hopper.checker.Library.load(lib)?
+    // Match the original eager validation ordering. The supervisor never
+    // uses the full Entry/index value; only Ready children scan JARs.
+    // Validate *every* mapping via the same ordered parallel parser used
+    // for folder conversion, including irrelevant malformed files.
+    let _=hopper.checker.load_event_hook_refs(lib)?
     let capacity=worker_capacity()?
     let cache=worker_cache_root(args[1],capacity)?
     let _=worker_output(root,std.path.join(root,"worker-preflight.json"))?
@@ -283,7 +286,7 @@ fn worker_stream(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,
     }
     0u8
 }
-fn native_worker(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process}{
+fn native_worker(args:Vec<str>)->u8 needs {std.sys.Env,std.sys.Fs,std.sys.Stdio,std.sys.Process,std.tasks.Tasks}{
     try {worker_stream(args)?}catch{
         FrontError{message}=>{std.sys.Stdio.eprintln(message);1u8},
         hopper.checker.LibraryError{path,message}=>{std.sys.Stdio.eprintln("$path: $message");1u8},
