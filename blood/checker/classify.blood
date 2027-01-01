@@ -70,10 +70,25 @@ const MAPPED_CLASS_PREFIXES:Vec<str>=[
         "fuzs.forgeconfigapiport.", "dev.architectury.", "eu.midnightdust.lib.",
         "com.electronwill.nightconfig.",
     ]
-pub fn map_class(l:Library,class:str)->bool{
-    for p in MAPPED_CLASS_PREFIXES{if class.starts_with(p){return true}}
-    l.is_known_class(class)
+pub trait HorizonLookup{
+    fn horizon_known(l:Self,class:str)->bool;
+    fn horizon_find(l:Self,class:str,member:Option<str>)->Vec<u64>;
+    fn horizon_mixin(l:Self,class:str,member:Option<str>)->Vec<u64>;
+    fn horizon_id(l:Self,at:u64)->str;
+    fn horizon_row(l:Self,at:u64,r:Ref,via:str)->Mapped;
 }
+impl HorizonLookup for Library{
+    fn horizon_known(l:Self,class:str)->bool{l.is_known_class(class)}
+    fn horizon_find(l:Self,class:str,member:Option<str>)->Vec<u64>{l.find_indices(class,member)}
+    fn horizon_mixin(l:Self,class:str,member:Option<str>)->Vec<u64>{l.find_mixin_indices(class,member,.Horizon)}
+    fn horizon_id(l:Self,at:u64)->str{l.entries[at].id.clone()}
+    fn horizon_row(l:Self,at:u64,r:Ref,via:str)->Mapped{row(l.entries[at],r,via,.Horizon)}
+}
+fn map_class_horizon<L:HorizonLookup>(l:L,class:str)->bool{
+    for p in MAPPED_CLASS_PREFIXES{if class.starts_with(p){return true}}
+    HorizonLookup.horizon_known(l,class)
+}
+pub fn map_class(l:Library,class:str)->bool{map_class_horizon(l,class)}
 pub fn compat_target(class: str) -> bool {
     let prefixes: Vec<str> = [
         "net.minecraft.", "com.mojang.", "net.fabricmc.", "net.neoforged.", "java.", "javax.",
@@ -174,6 +189,11 @@ fn add_index_rows(mut rows:Vec<Mapped>,mut seen:std.Set<str>,l:Library,indices:V
         if seen.insert(e.id.clone()){rows.push(row(e,r,via,target))}
     }
 }
+fn add_horizon_index_rows<L:HorizonLookup>(mut rows:Vec<Mapped>,mut seen:std.Set<str>,l:L,indices:Vec<u64>,r:Ref,via:str){
+    for at in indices{
+        if seen.insert(HorizonLookup.horizon_id(l,at)){rows.push(HorizonLookup.horizon_row(l,at,r,via))}
+    }
+}
 fn dedup_text(items: Vec<str>) -> Vec<str> {
     let out = items.clone()
     out.sort()
@@ -193,10 +213,10 @@ pub fn classify(l: Library, input: Input) -> Classification {
     let own=input.own_classes.clone();if !own_sorted{own.sort()}
     classify_ordered(l,input,refs,own)
 }
-fn classify_calls(l:Library,refs:Vec<Ref>,own:Vec<str>)->CallRows {
+fn classify_calls<L:HorizonLookup>(l:L,refs:Vec<Ref>,own:Vec<str>)->CallRows {
     let matched = std.Set.new<str>()
     for r in refs {
-        if r.member is .Some && l.find_indices(r.class, r.member).len() > 0u64 {
+        if r.member is .Some && HorizonLookup.horizon_find(l,r.class,r.member).len() > 0u64 {
             let _ = matched.insert(r.class.clone())
         }
     }
@@ -208,16 +228,16 @@ fn classify_calls(l:Library,refs:Vec<Ref>,own:Vec<str>)->CallRows {
     let unknown_class:Option<str>=.None
     let unknown_members:Vec<str>=[]
     for r in refs {
-        if !map_class(l, r.class) { continue }
+        if !map_class_horizon(l,r.class) { continue }
         if r.member is .None && matched.contains_str(r.class) { continue }
-        let found = l.find_indices(r.class, r.member)
+        let found = HorizonLookup.horizon_find(l,r.class,r.member)
         if found.len() > 0u64 {
-            add_index_rows(mut rows,mut seen_rows,l,found,r,"call",.Horizon)
+            add_horizon_index_rows(mut rows,mut seen_rows,l,found,r,"call")
             continue
         }
         if (try own.binary_search(r.class)) is .Ok{continue}
         if unknown_class is .Some(class)&&class!=r.class{
-            if unknown_members.len()>0u64||!l.is_known_class(class){
+            if unknown_members.len()>0u64||!HorizonLookup.horizon_known(l,class){
                 unknown_rows.push(Unknown{class:class.clone(),members:move unknown_members})
             }
             unknown_members=[];unknown_class=.None
@@ -228,7 +248,7 @@ fn classify_calls(l:Library,refs:Vec<Ref>,own:Vec<str>)->CallRows {
         }
     }
     if unknown_class is .Some(class){
-        if unknown_members.len()>0u64||!l.is_known_class(class){unknown_rows.push(Unknown{class:class.clone(),members:move unknown_members})}
+        if unknown_members.len()>0u64||!HorizonLookup.horizon_known(l,class){unknown_rows.push(Unknown{class:class.clone(),members:move unknown_members})}
     }
     unknown_rows.sort_by { (a: Unknown, b: Unknown) -> std.Ordering =>
         if a.members.len() != b.members.len() { b.members.len().cmp(a.members.len()) } else { a.class.cmp(b.class) }
@@ -271,7 +291,7 @@ fn classify_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->Classific
 // The worker's final report has always been Horizon-only. Reuse the exact
 // ordered calls/unknowns, target mixin resolution and judge. Never allocate
 // the unused Sunrise row/seen/unknown vectors in this explicit typed route.
-pub fn classify_horizon(l:Library,input:Input)->HorizonClassification{
+pub fn classify_horizon<L:HorizonLookup>(l:L,input:Input)->HorizonClassification{
     let refs_sorted=true
     for i in 1u64..input.refs.len(){if input.refs[i-1u64].cmp(input.refs[i]) is .Greater{refs_sorted=false;break}}
     let own_sorted=true
@@ -281,14 +301,16 @@ pub fn classify_horizon(l:Library,input:Input)->HorizonClassification{
     let own=input.own_classes.clone();if !own_sorted{own.sort()}
     classify_horizon_ordered(l,input,refs,own)
 }
-fn classify_horizon_ordered(l:Library,input:Input,refs:Vec<Ref>,own:Vec<str>)->HorizonClassification{
+fn classify_horizon_ordered<L:HorizonLookup>(l:L,input:Input,refs:Vec<Ref>,own:Vec<str>)->HorizonClassification{
     let CallRows{rows,seen_rows,unknown_rows}=move classify_calls(l,refs,own)
     let targets:Vec<str>=[];let compat:Vec<str>=[];let unknown_mixins:Vec<str>=[]
     for name in dedup_text(input.mixin_targets){
         let r=split_key(name)
         if compat_target(r.class){compat.push(name.clone());continue}
         targets.push(name.clone())
-        add_target_mixin(l,r,name,mut rows,mut seen_rows,mut unknown_mixins,.Horizon)
+        let found=HorizonLookup.horizon_mixin(l,r.class,r.member)
+        if found.len()==0u64{unknown_mixins.push(name.clone())}
+        add_horizon_index_rows(mut rows,mut seen_rows,l,found,r,"mixin")
     }
     sort_rows(mut rows)
     let verdict=judge(input,rows,unknown_rows.len(),unknown_mixins.len(),targets.len(),compat.len(),.Horizon)

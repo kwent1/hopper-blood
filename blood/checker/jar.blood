@@ -131,7 +131,7 @@ fn own_classes(ar: zip.IndexedArchive, mut read: Reading) {
         }
     }
 }
-fn note_class(library: Library, mut read: Reading, cls: hopper.classfile.ClassInfo, mut limits: hopper.limits.Limits) {
+fn note_class<L:HorizonLookup>(library:L, mut read: Reading, cls: hopper.classfile.ClassInfo, mut limits: hopper.limits.Limits) {
     read.classes += 1u64
     if cls.started { read.forge_starts = true }
     if short_class(cls.name) { read.short_names += 1u64 }
@@ -169,7 +169,7 @@ fn note_class(library: Library, mut read: Reading, cls: hopper.classfile.ClassIn
     for r in cls.refs {
         let own = read.own.contains(r.class)
         let rr = Ref { class: r.class.clone(), member: r.member.clone() }
-        let mapped=map_class(library,r.class)
+        let mapped=map_class_horizon(library,r.class)
         let external=!patch&&!own&&!mapped&&other_code_class(r.class)
         if !own && !idle(rr) { read.works = true }
         if own || external {
@@ -217,7 +217,7 @@ fn indexed_optional(ar:zip.IndexedArchive,backing:[u8],i:u64,metadata:bool,max:u
         .Some(if metadata{hopper.limits.extract_metadata_indexed(ar,backing,i,mut limits)?}else{hopper.limits.extract_indexed(ar,backing,i,mut limits,max)?})
     }catch{zip.Error.Unretained=>fail zip.Error.Unretained,_=>.None}
 }
-fn read_class_or_service(library:Library,ar:zip.IndexedArchive,backing:[u8],i:u64,inner:bool,mut read:Reading,mut limits:hopper.limits.Limits)
+fn read_class_or_service<L:HorizonLookup>(library:L,ar:zip.IndexedArchive,backing:[u8],i:u64,inner:bool,mut read:Reading,mut limits:hopper.limits.Limits)
     fails {ScanError,zip.Error} {
     let name=ar.entries()[i].path
     if name.starts_with("META-INF/services/") {
@@ -372,7 +372,7 @@ fn leave_out_old_names(mut read: Reading) -> Option<str> {
 
 // The bundle's bytes are already unpacked by the outer reader. The nested
 // directory, metadata, classes and additional licenses all share its limit.
-fn read_bundled_mod(library:Library,short:str,bytes:[u8],loader:hopper_metadata.meta.Loader,parts:hopper_metadata.meta.Parts,mut read:Reading,mut limits:hopper.limits.Limits)->bool
+fn read_bundled_mod<L:HorizonLookup>(library:L,short:str,bytes:[u8],loader:hopper_metadata.meta.Loader,parts:hopper_metadata.meta.Parts,mut read:Reading,mut limits:hopper.limits.Limits)->bool
     fails {hopper.limits.LimitError,zip.Error,ScanError}{
     let primary=loader.metadata_file()
     let opened:Option<zip.IndexedArchive>=try hopper.limits.open_indexed(bytes,mut limits)
@@ -425,14 +425,14 @@ pub fn scan_jar_within(library:Library,data:[u8],private_port:bool,input:JarInpu
 /// Only the explicit verified cached worker requests a Horizon report. The
 /// identical bounded ZIP/JVM/metadata parser, reachability and limits still
 /// run; the result has only the actual target classification it declares.
-pub fn scan_jar_horizon(library:Library,data:[u8],private_port:bool=false,input:JarInput=.PublishedArchive)->HorizonJarScan
+pub fn scan_jar_horizon<L:HorizonLookup>(library:L,data:[u8],private_port:bool=false,input:JarInput=.PublishedArchive)->HorizonJarScan
     fails {hopper.limits.LimitError,zip.Error,ScanError}{
     let limits=hopper.limits.Limits.default()
     let (info,classification_input,_)=scan_jar_inputs_within(library,data,private_port,input,mut limits)?
     let classification=classify_horizon(library,classification_input)
     HorizonJarScan{info,classification}
 }
-fn scan_jar_inputs_within(library:Library,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
+fn scan_jar_inputs_within<L:HorizonLookup>(library:L,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
     fails {hopper.limits.LimitError,zip.Error,ScanError}{
     // A record is at least 22 bytes. Do not assign this message to larger
     // malformed ZIP structures whose specific cause was not proven.
@@ -440,7 +440,7 @@ fn scan_jar_inputs_within(library:Library,data:[u8],private_port:bool,input:JarI
     let ar=hopper.limits.open_indexed(data,mut limits)?
     scan_indexed_inputs(library,ar,data,private_port,input,mut limits)?
 }
-fn scan_indexed_inputs(library:Library,ar:zip.IndexedArchive,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
+fn scan_indexed_inputs<L:HorizonLookup>(library:L,ar:zip.IndexedArchive,data:[u8],private_port:bool,input:JarInput,mut limits:hopper.limits.Limits)->(JarInfo,Input,Vec<u64>)
     fails {hopper.limits.LimitError,zip.Error,ScanError}{
     let (info,classification_input,bundled_at)={
     let files=hopper_metadata.meta.Files.new()
@@ -582,7 +582,7 @@ fn own_code(ar: zip.Archive) -> bool {
 /// Certified classic random source uses identical full scanner logic and
 /// exact compact *actual requested* payloads. On any error (even a future
 /// unretained-needed entry), the native caller returns to old verified path.
-pub fn scan_jar_horizon_classic(library:Library,length:u64,private_port:bool=false)->HorizonJarScan
+pub fn scan_jar_horizon_classic<L:HorizonLookup>(library:L,length:u64,private_port:bool=false)->HorizonJarScan
     needs {zip.ArchiveSource} fails {hopper.limits.LimitError,zip.Error,ScanError}{
     let limits=hopper.limits.Limits.default()
     let (info,input,_ )={

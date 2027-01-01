@@ -100,7 +100,7 @@ priv fn scan_downloaded(library:hopper.checker.Library,ready:ReadyRemote,bytes:V
 }
 // Same validated full downloaded bytes and exact project/embedded-license
 // error policy, but only materialize the target the durable worker publishes.
-priv fn scan_downloaded_horizon(library:hopper.checker.Library,ready:ReadyRemote,bytes:Vec<u8>)->hopper.checker.HorizonJarScan fails {NetworkError}{
+priv fn scan_downloaded_horizon<L:hopper.checker.HorizonLookup>(library:L,ready:ReadyRemote,bytes:Vec<u8>)->hopper.checker.HorizonJarScan fails {NetworkError}{
     ensure_policy(ready.project,ready.private_port)?
     let scan=try {hopper.checker.scan_jar_horizon(library,bytes,ready.private_port)?} catch{
         hopper.checker.ScanError{message}=>fail net_error(.BadResponse,message),

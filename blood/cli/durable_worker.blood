@@ -218,7 +218,7 @@ fn durable_save_horizon(root:str,path:str,move report:hopper.checker.UpstreamRep
     std.sys.Fs.write_atomic(stage,data) catch {_=>fail front_error("this computer can't save $path: could not atomically write the worker report")}
     "{\"done\":${std.json.encode(verdict)}}"
 }
-fn durable_child_answer(lib:hopper.checker.Library,cache:str,root:str,j:WorkerJob,ready:hopper.network.ReadyRemote,stage:str,capacity:u64)->Option<str>
+fn durable_child_answer(lib:hopper.checker.WorkerMapping,cache:str,root:str,j:WorkerJob,ready:hopper.network.ReadyRemote,stage:str,capacity:u64)->Option<str>
     needs {std.sys.Fs,hopper.network.ByteDigest} fails {FrontError,hopper.network.NetworkError}{
     let sha=ready.version.sha512.clone()
     let .Some(report)=hopper.network.checked_cache_hit_worker_report_classic(lib,ready,hopper.network.CachePolicy{directory:cache.clone(),capacity})? else{return .None}
@@ -231,9 +231,10 @@ fn durable_child_loop(cache:str,library:str,dir:str,expected:str,generation:u64)
     if st.kind!=.Dir||(st.mode&63u16)!=0u16{fail front_error("Internal cache worker staging directory must be private")}
     let input=std.path.join(dir,"durable-input.json");let stage=std.path.join(dir,"durable-report.json");let control=std.path.join(dir,"durable-control.json")
     let capacity=worker_capacity()?
-    // Read exact immutable source bytes once and validate every mapping;
-    // no live-path mutation or partial/malformed mapping can enter results.
-    let lib=hopper.checker.Library.load_immutable_snapshot(library,expected)?
+    // Independently read and authenticate the complete immutable source.
+    // Only an exact build-validated mapping identity uses static data; every
+    // unknown/mismatched source retains the full original parser fallback.
+    let lib=hopper.checker.WorkerMapping.load_immutable_snapshot(library,expected)?
     let seq=0u64;let bytes=0u64
     let started=std.sys.Clock.now()
     loop {

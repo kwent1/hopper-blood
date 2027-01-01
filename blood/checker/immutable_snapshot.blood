@@ -52,13 +52,13 @@ fn immutable_paths(dir:str)->LibraryPaths needs {std.sys.Fs} fails {LibraryError
     }
     LibraryPaths{files}
 }
-pub fn Library.load_immutable_snapshot(dir:str,expected:str)->Library needs {std.sys.Fs} fails {LibraryError}{
+fn immutable_snapshot_entries(dir:str,expected:str,parse:bool)->Vec<Entry> needs {std.sys.Fs} fails {LibraryError}{
     if !immutable_snapshot_sha_ok(expected){fail LibraryError{path:dir.clone(),message:"invalid immutable library SHA256"}}
     let root:std.sys.Stat=std.sys.Fs.lstat(dir) catch {_=>fail LibraryError{path:dir.clone(),message:"cannot inspect immutable library root"}}
     if root.kind!=.Dir{fail LibraryError{path:dir.clone(),message:"immutable library root must be a regular directory, not a link"}}
     let paths=immutable_paths(dir)?
     if paths.files.len()>SNAPSHOT_MAX_FILES{fail LibraryError{path:dir.clone(),message:"immutable library exceeds mapping file bound"}}
-    let entries:Vec<Entry>=Vec.with_capacity(paths.files.len());let rows:Vec<SnapshotRow>=Vec.with_capacity(paths.files.len());let seen=Set.new<str>();let total=0u64
+    let entries:Vec<Entry>=Vec.with_capacity(if parse{paths.files.len()}else{0u64});let rows:Vec<SnapshotRow>=Vec.with_capacity(paths.files.len());let seen=Set.new<str>();let total=0u64
     // Exact original discovery/parse order, then original sorted ID/index.
     for path in paths.files{
         let relative=std.path.relative(dir,path)
@@ -67,13 +67,29 @@ pub fn Library.load_immutable_snapshot(dir:str,expected:str)->Library needs {std
         if bytes.len()>SNAPSHOT_MAX_BYTES-total{fail LibraryError{path:path.clone(),message:"immutable library exceeds aggregate byte bound"}}
         total+=bytes.len()
         let digest=std.enc.hex_str(std.crypto.sha256(bytes.view_of()))
-        let text=bytes.to_str() catch {_=>fail LibraryError{path:path.clone(),message:"invalid UTF-8"}}
-        let id=relative[..relative.len-5u64].clone()
-        entries.push(parse_entry(text,id)?)
+        if parse{
+            let text=bytes.to_str() catch {_=>fail LibraryError{path:path.clone(),message:"invalid UTF-8"}}
+            let id=relative[..relative.len-5u64].clone()
+            entries.push(parse_entry(text,id)?)
+        }
         rows.push(SnapshotRow{path:relative.clone(),digest})
     }
     if paths.pending is .Some(e){fail e}
     if immutable_snapshot_fingerprint(rows)!=expected{fail LibraryError{path:dir.clone(),message:"immutable library SHA256 differs from caller-pinned mapping bytes"}}
     entries.sort_by_key {e=>e.id.clone()}
-    Library.new(move entries)
+    move entries
+}
+pub fn Library.load_immutable_snapshot(dir:str,expected:str)->Library needs {std.sys.Fs} fails {LibraryError}{
+    Library.new(immutable_snapshot_entries(dir,expected,true)?)
+}
+// Only the build-time parser-certified exact identity can use compiled data.
+// Independently repeat the full original path/size/hash admission in each
+// worker. Any unknown identity or failed probe goes through the old full
+// parser, retaining its errors and never accepting unproven compiled data.
+pub fn WorkerMapping.load_immutable_snapshot(dir:str,expected:str)->WorkerMapping needs{std.sys.Fs} fails{LibraryError}{
+    if expected==PACK_SOURCE_SHA256{
+        let matched=try {let _=immutable_snapshot_entries(dir,expected,false)?;true} catch{_=>false}
+        if matched{return WorkerMapping{full:.None}}
+    }
+    WorkerMapping{full:.Some(Library.load_immutable_snapshot(dir,expected)?)}
 }

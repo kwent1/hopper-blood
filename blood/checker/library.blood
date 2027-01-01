@@ -303,6 +303,22 @@ pub fn Library.find(l: Library, class: str, member: Option<str>) -> Vec<Entry> {
     for at in l.find_indices(class, member) { out.push(l.entries[at].clone()) }
     out
 }
+// Exact index rows already prove a primary/alias member match. Only a
+// class-only fallback for an absent member needs the original Missing filter.
+pub fn Entry.status_on(e:Entry,target:Target)->Status{
+    if target is .Horizon{return e.info.status}
+    if e.sunrise is .Some(s){return s.status??e.info.status}
+    e.info.status
+}
+pub fn Library.find_mixin_indices(l:Library,class:str,member:Option<str>,target:Target)->Vec<u64>{
+    let exact=named(l,class,member)
+    if member is .None||exact.len()>0u64{return exact}
+    let out:Vec<u64>=[]
+    for at in named(l,class,.None){
+        if l.entries[at].status_on(target) is .Missing{out.push(at)}
+    }
+    out
+}
 pub fn Library.find_mixin(l: Library, class: str, member: Option<str>, target: Target) -> Vec<Entry> {
     let found = l.find(class, member)
     if member is .None { return found }
