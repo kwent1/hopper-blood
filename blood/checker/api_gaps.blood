@@ -44,7 +44,7 @@ struct ApiGaps {
     converted_hooks_supplied:u64=0u64,compiled:bool=false,game_tested:bool=false,
 }
 fn gap_emit(r:ApiGaps)->u8 needs {std.sys.Stdio} fails {std.sys.IoError}{std.sys.Stdio.write_out("${std.json.encode(r)}\n")?;0u8}
-fn run_api_gaps(library:str,root:str,path:str,spdx:str,spec:str)->u8 needs {std.sys.Fs,std.sys.Stdio}
+fn run_api_gaps(library:str,root:str,path:str,spdx:str,spec:str)->u8 needs {std.sys.Fs,std.sys.Stdio,std.tasks.Tasks}
     fails {ScanError,LibraryError,hopper.limits.LimitError,zip.Error,std.sys.IoError,std.Malformed,std.json.Bad}{
     let raw=std.sys.Fs.read_regular_bounded_nofollow(spec,4u64<<20)?
     let q=std.json.decode<ApiGapConfig>(raw.to_str()?)?
@@ -63,7 +63,7 @@ fn run_api_gaps(library:str,root:str,path:str,spdx:str,spec:str)->u8 needs {std.
     let cat=load_catalog(root,t)?
     let .Some(index)=cat.find(q.build) else{fail ScanError{message:"Unknown build for $game: ${q.build}"}}
     let b=cat.builds[index]
-    let lib=load_library(library)?
+    let lib=load_library_parallel(library)?
     let data=std.sys.Fs.read_regular_bounded_nofollow(path,200u64<<20)?
     let j=scan_jar(lib,data,private_port)?
     if local_license_conflict(j.info,spdx) is .Some((_,why)){return gap_emit(ApiGaps{target:game,build:.Some(b.commit.clone()),refused:true,reason:.Some(why.clone())})?}

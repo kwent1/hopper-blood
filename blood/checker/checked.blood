@@ -37,7 +37,7 @@ pub fn verify_captured(v: hopper.modrinth.Version, bytes: [u8]) fails { ScanErro
     if v.size > 0u64 && v.size != bytes.len() { fail ScanError { message:"the local JAR does not match the captured file's size" } }
 }
 pub fn run_captured_check(root: str,path: str,source: str,private_requested: bool) -> u8
-    needs {std.sys.Fs,std.sys.Stdio}
+    needs {std.sys.Fs,std.sys.Stdio,std.tasks.Tasks}
     fails {std.sys.IoError,LibraryError,ScanError,hopper.modrinth.Error,hopper.limits.LimitError,zip.Error} {
     let captured = std.sys.Fs.read_regular_bounded(source,16u64 << 20)?
     let text = captured.to_str() catch { _ => fail ScanError {message:"captured JSON must be UTF-8"} }
@@ -59,7 +59,7 @@ pub fn run_captured_check(root: str,path: str,source: str,private_requested: boo
     let usable = hopper.modrinth.plan(raw,p,input.get("versions") ?? .Null,game,200u64 << 20)?
     let bytes = std.sys.Fs.read_regular_bounded(path,200u64 << 20)?
     verify_captured(usable.version,bytes)?
-    let result=checked_report(load_library(root)?,p,usable.version,bytes,private_requested)?
+    let result=checked_report(load_library_parallel(root)?,p,usable.version,bytes,private_requested)?
     std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
     0u8
 }

@@ -53,7 +53,7 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar MOD.jar SPDX [--private]")
     std.sys.Stdio.eprintln("hopper-checker LIBRARY --jar-report MOD.jar SPDX [--private] [--without-original] [--already-slimmed] [--target horizon|sunrise]")
 }
-fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError, hopper.modrinth.Error } {
+fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env,std.tasks.Tasks } fails { LibraryError, std.sys.IoError, std.Malformed, std.json.Bad, hopper.limits.LimitError, zip.Error, ScanError, hopper.modrinth.Error } {
     let .Some(root) = std.sys.Env.arg(0u64) else { usage(); return 2u8 }
     if root=="--project-inputs"{
         let .Some(path)=std.sys.Env.arg(1u64) else{usage();return 2u8}
@@ -125,7 +125,7 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
         }
         return run_jar(root, path, spdx, requested, opts)?
     }
-    let l = load_library(root)?
+    let l = load_library_parallel(root)?
     if class == "--known-classes" {
         std.sys.Stdio.write_out("${std.json.encode(l.known_classes())}\n")?
         return 0u8
@@ -145,12 +145,12 @@ fn run() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { LibraryE
     std.sys.Stdio.write_out("${std.json.encode(rows)}\n")?
     0u8
 }
-pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
-    cli_main()
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env,std.tasks.Tasks } {
+    provide {std.tasks.PoolTasks}{cli_main()}
 }
 
 // Independently wireable entry logic for the shared root apps package.
-pub fn cli_main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } {
+pub fn cli_main() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env,std.tasks.Tasks } {
     try { run()? } catch {
         hopper.modrinth.Error { message } => { std.sys.Stdio.eprintln(message); 1u8 },
         LibraryError { path, message } => { std.sys.Stdio.eprintln("$path: $message"); 1u8 },
@@ -181,8 +181,12 @@ pub fn load_library(root: str) -> Library needs { std.sys.Fs } fails { LibraryEr
     }
     Library.load(root)?
 }
+pub fn load_library_parallel(root:str)->Library needs {std.sys.Fs,std.tasks.Tasks} fails {LibraryError}{
+    if root.ends_with(".json"){return load_library(root)?}
+    Library.load_parallel(root)?
+}
 fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOptions) -> u8
-    needs { std.sys.Fs, std.sys.Stdio }
+    needs { std.sys.Fs, std.sys.Stdio,std.tasks.Tasks }
     fails { LibraryError, std.sys.IoError, hopper.limits.LimitError, zip.Error, ScanError } {
     let license = hopper_metadata.license.check(spdx)
     let private_port = license.verdict is .Stop && requested && license.private
@@ -193,7 +197,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
         let jar: Option<Vec<u8>> = if stopped { .None } else {
             .Some(std.sys.Fs.read_regular_bounded(path,256u64 << 20)?.into_vec())
         }
-        let library = if stopped { Library.new([]) } else { load_library(root)? }
+        let library = if stopped { Library.new([]) } else { load_library_parallel(root)? }
         let upstream = if requested { check_for(library,spdx,jar,true,options.input)? }
             else { check(library,spdx,jar,options.input)? }
         std.sys.Stdio.write_out("${upstream_report_text(move upstream, options)}\n")?
@@ -201,7 +205,7 @@ fn run_jar(root: str, path: str, spdx: str, requested: bool, options: ReportOpti
     }
     let report = if license.verdict is .Stop && !private_port { refused_report(license) } else {
         let data = std.sys.Fs.read_regular_bounded(path,256u64 << 20)?
-        report_for_bytes(load_library(root)?,data,spdx,private_port,options.input)?
+        report_for_bytes(load_library_parallel(root)?,data,spdx,private_port,options.input)?
     }
     std.sys.Stdio.write_out("${report_text(report, options)}\n")?
     0u8

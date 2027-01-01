@@ -43,7 +43,7 @@ fn batch_row(q:BatchCase,folder:str,mapping:Option<Library>) -> BatchRow needs {
     move report
 }
 
-pub fn run_jar_batch(root:str,folder:str,spec:str) -> u8 needs {std.sys.Fs,std.sys.Stdio}
+pub fn run_jar_batch(root:str,folder:str,spec:str) -> u8 needs {std.sys.Fs,std.sys.Stdio,std.tasks.Tasks}
     fails {std.sys.IoError,std.json.Bad,ScanError,LibraryError} {
     let raw=std.sys.Fs.read_regular_bounded_nofollow(spec,4u64<<20)?
     let text=raw.to_str() catch { _ => fail ScanError {message:"batch manifest must be UTF-8"} }
@@ -56,7 +56,7 @@ pub fn run_jar_batch(root:str,folder:str,spec:str) -> u8 needs {std.sys.Fs,std.s
         let l=hopper_metadata.license.check(q.spdx)
         if !(l.verdict is .Stop) || (l.private && q.private) {needed=true}
     }
-    let library:Option<Library>=if needed {.Some(load_library(root)?)} else {.None}
+    let library:Option<Library>=if needed {.Some(load_library_parallel(root)?)} else {.None}
     std.sys.Stdio.write_out("[")?
     for i in 0u64..qs.len() {
         if i>0u64 {std.sys.Stdio.write_out(",")?}
