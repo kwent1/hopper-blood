@@ -84,3 +84,20 @@ uploaded in parallel. Every node records its exact expected Git tree SHA and
 child dependencies. The publisher must verify each child SHA before building
 its parent, compare the final root with the actual staged index tree, then
 verify the approved nonforce branch update. The local tool does not publish.
+
+### Exact publish packing without disturbing an agent's real staging area
+
+When the orchestrator has reviewed an explicit list of changed files but the
+shared worktree or index has unrelated edits, use:
+
+    python3 blood/reports/conveyor.py pack-worktree /tmp/hopper-reviewed-pack --file-list /tmp/reviewed-blood-files.txt
+
+The line-delimited list must contain unique, existing, regular files beneath
+`blood/`. A temporary Git index starts from HEAD and stages those paths only.
+The actual repository index is not changed. Text batches (default 240 kB),
+separate binary blobs with expected SHA, and the exact resulting tree SHA are
+recorded in the manifest; the remote publisher must check the final tree SHA
+and use a nonforce expected-parent update. Reviewed deletions still use the
+explicit staged-index path. Run `python3 blood/reports/test_conveyor_pack.py` for
+the isolated regression, which proves unrelated staged edits stay untouched,
+UTF-8 and binary contents survive, and unsafe/duplicate paths are rejected.

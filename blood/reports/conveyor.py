@@ -221,6 +221,42 @@ def pack_staged(out,batch_bytes):
     (out/"manifest.json").write_text(json.dumps(meta,indent=2)+"\n")
     return meta
 
+def pack_reviewed_worktree(out,batch_bytes,file_list):
+    """Snapshot an explicit reviewed file list without modifying the real index.
+
+    Files must be existing regular repository-local files inside blood/. The
+    temporary index starts at HEAD, so unrelated staged or untracked work is
+    never included. Deletions still require the existing reviewed staged path.
+    """
+    paths=file_list.read_text(encoding="utf-8").splitlines()
+    if not paths or len(set(paths))!=len(paths):
+        raise ValueError("Specify a nonempty, unique reviewed file list")
+    for path in paths:
+        if not path or path.startswith("-") or any(ord(c)<32 for c in path):
+            raise ValueError("Unsafe reviewed path")
+        full=safe_repo_file(path)
+        if full.is_symlink() or not full.is_file():
+            raise ValueError(f"Expected an ordinary reviewed file: {path}")
+    original=os.environ.get("GIT_INDEX_FILE")
+    with tempfile.TemporaryDirectory(prefix="hopper-reviewed-index-") as tmp:
+        os.environ["GIT_INDEX_FILE"]=str(pathlib.Path(tmp)/"index")
+        try:
+            git("read-tree","HEAD")
+            # Literal reviewed paths, no glob syntax, no automatic force-add.
+            git("--literal-pathspecs","add","--",*paths)
+            selected=set(git("diff","--cached","--name-only","-z").decode().split("\0"))-{""}
+            if not selected.issubset(paths):
+                raise ValueError("Temporary index contains an unreviewed change")
+            result=pack_staged(out,batch_bytes)
+            result["reviewed_files"]=sorted(paths)
+            result["changed_files"]=sorted(selected)
+            result["temporary_index"]=True
+            (out/"manifest.json").write_text(json.dumps(result,indent=2)+"\n")
+            return result
+        finally:
+            if original is None:os.environ.pop("GIT_INDEX_FILE",None)
+            else:os.environ["GIT_INDEX_FILE"]=original
+
 def pack_tree(out,batch_bytes):
     """Plan independent direct-child Git tree uploads in bottom-up layers.
 
@@ -300,6 +336,7 @@ def main():
     q=sub.add_parser("verify-upstream-data");q.add_argument("--repo",type=pathlib.Path,required=True);q.add_argument("--base",required=True);q.add_argument("--head",required=True);q.add_argument("--out",type=pathlib.Path)
     q=sub.add_parser("pack-staged");q.add_argument("out",type=pathlib.Path);q.add_argument("--batch-bytes",type=int,default=85000)
     q=sub.add_parser("pack-tree");q.add_argument("out",type=pathlib.Path);q.add_argument("--batch-bytes",type=int,default=85000)
+    q=sub.add_parser("pack-worktree");q.add_argument("out",type=pathlib.Path);q.add_argument("--file-list",type=pathlib.Path,required=True);q.add_argument("--batch-bytes",type=int,default=240000)
     a=p.parse_args()
     if a.command=="plan":
         if not 1<=a.width<=6 or not 1<=a.batch<=40:p.error("width must be 1..6; batch 1..40")
@@ -312,8 +349,9 @@ def main():
     elif a.command=="upstream-delta":result=upstream_delta(a.repo,a.base,a.head)
     elif a.command=="verify-upstream-data":result=check_upstream_data(a.repo,a.base,a.head)
     else:
-        if not 1024<=a.batch_bytes<=100000:p.error("batch size outside 1024..100000")
-        result=pack_tree(a.out,a.batch_bytes) if a.command=="pack-tree" else pack_staged(a.out,a.batch_bytes)
+        if not 1024<=a.batch_bytes<=240000:p.error("batch size outside 1024..240000")
+        if a.command=="pack-worktree":result=pack_reviewed_worktree(a.out,a.batch_bytes,a.file_list)
+        else:result=pack_tree(a.out,a.batch_bytes) if a.command=="pack-tree" else pack_staged(a.out,a.batch_bytes)
     text=json.dumps(result,indent=2)+"\n"
     if a.command in ("plan","verify","upstream-delta","verify-upstream-data") and a.out:a.out.write_text(text)
     else:print(text,end="")
