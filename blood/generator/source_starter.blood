@@ -61,7 +61,21 @@ pub fn prepare_verified_source_starter(export:[u8],jar:[u8],trusted_jar_sha512:s
     let root=index.root()
     if node_str(root,"source_license_asserted")!="MIT" {fail Invalid{message:"Source export must have separate MIT license assertion and actual canonical MIT source notice"}}
     let .Some(fitted)=root.get("source") else {fail Invalid{message:"Missing selected source inventory"}}
-    if !fields_ok(fitted,["source_url","ref_value","game","class_count","paths"]) || node_str(fitted,"source_url")!=source_url || node_str(fitted,"ref_value")=="" {fail Invalid{message:"Trusted source URL or fitted source index mismatch"}}
+    if !fields_ok(fitted,["source_url","ref_value","game","class_count","paths"]) {fail Invalid{message:"Fitted source index mismatch"}}
+    let .Some(ref)=fitted.get("ref_value") else {fail Invalid{message:"Missing fitted source ref"}}
+    let ref_name=if ref.is_object() {
+        if !fields_ok(ref,["name","tag"]) || !(ref.get("tag") is .Some(v) && v.is_bool()) {fail Invalid{message:"Invalid exporter ref object"}}
+        let name=node_str(ref,"name")
+        if name=="" || name.len()>128 {fail Invalid{message:"Unsafe source ref"}}
+        for b in std.bytes.of_str(name) {if !std.text.is_ascii_alnum(b) && b!=45u8 && b!=95u8 && b!=46u8 && b!=43u8 {fail Invalid{message:"Unsupported source ref characters"}}}
+        if node_str(fitted,"source_url")!="$source_url/tree/$name" {fail Invalid{message:"Exported source ref URL differs from trusted repository"}}
+        name
+    }else{
+        // Retain compatibility with the former string-ref starter fixture schema.
+        let name=node_str(fitted,"ref_value")
+        if node_str(fitted,"source_url")!=source_url || name=="" {fail Invalid{message:"Trusted source URL or fitted source ref mismatch"}}
+        name
+    }
     let .Some(pathsnode)=fitted.get("paths") else {fail Invalid{message:"Missing fitted Java source paths"}}
     let paths=string_array(pathsnode,256)?
     if paths.len()==0 {fail Invalid{message:"No fitted Java source files"}}
@@ -105,7 +119,7 @@ pub fn prepare_verified_source_starter(export:[u8],jar:[u8],trusted_jar_sha512:s
     for h in converted.hooks.keys_cloned() {info.push("\n### TODO: ${comment_line(h)}\nReview exact pinned SDK signature, Java control flow and unmapped operations. See CONVERSION-REPORT.json.\n")}
     for h in converted.warnings {info.push("\n- Converter warning: ${comment_line(h)}")}
     info.push("\n\nDo not compile generated snippets as trusted code; resolve all TODOs and validate semantics against the original. No generated .hmod and no runtime/gameplay claim.\n")
-    let proven="Trusted source ZIP SHA-512: $trusted_source_sha512\nIndependently supplied repository URL: $source_url\nExported source ref (reported, not independently resolved): ${node_str(fitted,"ref_value")}\nSelected Java files matched exactly: ${paths.len()}\nOriginal verified JAR SHA-512: $trusted_jar_sha512\nSource path and notice bytes checked; no claim that the caller-provided source SHA was a published digest unless independently established.\n"
+    let proven="Trusted source ZIP SHA-512: $trusted_source_sha512\nIndependently supplied repository URL: $source_url\nExported source ref (reported, not independently resolved): $ref_name\nSelected Java files matched exactly: ${paths.len()}\nOriginal verified JAR SHA-512: $trusted_jar_sha512\nSource path and notice bytes checked; no claim that the caller-provided source SHA was a published digest unless independently established.\n"
     let bl=hopper.limits.Limits.default();let starter=hopper.limits.open(base.bytes,mut bl)?
     let members:Vec<File>=[];let project=""
     for e in starter.entries() {

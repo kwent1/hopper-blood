@@ -372,3 +372,25 @@ test "portable original Java source identities are allowed without extracting ar
     assert source_proof_url("https://github.com/demo/fixture")
     assert !source_proof_url("https://github.com/demo/fixture/tree/main") && !source_proof_url("https://example.org/demo/fixture")
 }
+
+priv fn guarded_java(body:str,extra:str)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { @Override public void onInitializeClient() { ClientTickEvents.END_CLIENT_TICK.register(client -> { $body }); } $extra }"
+}
+test "complete Java certificate recognizes every guarded literal statement, never counters alone" {
+    let cert=certify_java_source("src/main/java/demo/Main.java",guarded_java("if (client.player == null) return; client.player.sendSystemMessage(Component.literal(\"First\")); /* harmless comment */ client.player.sendSystemMessage(Component.literal(\"Second\"));",""))?
+    assert cert.class_name=="demo.Main" && cert.class_path=="demo/Main" && cert.messages==["First","Second"]
+}
+test "complete Java certificate rejects ignored executable structures, lexical ambiguity and mismatched identity" {
+    let guard="if (client.player == null) return; client.player.sendSystemMessage(Component.literal(\"First\"));"
+    for extra in ["public void hidden() {}", "static { System.exit(0); }", "private static final int FLAG = 0;", "@Deprecated void hidden() {}", "class Other {}", ""] {
+        let raw=if extra=="" {"${guarded_java(guard,"")}class Other {}"}else{guarded_java(guard,extra)}
+        let refusal:Option<JavaCompleteCert>=try certify_java_source("src/main/java/demo/Main.java",raw)
+        assert refusal is .None
+    }
+    for body in ["client.player.sendSystemMessage(Component.literal(\"No guard\"));", "if (client.player == null) return;", "if (client.player == null) return; hidden();", "if (client.player == null) return; client.player.sendSystemMessage(Component.literal(\"\\u0041\"));"] {
+        let refusal:Option<JavaCompleteCert>=try certify_java_source("src/main/java/demo/Main.java",guarded_java(body,""))
+        assert refusal is .None
+    }
+    let mismatch:Option<JavaCompleteCert>=try certify_java_source("src/main/java/demo/Other.java",guarded_java(guard,""))
+    assert mismatch is .None
+}

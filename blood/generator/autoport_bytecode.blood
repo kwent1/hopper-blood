@@ -1,0 +1,169 @@
+namespace generator
+
+// Independent symbolic JVM bytecode certificate for the exact admitted source grammar.
+// It resolves constant-pool owners/names/descriptors and checks every executable method,
+// including invokedynamic LambdaMetafactory binding; no bytecode or API stubs are executed.
+struct BCConst {kind:u64=0,a:u64=0,b:u64=0,text:str=""}
+struct BCReader {at:u64=0,end:u64}
+priv fn BCReader.span(mut r:BCReader,n:u64)->u64 fails {Invalid} {
+    if r.at>r.end || n>r.end-r.at {fail Invalid{message:"Certified class file truncated"}}
+    let start=r.at;r.at+=n;start
+}
+priv fn BCReader.u1(mut r:BCReader,data:[u8])->u64 fails {Invalid} {data[r.span(1)?].to_u64()}
+priv fn BCReader.u2(mut r:BCReader,data:[u8])->u64 fails {Invalid} {std.bytes.load_u16_be(data,r.span(2)?).to_u64()}
+priv fn BCReader.u4(mut r:BCReader,data:[u8])->u64 fails {Invalid} {std.bytes.load_u32_be(data,r.span(4)?).to_u64()}
+priv fn BCReader.op(mut r:BCReader,data:[u8],wanted:u64) fails {Invalid} {
+    if r.u1(data)?!=wanted {fail Invalid{message:"Unexpected executable JVM instruction in certified class"}}
+}
+priv fn bc_pool(mut r:BCReader,data:[u8])->Vec<BCConst> fails {Invalid} {
+    let count=r.u2(data)?
+    if count<2 || count>2048 {fail Invalid{message:"Certified constant-pool budget exceeded"}}
+    let pool:Vec<BCConst>=[BCConst{}]
+    while pool.len()<count {
+        let kind=r.u1(data)?
+        let c=match kind {
+            1=>{let len=r.u2(data)?;let at=r.span(len)?;let utf=match try std.bytes.to_str(data[at..at+len]) {.Ok(x)=>x.clone(),.Err(_)=>fail Invalid{message:"Unsupported modified UTF-8 class constant"}};BCConst{kind,text:utf}},
+            7|8|16=>BCConst{kind,a:r.u2(data)?},
+            9|10|11|12|18=>BCConst{kind,a:r.u2(data)?,b:r.u2(data)?},
+            15=>BCConst{kind,a:r.u1(data)?,b:r.u2(data)?},
+            _=>fail Invalid{message:"Unsupported constant kind in complete source class: $kind"}
+        }
+        pool.push(move c)
+    }
+    pool
+}
+priv fn bc_get(pool:[BCConst],i:u64,kind:u64)->BCConst fails {Invalid} {
+    if i==0 || i>=pool.len() || pool[i].kind!=kind {fail Invalid{message:"Unexpected constant-pool kind in certified bytecode"}}
+    pool[i].clone()
+}
+priv fn bc_utf(pool:[BCConst],i:u64)->str fails {Invalid} {bc_get(pool,i,1)?.text}
+priv fn bc_class(pool:[BCConst],i:u64)->str fails {Invalid} {bc_utf(pool,bc_get(pool,i,7)?.a)?}
+priv fn bc_name_desc(pool:[BCConst],i:u64,name:str,desc:str)->bool fails {Invalid} {
+    let nt=bc_get(pool,i,12)?
+    bc_utf(pool,nt.a)?==name && bc_utf(pool,nt.b)?==desc
+}
+priv fn bc_member(pool:[BCConst],i:u64,kind:u64,owner:str,name:str,desc:str) fails {Invalid} {
+    let m=bc_get(pool,i,kind)?
+    if bc_class(pool,m.a)?!=owner || !bc_name_desc(pool,m.b,name,desc)? {fail Invalid{message:"Unexpected JVM member owner/name/descriptor"}}
+}
+priv fn bc_member_op(mut r:BCReader,code:[u8],pool:[BCConst],opcode:u64,kind:u64,owner:str,name:str,desc:str) fails {Invalid} {
+    r.op(code,opcode)?;bc_member(pool,r.u2(code)?,kind,owner,name,desc)?
+}
+priv fn bc_player(mut r:BCReader,code:[u8],pool:[BCConst]) fails {Invalid} {
+    r.op(code,0x2au64)? // aload_0
+    bc_member_op(mut r,code,pool,0xb4u64,9u64,"net/minecraft/client/Minecraft","player","Lnet/minecraft/client/player/LocalPlayer;")?
+}
+priv fn bc_method_code(data:[u8],pool:[BCConst],mut r:BCReader,required_stack:u64,guarded:bool)->Vec<u8> fails {Invalid} {
+    if r.u2(data)?!=1u64 || bc_utf(pool,r.u2(data)?)?!="Code" {fail Invalid{message:"Unexpected method attributes in certified class"}}
+    let length=r.u4(data)?;let offset=r.span(length)?
+    let a=BCReader{at:offset,end:offset+length}
+    let stack=a.u2(data)?;let locals=a.u2(data)?
+    if stack!=required_stack || locals!=1 {fail Invalid{message:"Unexpected local/stack layout in certified method"}}
+    let code_len=a.u4(data)?;if code_len==0 || code_len>8192 {fail Invalid{message:"Certified method code budget exceeded"}}
+    let start=a.span(code_len)?
+    let code=data[start..start+code_len].to_vec()
+    if a.u2(data)?!=0 {fail Invalid{message:"Exception handlers outside certified Java subset"}}
+    let attr_count=a.u2(data)?;if attr_count>4 {fail Invalid{message:"Unexpected code metadata"}}
+    let seen=Set.new<str>()
+    for _ in 0..attr_count {
+        let name=bc_utf(pool,a.u2(data)?)?
+        if !(name=="StackMapTable" || name=="LineNumberTable" || name=="LocalVariableTable" || name=="LocalVariableTypeTable") || !seen.insert(name.clone()) {fail Invalid{message:"Unsupported method metadata attribute"}}
+        let size=a.u4(data)?;let at=a.span(size)?
+        // Java 21+ verifier frame: one same_frame at the exact post-guard target.
+        if name=="StackMapTable" && (!guarded || size!=3 || data[at]!=0u8 || data[at+1]!=1u8 || data[at+2]!=8u8) {fail Invalid{message:"Unexpected verifier stack map in certified method"}}
+    }
+    if a.at!=a.end || seen.contains("StackMapTable")!=guarded {fail Invalid{message:"Trailing code attribute bytes or missing certified verifier frame"}}
+    code
+}
+priv fn bc_constructor(code:[u8],pool:[BCConst]) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    c.op(code,0x2a)?;bc_member_op(mut c,code,pool,0xb7,10,"java/lang/Object","<init>","()V")?;c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra constructor behavior in certified class"}}
+}
+priv fn bc_initializer(code:[u8],pool:[BCConst]) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_member_op(mut c,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents","END_CLIENT_TICK","Lnet/fabricmc/fabric/api/event/Event;")?
+    c.op(code,0xba)? // invokedynamic
+    let dyn=bc_get(pool,c.u2(code)?,18)?
+    if dyn.a!=0 || !bc_name_desc(pool,dyn.b,"onEndTick","()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick;")? || c.u2(code)?!=0 {fail Invalid{message:"Unexpected callback bootstrap invocation"}}
+    bc_member_op(mut c,code,pool,0xb6,10,"net/fabricmc/fabric/api/event/Event","register","(Ljava/lang/Object;)V")?
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra initializer behavior in certified class"}}
+}
+priv fn bc_lambda(code:[u8],pool:[BCConst],messages:[str]) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_player(mut c,code,pool)?
+    c.op(code,0xc7)? // ifnonnull jumps past the early return
+    if c.u2(code)?!=4 {fail Invalid{message:"Unexpected local-player guard control flow"}}
+    c.op(code,0xb1)?
+    for message in messages {
+        bc_player(mut c,code,pool)?
+        let ldc=c.u1(code)?
+        let index=if ldc==0x12 {c.u1(code)?}else if ldc==0x13 {c.u2(code)?}else{fail Invalid{message:"Certified chat message must be a constant Java string"}}
+        let s=bc_get(pool,index,8)?
+        if bc_utf(pool,s.a)?!=message {fail Invalid{message:"Original class message differs from independently verified Java source"}}
+        bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
+        bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+    }
+    c.op(code,0xb1)?
+    if c.at!=c.end {fail Invalid{message:"Extra executable lambda behavior in original JAR"}}
+}
+priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fails {Invalid} {
+    if r.u2(data)?!=1 {fail Invalid{message:"Unexpected additional lambda bootstraps"}}
+    let mh=bc_get(pool,r.u2(data)?,15)?
+    if mh.a!=6 {fail Invalid{message:"Lambda bootstrap must be a static handle"}}
+    bc_member(pool,mh.b,10,"java/lang/invoke/LambdaMetafactory","metafactory","(Ljava/lang/invoke/MethodHandles$$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;")?
+    if r.u2(data)?!=3 {fail Invalid{message:"Unexpected lambda bootstrap argument count"}}
+    let desc="(Lnet/minecraft/client/Minecraft;)V"
+    let mt=bc_get(pool,r.u2(data)?,16)?
+    if bc_utf(pool,mt.a)?!=desc {fail Invalid{message:"Unexpected lambda SAM descriptor"}}
+    let target=bc_get(pool,r.u2(data)?,15)?
+    if target.a!=6 {fail Invalid{message:"Unexpected lambda implementation handle kind"}}
+    bc_member(pool,target.b,10,class_path,"lambda$$onInitializeClient$$0",desc)?
+    let last=bc_get(pool,r.u2(data)?,16)?
+    if bc_utf(pool,last.a)?!=desc || r.at!=r.end {fail Invalid{message:"Unexpected lambda instantiated descriptor or trailing bytes"}}
+}
+/// Certify the actual JVM executable against the complete source grammar, not just
+/// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
+pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
+    if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
+    let major=r.u2(data)?
+    if major<65 || major>69 {fail Invalid{message:"Only Java 21 through 25 class versions are certified"}}
+    let pool=bc_pool(mut r,data)?
+    if r.u2(data)?!=0x0031 || bc_class(pool,r.u2(data)?)?!=cert.class_path || bc_class(pool,r.u2(data)?)?!="java/lang/Object" {fail Invalid{message:"Unexpected certified class flags, name or superclass"}}
+    if r.u2(data)?!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" || r.u2(data)?!=0 || r.u2(data)?!=3 {fail Invalid{message:"Unexpected interfaces, fields or extra JVM methods"}}
+    let seen=Set.new<str>()
+    for _ in 0..3u64 {
+        let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
+        if !seen.insert(name.clone()) {fail Invalid{message:"Duplicate certified JVM method"}}
+        if name=="<init>" && flags==1 && desc=="()V" {
+            let code=bc_method_code(data,pool,mut r,1,false)?;bc_constructor(code,pool)?
+        }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
+            let code=bc_method_code(data,pool,mut r,2,false)?;bc_initializer(code,pool)?
+        }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
+            let code=bc_method_code(data,pool,mut r,2,true)?;bc_lambda(code,pool,cert.messages)?
+        }else{fail Invalid{message:"Unaccounted executable JVM method: $name"}}
+    }
+    let attr_count=r.u2(data)?;if attr_count==0 || attr_count>3 {fail Invalid{message:"Unexpected certified class attributes"}}
+    let attrs=Set.new<str>()
+    for _ in 0..attr_count {
+        let name=bc_utf(pool,r.u2(data)?)?;let length=r.u4(data)?;let start=r.span(length)?
+        if !attrs.insert(name.clone()) {fail Invalid{message:"Duplicate class attribute"}}
+        let a=BCReader{at:start,end:start+length}
+        if name=="BootstrapMethods" {bc_bootstrap(data,pool,mut a,cert.class_path)?}
+        else if name=="SourceFile" {
+            let declared=bc_utf(pool,a.u2(data)?)?;let parts=cert.class_path.split("/")
+            if declared!="${parts[parts.len()-1]}.java" || a.at!=a.end {fail Invalid{message:"SourceFile identity mismatch"}}
+        }else if name=="InnerClasses" {
+            let count=a.u2(data)?;if count>8 || length!=2+count*8 {fail Invalid{message:"Unexpected inner-class metadata"}}
+            // Only references to known library inner classes; own nested classes are not admitted.
+            for _ in 0..count {
+                let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
+                if !(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick" && outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents" && short=="EndTick") && !(inner=="java/lang/invoke/MethodHandles$$Lookup" && outer=="java/lang/invoke/MethodHandles" && short=="Lookup") {fail Invalid{message:"Unaccounted inner class metadata"}}
+            }
+        }else{fail Invalid{message:"Unsupported class-level attribute: $name"}}
+    }
+    if !attrs.contains("BootstrapMethods") || r.at!=r.end {fail Invalid{message:"Missing certified bootstrap or trailing original class bytes"}}
+}

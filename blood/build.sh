@@ -9,6 +9,7 @@ BLOOD="${BLOOD:-blood}"
 out="${HOPPER_BLOOD_OUT:-$PWD/bin}"
 mkdir -p -- "$out"
 out="$(cd -- "$out" && pwd)"
+python3 java-ast/materialize_vendor.py
 "$BLOOD" pkg fetch
 "$BLOOD" --frozen check
 "$BLOOD" --frozen build hopper.cli.main --release -o "$out/hopper-blood"
@@ -20,4 +21,7 @@ out="$(cd -- "$out" && pwd)"
 "$BLOOD" --frozen build hopper.apps.source.main --release -o "$out/hopper-source"
 "$BLOOD" --frozen build hopper.apps.server_data.main --release -o "$out/hopper-server-data"
 "$BLOOD" --frozen build hopper.apps.network.main --release -o "$out/hopper-network"
+"$BLOOD" --frozen build hopper.java_apps.java_ast.main --release -o "$out/hopper-java-ast"
+"$BLOOD" --frozen build hopper.java_apps.java_coverage.main --release -o "$out/hopper-java-coverage"
+"$BLOOD" --frozen build hopper.java_apps.java_semantic.main --release -o "$out/hopper-java-semantic"
 printf 'Built Blood backends in %s\n' "$out"

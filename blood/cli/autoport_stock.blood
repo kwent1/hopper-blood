@@ -1,0 +1,199 @@
+namespace hopper.cli
+
+pub const AUTOPORT_BUILD_USAGE:str="Usage: hopper autoport-build horizon|sunrise SOURCE_CANDIDATE TRUSTED_CANDIDATE_SHA256 OUTPUT_BASE --stock-tool ABSOLUTE_CARGO_MOD_TOOL TRUSTED_TOOL_SHA256"
+priv struct StockSourceFile {name:str,bytes:Vec<u8>}
+priv struct StockCandidate {id:str,files:Vec<StockSourceFile>}
+@derive(std.Json)
+priv struct StockUse {id:str}
+@derive(std.Json)
+priv struct StockUses {schema:u64,made_for:str,entries:Vec<StockUse>}
+priv fn known_sha256(v:str)->bool{
+    if v.len()!=64u64{return false}
+    for i in 0u64..v.len(){let c=v.byte(i);if !(c>=48u8&&c<=57u8||c>=97u8&&c<=102u8){return false}}
+    true
+}
+priv fn stock_names(p:AutoportPin)->Vec<str>{
+    ["${p.target}-mod.toml","Cargo.toml","src/lib.rs","LICENSE","NOTICE-Source-MIT.txt","NOTICE-Hopper.txt","NOTICE-Port.txt","NOTICE-AUTOPORT.json","README.md"]
+}
+priv fn stock_text(files:Vec<StockSourceFile>,name:str)->str fails {FrontError,std.Malformed}{
+    for f in files{if f.name==name{return std.bytes.to_str(f.bytes)?}}
+    fail front_error("Missing required certified source member: $name")
+}
+// A one-line canonical TOML quoted string. No raw quote, control, or
+// multi-line value can inject another field/table into the exact Cargo shape.
+priv fn quoted_value(s:str)->bool{
+    if s.len()<2u64||!s.starts_with("\"")||!s.ends_with("\""){return false}
+    let i=1u64
+    while i+1u64<s.len(){
+        let b=s.byte(i)
+        if b==92u8{ i+=1u64;if i+1u64>=s.len()||!(s.byte(i)==92u8||s.byte(i)==34u8||s.byte(i)==110u8){return false} }
+        else if b==34u8||b<32u8||b==127u8{return false}
+        i+=1u64
+    }
+    true
+}
+priv fn stock_manifest_id(meta:str,p:AutoportPin)->(str,str,str) fails {FrontError}{
+    if !checked_autoport_manifest(meta,p){fail front_error("Candidate manifest does not pin the certified target")}
+    let lines=meta.lines().filter { s => s.trim()!="" }
+    let keys:Vec<str>=["id","name","version","description","authors","license","credits","api","side","capabilities","[native]","game",p.target.clone(),"mixins"]
+    if lines.len()!=keys.len(){fail front_error("Unexpected manifest structure; not the generated source candidate")}
+    let values:Vec<str>=[]
+    for i in 0u64..keys.len(){
+        let key=keys[i]
+        if key=="[native]"{if lines[i]!=key{fail front_error("Unexpected manifest section")};values.push("");continue}
+        let prefix="$key = "
+        if !lines[i].starts_with(prefix){fail front_error("Unexpected manifest field: $key")}
+        values.push(lines[i][prefix.len..].clone())
+    }
+    if !quoted_value(values[0])||!quoted_value(values[1])||!quoted_value(values[2])||!quoted_value(values[3])||!quoted_value(values[6]){
+        fail front_error("Invalid canonical manifest string")
+    }
+    if values[3]!="\"Automatically converted certified guarded client-tick chat source. SDK build and gameplay are separate.\""||values[5]!="\"MIT\""||values[7]!="\"0.2\""||values[8]!="\"client\""||values[9]!="[\"registries\"]"{
+        fail front_error("Unexpected non-certified manifest fields")
+    }
+    if !values[4].starts_with("[")||!values[4].ends_with("]"){fail front_error("Invalid author credits")}
+    let id=values[0][1u64..values[0].len-1u64].clone()
+    if id==""||id.len()>64u64{fail front_error("Invalid certified mod identifier")}
+    for i in 0u64..id.len(){let c=id.byte(i);if !(std.text.is_ascii_lower(c)||std.text.is_ascii_digit(c)||c==95u8){fail front_error("Unsafe certified mod identifier")}}
+    (id,values[1].clone(),values[2].clone())
+}
+priv fn stock_cargo_exact(cargo:str,p:AutoportPin,id:str,name:str,version:str)->bool{
+    let crate="mod-${id.replace("_","-")}"
+    let expected="[package]\nname = \"$crate\"\nversion = $version\nedition = \"2024\"\nlicense = \"MIT\"\npublish = false\nbuild = false\ndescription = $name\n\n[dependencies]\n${p.target}-mod-api = { path = \".${p.target}/sdk/api/crates/${p.target}-mod-api\" }\n"
+    cargo==expected
+}
+pub fn stock_body_certified(code:str,p:AutoportPin,count:u64)->bool{
+    let prefix="// Automatically emitted from fully certified Java client-tick source via the local Blood converter.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n"
+    let tail="    }\n}\n"
+    if !code.starts_with(prefix)||!code.ends_with(tail)||code.len<=prefix.len+tail.len{return false}
+    let middle=code[prefix.len..code.len-tail.len].clone()
+    let messages=0u64
+    for line in middle.lines(){
+        let call="        let _ = host.chat_line(Text::literal(\""
+        let close="\"));"
+        if !line.starts_with(call)||!line.ends_with(close)||line.len<call.len+close.len{return false}
+        let literal=line[call.len..line.len-close.len]
+        if literal.len>256u64{return false}
+        for i in 0u64..literal.len{let c=literal.byte(i);if c<32u8||c>=127u8||c==34u8||c==92u8{return false}}
+        messages+=1u64
+        if messages>64u64{return false}
+    }
+    messages>0u64&&count==messages+2u64
+}
+priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
+    fails {FrontError,hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
+    let limits=hopper.limits.Limits.default();let a=hopper.limits.open(data,mut limits)?
+    let names=stock_names(p);let seen=Set.new<str>();let files:Vec<StockSourceFile>=[]
+    if a.entries().len()!=names.len(){fail front_error("Only the exact certified source-only archive shape can be stock-built")}
+    for e in a.entries(){
+        if !names.contains(e.path)||!seen.insert(e.path.clone()){fail front_error("Unexpected archive entry: ${e.path}")}
+        let .Some(n)=a.find(e.path) else{fail front_error("Unreadable archive member")}
+        let b=hopper.limits.extract(a,n,mut limits,1u64<<20)?
+        if b.is_empty(){fail front_error("Empty required source member")}
+        files.push(StockSourceFile{name:e.path.clone(),bytes:b})
+    }
+    let c=std.json.decode<AutoportCertificate>(stock_text(files,"NOTICE-AUTOPORT.json")?)?
+    if !hopper.network.valid_sha512(c.original_jar_sha512)||!hopper.network.valid_sha512(c.source_archive_sha512)||
+       !autoport_artifact_verified(data,p,c.original_jar_sha512,c.modrinth_url,c.source_archive_sha512,c.source_url)?{
+        fail front_error("Missing or invalid strict source provenance certificate")
+    }
+    let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p)?
+    if !stock_cargo_exact(stock_text(files,"Cargo.toml")?,p,id,name,version){fail front_error("Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)")}
+    if !stock_body_certified(stock_text(files,"src/lib.rs")?,p,c.converter_statements){fail front_error("Source Rust is outside the independently checked guarded literal-chat grammar; refusing to execute a compiler")}
+    StockCandidate{id,files}
+}
+priv fn verify_stock_package(data:[u8],p:AutoportPin,source:StockCandidate,stock_lock:Vec<u8>)->bool
+    fails {hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
+    let l=hopper.limits.Limits.default();let a=hopper.limits.open(data,mut l)?
+    let extra=if p.target=="horizon"{2u64}else{1u64}
+    if a.entries().len()!=source.files.len()+extra{return false}
+    let seen=Set.new<str>()
+    for e in a.entries(){if !seen.insert(e.path.clone()){return false}}
+    for f in source.files{
+        let .Some(i)=a.find(f.name) else{return false}
+        if hopper.limits.extract(a,i,mut l,1u64<<20)?!=f.bytes{return false}
+    }
+    // Horizon's actual stock workflow generates Cargo.lock during the
+    // checked build and packs it. The original candidate never contains one.
+    // Require byte identity with the lock generated in this private project.
+    if p.target=="horizon"{
+        let .Some(lock_index)=a.find("Cargo.lock") else{return false}
+        if stock_lock.is_empty()||hopper.limits.extract(a,lock_index,mut l,4u64<<20)?!=stock_lock{return false}
+    }
+    let .Some(i)=a.find("uses.json") else{return false}
+    let uses=std.json.decode<StockUses>(hopper.limits.extract(a,i,mut l,4u64<<20)?.to_str()?)?
+    if uses.schema!=if p.target=="sunrise"{3u64}else{1u64}||uses.made_for!=p.sdk||uses.entries.is_empty(){return false}
+    let hook=false;let mac=false
+    for e in uses.entries{
+        if e.id=="hook:client_tick_post"{hook=true}
+        if e.id=="macro:${p.target}_mod"{mac=true}
+    }
+    hook&&mac
+}
+priv fn run_stock_tool(tool:str,cwd:str,words:Vec<str>,label:str)->str needs {std.sys.Process,std.sys.Stdio}
+    fails {FrontError,std.sys.IoError}{
+    let cmd=std.sys.Command{program:tool.clone(),args:words.clone(),cwd:cwd.clone(),stdout:.Capture,stderr:.Capture,timeout_ns:600u64*1000000000u64}
+    let r=std.sys.run_bytes(cmd,2u64<<20)?
+    let out=std.text.from_utf8_slice(r.stdout)??"<non-UTF-8 tool output>"
+    let err=std.text.from_utf8_slice(r.stderr)??"<non-UTF-8 tool diagnostic>"
+    if r.timed_out||r.truncated||r.spawn is .Some||exit_code(r.status)!=0u8{
+        if err!=""{std.sys.Stdio.eprintln(err)}
+        if out!=""{std.sys.Stdio.eprintln(out)}
+        fail front_error("Official stock tool $label did not finish successfully; no package was published")
+    }
+    out
+}
+fn run_autoport_build(args:Vec<str>)->u8 needs {std.sys.Fs,std.sys.Process,std.sys.Stdio}
+    fails {FrontError,std.sys.IoError,hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
+    if args.len()!=8u64||args[5]!="--stock-tool"{fail front_error(AUTOPORT_BUILD_USAGE)}
+    let .Some(p)=autoport_pin(args[1]) else{fail front_error(AUTOPORT_BUILD_USAGE)}
+    if !args[2].ends_with(p.suffix)||!known_sha256(args[3])||!known_sha256(args[7]){fail front_error("Explicit target source suffix and independently trusted SHA-256 digests of candidate and stock executable are required")}
+    let base=args[4];no_autoport_artifacts(base)?
+    let tool=args[6]
+    let tool_name:Option<str>=try std.path.file_name(tool)
+    if !std.path.is_abs(tool)||tool_name!=.Some("cargo-${p.target}-mod"){fail front_error("Use the trusted absolute official cargo-${p.target}-mod executable")}
+    let executable=std.sys.Fs.read_regular_bounded_nofollow(tool,200u64<<20)?
+    if std.enc.hex_str(std.crypto.sha256(executable))!=args[7]{fail front_error("Official stock tool does not match its independently trusted SHA-256")}
+    let bytes=std.sys.Fs.read_regular_bounded_nofollow(args[2],16u64<<20)?
+    if std.enc.hex_str(std.crypto.sha256(bytes))!=args[3]{fail front_error("Source candidate does not match its independently trusted SHA-256")}
+    let source=parse_stock_candidate(bytes,p)?
+    // Output-parent staging is private, on the user's chosen filesystem, and
+    // disposable. No compilation or extraction takes place in the input tree.
+    let parent=std.path.parent(base)??"."
+    let temp=std.test.TempDir.new_in(if parent==""{"."}else{parent},"hopper-stock-autoport")?
+    defer std.test.TempDir.close_quiet(move temp)
+    let cwd=temp.path()
+    std.sys.Fs.create_dir(std.path.join(cwd,"src"))?
+    for f in source.files{std.sys.Fs.write(std.path.join(cwd,f.name),f.bytes)?}
+    let dispatch="${p.target}-mod"
+    if p.target=="sunrise"{
+        let v=run_stock_tool(tool,cwd,[dispatch.clone(),"--version"],"version")?
+        if v.trim()!="cargo-sunrise-mod commit ${p.sdk} native-contract 2"{fail front_error("Stock Sunrise tool version is not the pinned official contract")}
+    }
+    let _=run_stock_tool(tool,cwd,[dispatch.clone(),"check","--uses"],"source check")?
+    let _=run_stock_tool(tool,cwd,[dispatch.clone(),"build"],"source package build")?
+    let relative="target/$dispatch/${source.id}${p.suffix}"
+    let stock_path=std.path.join(cwd,relative)
+    let built=std.sys.Fs.read_regular_bounded_nofollow(stock_path,64u64<<20)?
+    let stock_lock:Vec<u8>=[]
+    if p.target=="horizon"{stock_lock=std.sys.Fs.read_regular_bounded_nofollow(std.path.join(cwd,"Cargo.lock"),4u64<<20)?.view_of().to_vec()}
+    if !verify_stock_package(built,p,source,stock_lock)?{fail front_error("Stock output is not the identical certified source files plus exact generated SDK metadata; native binary embedding or changed members refused")}
+    if p.target=="sunrise"{
+        let _=run_stock_tool(tool,cwd,[dispatch.clone(),"check",relative.clone(),"--build",p.sdk.clone()],"pinned package fit")?
+    }else{
+        let _=run_stock_tool(tool,cwd,[dispatch.clone(),"fits",relative.clone(),"--build",p.sdk.clone()],"pinned package fit")?
+    }
+    // Re-read after official package checks: never publish mutable stale bytes.
+    let final_bytes=std.sys.Fs.read_regular_bounded_nofollow(stock_path,64u64<<20)?
+    if std.enc.hex_str(std.crypto.sha256(final_bytes))!=std.enc.hex_str(std.crypto.sha256(built)){fail front_error("Stock checks modified the candidate package; refusing unexpected mutation")}
+    no_autoport_artifacts(base)?
+    let final="$base${p.suffix}";publish_autoport(final,built)?
+    std.sys.Stdio.write_out("Stock-verified ${p.target} Rust-source package: $final\nSource check, stock build and pinned SDK package fit succeeded. Stock-generated uses.json${if p.target=="horizon"{" and Cargo.lock"}else{""}} included; all original source/notice files retained byte-for-byte and no compiled binary embedded. The user's Rust launcher still compiles it; no gameplay test or registry signature was performed.\n")?
+    0u8
+}
+fn native_autoport_build(args:Vec<str>)->u8 needs {std.sys.Fs,std.sys.Process,std.sys.Stdio}{
+    try {run_autoport_build(args)?}catch{
+        FrontError{message}=>{std.sys.Stdio.eprintln(message);1u8},
+        _=>{std.sys.Stdio.eprintln("Stock source package could not be verified; no successful package is claimed");1u8},
+    }
+}

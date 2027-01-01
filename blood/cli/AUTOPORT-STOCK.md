@@ -1,0 +1,22 @@
+# Stock-verified source packages
+
+The previous `autoport-source` command emits a **certified source candidate**, not an official stock-fit-validated package. In particular, the raw generated Sunrise archive does not carry the SDK's required `uses.json`. Do not treat it as ready to install.
+
+Verify and build the candidate with the actual trusted official tool:
+
+```sh
+hopper autoport-build sunrise candidate.smod TRUSTED_CANDIDATE_SHA256 output/mod \
+  --stock-tool /absolute/path/to/cargo-sunrise-mod TRUSTED_TOOL_SHA256
+```
+
+Use `horizon`, a `.hmod` candidate and the corresponding `cargo-horizon-mod` executable for Horizon. Pass independently trusted lowercase SHA-256 values for the source candidate and the installed official tool; `autoport-source` reports its candidate digest. The stock executable and its SDK provenance must already be trusted by the operator; a filename by itself is not authentication. Keep the proper pinned SDK/toolchain/cache environment configured as the official tool expects. The command uses the explicit configured executable (no shell or fallback); stock compilation may use its own SDK/cache/network as authorized by this explicit build request.
+
+Before running a compiler, Hopper independently checks the exact nine-member generator archive shape, original source certificate, pinned manifest, generated Cargo.toml containing no build script or extra dependencies, and literal-chat executable Rust grammar. Source candidates outside that precise supported scope are rejected. Files are extracted only to a new private temporary project under the selected output parent.
+
+Sunrise runs official `check --uses`, `build`, then package `check FILE --build PIN`, with the exact pinned stock version required. For Horizon the pinned stock CLI uses `fits FILE --build PIN` after its source check/build. Its separate file `check --kind native` is a registry publication gate that rejects native packages by policy, not a native launcher package-validation command. This route does not claim registry admission. The candidate's source/notice files must remain byte-identical; the only new file permitted on Sunrise is the actual stock-generated pinned `uses.json`; Horizon also includes the actual checked build’s Cargo-generated `Cargo.lock`, which must match the private project’s generated lock byte-for-byte. The raw candidate may not supply its own lockfile. Embedded binaries, changed files, missing metadata, any failed tool step, existing destination and unsupported candidates are refused. Only the verified official output is atomically published, never a hand-fabricated uses table.
+
+This compiles/checks source on the developer side, but the shipped package still contains Rust **source**, not a compiled mod binary. The user's official Rust launcher still compiles it, as before. Successful stock package checks do not prove a gameplay test or a signed registry release. The embedded original certificate remains unmodified: its `sdk_compilation_verified:false` records the original candidate-generation operation, and the later stock build result is a separate verified operation.
+
+Actual stock Sunrise proof: the raw strict guard source candidate failed the stock exact-build package check (exit 2, no `uses.json`). This command checked and built with the real pinned tool, then its official exact-build package check returned 0. The resulting 6,498-byte source `.smod` matched the stock tool's independently observed output and added only its generated schema-3 `uses.json` (27 API items); the original nine files, including notices and certificate, were unchanged. Nine unsafe-input/no-overwrite tests passed. See [autoport-stock-sunrise-results.json](proof/autoport-stock-sunrise-results.json). This is a tested stock-build path for the certified guard shape, not a general Java port or in-game test.
+
+Actual Horizon proof: the raw strict guard candidate failed official exact-build `fits` (exit 2). The guarded stock workflow then completed real source check, native link/package build and official `fits` (exit 0) against the pinned authenticated SDK. The published 9,305-byte source `.hmod` matched the directly observed official artifact, retained all nine original files byte-for-byte and added only the actual private build's `Cargo.lock` and schema-1 `uses.json` (26 API items), not the linked binary. A raw candidate containing even a copied authentic stock lockfile was refused. See [autoport-stock-horizon-results.json](proof/autoport-stock-horizon-results.json).

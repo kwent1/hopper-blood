@@ -121,6 +121,13 @@ priv fn starter_from_export(id:str,title:str,reason:str,scan:std.json.DocNode,li
 /// Fail closed on altered export or original bytes. A verified but unsupported mapping
 /// produces an explicitly incomplete `.starter.zip`, never a misleading partial `.hmod`.
 pub fn prepare_export_port(export:[u8],jar:[u8],trusted_sha512:str,source_url:str)->ExportPort fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    prepare_export_port_target(export,jar,trusted_sha512,source_url,"horizon","26.4.1")?
+}
+
+// Other target evidence may be verified for the source-only autoporter, but the ordinary
+// complete content route remains Horizon-only.
+priv fn prepare_export_port_target(export:[u8],jar:[u8],trusted_sha512:str,source_url:str,target:str,target_game:str)->ExportPort fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    if !((target=="horizon" && target_game=="26.4.1") || (target=="sunrise" && target_game=="26.3")) {fail Invalid{message:"Unsupported exact source verification target"}}
     if export.len()>64*1024*1024 || jar.len()>64*1024*1024 || trusted_sha512.len()!=128 || std.enc.hex_str(std.crypto.sha512(jar))!=trusted_sha512 {fail Invalid{message:"Independently trusted original SHA-512 required; original/export exceeds budget or digest mismatch"}}
     let exl=hopper.limits.Limits.default();let jl=hopper.limits.Limits.default()
     let ex=hopper.limits.open(export,mut exl)?;let original=hopper.limits.open(jar,mut jl)?
@@ -157,7 +164,7 @@ pub fn prepare_export_port(export:[u8],jar:[u8],trusted_sha512:str,source_url:st
     let idxbytes=export_member(ex,"index.json",mut exl,2*1024*1024)?
     let index=doc_checked(idxbytes,2*1024*1024)?
     let root=index.root()
-    if !fields_ok(root,["target","build_date","project_license","source_license_asserted","sha512","resource_selection","resources","source","jar_notices","source_notices","note"]) || node_str(root,"target")!="horizon" || !export_date(node_str(root,"build_date")) || node_str(root,"project_license")!="MIT" || node_str(root,"sha512")!=trusted_sha512 {fail Invalid{message:"Export target, MIT project license or independent original digest mismatch"}}
+    if !fields_ok(root,["target","build_date","project_license","source_license_asserted","sha512","resource_selection","resources","source","jar_notices","source_notices","note"]) || node_str(root,"target")!=target || !export_date(node_str(root,"build_date")) || node_str(root,"project_license")!="MIT" || node_str(root,"sha512")!=trusted_sha512 {fail Invalid{message:"Export target, MIT project license or independent original digest mismatch"}}
     let reportbytes=export_member(ex,"report.json",mut exl,4*1024*1024)?
     let report=doc_checked(reportbytes,4*1024*1024)?
     let .Some(evidence)=report.root().get("evidence") else {fail Invalid{message:"Missing static analysis evidence"}}
@@ -238,8 +245,9 @@ pub fn prepare_export_port(export:[u8],jar:[u8],trusted_sha512:str,source_url:st
     exl.check()?;jl.check()?
     let reason=""
     let has_target=false
-    if checked.get("games") is .Some(games) {for game in string_array(games,256)? {if game=="26.4.1" {has_target=true}}}
-    if !has_target {reason="Published target game 26.4.1 is not listed in the verified analysis; do not claim target compatibility."}
+    if checked.get("games") is .Some(games) {for game in string_array(games,256)? {if game==target_game {has_target=true}}}
+    if !has_target {reason="Published target game $target_game is not listed in the verified analysis; do not claim target compatibility."}
+    if target!="horizon" {reason="Sunrise source inspection only; the generic direct resource package route remains Horizon-only."}
     if !selection_full {reason="Analysis selection is incomplete; unselected resources or Java code need manual API mapping."}
     if !(scan.get("only_files") is .Some(v) && v.as_bool()==.Some(true)) || !(scan.get("classes") is .Some(v) && v.as_u64()==.Some(0u64)) || !(scan.get("mixins") is .Some(v) && v.as_u64()==.Some(0u64)) {reason="Java classes/mixins or missing code-free scan proof; Java SDK mapping not implemented automatically."}
     if reason=="" {

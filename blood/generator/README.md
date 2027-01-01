@@ -2,6 +2,8 @@
 
 ## Scope of the port
 
+New: [Complete-only certified Java guarded-chat source autoport](AUTOPORT.md), with Horizon/Sunrise source candidates, actual converter bodies, and independent whole-source/JVM bytecode admission.
+
 This package partially ports Hopper's `core/src/generate.rs` and `core/src/port.rs`. Blood generates files; Rust and the Horizon/Sunrise tooling **are retained for native mods**. Empty handlers are not represented as working mods.
 
 - `generate.blood`: identifiers (horizon_id, key_id, assign_key_ids), TOML escaping, content/native manifests and Cargo.toml, build pins, path and collision checks.
@@ -9,7 +11,7 @@ This package partially ports Hopper's `core/src/generate.rs` and `core/src/port.
 - `port.blood`: normalization of commented language JSON, Java source filename to JAR class matching, and limited migration of explicitly selected shaped recipes. It compares the JAR SHA-512 against a trusted published hash supplied by the caller; checks Fabric metadata; rejects class files, nested JARs, native binaries, mixins and unexpected dependencies; and requires MIT with the original license notice. Original JSON and licenses are preserved byte for byte. SHA-512 is used to verify a public artifact, not as a production security claim. Only explicitly allowlisted known vanilla IDs are supported, without tags, custom serializers, arbitrary components or foreign namespaces.
 - `starter` creates only a .zip containing a clearly labeled INCOMPLETE Rust project and signatures from a hook table. It is not a .hmod/.smod, has not been compiled against the native SDK, does not implement the original mod's behavior and is not ready to install.
 
-Not fully ported: Modrinth discovery and retrieval, Java source/branch selection and provenance resolution from port.rs; full resource collection and [[jar]] modes, adaptation of every hook/part, registrations, settings, variables, converted blocks and Java source from generate.rs. This does not support every Java mod or game version. No .smod is produced because Sunrise admission and gameplay have not been tested.
+Not fully ported: Modrinth discovery and retrieval, Java source/branch selection and provenance resolution from port.rs; full resource collection and [[jar]] modes, adaptation of every hook/part, registrations, settings, variables, converted blocks and Java source from generate.rs. This does not support every Java mod or game version. The certified guarded-chat native source candidate route now also emits .smod for the pinned Sunrise SDK. It requires stock SDK compilation and package checks; see [Certified autoport](AUTOPORT.md). No gameplay test is claimed.
 
 ## Package format
 

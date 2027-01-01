@@ -251,6 +251,21 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         let decision=prepare_verified_source_starter(ex.view_of(),jar.view_of(),digest,mod_url,src.view_of(),source_digest,source_url)?
         save_new("$base.starter.zip",decision.bytes)?
         std.sys.Stdio.write_out("${decision.reason}\nWrote $base.starter.zip. No runnable or compiled mod.\n")?
+    } else if command=="autoport-source" {
+        let target=required(1)?;let analysis=required(2)?;let original=required(3)?;let digest=required(4)?;let mod_url=required(5)?
+        let source=required(6)?;let source_digest=required(7)?;let source_url=required(8)?;let base=required(9)?
+        if !(target=="horizon" || target=="sunrise") || base=="" || base.ends_with(".hmod") || base.ends_with(".smod") || base.ends_with(".zip") || std.sys.Env.arg(10) is .Some {fail Usage{reason:"autoport-source TARGET ANALYSIS.zip ORIGINAL.jar TRUSTED_JAR_SHA512 MOD_URL SOURCE.zip TRUSTED_SOURCE_SHA512 TRUSTED_SOURCE_GITHUB_URL OUTPUT_BASE"}}
+        let hmod:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.hmod")
+        let smod:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.smod")
+        let starter:Option<std.sys.Stat>=try std.sys.Fs.lstat("$base.starter.zip")
+        if hmod is .Some || smod is .Some || starter is .Some {fail Invalid{message:"Output base already has a complete or starter artifact"}}
+        let ex=std.sys.Fs.read_regular_bounded_nofollow(analysis,64*1024*1024)?
+        let jar=std.sys.Fs.read_regular_bounded_nofollow(original,64*1024*1024)?
+        let src=std.sys.Fs.read_regular_bounded_nofollow(source,64*1024*1024)?
+        let port=try {prepare_complete_autoport(target,ex.view_of(),jar.view_of(),digest,mod_url,src.view_of(),source_digest,source_url)?} catch { Invalid{message}=>{std.sys.Stdio.eprintln(message);fail Invalid{message:message.clone()}},_=>? }
+        let output=if target=="horizon" {"$base.hmod"}else{"$base.smod"}
+        save_new(output,port.bytes)?
+        std.sys.Stdio.write_out("Wrote SDK source candidate $output: certified restricted Java source and original JVM bytecode; ${port.certificate.converter_converted} supported statements. Not installable as-is: build with the stock pinned SDK, including generated API-use evidence, before use. No gameplay claim.\n")?
     } else if command=="native-pulse" {
         let id=required(1)?
         let name=required(2)?
@@ -351,5 +366,5 @@ pub fn main() needs {std.sys.Env,std.sys.Fs,std.sys.Stdio} fails {Usage, Invalid
         if names.len()==0 {fail Usage {reason:"source-match requires a Java source path and class names without .class"}}
         let answer=if in_jar(names,path) {"true\n"} else {"false\n"}
         std.sys.Stdio.write_out(answer)?
-    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, export-port, export-port-source, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
+    } else { fail Usage {reason:"Commands: demo, starter, native-pulse, native-zoom, native-replay, native-wand, export-port, export-port-source, autoport-source, typed-rust, recipes, recipes-all, normalize-id, key-ids, normalize-lang, source-match"} }
 }
