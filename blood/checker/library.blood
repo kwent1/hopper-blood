@@ -267,6 +267,17 @@ pub fn Library.find_mixin(l: Library, class: str, member: Option<str>, target: T
     }
     out
 }
+// Both complete library loading and the conversion-only event projection
+// use the same UTF-8, TOML, required-field and relative-ID validation.
+fn read_library_entry(dir:str,path:str)->Entry needs {std.sys.Fs} fails {LibraryError}{
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind, .. } => fail LibraryError { path: path.clone(), message: "$kind" },
+        std.Malformed {} => fail LibraryError { path: path.clone(), message: "invalid UTF-8" },
+    }
+    let rel = std.path.relative(dir, path).replace("\\", "/")
+    let id = rel[0u64..rel.len - 5u64].clone()
+    parse_entry(text,id)?
+}
 pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryError } {
     let stack: Vec<str> = [dir.clone()]
     let entries: Vec<Entry> = []
@@ -279,13 +290,7 @@ pub fn Library.load(dir: str) -> Library needs { std.sys.Fs } fails { LibraryErr
             let path = std.path.join(d, item.name)
             if item.kind is .Dir { stack.push(path); continue }
             if !item.name.ends_with(".toml") { continue }
-            let text = try { std.sys.Fs.read_text(path)? } catch {
-                std.sys.IoError { kind, .. } => fail LibraryError { path: path.clone(), message: "$kind" },
-                std.Malformed {} => fail LibraryError { path: path.clone(), message: "invalid UTF-8" },
-            }
-            let rel = std.path.relative(dir, path).replace("\\", "/")
-            let id = rel[0u64..rel.len - 5u64].clone()
-            entries.push(parse_entry(text, id)?)
+            entries.push(read_library_entry(dir,path)?)
         }
     }
     entries.sort_by_key { e => e.id.clone() }

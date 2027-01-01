@@ -5,10 +5,16 @@ namespace hopper.native_converter
 // event hook mapping on these files. A mapped-vs-builtin complete output
 // comparison is a conservative gate, not a claim about all possible mappings.
 pub fn convert_verified_port_sources(files:Vec<converter.JavaFile>,hooks:Vec<converter.EventHook>,game:str,loader:str)->converter.Converted needs {java_ast.ParserC}{
-    let mapped=converter.convert_with_hooks(files,hooks)
+    let checked=converter.convert_with_hook_proof(files,hooks)
+    let request=converter.ParsedRequest{files:files.clone(),source_game:game.clone(),source_loader:loader.clone()}
+    // The only map-sensitive branches are a positive tracked mapping lookup
+    // and the public map-size guard. Otherwise the exact mapped conversion
+    // is also the unmapped baseline: avoid a complete second conversion and
+    // both JSON encodes. A positive lookup keeps the old exact comparison.
+    if !checked.mapping_may_affect{return augment_native_selected(checked.converted,request)}
     let builtin=converter.convert(files)
-    if std.json.encode(mapped)!=std.json.encode(builtin){return mapped}
-    augment_native_selected(builtin,converter.ParsedRequest{files:files.clone(),source_game:game.clone(),source_loader:loader.clone()})
+    if std.json.encode(checked.converted)!=std.json.encode(builtin){return checked.converted.clone()}
+    augment_native_selected(builtin,request)
 }
 test "Source port native bridge reuses selected exact baseline only, custom mapping preserved"{
     provide {java_ast.ParserC}{

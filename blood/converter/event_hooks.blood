@@ -18,7 +18,11 @@ priv fn library_event_name(full:str)->str{
     }
     out
 }
-priv fn mapped_event(hooks:Vec<EventHook>,full:str,field:Option<str>)->Option<Shape>{
+// A positive map lookup is the only way a nonempty event map can affect
+// conversion below the public map-size guard. Track *possible* influence,
+// even if a later registration is deduplicated or another fallback wins.
+priv struct EventMapInfluence {may_affect:bool=false}
+priv fn mapped_event(hooks:Vec<EventHook>,full:str,field:Option<str>,mut influence:EventMapInfluence)->Option<Shape>{
     let expected=library_event_name(full)
     let found=""
     for h in hooks{
@@ -27,5 +31,6 @@ priv fn mapped_event(hooks:Vec<EventHook>,full:str,field:Option<str>)->Option<Sh
         found=h.hook.clone()
     }
     if found==""{return .None}
+    influence.may_affect=true
     .Some(Shape{hook:found,roles:[],kept:true})
 }

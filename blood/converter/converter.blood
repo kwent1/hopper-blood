@@ -1049,7 +1049,7 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
     }
     found
 }
-priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>){
+priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>,mut influence:EventMapInfluence){
     let file=source.file;let ts=source.ts;let keys=source.keys;let toggles=source.toggles
     let imp=imports(ts);let guards:Vec<GuardRecord>=[]
     for i in 1..ts.len(){
@@ -1078,7 +1078,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                 }else{preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)}
                 continue
             }
-            let shape:Option<Shape>=match fabric(full,field){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,full,.Some(field))}
+            let shape:Option<Shape>=match fabric(full,field){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,full,.Some(field),mut influence)}
             if shape is .Some(sh){
                 if !plain_registration(ts,call_start,close)||args.len()==0||(!sh.kept&&args.len()!=1){
                     out.warnings.push("${file.path}: conditional/nested or phased registration retained")
@@ -1117,7 +1117,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                 ty=resolve_type(imp,compact(ts,args[0].a,args[0].b-2))
                 if l is .Some(resolved){let inferred=resolved_event_type(sources,resolved);if inferred!=""&&inferred!=ty{compatible=false}}
             }else if l is .Some(resolved){ty=resolved_event_type(sources,resolved)}
-            let shape:Option<Shape>=match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None)}
+            let shape:Option<Shape>=match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None,mut influence)}
             if shape is .Some(sh){
                 if compatible&&plain_registration(ts,start,close)&&(args.len()==1||args.len()==2&&t(ts,args[0].b-1)=="class"){
                     if l is .Some(resolved){record_resolved(mut out,sources,sh,resolved,bindings,mut seen)}
@@ -1138,7 +1138,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                 if args.len()!=1||t(ts,end+1)!="{"||args[0].b<=args[0].a+1{continue}
                 let p=args[0];let begin=if t(ts,p.a)=="final"{p.a+1}else{p.a}
                 let ty=resolve_type(imp,compact(ts,begin,p.b-1))
-                let shape:Option<Shape>=if verified{match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None)}}else{mapped_event(event_hooks,ty,.None)}
+                let shape:Option<Shape>=if verified{match neo_shape(ty){.Some(v)=>.Some(v),.None=>mapped_event(event_hooks,ty,.None,mut influence)}}else{mapped_event(event_hooks,ty,.None,mut influence)}
                 if shape is .Some(sh){
                     let l=Listener{params:[t(ts,p.b-1)],a:end+2,b:ts[end+1].pair}
                     let resolved=EventListener{source:source.index,listener:l}
@@ -1152,15 +1152,20 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
             }
         }
     }
-    convert_mixins(mut out,file,ts,keys,toggles,event_hooks)
+    convert_mixins(mut out,file,ts,keys,toggles,event_hooks,mut influence)
 }
 priv struct Parsed {index:u64,ts:Vec<Token>,keys:Vec<Key>}
 pub fn convert(files:Vec<JavaFile>)->Converted{convert_with_hooks(files,[])}
+pub struct MappedConversion {pub converted:Converted,pub mapping_may_affect:bool}
 pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Converted{
+    convert_with_hook_proof(files,event_hooks).converted
+}
+pub fn convert_with_hook_proof(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->MappedConversion{
+    let influence=EventMapInfluence{}
     let out=Converted{}
     out.classes=convert_classes(files)
     hud_bridge_classes(files,mut out.classes)
-    if event_hooks.len()>4096{out.warnings.push("Event hook mapping budget exhausted");return out}
+    if event_hooks.len()>4096{out.warnings.push("Event hook mapping budget exhausted");return MappedConversion{converted:out,mapping_may_affect:true}}
     let parsed:Vec<Parsed>=[]
     let all_toggles:Vec<Toggle>=[]
     let lang:Vec<str>=[]
@@ -1231,14 +1236,14 @@ pub fn convert_with_hooks(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->Conve
     }
     let bindings=ownership_plan(sources,files.len()==parsed.len())
     let seen:Vec<EventSeen>=[]
-    for source in sources{convert_file(mut out,source,sources,event_hooks,bindings,mut seen)}
+    for source in sources{convert_file(mut out,source,sources,event_hooks,bindings,mut seen,mut influence)}
     out.variables.sort_by {a,b => state_order(bindings,a.0).cmp(state_order(bindings,b.0))}
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]
         let b=out.hooks.get_cloned(hook)??[]
         if a==b{let _=out.sunrise.remove(hook)}
     }
-    out
+    MappedConversion{converted:out,mapping_may_affect:influence.may_affect}
 }
 @derive(std.Json)
 priv struct ConversionRequest { files:Vec<JavaFile>, game:Option<str>=.None, loader:Option<str>=.None, event_hooks:Vec<EventHook>=[], resources:Vec<SourceFragment>=[] }

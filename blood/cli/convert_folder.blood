@@ -33,22 +33,13 @@ pub fn folder_text(c:converter.Converted,n:u64)->str{
 }
 // Map the same reference/alias data as the offline event-hook exporter. This
 // preserves unknown original events as TODO instead of silently losing them.
-pub fn folder_event_hooks(lib:hopper.checker.Library)->Vec<converter.EventHook> {
+priv fn folder_ref_hooks(refs:Vec<hopper.checker.EventHookRef>)->Vec<converter.EventHook>{
     let out:Vec<converter.EventHook>=[]
-    let seen=Set.new<str>()
-    for entry in lib.entries{
-        if entry.to.hook is .Some(h)&&h!="register"{
-            for key in entry.keys(){
-                if !(key.class.starts_with("net.fabricmc.")||key.class.starts_with("net.neoforged.")){continue}
-                let id="${key.class}#${key.member??""}:$h"
-                if seen.insert(id){
-                    out.push(converter.EventHook{class:key.class.clone(),member:key.member.clone(),hook:h.clone()})
-                }
-            }
-        }
-    }
-    out.sort_by_key { x => "${x.class}#${x.member??""}:${x.hook}" }
+    for r in refs{out.push(converter.EventHook{class:r.class.clone(),member:r.member.clone(),hook:r.hook.clone()})}
     out
+}
+pub fn folder_event_hooks(lib:hopper.checker.Library)->Vec<converter.EventHook>{
+    folder_ref_hooks(hopper.checker.project_event_hook_refs(lib.entries))
 }
 pub fn folder_files(dir:str)->Vec<converter.JavaFile> needs {std.sys.Fs} fails {FolderError,std.sys.IoError,std.Malformed}{
     let info:Option<std.sys.Stat>=try std.sys.Fs.lstat(dir)
@@ -85,11 +76,11 @@ pub fn folder_files(dir:str)->Vec<converter.JavaFile> needs {std.sys.Fs} fails {
     out.sort_by_key { f => f.path.clone() }
     out
 }
-fn run_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process,java_ast.ParserC}
+fn run_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process,java_ast.ParserC,std.tasks.Tasks}
     fails {FolderError,hopper.checker.LibraryError,std.sys.IoError,std.Malformed,std.json.Bad}{
-    let lib=hopper.checker.Library.load(cli_library_dir(a.library))?
+    let hooks=folder_ref_hooks(hopper.checker.load_event_hook_refs(cli_library_dir(a.library))?)
     let files=folder_files(a.target)?
-    let c=hopper.native_converter.convert_verified_port_sources(files,folder_event_hooks(lib),"","")
+    let c=hopper.native_converter.convert_verified_port_sources(files,hooks,"","")
     // Preserve the original report on stdout for tooling; expose explicit scope
     // on stderr, including all converter warnings. No complete-port claim.
     std.sys.Stdio.eprintln("Native Blood conversion analysis only; unsupported or unverified Java may remain. This is not a complete port.")
@@ -99,7 +90,7 @@ fn run_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Proces
     }else{std.sys.Stdio.write_out(folder_text(c,files.len()))?}
     0u8
 }
-fn native_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process,java_ast.ParserC}{
+fn native_folder_convert(a:Args)->u8 needs {std.sys.Fs,std.sys.Stdio,std.sys.Process,java_ast.ParserC,std.tasks.Tasks}{
     try {run_folder_convert(a)?} catch {
         FolderError{message}=>{std.sys.Stdio.eprintln(message);1u8},
         hopper.checker.LibraryError{path,message}=>{std.sys.Stdio.eprintln("$path: $message");1u8},

@@ -367,7 +367,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.St
         return native_check(a)
     }
     if a.verb==.ConvertNative || (a.verb==.Convert && std.sys.Env.var("HOPPER_BLOOD_NATIVE_CONVERT")!=.Some("rust")){
-        return provide {java_ast.ParserC}{native_folder_convert(a)}
+        return provide {java_ast.ParserC,std.tasks.PoolTasks}{native_folder_convert(a)}
     }
     if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("local"){return native_local_port(a)}
     if a.verb==.Port && std.sys.Env.var("HOPPER_BLOOD_NATIVE_PORT")==.Some("published"){return provide {java_ast.ParserC}{native_published_port(a)}}

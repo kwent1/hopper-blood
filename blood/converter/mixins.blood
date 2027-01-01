@@ -140,9 +140,9 @@ priv fn precise_mixin(target:str,method:str,point:str,draws:bool,cancels:bool)->
 }
 // A small, explicitly known subset of the upstream library's hook-only associations.
 // These associations are used solely to preserve TODOs, never to translate their bodies.
-priv fn kept_mixin(target:str,method:str,point:str,hooks:Vec<EventHook>)->Option<str>{
+priv fn kept_mixin(target:str,method:str,point:str,hooks:Vec<EventHook>,mut influence:EventMapInfluence)->Option<str>{
     // Mapping association only, never executable code.
-    if mapped_event(hooks,target,.Some(method.clone())) is .Some(shape){
+    if mapped_event(hooks,target,.Some(method.clone()),mut influence) is .Some(shape){
         let hook=shape.hook.clone()
         let other=if point=="HEAD"&&hook.ends_with("_post"){"${hook[..hook.len()-5u64]}_pre"}
             else if (point=="TAIL"||point=="RETURN")&&hook.ends_with("_pre"){"${hook[..hook.len()-4u64]}_post"}else{""}
@@ -193,7 +193,7 @@ priv fn injection_kind(name:str)->bool{
     let kinds:Vec<str>=["Inject","Redirect","Overwrite","ModifyArg","ModifyArgs","ModifyConstant","ModifyExpressionValue","ModifyReturnValue","ModifyVariable","WrapMethod","WrapOperation","WrapWithCondition"]
     kinds.contains(name)
 }
-priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets:Vec<str>,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>,hooks:Vec<EventHook>,force_inert:bool){
+priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets:Vec<str>,open:u64,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,imp:std.BTreeMap<str,str>,hooks:Vec<EventHook>,force_inert:bool,mut influence:EventMapInfluence){
     let end=ts[open].pair
     let shadow=mixin_player_field(ts,open+1,end,imp)
     let i=open+1
@@ -280,7 +280,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
             shape.mixin_lookup=(imp.get_cloned("Minecraft")??"")=="net.minecraft.client.Minecraft"
             for role in roles{shape.roles.push(if role=="draw"&&shape.hook=="render_gui_pre"{"other"}else{role.clone()})}
             record(mut out,file,ts,shape,Listener{params:params.clone(),a:body_start,b:body_end},keys,toggles)
-        }else if kept_mixin(target,method,at,hooks) is .Some(hook){
+        }else if kept_mixin(target,method,at,hooks,mut influence) is .Some(hook){
             preserve_mixin(mut out,file,ts,hook,origin,body_start,body_end)
             out.warnings.push("${file.path}: Mixin $kind $method has no exact injection rule; body retained as TODO")
         }else{
@@ -290,7 +290,7 @@ priv fn convert_injections(mut out:Converted,file:JavaFile,ts:Vec<Token>,targets
 
     }
 }
-priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,hooks:Vec<EventHook>){
+priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BTreeMap<str,str>,toggles:std.BTreeMap<str,Toggle>,hooks:Vec<EventHook>,mut influence:EventMapInfluence){
     let imp=imports(ts)
     let found=false
     let i=0u64
@@ -312,7 +312,7 @@ priv fn convert_mixins(mut out:Converted,file:JavaFile,ts:Vec<Token>,keys:std.BT
         if t(ts,open)!="{"{continue}
         i=ts[open].pair+1
         if mixin_targets(ts,a,imp) is .Some(targets){
-            convert_injections(mut out,file,ts,targets,open,keys,toggles,imp,hooks,t(ts,j)=="interface")
+            convert_injections(mut out,file,ts,targets,open,keys,toggles,imp,hooks,t(ts,j)=="interface",mut influence)
         }else{out.warnings.push("${file.path}: ambiguous or unsupported Mixin class targets; original source retained")}
     }
     if !found{
