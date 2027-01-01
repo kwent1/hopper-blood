@@ -27,7 +27,7 @@ This implementation lives separately in the Hopper fork. The original Rust remai
 | Browser WASM | [browser](browser/README.md) | Actual Blood wasm32 checker and bounded source starter generation (resource-only, pinned-hook TODO scaffolds, key defaults, API gaps), loaded in Node and served over native HTTP; other starters retain Rust fallback |
 | CLI | [cli](cli/README.md) | Native default check/convert/port/worker routes on verified Linux, plus explicit upstream Rust fallback |
 | HTTP preview | [server](server/README.md) | Native HTTP data, cache, rate policy and page routes; explicit opt-in live HTTPS and native browser check, verified local fixtures; external network and browser starter gaps remain |
-| Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 91 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
+| Missing and unknown API | [reports](reports/MISSING-API.md) | 46 Horizon and 92 Sunrise missing entries from the upstream mapping library; unknown symbols listed separately |
 
 ## Installation and build
 

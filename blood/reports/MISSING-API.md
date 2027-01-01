@@ -1,13 +1,13 @@
 # Register of missing and unverified APIs
 
-Original data: hopper-rust/hopper, commit `188929e16228e38e2281a41d85bcfc52fd59d6f8`. Modrinth survey dated 2026-12-30: 17404 mods.
+Original data: hopper-rust/hopper, commit `85a4651c7d6f4d16dbde7ea327ce4083ea283b55`. Modrinth survey dated 2026-12-30: 17404 mods.
 
 These are the original Hopper records, not a new SDK audit. `missing` denotes an explicit library entry; unknown symbols are not treated as proven missing. The minor flag belongs to the original entry and does not guarantee it can safely be ignored in every mod.
 
 | Target | direct | partial | missing | Names including aliases for missing entries |
 |---|---:|---:|---:|---:|
-| Horizon | 732 | 4902 | 46 | 717 |
-| Sunrise | 746 | 4843 | 91 | 871 |
+| Horizon | 751 | 5546 | 46 | 717 |
+| Sunrise | 765 | 5486 | 92 | 874 |
 
 ## Most frequent confirmed missing Horizon APIs
 
