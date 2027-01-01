@@ -467,7 +467,7 @@ pub fn classify_fabric_typed_tick(files:[java_ast.SourceFile],source_game:str)->
 priv fn canonical_zero(f:java_ast.AstFile,id:u64)->bool {
     id<f.nodes.len()&&f.nodes[id].kind=="decimal_integer_literal"&&java_ast.node_text(f,id)==.Some("0")
 }
-priv fn counter_profile(project:java_ast.AstProject,source_game:str,stride:bool=false)->CounterTickCertificate fails {CoverageError} {
+priv fn counter_profile(project:java_ast.AstProject,source_game:str,stride:bool=false,ordered:bool=false)->CounterTickCertificate fails {CoverageError} {
     let typed=classify_typed_ast(project,source_game)?
     let f=project.files[0]
     if typed.fields.len()!=1 {fail source_error(f.path,"Certified counter requires exactly one static int field")}
@@ -482,7 +482,7 @@ priv fn counter_profile(project:java_ast.AstProject,source_game:str,stride:bool=
     if inc.kind!="field_add"||inc.field_id!=.Some(field.id)||inc.children.len()!=0 {
         fail node_error(f,inc.node,"Counter requires exact mutation of its sole static int field")
     }
-    if stride {
+    if stride || (ordered && inc.operator=="+=") {
         let .Some(step)=inc.value else {fail node_error(f,inc.node,"Missing stride literal")}
         let .Some(node)=inc.value_node else {fail node_error(f,inc.node,"Missing stride literal node")}
         if inc.operator!="+=" || step<2 || step>2147483647 || f.nodes[node].kind!="decimal_integer_literal" || java_ast.node_text(f,node)!=.Some("$step") {
@@ -493,8 +493,9 @@ priv fn counter_profile(project:java_ast.AstProject,source_game:str,stride:bool=
     }
     let cond=typed.operations[typed.roots[2]]
     let .Some(threshold)=cond.value else {fail node_error(f,cond.node,"Missing exact counter comparison threshold")}
-    if cond.kind!="if"||cond.operator!="=="||cond.field_id!=.Some(field.id)||threshold<=0||threshold>2147483647i64||cond.children.len()<2||cond.children.len()>17 {
-        fail node_error(f,cond.node,"Counter requires equality to a positive int32 constant and 1..16 literal messages followed by reset")
+    let comparison=if ordered {cond.operator==">="||cond.operator==">"}else{cond.operator=="=="}
+    if cond.kind!="if"||!comparison||cond.field_id!=.Some(field.id)||threshold<=0||threshold>2147483647i64||cond.children.len()<2||cond.children.len()>17 {
+        fail node_error(f,cond.node,"Counter requires the exact certified comparison to a positive int32 constant and 1..16 literal messages followed by reset")
     }
     let messages:Vec<str>=[]
     for j in 0..cond.children.len()-1 {
@@ -510,7 +511,7 @@ priv fn counter_profile(project:java_ast.AstProject,source_game:str,stride:bool=
     }
     if typed.operations.len()!=messages.len()+5u64 {fail source_error(f.path,"Unexpected typed operation outside strict counter sequence")}
     let coverage=typed.coverage.clone()
-    coverage.profile=if stride {"fabric.stateful-static-stride-counter-tick.$source_game.v1"}else{"fabric.stateful-static-counter-tick.$source_game.v1"}
+    coverage.profile=if ordered {"fabric.stateful-static-ordered-counter-tick.$source_game.v1"}else if stride {"fabric.stateful-static-stride-counter-tick.$source_game.v1"}else{"fabric.stateful-static-counter-tick.$source_game.v1"}
     CounterTickCertificate{source_game:source_game.clone(),callback_arity:1,class_name:typed.class_name.clone(),
         class_path:typed.class_path.clone(),source_path:typed.source_path.clone(),event:typed.event.clone(),
         field_name:field.name.clone(),field_id:field.id,field_node:field.node,initial:0,threshold,reset:0,messages,
@@ -532,6 +533,15 @@ pub fn certify_fabric_counter_tick(files:[java_ast.SourceFile],source_game:str)-
 pub fn certify_fabric_stride_tick(files:[java_ast.SourceFile],source_game:str)->Result<CounterTickCertificate,CoverageError> needs {java_ast.ParserC} {
     match java_ast.parse_project(files) {
         .Ok(project)=>try counter_profile(project,source_game,true),
+        .Err(err)=>.Err(source_error("",err)),
+    }
+}
+/// Separate strict signed upper-threshold profile. Postfix unit increment
+/// and bounded positive compound stride are both admitted, but only a
+/// source-ordered >= or > field comparison may trigger the chat/reset.
+pub fn certify_fabric_ordered_counter_tick(files:[java_ast.SourceFile],source_game:str)->Result<CounterTickCertificate,CoverageError> needs {java_ast.ParserC} {
+    match java_ast.parse_project(files) {
+        .Ok(project)=>try counter_profile(project,source_game,false,true),
         .Err(err)=>.Err(source_error("",err)),
     }
 }

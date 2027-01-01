@@ -96,9 +96,10 @@ public final class ClientTickEvents {
  public static final Event END_CLIENT_TICK=new Event(), START_CLIENT_TICK=new Event();
 }
 """
-def java_runtime(java,text,array_mutable,has_bool,hook):
+def java_runtime(java,text,array_mutable,has_bool,hook,ledger=False):
     event="START_CLIENT_TICK" if hook=="client_tick_pre" else "END_CLIENT_TICK"
     bool_read='+"|"+Main.State.ready()' if has_bool else ""
+    ledger_read='+"|"+Main.Ledger.value()' if ledger else ""
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)
         inputs={"Main.java":text,
@@ -114,7 +115,7 @@ class Runner {{
   List<?> seen=(List<?>)field("SEEN");
   int[] a=(int[])field("SLOTS");
   String latest=seen.isEmpty()?"empty":String.valueOf(seen.get(seen.size()-1));
-  System.out.println(index+"|"+paused+"|"+calls+"|"+field("ticks")+"|"+Main.State.size()+"|"+Main.State.shown()+"|"+seen.size()+"|"+latest+"|"+a[0]+","+a[1]{bool_read});
+  System.out.println(index+"|"+paused+"|"+calls+"|"+field("ticks")+"|"+Main.State.size()+"|"+Main.State.shown()+"|"+seen.size()+"|"+latest+"|"+a[0]+","+a[1]{bool_read}{ledger_read});
  }}
  public static void main(String[] args)throws Exception {{
   new Main().onInitializeClient();
@@ -135,7 +136,7 @@ class Runner {{
         if built.returncode:return summary(built)
         return summary(invoke([java,"-cp",root,"Runner"],root,90))
 
-def rust_runtime(rustc,repo,raw,array_mutable,has_bool,hook,release=False):
+def rust_runtime(rustc,repo,raw,array_mutable,has_bool,hook,release=False,ledger=False):
     classes=raw.get("classes",[])
     blocks=raw.get("hooks",{}).get(hook,[])
     if len(classes)!=1 or len(blocks)!=1 or raw["converted"]!=raw["statements"] or any("TODO (Java)" in x for x in blocks[0]["lines"]):
@@ -143,6 +144,7 @@ def rust_runtime(rustc,repo,raw,array_mutable,has_bool,hook,release=False):
     module,code=classes[0]
     arr="State::slots().read()" if array_mutable else "State::SLOTS"
     bool_read='out.push_str(&format!("|{}",State::ready()));' if has_bool else ""
+    ledger_read=f'out.push_str(&format!("|{{}}",classes::{module}::Ledger::value()));' if ledger else ""
     kept=(repo/"core/src/convert/classes/kept.txt").read_text()
     hook_text="\n".join(blocks[0]["lines"])
     with tempfile.TemporaryDirectory() as d:
@@ -165,6 +167,7 @@ fn observe(index:i32,paused:bool,calls:i32){{
  let a={arr};
  let mut out=format!("{{}}|{{}}|{{}}|{{}}|{{}}|{{}}|{{}}|{{}}|{{}},{{}}",index,paused,calls,State::ticks().get(),State::size(),State::shown().unwrap_or_else(||"null".to_string()),seen.len(),latest,a[0],a[1]);
  {bool_read}
+ {ledger_read}
  println!("{{out}}");
 }}
 fn main(){{

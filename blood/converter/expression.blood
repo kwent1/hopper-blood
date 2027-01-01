@@ -368,6 +368,7 @@ priv fn hook_expression(ts:Vec<Token>,r:Range,ctx:Context,depth:u64=0u64,concat:
     }
     if collection_num(ts,r,ctx) is .Some(n){return .Some(HookValue{rust:n.text.clone(),kind:n.kind.clone()})}
     if collection_bool(ts,r,ctx) is .Some(b){return .Some(hvalue(b,"boolean"))}
+    if collection_string(ts,r,ctx) is .Some(s){return .Some(HookValue{rust:s,kind:"String",owned:true})}
     if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1{
         let v=hook_expression(ts,Range{a:r.a+1,b:r.b-1},ctx,depth+1u64,concat)?
         v.rust="(${v.rust})";v.level=8u64;return .Some(v)

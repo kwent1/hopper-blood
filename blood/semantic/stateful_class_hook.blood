@@ -7,7 +7,9 @@ namespace semantic
 // empty collections. No external code is executed to infer field shape.
 pub struct StatefulClassEmission{pub module:str,pub code:str,pub methods:u64,pub statements:u64,pub keeps:bool}
 priv struct StatefulMethodProof{id:u64,used:Vec<u64>}
-priv struct StatefulClassProof{emission:StatefulClassEmission,info:java_ast.CWClass,name:str,methods:Vec<StatefulMethodProof>}
+priv struct StatefulClassProof{emission:StatefulClassEmission,info:java_ast.CWClass,name:str,methods:Vec<StatefulMethodProof>,body:str,owner:u64}
+priv struct StatefulTarget{owner:u64,name:str,info:java_ast.CWClass}
+priv struct StatefulClassPlan{class:ClassInfo,fields:Vec<StatefulLayout>,info:java_ast.CWClass,module:str,name:str,keeps:bool}
 priv struct StatefulLayout{
     field:FieldInfo,mode:str,ty:java_ast.CWType,path:str,definition:str,length:u64=0
 }
@@ -143,7 +145,7 @@ priv fn s_method_signature(info:java_ast.CWClass,at:u64)->Option<java_ast.CWSign
     for m in info.methods{if m.node==at{return .Some(m.clone())}}
     .None
 }
-priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass,m:MethodInfo,uses:Vec<FieldUse>,calls:Vec<CallInfo>)->Option<java_ast.CWMethodEmission>{
+priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass,m:MethodInfo,uses:Vec<FieldUse>,calls:Vec<CallInfo>,targets:Vec<StatefulTarget>)->Option<java_ast.CWMethodEmission>{
     let body=m.body?
     let file=g.files[body.file]
     let method=s_method_signature(info,m.at.node)?
@@ -192,9 +194,24 @@ priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass
         }
         let target=call.method?
         let to=g.methods[target]
-        if to.owner!=m.owner||call.proof!="static method"||!one_of(["class","static context"],call.receiver_kind){return .None}
-        let signature=s_method_signature(info,to.at.node)?
-        owned_calls.push(java_ast.CWBoundCall{node:r.node,path:"Self::${signature.rust}",method:signature,item:target})
+        if call.proof!="static method"||!one_of(["class","static context"],call.receiver_kind){return .None}
+        let (signature,path)=if to.owner==m.owner{
+            let m=s_method_signature(info,to.at.node)?
+            (m.clone(),"Self::${m.rust}")
+        }else{
+            // A foreign static class is admissible only through its exact
+            // resolved class receiver and prevalidated method signature.
+            // No instance evaluation, null/borrowed String or collection
+            // reference is erased at a cross-class call.
+            if call.receiver_kind!="class"{return .None}
+            let found:Option<StatefulTarget>=.None
+            for cand in targets{if cand.owner==to.owner{found=.Some(cand.clone());break}}
+            let dest=found?
+            let signature=s_method_signature(dest.info,to.at.node)?
+            if signature.gives is .Some(t)&&t.desc.tag!="Int"&&t.desc.tag!="Bool"{return .None}
+            (signature.clone(),"${dest.name}::${signature.rust}")
+        }
+        owned_calls.push(java_ast.CWBoundCall{node:r.node,path,method:signature,item:target})
     }
     // The exact method declarations, retained field occurrences and call
     // proofs are now closed under the class's supplied source.
@@ -203,8 +220,8 @@ priv fn s_write(g:SemanticGraph,fields:Vec<StatefulLayout>,info:java_ast.CWClass
     .Some(result)
 }
 
-priv fn s_build_class(g:SemanticGraph,c:ClassInfo,calls:Vec<CallInfo>,uses:Vec<FieldUse>)->Option<StatefulClassProof>{
-    if c.kind!="class_declaration"||c.open||c.mixin||c.main||c.superclass!=""||c.interfaces.len()!=0||c.annotations.len()!=0||c.fields.len()==0||c.fields.len()>32u64||c.methods.len()==0||c.methods.len()>32u64{return .None}
+priv fn s_prepare_class(g:SemanticGraph,c:ClassInfo,uses:Vec<FieldUse>,allow_pure:bool=false)->Option<StatefulClassPlan>{
+    if c.kind!="class_declaration"||c.open||c.mixin||c.main||c.superclass!=""||c.interfaces.len()!=0||c.annotations.len()!=0||(!allow_pure&&c.fields.len()==0)||c.fields.len()>32u64||c.methods.len()==0||c.methods.len()>32u64{return .None}
     let file=g.files[c.at.file]
     for r in ast_named(g.files,c.body){if !one_of(["field_declaration","method_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
     let fields:Vec<StatefulLayout>=[]
@@ -218,12 +235,14 @@ priv fn s_build_class(g:SemanticGraph,c:ClassInfo,calls:Vec<CallInfo>,uses:Vec<F
         if f.mode!="constant"&&f.mode!="const-array"{keeps=true}
         fields.push(f)
     }
-    if !keeps{return .None}
+    if !keeps&&!allow_pure{return .None}
     for u in uses{
         // No retained field occurrence may belong to the installer, an
         // enclosing class, a field initializer, or another omitted method.
-        let caller=u.caller?
-        if !c.methods.contains(caller){return .None}
+        let owns_field=c.fields.contains(u.field)
+        let owns_caller=if u.caller is .Some(caller){c.methods.contains(caller)}else{false}
+        if !owns_field&&!owns_caller{continue}
+        if !owns_field||!owns_caller{return .None}
         let _=s_field_binding(g,u,fields)?
     }
     let .Ok(methods)=java_ast.cw_collect_methods(file,c.body.node) else{return .None}
@@ -242,6 +261,19 @@ priv fn s_build_class(g:SemanticGraph,c:ClassInfo,calls:Vec<CallInfo>,uses:Vec<F
         signatures.push(sig)
     }
     let info=java_ast.CWClass{name:c.name.clone(),methods:signatures}
+    let module=java_ast.cw_module_name(file.path)?
+    let name=java_ast.cw_original_class_name(c.name)?
+    .Some(StatefulClassPlan{class:c.clone(),fields,info,module,name,keeps})
+}
+
+priv fn s_render_class(g:SemanticGraph,p:StatefulClassPlan,calls:Vec<CallInfo>,uses:Vec<FieldUse>,targets:Vec<StatefulTarget>)->Option<StatefulClassProof>{
+    let c=p.class
+    let file=g.files[c.at.file]
+    let fields=p.fields
+    let info=p.info
+    let module=p.module
+    let name=p.name
+    let keeps=p.keeps
     let defs:Vec<str>=[]
     for fixed in [true,false]{
         for f in fields{if (f.mode=="constant"||f.mode=="const-array")==fixed{defs.push(java_ast.cw_indent(f.definition))}}
@@ -253,17 +285,20 @@ priv fn s_build_class(g:SemanticGraph,c:ClassInfo,calls:Vec<CallInfo>,uses:Vec<F
         for mid in c.methods{if g.methods[mid].at.node==sig.node{id=.Some(mid);break}}
         let method=g.methods[id?]
         if !method.signature_ok||method.annotations.len()!=0||!method.modifiers.contains("static")||method.modifiers.contains("synchronized")||method.modifiers.contains("native"){return .None}
-        let e=s_write(g,fields,info,method,uses,calls)?
+        let e=s_write(g,fields,info,method,uses,calls,targets)?
         defs.push(java_ast.cw_indent(e.code));statement_count+=e.statements;works=works||e.works
         proofs.push(StatefulMethodProof{id:method.id,used:e.used.clone()})
     }
     if !works{return .None}
-    let module=java_ast.cw_module_name(file.path)?
-    let name=java_ast.cw_original_class_name(c.name)?
     let body="#[derive(Debug, Clone)]\npub struct $name {}\n\nimpl $name {\n${std.text.join(defs,"\n\n")}\n}\n"
     if body.len()>=java_ast.ORIGINAL_MAX_CODE{return .None}
-    let emission=StatefulClassEmission{module,code:"//! Converted from ${file.path} by Hopper's rules: check it.\n\n$body",methods:info.methods.len(),statements:statement_count,keeps}
-    .Some(StatefulClassProof{emission,info,name,methods:proofs})
+    let emission=StatefulClassEmission{module:module.clone(),code:"//! Converted from ${file.path} by Hopper's rules: check it.\n\n$body",methods:info.methods.len(),statements:statement_count,keeps}
+    .Some(StatefulClassProof{emission,info:info.clone(),name:name.clone(),methods:proofs,body,owner:c.id})
+}
+
+priv fn s_build_class(g:SemanticGraph,c:ClassInfo,calls:Vec<CallInfo>,uses:Vec<FieldUse>)->Option<StatefulClassProof>{
+    let plan=s_prepare_class(g,c,uses)?
+    s_render_class(g,plan,calls,uses,[])
 }
 
 pub fn standalone_stateful_class(g:SemanticGraph)->Option<StatefulClassEmission>{

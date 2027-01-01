@@ -36,11 +36,21 @@ with the exact independent guard/equality/chat/reset and whole inventory.
 The new certified profile does not broaden ordinary incomplete starter ports.
 See the proof for exact actual stock outcomes on each target.
 
-The actual positive-stride profile is now stock verified on both targets:
-Horizon stride-two and Sunrise all four boundary/representative stride values.
+The actual positive-stride profile is now stock verified for all four
+boundary/representative stride values on both Horizon and Sunrise.
 The [stock source-only artifacts](../artifacts/autoport-stride/README.md)
 contain independently checked exact candidate bytes plus only official SDK
 uses metadata (and Horizon's actual generated Cargo.lock). The profile's
-[Horizon stock proof](../generator/proof/autoport-stride-stock-horizon-results.json)
+[Horizon stock proof](../generator/proof/autoport-stride-stock-horizon-results.json),
+[additional Horizon proofs](../generator/proof/autoport-stride-stock-horizon-more-results.json),
 and [Sunrise stock proof](../generator/proof/autoport-stride-stock-sunrise-results.json)
 record official fit exit 0, no overwrite, and no gameplay claim.
+
+The independent [signed ordered-counter profiles](../generator/AUTOPORT-ORDERED-COUNTER.md)
+add exact inclusive (`>=`) and strict (`>`) positive threshold timers with
+a separately authenticated whole-source/JVM certificate and exact matching
+stock-source grammar. Authored fixtures compile against official pinned
+Minecraft/Fabric JDK25 classpaths. Both comparator profiles passed actual
+stock Horizon check/build/fit, and all five representative ordered cases passed
+actual Sunrise stock check/build/fit. See the profile receipt for exact
+source-only artifacts. No arbitrary source acceptance or gameplay claim.

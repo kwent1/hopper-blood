@@ -109,8 +109,11 @@ fixture's real stock `.hmod` is **10,179 bytes**, SHA-256
 All nine candidate files are unchanged; the stock compiler added only its
 actual Cargo.lock and schema-1 uses.json (27 API items). The separately invoked
 actual exact-build `fits` returned 0, no-overwrite refused, and private staging
-was cleaned. The larger stride cases remain exact source/JVM/oracle/frontend
-proven on Horizon, not separately Horizon stock-built in this run.
+was cleaned. The larger three stride cases then passed separate actual Horizon stock runs
+using the same official binary/authenticated SDK and exact Rust toolchain.
+All four stride values therefore have real source-only stock packages on both
+targets. The follow-up [three additional Horizon stock proofs](proof/autoport-stride-stock-horizon-more-results.json)
+record source check/build/exact fit exit 0 and exact candidate member identity.
 
 See [exact Horizon package receipt](proof/autoport-stride-stock-horizon-results.json)
 and [the actual source-only `.hmod`](../artifacts/autoport-stride/stride-two.hmod).

@@ -21,8 +21,9 @@ class Demo {
 }"#
         let c=ncp_classes(source)
         let code=ncp_code(c,"demo")
-        assert c.files.len()==1&&c.methods==3&&c.left==2
+        assert c.files.len()==1&&c.methods==4&&c.left==2
         assert code.contains("pub enum Side")&&code.contains("pub fn other(")
+        assert code.contains("pub fn all(side: Side) -> i32")&&code.contains("Side::ALL.iter().copied()")
         assert code.contains("pub struct Point")&&code.contains("pub fn plus(&self, o: &Self) -> Self")
         assert code.contains("pub struct Counter")&&code.contains("pub fn add(&mut self, n: i32) -> i32")
         assert code.contains("TODO (Java): stack")&&code.contains("TODO (Java): none")&&!code.contains("pub fn none(")

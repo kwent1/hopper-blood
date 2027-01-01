@@ -58,3 +58,30 @@ test "separate stride counter stock grammar preserves exact canonical bounded in
         assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
     }
 }
+
+test "ordered counter stock grammar binds separate comparison label to signed threshold and canonical step" {
+    for target in ["horizon","sunrise"]{
+        let p=fixture_pin(target)
+        let base=example_counter_code(p,3i64)
+        for comparison in [">=",">"] {
+            let other=if comparison==">="{">"}else{">="}
+            for step in [1i64,2i64,2147483647i64] {
+                let code=base.replace("fetch_add(1,","fetch_add($step,").replace("== 3 {","$comparison 3 {")
+                assert stock_counter_body_certified(code,p,6u64,"demo.Main",false,comparison)
+                assert !stock_counter_body_certified(code,p,6u64,"demo.Main",false,other)
+                assert !stock_counter_body_certified(code,p,6u64,"demo.Main")
+                assert !stock_counter_body_certified(code,p,6u64,"demo.Main",true)
+                assert !stock_counter_body_certified(code.replace("$comparison 3 {","$comparison 0 {"),p,6u64,"demo.Main",false,comparison)
+                assert !stock_counter_body_certified(code.replace("fetch_add($step,","fetch_add(02,"),p,6u64,"demo.Main",false,comparison)
+                assert !stock_counter_body_certified(code.replace("store(0","store(1"),p,6u64,"demo.Main",false,comparison)
+            }
+            let c=fixture_cert(p)
+            c.certification=if comparison==">="{"strict_fabric_static_i32_at_least_counter_guarded_literal_chat_v1"}else{"strict_fabric_static_i32_greater_counter_guarded_literal_chat_v1"}
+            c.source_files=["src/main/java/demo/Main.java"];c.source_class="demo.Main"
+            c.converter_statements=6u64;c.converter_converted=6u64
+            assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+            c.source_files=["src/main/java/demo/Other.java"]
+            assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        }
+    }
+}

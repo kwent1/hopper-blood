@@ -104,3 +104,5 @@ Neither the fixtures nor the generated-Rust harness invoke the game, download mo
 write a remote repository, or enable unsupported converter paths.
 
 See the subsequent [owned live enhanced collection iteration](LIVE-COLLECTIONS.md) checkpoint for the proven fixed-index live array writes and exact-bound nonstructural ArrayList.set exception to the historical nested-write refusal.
+
+See [source-ordered owned collection calls](BOUNDED-COLLECTION-CALLS.md) for the subsequent fresh List/Map/Set linear proof, exact per-use bounds and non-null literal key membership, and runtime-verified default/mutation semantics. The prior live iteration proof remains separate.

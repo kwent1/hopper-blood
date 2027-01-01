@@ -64,7 +64,16 @@ int hello(CommandContext ctx){ctx.getSource().sendFeedback(Text.literal("Hi"));r
 }
 test "audit disjoint literal sibling survives omitted quoted and fallback commands"{
     let c=cmd_test(r#"ClientCommands.literal("group").then(ClientCommands.literal("left").then(ClientCommands.argument("message", StringArgumentType.string()).executes(c->{return 1;}))).then(ClientCommands.literal("right").then(ClientCommands.argument("message",StringArgumentType.word()).executes(c->{return 1;}))).then(ClientCommands.argument("fallback",StringArgumentType.word()).executes(c->{return 1;}))"#,"import com.mojang.brigadier.arguments.StringArgumentType;")
-    assert c.converted==2u64
+    // Both actual pinned SDKs now accept quoted strings; the complete
+    // trusted root uses resolved invocation signatures and literal priority.
+    assert c.converted==6u64
     let run=std.text.join((c.hooks.get_cloned("command")??[])[0].lines,"\n")
-    assert run.contains("// /group right <message:word>")&&!run.contains("// /group left")&&!run.contains("// /group <fallback")
+    assert run.contains("/group right <message:word>")&&run.contains("/group left <message:string>")&&run.contains("/group <fallback:word>")
+    assert run.contains("client_command_invocation(event.command)")
+    // On a genuinely unsupported quoted handler, the old omitted-sibling
+    // closure still retains only the disjoint right branch.
+    let bad=cmd_test(r#"ClientCommands.literal("group").then(ClientCommands.literal("left").then(ClientCommands.argument("message", StringArgumentType.string()).executes(c->{unknown(c);return 1;}))).then(ClientCommands.literal("right").then(ClientCommands.argument("message",StringArgumentType.word()).executes(c->{return 1;}))).then(ClientCommands.argument("fallback",StringArgumentType.word()).executes(c->{return 1;}))"#,"import com.mojang.brigadier.arguments.StringArgumentType;")
+    assert bad.converted==2u64
+    let old=std.text.join((bad.hooks.get_cloned("command")??[])[0].lines,"\n")
+    assert old.contains("/group right <message:word>")&&!old.contains("/group left")&&!old.contains("/group <fallback")
 }

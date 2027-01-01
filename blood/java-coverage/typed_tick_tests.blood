@@ -133,3 +133,28 @@ test "strict stride source gate admits only exact canonical compound addition" {
         }
     }
 }
+
+test "strict ordered counter gates preserve signed upper comparisons and independent mutation" {
+    provide {java_ast.ParserC} {
+        let src=typed_counter_text()
+        for game in ["26.3","26.4.1"] {
+            for comparison in [">=",">"] {
+                for mutation in ["ticks++","ticks += 2","ticks += 2147483647"] {
+                    let text=src.replace("ticks++",mutation).replace("ticks==3","ticks${comparison}3")
+                    let files=typed_files(text)
+                    let .Ok(c)=certify_fabric_ordered_counter_tick(files,game) else {assert false;return}
+                    assert c.coverage.source_complete && c.coverage.profile=="fabric.stateful-static-ordered-counter-tick.$game.v1"
+                    assert c.operations[c.roots[2]].operator==comparison && c.operations[c.roots[2]].field_id==.Some(c.field_id) && c.threshold==3i64
+                    assert c.operations[c.roots[1]].value==.Some(if mutation=="ticks++"{1i64}else if mutation=="ticks += 2"{2i64}else{2147483647i64})
+                    assert certify_fabric_counter_tick(files,game) is .Err(_)
+                    assert certify_fabric_stride_tick(files,game) is .Err(_)
+                }
+            }
+            for cmp in ["==","!=","<","<="] {assert certify_fabric_ordered_counter_tick(typed_files(src.replace("ticks==3","ticks${cmp}3")),game) is .Err(_)}
+            let ordered=src.replace("ticks==3","ticks>=3")
+            for mutation in ["ticks += 1","ticks += 0","ticks += -2","ticks--","ticks -= 2","ticks += 01","ticks += 1+1"] {assert certify_fabric_ordered_counter_tick(typed_files(ordered.replace("ticks++",mutation)),game) is .Err(_)}
+            for threshold in ["0","-1","2147483648","03","1+2"] {assert certify_fabric_ordered_counter_tick(typed_files(ordered.replace("ticks>=3","ticks>=$threshold")),game) is .Err(_)}
+            assert certify_fabric_ordered_counter_tick(typed_files(ordered.replace("ticks=0;}","ticks=1;}")),game) is .Err(_)
+        }
+    }
+}

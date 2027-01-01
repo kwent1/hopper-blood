@@ -12,7 +12,7 @@ priv fn valid_word(w:str)->bool{
 }
 priv fn command_variable(name:str)->str{
     let v=variable(name)
-    if " break const continue else enum false for if return static super true try union while _ ".contains(" $v "){"${v}_"}else{v}
+    if " break const continue else enum false for if return static super true try union while _ host event invocation ".contains(" $v ")||v.starts_with("__hopper_command_"){"${v}_"}else{v}
 }
 priv fn command_static_import(ts:Vec<Token>,method:str)->bool{
     let found=false
@@ -181,7 +181,7 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Opti
     let pair=part_at(ts,a,b)
     let (part,after)=match pair{.Some(p)=>p,.None=>return false}
     if path.len()==0&&part.kind!=""{return false}
-    for p in path{if p.kind=="text"||p.kind=="quoted"{return false};if p.kind!=""&&part.kind!=""&&command_variable(p.name)==command_variable(part.name){return false}}
+    for p in path{if p.kind=="text"||p.kind=="quoted"&&!p.trusted{return false};if p.kind!=""&&part.kind!=""&&command_variable(p.name)==command_variable(part.name){return false}}
     let parts=path.clone();parts.push(part.clone())
     let i=after
     let requirement=inherited
@@ -234,11 +234,11 @@ priv fn usage_text(parts:Vec<CmdPart>)->str{
     for p in parts{words.push(if p.kind==""{p.name.clone()}else{"<${snake(p.name)}:${p.kind}>"})}
     std.text.join(words," ")
 }
-priv fn get_arg(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>)->Option<CmdPart>{
+priv fn get_arg(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>)->Option<CmdPart>{
     let call=command_call(ts,r.a,r.b)?
     if ts[call.open].pair!=r.b-1u64{return .None}
     let args=split_args(ts,call.open+1u64,r.b-1u64)
-    if args.len()!=2u64||args[0].b!=args[0].a+1u64||t(ts,args[0].a)!=parameter{return .None}
+    if args.len()!=2u64||args[0].b!=args[0].a+1u64||!contexts.contains(t(ts,args[0].a)){return .None}
     let q=literal(ts,args[1])?
     let name=q[1..q.len()-1]
     for part in parts{
@@ -256,19 +256,19 @@ priv fn get_arg(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>)->Option<
     }
     .None
 }
-priv fn command_value(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>)->Option<(str,bool,Option<str>)>{
+priv fn command_value(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>)->Option<(str,bool,Option<str>)>{
     if literal(ts,r) is .Some(q){return .Some((q.clone(),true,.None))}
     if r.b==r.a+1&&locals.get_cloned(t(ts,r.a)) is .Some(p){
         if p.kind=="number"{return .None}
-        return .Some((command_variable(p.name),p.kind=="word"||p.kind=="text",.Some(p.name.clone())))
+        return .Some((command_variable(p.name),p.kind=="word"||p.kind=="text"||p.kind=="quoted",.Some(p.name.clone())))
     }
-    if get_arg(ts,r,parameter,parts) is .Some(p){
+    if get_arg(ts,r,contexts,parts) is .Some(p){
         if p.kind=="number"{return .None}
-        return .Some((command_variable(p.name),p.kind=="word"||p.kind=="text",.Some(p.name.clone())))
+        return .Some((command_variable(p.name),p.kind=="word"||p.kind=="text"||p.kind=="quoted",.Some(p.name.clone())))
     }
     .None
 }
-priv fn command_text(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>,mut used:Vec<str>)->Option<str>{
+priv fn command_text(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>,locals:std.BTreeMap<str,CmdPart>,mut used:Vec<str>)->Option<str>{
     if r.b<r.a+5||(t(ts,r.a)!="Text"&&t(ts,r.a)!="Component")||t(ts,r.a+1)!="."||t(ts,r.a+2)!="literal"||t(ts,r.a+3)!="("||ts[r.a+3].pair!=r.b-1{return .None}
     let a=r.a+4;let b=r.b-1
     let chunks:Vec<Range>=[]
@@ -282,7 +282,7 @@ priv fn command_text(ts:Vec<Token>,r:Range,parameter:str,parts:Vec<CmdPart>,loca
     let values:Vec<str>=[]
     let formatstr:str=""
     for c in chunks{
-        let (value,is_string,arg)=command_value(ts,c,parameter,parts,locals)?
+        let (value,is_string,arg)=command_value(ts,c,contexts,parts,locals)?
         if values.len()==0&&!is_string{return .None}
         if arg is .Some(name){if !used.contains(name){used.push(name.clone())}}
         values.push(value)
@@ -299,6 +299,8 @@ priv fn actions(ts:Vec<Token>,u:Usage)->Option<Action>{
 priv fn actions_direct(ts:Vec<Token>,u:Usage)->Option<Action>{
     let parameter=u.exec.params[0]
     let locals=std.BTreeMap.new<str,CmdPart>()
+    let text_locals=std.BTreeMap.new<str,str>()
+    let contexts:Vec<str>=[parameter.clone()];let sources:Vec<str>=[]
     let used:Vec<str>=[]
     let lines:Vec<str>=[]
     let seen:u64=0
@@ -310,22 +312,36 @@ priv fn actions_direct(ts:Vec<Token>,u:Usage)->Option<Action>{
         let b=if t(ts,e-1)==";"{e-1}else{e}
         if b<=i{return .None}
         let decl=if t(ts,i)=="final"{i+1u64}else{i}
-        if (t(ts,decl)=="String"||t(ts,decl)=="int"||t(ts,decl)=="long"||t(ts,decl)=="boolean"||t(ts,decl)=="double"||t(ts,decl)=="float"||t(ts,decl)=="var")&&b>decl+3u64&&t(ts,decl+2u64)=="="&&ident(t(ts,decl+1u64)){
+        if cmd_context_alias(ts,decl,b,u,contexts) is .Some(name){
+            if contexts.contains(name)||sources.contains(name)||locals.contains(name)||text_locals.contains(name){return .None}
+            contexts.push(name.clone())
+        }else if cmd_source_alias(ts,decl,b,u,contexts,sources) is .Some(name){
+            if contexts.contains(name)||sources.contains(name)||locals.contains(name)||text_locals.contains(name){return .None}
+            sources.push(name.clone())
+        }else if cmd_text_alias(ts,decl,b,u,contexts,locals,mut used) is .Some((name,code)){
+            if contexts.contains(name)||sources.contains(name)||locals.contains(name)||text_locals.contains(name){return .None}
+            let temp="__hopper_command_text_${text_locals.len()}"
+            lines.push("let $temp = $code;");text_locals.insert(name,temp)
+        }else if (t(ts,decl)=="String"||t(ts,decl)=="int"||t(ts,decl)=="long"||t(ts,decl)=="boolean"||t(ts,decl)=="double"||t(ts,decl)=="float"||t(ts,decl)=="var")&&b>decl+3u64&&t(ts,decl+2u64)=="="&&ident(t(ts,decl+1u64)){
             let name=t(ts,decl+1u64)
-            let p=get_arg(ts,Range{a:decl+3u64,b},parameter,u.parts)?
-            if locals.contains(name)||name==parameter{return .None}
+            let value=Range{a:decl+3u64,b}
+            let p=if get_arg(ts,value,contexts,u.parts) is .Some(arg){arg}else if value.b==value.a+1u64&&cmd_alias_authority(ts,u){locals.get_cloned(t(ts,value.a))?}else{return .None}
+            if locals.contains(name)||contexts.contains(name)||sources.contains(name)||text_locals.contains(name){return .None}
             if t(ts,decl)!="var"&&t(ts,decl)!=p.java_type{return .None}
             locals.insert(name,p.clone())
         }else if (t(ts,i)=="return"&&((b==i+2&&t(ts,i+1)=="1")||compact(ts,i+1,b)=="Command.SINGLE_SUCCESS"))||(i==u.exec.a&&e==u.exec.b&&compact(ts,i,b)=="1"){
             lines.push("return Flow::Cancel;");returned=true
         }else if t(ts,b-1)==")"{
             let open=ts[b-1].pair
-            if open<i+7{return .None}
-            let method=t(ts,open-1)
-            if (method!="sendFeedback"&&method!="sendError")||t(ts,open-2)!="."||compact(ts,i,open-2)!="$parameter.getSource()"{return .None}
+            if open<i+3{return .None}
+            let method=t(ts,open-1);let receiver=compact(ts,i,open-2)
+            let source=sources.contains(receiver)
+            for context in contexts{if receiver=="$context.getSource()"{source=true}}
+            if (method!="sendFeedback"&&method!="sendError")||t(ts,open-2)!="."||!source{return .None}
             let args=split_args(ts,open+1,b-1)
             if args.len()!=1{return .None}
-            let text=command_text(ts,args[0],parameter,u.parts,locals,mut used)?
+            let r=args[0]
+            let text=if r.b==r.a+1u64&&text_locals.contains(t(ts,r.a)){"${text_locals.get_cloned(t(ts,r.a))?}.clone()"}else{command_text(ts,r,contexts,u.parts,locals,mut used)?}
             lines.push("let _ = host.chat_line($text);")
         }else{return .None}
         seen+=1;i=e
@@ -362,6 +378,22 @@ priv fn overlaps(a:Vec<CmdPart>,b:Vec<CmdPart>)->bool{
     }
     a.len()==b.len()
 }
+// The pinned Sunrise usage parser accepts lowercase ASCII literals only.
+// Horizon accepts both cases. Do not rename Java commands or drop only a
+// bad sibling: removing an uppercase literal can expose a greedy/argument
+// fallback. Retain the complete affected root in Java for Sunrise.
+priv fn command_sunrise_case_roots(found:Vec<Usage>)->Vec<str>{
+    let roots:Vec<str>=[]
+    for u in found{
+        let bad=for p in u.parts{if p.kind==""&&p.name!=p.name.ascii_lower_str(){break true}}else{false}
+        if bad&&!roots.contains(u.parts[0].name){roots.push(u.parts[0].name.clone())}
+    }
+    roots
+}
+priv fn command_sunrise_case_todo(s:str,ts:Vec<Token>,u:Usage,usage:str,mut lines:Vec<str>){
+    lines.push("// TODO: port /$usage on Sunrise: its Brigadier root has uppercase literals (only lowercase literals are registered).")
+    for line in raw(s,ts,u.original.a,u.original.b).lines(){lines.push("// TODO (Java): ${line.trim()}")}
+}
 priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
     if l.params.len()!=2||!ident(l.params[0])||!ident(l.params[1]){return .None}
     let found:Vec<Usage>=[]
@@ -378,22 +410,37 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         else{return .None}
     }
     if found.len()==0{return .None}
+    let typed=command_typed_routes(ts,found)
     let (blocked,sunrise_overlap)=command_blocked(ts,found)
+    let sunrise_case_roots=command_sunrise_case_roots(found)
     // Keep the complete original registration and its surrounding authority
     // when no path can execute; do not fragment a wholly omitted callback.
-    if !blocked.contains(false){return .None}
+    if !blocked.contains(false)&&!typed.contains(true){return .None}
     let tried=CommandTried{}
     let ordered:Vec<(Vec<u64>,Vec<str>)>=[]
     let out=CmdCode{}
+    let typed_run:Vec<str>=[]
     for index in 0u64..found.len(){
         let u=found[index]
+        let sunrise_case=sunrise_case_roots.contains(u.parts[0].name)
+        if typed[index]{
+            let code=command_typed_code(ts,u)?
+            out.seen+=code.seen;out.done+=code.done
+            for l in code.register{out.register.push(l.clone())}
+            for l in code.run{typed_run.push(l.clone())}
+            if sunrise_case{command_sunrise_case_todo(s,ts,u,cmd_typed_usage(u.parts),mut out.sunrise)}
+            else{for l in code.sunrise{out.sunrise.push(l.clone())}}
+            continue
+        }
         let usage=usage_text(u.parts)
         let action=if blocked[index]{Option<Action>.None}else{actions(ts,u)}
         out.seen+=1
         if action is .None{
             let lines:Vec<str>=["// TODO: port /$usage with its original Brigadier parsing."]
             for line in raw(s,ts,u.original.a,u.original.b).lines(){lines.push("// TODO (Java): ${line.trim()}")}
-            for line in lines{out.register.push(line.clone());out.sunrise.push(line.clone())}
+            for line in lines{out.register.push(line.clone())}
+            if sunrise_case{command_sunrise_case_todo(s,ts,u,usage,mut out.sunrise)}
+            else{for line in lines{out.sunrise.push(line.clone())}}
             continue
         }
         let order=command_order(mut tried,u.parts)
@@ -470,13 +517,18 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         for line in action.lines{out.run.push("${"    ".repeat(depth)}$line")}
         while depth>0{depth-=1;out.run.push("${"    ".repeat(depth)}}")}
         let group=out.run.slice(from,out.run.len());out.run.truncate(from);ordered.push((order,group))
+        if sunrise_case{
+            command_sunrise_case_todo(s,ts,u,usage,mut out.sunrise)
+            continue
+        }
         if sunrise_overlap[index]{
             out.sunrise.push("// TODO: port /$usage with its original Brigadier sibling dispatch on Sunrise.")
             for line in raw(s,ts,u.original.a,u.original.b).lines(){out.sunrise.push("// TODO (Java): ${line.trim()}")}
             continue
         }
-        // Sunrise exposes integer argument values as i32; it cannot carry arbitrary i64
-        // input. Keep the Sunrise branch inert unless a declared long range fits i32.
+        // The legacy raw route registers Java long as integer, whose Sunrise
+        // value is i32. Only the independently proved typed route registers
+        // the full long kind. Retain other legacy long domains as Java.
         let sunrise_ok=true
         for p in u.parts{
             if p.java_type=="long"{
@@ -519,6 +571,13 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
             else{out.sunrise.push("    $line")}
         }
         out.sunrise.push("}));")
+    }
+    // One actual parse for all fully proved typed roots; each arm matches the
+    // resolved literal and ordered argument names, never guesses token splits.
+    if typed_run.len()>0{
+        out.run.push("if let Some(__hopper_command_invocation) = host.client_session().client_command_invocation(event.command) {")
+        for l in typed_run{out.run.push("    $l")}
+        out.run.push("}")
     }
     ordered.sort_by {a,b=>a.0.cmp(b.0)}
     for group in ordered{for line in group.1{out.run.push(line.clone())}}

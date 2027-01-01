@@ -137,7 +137,7 @@ def main():
                 negative("source-field-initial",smut=sr(b"private static int ticks = 0;",b"private static int ticks = 1;"),expected="typed static counter profile refused")
                 negative("source-instance-field",smut=sr(b"private static int ticks",b"private int ticks"),expected="typed static counter profile refused")
                 negative("source-decrement",smut=sr(b"ticks++;",b"ticks--;"),expected="typed static counter profile refused")
-                negative("source-comparison",smut=sr(b"ticks == 3",b"ticks >= 3"),expected="typed static counter profile refused")
+                negative("source-comparison",smut=sr(b"ticks == 3",b"ticks >= 3"),expected="Unexpected executable JVM instruction")
                 negative("source-threshold-changed",smut=sr(b"ticks == 3",b"ticks == 4"),expected="Original JVM counter integer differs")
                 negative("source-reset-changed",smut=sr(b"                ticks = 0;",b"                ticks = 1;"),expected="typed static counter profile refused")
                 negative("source-guard-inverted",smut=sr(b"client.player == null",b"client.player != null"),expected="typed static counter profile refused")

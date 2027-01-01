@@ -548,3 +548,43 @@ retained all previously emitted public methods and exact module lists:
 68 class results byte-for-byte unchanged and one improved, with overall native
 reported methods increasing from 100 to 102 (three exact original module lists
 unchanged).
+
+
+### Source-keyed nested enum consumers
+
+The native [enum consumer](../java-ast/enum_consumers.blood) adds a separate
+typed AST route for static methods consuming already-emitted direct nested
+enums and integer-component records. It resolves the actual original class
+identity and introduces only proven emitted provider imports; existing
+record/enum/module bytes are never replaced. Public external types require an
+exact single-type import and public enclosing class, and external Java
+members must be public. Same-file nestmate reads obey the declared enum
+and record structure.
+
+The original mixed Demo.Side class fixture now also emits the outer
+Demo.all method, iterating the actual declared enum values in their
+declaration order and accumulating scalar fields. Distinct enum variants
+can also participate in exhaustive arrow switches, zero-argument proved
+enum methods, and immutable integer-record construction/accessor reads
+in a separate explicitly importing source. Integer scalar arithmetic
+uses wrapping Rust operations to retain Java behavior at the integer
+bounds. The route is intentionally bounded: no mutable enum/record
+receiver, unknown members, unproved aliases, wildcard/duplicate imports,
+custom record constructors/accessors, unproved switch labels, missing
+variants, instance state, or unsupported statements are guessed.
+
+The [differential proof driver](enum_consumer_differential.py) replays the
+actual original capture plus an equivalent two-file Java project through
+the original Rust converter and Blood, then compiles and runs both Rust
+outputs and the Java source. The two-file fixture exercises both exhaustive
+enum arms, real enum member calls and same-source values iteration with
+integer limits; the raw original fixture keeps its explicitly unsupported
+ItemStack operations as TODOs. This is a scalar class proof, not game or
+arbitrary Java integration.
+
+The [integrated differential receipt](enum-consumer-differential-results.json)
+records all eleven matching runtime traces (including both signed integer
+bounds), eighteen refusal variants and identical native folder/backend
+class output. The [69 original class replay](enum-consumer-original-regression-results.json)
+retains every prior exact module and public method, with one improved
+capture and 102 to 103 reported methods.

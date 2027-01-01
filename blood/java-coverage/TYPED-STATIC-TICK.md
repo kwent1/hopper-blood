@@ -254,3 +254,9 @@ and all-node coverage while independently selecting the distinct positive
 literal compound-add profile (2..2147483647). It does not broaden
 `certify_fabric_counter_tick`: the original postfix-unit classifier still
 rejects every stride. See [complete source and JVM integration](../generator/AUTOPORT-STRIDE.md).
+
+The separate `certify_fabric_ordered_counter_tick` source gate also recognizes
+exact signed `>=` and `>` upper-threshold counters, including `++` or bounded
+positive compound addition; it does not change equality-only counter or stride
+admission. Each comparator has a separate complete-source/stock certificate.
+See [whole-source and JVM ordered-counter proof](../generator/AUTOPORT-ORDERED-COUNTER.md).

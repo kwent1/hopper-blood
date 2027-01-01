@@ -176,3 +176,8 @@ A separate [certified stride-counter profile](AUTOPORT-STRIDE.md) admits a
 canonical positive `+= N` (2..2147483647), with independently matched JVM
 operand and separate stock grammar. It does not weaken the postfix-unit
 certificate or admit arbitrary additional operations.
+
+The separate [signed ordered-counter profile](AUTOPORT-ORDERED-COUNTER.md)
+admits exact `>=` and `>` positive literal thresholds, with verified signed
+JVM complements and distinct stock certificate labels. The old equality-only
+counter/stride APIs and byte-identical legacy candidate outputs are retained.

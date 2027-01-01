@@ -193,6 +193,35 @@ priv fn augment_native_classes_cached(legacy:converter.Converted,files:Vec<conve
                 }
             }
         }
+        // Only fragments which actually own their destination are visible to
+        // a consumer. A skipped legacy/module/type collision must not create
+        // a Rust import of an un-emitted provider.
+        let consumer_providers:Vec<java_ast.EnumClassEmission>=[]
+        for p in candidates{
+            if p.left!=0{continue}
+            let collision=false
+            for (name,_) in legacy.classes.files{if name==p.module{collision=true;break}}
+            for q in candidates{
+                if q.module==p.module&&q.file!=p.file||q.file==p.file&&q.module!=p.module{collision=true;break}
+                if q.file==p.file{
+                    for sibling in candidates{
+                        if sibling.file==p.file&&sibling.class_node!=q.class_node&&sibling.class_name==q.class_name{collision=true;break}
+                    }
+                }
+                if collision{break}
+            }
+            if !collision{consumer_providers.push(java_ast.EnumClassEmission{file:p.file,class_node:p.class_node,class_name:p.class_name.clone(),module:p.module.clone(),code:p.code.clone(),methods:p.methods,statements:p.statements})}
+        }
+        for e in java_ast.original_enum_consumers(project.files,consumer_providers){
+            let collision=false
+            for (name,_) in legacy.classes.files{if name==e.module{collision=true;break}}
+            for q in candidates{
+                if q.module==e.module&&q.file!=e.file||q.file==e.file&&(q.class_node==e.class_node||q.class_name==e.class_name||q.module!=e.module){collision=true;break}
+            }
+            if collision||prior_bytes+e.code.len()+8u64>java_ast.ORIGINAL_MAX_CODE||legacy_bytes+prior_bytes+e.code.len()+8192u64>16777216{continue}
+            prior_bytes+=e.code.len()+8u64
+            candidates.push(native_class_piece(e))
+        }
     }
     let out=legacy.clone()
     // A standalone record with all methods/body certified has no other

@@ -262,6 +262,10 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
                         .Ok(stride)=>return prepare_complete_counter(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,stride,text)?,
                         .Err(_)=>{}
                     }
+                    match java_coverage.certify_fabric_ordered_counter_tick(files,target.game) {
+                        .Ok(ordered)=>return prepare_complete_counter(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,ordered,text)?,
+                        .Err(_)=>{}
+                    }
                     let window=match java_coverage.certify_fabric_window_tick(files,target.game) {
                         .Ok(value)=>value.clone(),
                         .Err(why)=>fail Invalid{message:"${legacy_error.message}; typed static counter profile refused: ${counter_error.message}; typed local/boolean profile refused: ${why.message}"}

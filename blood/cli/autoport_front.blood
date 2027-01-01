@@ -35,7 +35,7 @@ pub fn certificate_matches(c:AutoportCertificate,p:AutoportPin,jar_hash:str,mod_
     if c.original_jar_sha512!=jar_hash||c.source_archive_sha512!=source_hash||c.modrinth_url!=mod_url||c.source_url!=source_url{return false}
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_stride_counter_guarded_literal_chat_v1"
+    let state=c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_stride_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_at_least_counter_guarded_literal_chat_v1"||c.certification=="strict_fabric_static_i32_greater_counter_guarded_literal_chat_v1"
     let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
     if (c.certification!="strict_fabric_guarded_literal_chat_v1"&&!key&&!cross&&!state&&!window)||!c.source_bytecode_verified||!c.complete||c.sdk_compilation_verified{return false}
     if key&&c.converter_statements<4u64{return false}

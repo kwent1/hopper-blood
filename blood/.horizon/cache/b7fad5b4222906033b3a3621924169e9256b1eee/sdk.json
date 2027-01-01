@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "build": {
+    "commit": "b7fad5b4222906033b3a3621924169e9256b1eee",
+    "game": "26.4.1",
+    "date": "2026-12-31"
+  },
+  "package_format": 6,
+  "toolchain": {
+    "rust": "1.99.1"
+  },
+  "content_api": "0.2",
+  "surface": {
+    "hash": "ee2f58bc647492d636306bc002e9b947",
+    "previous": "66610a21ef0f07dd79a9c333f58d96a10c3b4186",
+    "source": "additive",
+    "changes": [
+      "behaviour:crafted_map_handouts",
+      "call:BackendMut::entity_set_leash_distance",
+      "call:ClientHost::cloud_status",
+      "call:ClientHost::set_chat_peek",
+      "call:ClientHost::set_chat_scroll",
+      "call:ClientHost::set_cloud_status",
+      "call:ClientHost::set_texture_filtering",
+      "call:ClientHost::texture_filtering",
+      "call:Registrar::add_pool_element_type",
+      "handle:ClientChatScroll::new",
+      "handle:EntityRef::set_leash_distance",
+      "handle:JigsawSettings::new",
+      "handle:PoolElement::feature",
+      "handle:PoolElement::wrap",
+      "handle:Registrar::register_pool_element_type",
+      "handle:TemplatePool::new",
+      "hook:client_session_joined",
+      "hook:client_sign_submit",
+      "hook:item_look",
+      "method:ClientSession::client_chat_scroll",
+      "method:GenerationContext::add_pool_piece",
+      "method:GenerationContext::assemble_jigsaw",
+      "method:GenerationContext::template_pool",
+      "method:Hooks::client_session_joined",
+      "method:Hooks::client_sign_submit",
+      "method:Hooks::item_look",
+      "method:PieceContext::place_feature",
+      "method:PoolElementType::decode",
+      "method:StructuresRegistrar::add_pool_element_type",
+      "method:prelude::ClientOptionsClientHost::cloud_status",
+      "method:prelude::ClientOptionsClientHost::set_cloud_status",
+      "method:prelude::ClientOptionsClientHost::set_texture_filtering",
+      "method:prelude::ClientOptionsClientHost::texture_filtering",
+      "method:prelude::NetworkClientHost::set_chat_peek",
+      "method:prelude::NetworkClientHost::set_chat_scroll",
+      "trait:ClientHost",
+      "trait:PoolElementType",
+      "trait:prelude::SessionJoinClientHost",
+      "type:ChatViewError",
+      "type:ClientChatScroll",
+      "type:ClientSessionJoinedEvent",
+      "type:ClientSignSubmitEvent",
+      "type:ItemLookEvent",
+      "type:JigsawSettings",
+      "type:LeashDistanceError",
+      "type:PoolElement",
+      "type:SessionJoinOutcome",
+      "type:SessionJoinRefusal",
+      "type:SessionJoinTicket",
+      "type:TemplatePool"
+    ],
+    "notes": [
+      {
+        "ids": [
+          "behaviour:crafted_map_handouts"
+        ],
+        "why": "A crafted filled map handed to a player now applies its scale or lock instruction once, to the accepted stack, and credits that player. A refused write or aborted transaction no longer consumes the instruction or an id. A result preview and an ordinary move of the finished map do not craft it again.",
+        "migrate": "Pass the source map id and minecraft:map_post_processing on the result. Do not separately make a copy or award the crafted statistic. No signature or wire format changed."
+      },
+      {
+        "ids": [
+          "handle:Registrar::register_pool_element_type",
+          "method:GenerationContext::add_pool_piece",
+          "method:GenerationContext::assemble_jigsaw",
+          "method:GenerationContext::template_pool",
+          "method:PieceContext::place_feature",
+          "trait:PoolElementType",
+          "type:JigsawSettings",
+          "type:PoolElement",
+          "type:TemplatePool"
+        ],
+        "why": "Structure types can assemble jigsaws, use weighted template pools, register custom pool elements and place named features with the piece random.",
+        "migrate": "Additive. Existing StructureType and StructurePiece implementations can keep returning their own pieces. When using assemble_jigsaw, return the position it supplies and only list additional pieces."
+      },
+      {
+        "ids": [
+          "method:ClientSession::client_chat_scroll",
+          "method:prelude::NetworkClientHost::set_chat_peek",
+          "method:prelude::NetworkClientHost::set_chat_scroll",
+          "type:ChatViewError",
+          "type:ClientChatScroll"
+        ],
+        "why": "A client mod can read and set how far the chat is scrolled, and peek the chat as the open screen lays it out while the player keeps playing.",
+        "migrate": "Additive. Peek is off until a mod turns it on, and leaving the world turns it off."
+      },
+      {
+        "ids": [
+          "method:Hooks::client_sign_submit"
+        ],
+        "why": "A client mod can see, rewrite or stop the text the sign editor submits, on a remote server and in the window's own world (#31887).",
+        "migrate": "Additive. Implement Hooks::client_sign_submit and change event.lines, or return Flow::Cancel to submit nothing; without a listener nothing changes."
+      },
+      {
+        "ids": [
+          "method:Hooks::item_look"
+        ],
+        "why": "A client mod can draw one stack with another item model and dye colour, in every display of the item (#31879).",
+        "migrate": "Additive. Implement Hooks::item_look and set event.model or event.dye; without a listener nothing changes."
+      },
+      {
+        "ids": [
+          "trait:prelude::SessionJoinClientHost",
+          "type:SessionJoinOutcome",
+          "type:SessionJoinRefusal",
+          "type:SessionJoinTicket"
+        ],
+        "why": "Adds session_join for native client mods: Mojang's joinServer for a server ID derived from the calling mod's ID and its input, after a question to the player naming the mod, so a mod's web service can check account ownership with hasJoined while the mod never gets the access token (#29075).",
+        "migrate": "Additive. Declare `[native] session_join = true`, call ClientHost::session_join(input, token), and hear client_session_joined; the service derives the server ID as session_join documents."
+      }
+    ]
+  },
+  "mixins": {
+    "rev": "4b21053b491513f3991272cca1898e39889de06c",
+    "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "assets": {
+    "api-aarch64-apple-darwin.tar.xz": {
+      "sha256": "76cb5d33af58c568ffec98b05308c3f503166c52b1bd8a71fd4a2fbfe4574a55",
+      "size": 26037652,
+      "kind": "api",
+      "codec": "xz",
+      "target": "aarch64-apple-darwin",
+      "side": "client"
+    },
+    "api-source.tar.xz": {
+      "sha256": "0be715a8dab7b988472524b03a5f5b79cc956e696ecf7c526831fede5d3c744b",
+      "size": 2490604,
+      "kind": "api-source",
+      "codec": "xz"
+    },
+    "api-x86_64-apple-darwin.tar.xz": {
+      "sha256": "5aa7433fc9e5e09ab3da311abbf2e796cf0a5e7570be6a0f8b0b7c48d37948bb",
+      "size": 26193748,
+      "kind": "api",
+      "codec": "xz",
+      "target": "x86_64-apple-darwin",
+      "side": "client"
+    },
+    "api-x86_64-pc-windows-gnu-server.tar.xz": {
+      "sha256": "30a81480fcbd1ce44c17d92be9e6f2409e2aca2891353315fde3bde2d5edb0d8",
+      "size": 30452400,
+      "kind": "api",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "server"
+    },
+    "api-x86_64-pc-windows-gnu.tar.xz": {
+      "sha256": "2d6da89f52545ee298cd9e925a2f5781f5fdc31986f2fe5642d2c82bd6886871",
+      "size": 31046128,
+      "kind": "api",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "client"
+    },
+    "api-x86_64-unknown-linux-gnu-server.tar.xz": {
+      "sha256": "a8056ec389758161ef373410fa8741781f4ca6db751fc7d77e8941969ccb3d0b",
+      "size": 29402032,
+      "kind": "api",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "server"
+    },
+    "api-x86_64-unknown-linux-gnu.tar.xz": {
+      "sha256": "8f4c6f476ca90e8f079fc426277c98336bbf79d9306a2b29b4a35bbf7094a9fd",
+      "size": 29379548,
+      "kind": "api",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "client"
+    },
+    "build-data.tar.xz": {
+      "sha256": "f0029957964c35c485d01ee0cd5bbe78937266e3f440d04d944954f439507fc7",
+      "size": 2931016,
+      "kind": "build-data",
+      "codec": "xz"
+    },
+    "calls.json": {
+      "sha256": "38972a29ca71d57cef3860f0e508856ce37f26c3b86c346621c177fa0ba87a76",
+      "size": 1339791,
+      "kind": "calls",
+      "codec": "none"
+    },
+    "engine-aarch64-apple-darwin.tar.xz": {
+      "sha256": "a8f87fa94bd34cb53f06c171c00025ec6e3318edc77f45d50a62c95f6fb97a5b",
+      "size": 185052752,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "aarch64-apple-darwin",
+      "side": "client"
+    },
+    "engine-x86_64-apple-darwin.tar.xz": {
+      "sha256": "05d191a9d9ce4ce5be7c0eae4b058668dac4e5df0d80f231fc9c004f7391eeb9",
+      "size": 188547328,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "x86_64-apple-darwin",
+      "side": "client"
+    },
+    "engine-x86_64-pc-windows-gnu-server.tar.xz": {
+      "sha256": "c911dc90541d12e2bf88b3461b092c402f7583502155449ee9244000ccbbbf1f",
+      "size": 202496096,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "server"
+    },
+    "engine-x86_64-pc-windows-gnu.tar.xz": {
+      "sha256": "5abb49d05fe07e4ca4385014bab2a43c18352651326dd81e40804e9879312351",
+      "size": 216752132,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "client"
+    },
+    "engine-x86_64-unknown-linux-gnu-server.tar.xz": {
+      "sha256": "7fb2d7e154e0ab057278b41ef87c24fa380fda2bb43e17adebd467871a2377f8",
+      "size": 196541540,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "server"
+    },
+    "engine-x86_64-unknown-linux-gnu.tar.xz": {
+      "sha256": "04896388bd30ba1710151d76d0347846099f0c2231c5da87e601b8fd9f682bab",
+      "size": 202202288,
+      "kind": "engine",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "client"
+    },
+    "runtime-aarch64-apple-darwin.tar.xz": {
+      "sha256": "bfd61e3b5e5b10ed26f2007f01399795586f6561359e38bc579bed5cf9afbf4c",
+      "size": 67693816,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "aarch64-apple-darwin",
+      "side": "client"
+    },
+    "runtime-x86_64-apple-darwin.tar.xz": {
+      "sha256": "2a8aef58fcaad183f53eea79937889587258ae849b3bb9d1675af9835587b7c7",
+      "size": 74696740,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "x86_64-apple-darwin",
+      "side": "client"
+    },
+    "runtime-x86_64-pc-windows-gnu-server.tar.xz": {
+      "sha256": "98ed84016106a73683aa691a5b8f3fbed8fb220ba688ff71653233a3aacfff50",
+      "size": 77001808,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "server"
+    },
+    "runtime-x86_64-pc-windows-gnu.tar.xz": {
+      "sha256": "b37fb1d52bcb06ab12bddfd87c1513e10ea19fbd5a3c254ef3740bea6e64541f",
+      "size": 80068180,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "x86_64-pc-windows-gnu",
+      "side": "client"
+    },
+    "runtime-x86_64-unknown-linux-gnu-server.tar.xz": {
+      "sha256": "2454b7f3c66f4b109df2729e473d8593ac973cb62be6c4136bd6ffacae14b21b",
+      "size": 78491372,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "server"
+    },
+    "runtime-x86_64-unknown-linux-gnu.tar.xz": {
+      "sha256": "88d056d38f237b9a0b0364e4ac16ddb7f4cb4193bf1edede980a6264f8f767d1",
+      "size": 80550592,
+      "kind": "runtime",
+      "codec": "xz",
+      "target": "x86_64-unknown-linux-gnu",
+      "side": "client"
+    },
+    "surface.json": {
+      "sha256": "85d471d8cb2225ef2cd1c7060df68a46eec96bed87d315d2fb0e12fb069027f5",
+      "size": 10494815,
+      "kind": "surface",
+      "codec": "none"
+    }
+  },
+  "inputs": {
+    "routes": {
+      "api": {
+        "sdk": [
+          "runtime",
+          "api"
+        ]
+      },
+      "engine": {
+        "sdk": [
+          "runtime",
+          "api",
+          "engine"
+        ]
+      },
+      "package": {
+        "program": [
+          "horizon-ctl",
+          "horizon-prepare",
+          "horizon-server",
+          "horizon-wasm-std.wasm"
+        ],
+        "checkout": [
+          "exporters/manifest.json"
+        ]
+      },
+      "package-server": {
+        "program": [
+          "horizon-prepare",
+          "horizon-server",
+          "horizon-wasm-std.wasm"
+        ],
+        "checkout": [
+          "exporters/manifest.json"
+        ]
+      }
+    },
+    "how": {
+      "api": "the SDK release of the game's exact commit",
+      "engine": "the SDK release of the game's exact commit",
+      "exporters/manifest.json": "horizon-prepare compile-exporters --root CHECKOUT, then copy its server, client and manifest.json into CHECKOUT/exporters/",
+      "horizon-ctl": "cargo build PROFILE -p horizon-ctl --bin horizon-ctl",
+      "horizon-prepare": "cargo build PROFILE -p horizon-prepare",
+      "horizon-server": "cargo build PROFILE -p horizon-server",
+      "horizon-wasm-std.wasm": "cargo run --locked -p cargo-horizon-mod -- wasm-std PROGRAM_FOLDER/horizon-wasm-std.wasm",
+      "runtime": "the SDK release of the game's exact commit"
+    },
+    "members": {
+      "api": [
+        "native_mod_entry.rs.template",
+        "points.json",
+        "internals.json",
+        "loops.json",
+        "deps/@rmeta:mod_api",
+        "deps/@rmeta:mod_points"
+      ],
+      "runtime": [
+        "horizon-prebuilt.json",
+        "bin/@program:horizon-client",
+        "deps/@dylib:horizon_mod_host",
+        "deps/@dylib:horizon_mod_wasm",
+        "deps/@dylib:mod_api",
+        "deps/@dylib:mod_vocab",
+        "deps/@dylib:mod_points"
+      ]
+    }
+  }
+}
