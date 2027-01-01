@@ -101,3 +101,28 @@ and use a nonforce expected-parent update. Reviewed deletions still use the
 explicit staged-index path. Run `python3 blood/reports/test_conveyor_pack.py` for
 the isolated regression, which proves unrelated staged edits stay untouched,
 UTF-8 and binary contents survive, and unsafe/duplicate paths are rejected.
+
+### Rank actual original-converter differences
+
+After an actual original-corpus replay, use the receipt and its exact capture
+to generate stable, deduplicated review packets for the next agent wave:
+
+```sh
+python blood/reports/corpus_queue.py --capture /path/to/original-capture.jsonl \
+  --receipt blood/reports/full-original-corpus-wave13.json \
+  --out /tmp/corpus-queue.json --limit 8
+python -m unittest discover -s blood/reports -p test_corpus_queue.py -v
+```
+
+The [wave13 queue](corpus-queue-wave13.json) contains 363 unique replayed
+inputs, 138 byte-exact reports excluded, and 225 mismatches routed into
+bounded packets. 99 have positive converted-statement or class-file deficit,
+126 require projection review (even equal counts can differ). The queue
+points to original capture line, full hash and source paths, with lexical tags
+for keys, mixins, callbacks, config, commands, collections and classes. Source
+comments and string literals are masked before triage. It checks capture
+digest, every input hash, duplicate/path safety, counts and missing reports.
+Tags and ranking are hints only, not source validity or a conversion metric.
+Every candidate requires real original-vs-native output, valid Java compile
+where possible, actual SDK checks, guard retention and human-reviewed
+integration; it never changes the source or publishes anything.
