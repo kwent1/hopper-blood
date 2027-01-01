@@ -450,3 +450,39 @@ driver is [classes_static_multifile_differential.py](classes_static_multifile_di
 The 19 refusals include four unsupported shadow declaration shapes (generic
 fields named ARGB/String, array fields and compound fields) so they do not
 slip through when the class parser cannot record their bindings.
+
+### Scoped inherited Minecraft screen helpers
+
+The original `Writer::inherited` recognizes exactly the whole-window Minecraft
+`Screen` and raw `AbstractContainerScreen` imports, not arbitrary widgets.
+The portable [screen class rule](class_screen_inherited.blood) follows a
+unique, local constructor-only ancestor chain (at most 16 links) to those
+exact roots. It resolves `width`/`height` and explicit `this` forms, inherited
+`font.width(String)`/`font.lineHeight`, and
+`minecraft.getWindow().getGuiScaledWidth()/getGuiScaledHeight()` using the
+same borrowed `Graphics` adapter passed as a proved `GuiGraphicsExtractor`
+argument. Supported drawing effects are fill and text/centered text using
+the inherited font. Every draw argument is evaluated before the mutable
+adapter call. The original font line-height rule is retained (nine units).
+It does **not** infer a Screen instance, widget-relative dimensions, Java
+object identity, lifecycle hooks, generic screen roots, or constructor
+execution.
+
+The rule deliberately excludes fields, ambiguous/shadowed types or imports,
+cycles, competing module names, inherited writes, static/no-context helpers
+and escaped/rebound Graphics. Invalid or unsupported helper methods remain
+TODO, as does each source constructor. Only original-adapter-backed class
+source is emitted with `classes.draws`; this is not a finished screen or mod.
+
+The [executable differential](classes-screen-inherited-differential-results.json)
+uses the actual original Hopper CLI, native Blood backend, and exact pinned
+Graphics adapters. Three source projects now emit nine helper methods where
+the prior native backend emitted none: direct Screen, an imported local
+ancestor, and raw AbstractContainerScreen. Six scalar observations per target
+and all recorded rendering traces match the original generated Rust on both
+SDK adapter doubles. Original and Blood class modules also typecheck against
+both actual SDK crates. For the container's non-shadow text, the Horizon
+adapter emits no draw, consistently with original Hopper; Sunrise records
+the text. Sixteen out-of-scope and shadow/cycle fixtures are refused. This is
+source/runtime-oracle evidence, not actual gameplay or package admission.
+See [the reproducer](classes_screen_inherited_differential.py).

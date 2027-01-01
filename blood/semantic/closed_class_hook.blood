@@ -63,6 +63,7 @@ priv fn closed_signature(info:java_ast.CWClass,node:u64)->Option<java_ast.CWSign
     .None
 }
 priv fn closed_step(g:SemanticGraph,r:Ref,mut w:java_ast.CWContext)->Option<ClosedClassStep>{
+    if !java_ast.cw_can_be_typed(g.files[r.file],r.node){return .None}
     let source=ast_text(g.files,r)
     let before:Vec<str>=[]
     for line in source.lines(){if line.trim()!=""{before.push("// TODO (Java): ${line.trim()}")}}

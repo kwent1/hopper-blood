@@ -913,6 +913,16 @@ pub fn cw_hook_frame(f:AstFile,body:u64,bindings:Vec<CWBoundCall>)->CWContext{
     w
 }
 pub fn cw_module_name(path:str)->Option<str>{enum_module(path)}
+pub fn cw_original_class_name(name:str)->Option<str>{
+    let c=if name.len()>0&&name.byte(0)>=65u8&&name.byte(0)<=90u8&&!name.contains("_"){name.clone()}else{class_pascal(name)}
+    if !enum_ident(c)||enum_reserved(c){return .None}
+    .Some(c)
+}
+pub fn cw_can_be_typed(f:AstFile,s:u64)->bool{
+    if s>=f.nodes.len(){return false}
+    let k=f.nodes[s].kind
+    k!="line_comment"&&k!="block_comment"&&k!="break_statement"&&k!="continue_statement"
+}
 pub fn cw_closed_class_name(name:str)->Option<str>{
     let c=class_pascal(name)
     if !enum_ident(c)||enum_reserved(c){return .None}
@@ -1136,8 +1146,10 @@ priv fn cw_returns(f:AstFile,s:u64)->bool{
     }
     false
 }
-pub struct CWMethodEmission{pub name:str,pub code:str,pub statements:u64,pub works:bool}
-pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature)->Result<CWMethodEmission,str>{
+pub struct CWMethodEmission{pub name:str,pub code:str,pub statements:u64,pub works:bool,pub used:Vec<u64>=[]}
+// Optional exact bindings are supplied only by a checked source graph. Existing
+// lexical own-class method lowering remains unchanged without them.
+pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Option<Vec<CWBoundCall>>=.None)->Result<CWMethodEmission,str>{
     if f.nodes[node].kind!="method_declaration"&&f.nodes[node].kind!="constructor_declaration"{return .Err("method")}
     let body=class_part(f,node,"body")?
     if java_height(f,body,150u64)>=150u64{return .Err("code too deep")}
@@ -1147,7 +1159,7 @@ pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature)->Result<CWM
     for n in nodes{
         if f.nodes[n].kind=="null_literal"||f.nodes[n].has_error{return .Err("unproved nullable or parse recovery")}
     }
-    let w=cw_from_body(f,body);w.info=info.clone();w.gives=method.gives.clone()
+    let w=cw_from_body(f,body);w.info=info.clone();w.gives=method.gives.clone();w.hook_bindings=bindings.clone()
     if method.gives is .Some(_)&&!cw_returns(f,body){return .Err("return")}
     let signature:Vec<str>=[]
     let lines:Vec<str>=[]
@@ -1182,7 +1194,7 @@ pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature)->Result<CWM
     }
     let rendered:Vec<str>=[]
     for line in lines{rendered.push(cw_indent(line))}
-    .Ok(CWMethodEmission{name:name.clone(),code:"pub fn $name(${std.text.join(signature,", ")})$gives {\n${std.text.join(rendered,"\n")}\n}",statements,works:!method.constructor&&(statements>1||busy)})
+    .Ok(CWMethodEmission{name:name.clone(),code:"pub fn $name(${std.text.join(signature,", ")})$gives {\n${std.text.join(rendered,"\n")}\n}",statements,works:!method.constructor&&(statements>1||busy),used:w.hook_used.clone()})
 }
 pub fn original_core_classes(files:[AstFile])->Vec<EnumClassEmission>{
     let out:Vec<EnumClassEmission>=[]

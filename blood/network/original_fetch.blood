@@ -31,11 +31,17 @@ pub fn modrinth_found(url:str)->Option<std.json.Value> needs {Transport} fails {
 pub struct Publication {project:hopper.modrinth.Project,version:std.json.Value,games:Vec<str>}
 pub fn project_of_bytes(jar:[u8])->Option<Publication> needs {Transport} fails {NetworkError}{
     if jar.len()>MAX_FILE{fail net_error(.TooLarge,"The local JAR exceeds the publication lookup budget")}
-    let digest=std.enc.hex_str(std.crypto.sha512(jar))
+    project_of_digest(std.enc.hex_str(std.crypto.sha512(jar)),false)?
+}
+// Source fitting asks for the stricter identity contract. The existing public
+// lookup retains its original response shape for report-only callers.
+priv fn project_of_digest(digest:str,strict:bool)->Option<Publication> needs {Transport} fails {NetworkError}{
+    if !valid_sha512(digest){fail net_error(.Integrity,"A complete SHA-512 is required for publication lookup")}
     let .Some(version)=modrinth_found(hopper.modrinth.file_url(digest))? else{return .None}
     let id=hopper.modrinth.project_id_of_version(version) catch {hopper.modrinth.Error{message}=>fail net_error(.BadResponse,message)}
-    if hopper.modrinth.slug(id)!=.Some(id.clone()){fail net_error(.BadResponse,"Modrinth gave a version without a usable project id")}
+    if hopper.modrinth.slug(id)!=.Some(id.clone())||strict&&!valid_alnum(id,64u64){fail net_error(.BadResponse,"Modrinth gave a version without a usable project id")}
     let answer=modrinth_json(hopper.modrinth.project_url(id))?
+    if strict && (answer.get("id")??.Null).as_str()!=.Some(id.clone()){fail net_error(.Integrity,"The returned Modrinth project ID differs from the file publication")}
     let project=hopper.modrinth.read_project(answer,id) catch {hopper.modrinth.Error{message}=>fail net_error(.BadResponse,message)}
     .Some(Publication{project,version:version.clone(),games:hopper.modrinth.games_of(version)})
 }

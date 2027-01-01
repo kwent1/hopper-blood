@@ -81,6 +81,7 @@ These optional routes live in the same standalone `hopper.network` library. The 
 mkdir -m 700 ~/.hopper-verified-jars
 hopper-network --check-remote-cache ~/.hopper-verified-jars LIBRARY MODRINTH_SLUG [GAME|-] [--private]
 hopper-network --source-fit-index LIBRARY MODRINTH_SLUG VERIFIED_SOURCE_SPDX TARGET_GAME
+hopper-network --source-fit-local-index LIBRARY ORIGINAL.jar VERIFIED_SOURCE_SPDX TARGET_GAME
 hopper-network --resource-index LIBRARY MODRINTH_SLUG horizon|sunrise BUILD_DATE [GAME]
 hopper-network --resource-local-index LIBRARY LOCAL_JAR SPDX horizon|sunrise BUILD_DATE
 ```
@@ -96,6 +97,47 @@ The default capacity is 512 MiB (1 byte–4 GiB for explicit programmatic policy
 The fitted-source selector determines a Minecraft game release from the JAR's listed games and selected target game. It reads repository branches/tags via Git v2 and reuses the ported upstream branch-fitting algorithm. Java paths are retained only when a complete suffix matches a class path from the slimmed analysis JAR. The original converter's `one_of_each` chooses the loader/game-specific source copy.
 
 A fitting branch/tag with at least 95% coverage of JAR class paths wins. When it is incomplete, the default branch is selected only if it provides more matching classes. A GitHub HTTP 429, license refusal or invalid endpoint is not retried via the default branch. The original ref name is included in the returned source address, but branch and tag names are not immutable commit hashes. Repository/branch licensing must be independently verified by the caller; the project license alone is not proof. The CLI exposes selected paths, not the source bodies.
+
+### Already downloaded, published JAR source fitting
+
+`fitted_sources_local(library, jar_bytes, request)` is the reusable
+original-source selection entry point for a local JAR. The network CLI
+`--source-fit-local-index` reads a bounded regular file without following a
+final-component symbolic link. It computes the actual SHA-512 once, looks up
+that exact file, and checks that the fetched project ID matches the version's
+project ID. One file record must match the digest and byte length, even if the
+matching original is not the primary file. Unknown or ambiguous publications,
+bad file identity, disallowed project/source licenses, contradictory embedded
+notices, and unsafe source endpoints cannot proceed. The supplied source SPDX
+must have been independently verified before invoking; a discovered repository
+link does not establish that permission.
+
+The verified local bytes go through the same JAR scanner and original class
+selection as the remote route; the original game/ref fitting, 95% rule and
+default-branch fallback are reused. No CDN JAR download is performed. The
+network CLI returns the selected path index and provenance URL, not source
+contents; internal authorized callers receive the selected source files and
+notices. This is not a generated project, SDK build, certified autoport or
+automatic source acquisition in the main user-facing `port` command.
+
+Reproduce the [local fitting proof](proof/local-source-fit-results.json) with
+the pinned Blood compiler and Rust/Cargo on PATH:
+
+```sh
+python3 blood/network/proof/local_source_fit_tls.py --repo . \
+  --out /tmp/local-source-fit-results.json
+```
+
+The harness redirects **only the test transport** to authenticated loopback
+TLS and compares the actual native result with freshly compiled original Rust
+`read_source`, `source_game`, `in_jar`, branch/copy selection, metadata, and
+Java ZIP code. Rust network calls are replaced with the same fixture packet and
+archive bytes; no external service is contacted. Seven selected-source cases
+matched exactly, including a non-primary file, fallback/tie/404 cases, the 95%
+cutoff, and NeoForge prerelease selection. Eleven integrity/license/rate/absence
+guards passed. There were 54 actual metadata/Git requests and zero CDN JAR
+requests. The remaining main-port source acquisition integration and actual
+SDK/gameplay proof are separate.
 
 ### Original resources
 

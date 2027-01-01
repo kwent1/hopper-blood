@@ -66,6 +66,57 @@ fn select_ref_source(ready:ReadyRemote,request:SourceFitRequest,at:Option<hopper
     let source=source_contents(ready,SourceSelection{ref_value:at.clone(),loader,verified_source_license:request.verified_source_license.clone(),max:request.max})?
     FittedFiles{files:select_sources(source.files,classes,game,loader),notices:source.notices}
 }
+// Match the exact local publication, not the newest or primary JAR of that
+// version. Only the independently fetched registry response and actual local
+// SHA-512/length authorize this route; it does not trust a supplied slug.
+priv fn local_source_ready(publication:Publication,digest:str,size:u64)->ReadyRemote fails {NetworkError}{
+    ensure_policy(publication.project,false)?
+    let v=publication.version
+    let id=(v.get("id")??.Null).as_str()??""
+    if !valid_alnum(id,64u64){fail net_error(.BadResponse,"Modrinth gave a version without a usable id")}
+    let files=hopper.modrinth.list(v.get("files")??.Null)
+    let matching:Option<hopper.modrinth.Version>=.None
+    for f in files{
+        let hash=((f.get("hashes")??.Null).get("sha512")??.Null).as_str()??""
+        if !std.text.eq_ignore_ascii_case(hash,digest){continue}
+        if matching is .Some(_)||(f.get("size")??.Null).as_u64()!=.Some(size){
+            fail net_error(.Integrity,"Ambiguous or conflicting local Modrinth file identity")
+        }
+        let name=(f.get("filename")??.Null).as_str()??""
+        let url=(f.get("url")??.Null).as_str()??""
+        if !portable_segment(name)||!name.ends_with(".jar")||!allowed_url(.ModrinthFile,url){
+            fail net_error(.Integrity,"The published JAR name or CDN identity is malformed")
+        }
+        matching=.Some(hopper.modrinth.Version{id:id.clone(),number:(v.get("version_number")??.Null).as_str()??"",
+            file_name:name.clone(),file_url:url.clone(),size,sha512:.Some(digest.clone()),games:publication.games.clone()})
+    }
+    let .Some(version)=matching else{fail net_error(.Integrity,"Modrinth's version does not describe the exact local JAR bytes")}
+    ReadyRemote{project:publication.project.clone(),version,private_port:false,max_jar:MAX_FILE}
+}
+// Local original read_source equivalent: acquire only publication metadata
+// plus Git refs/selected source archives. No CDN JAR request and no change
+// in the source licensing, metadata scan or class-selection gates.
+pub fn fitted_sources_local(library:hopper.checker.Library,jar:[u8],request:SourceFitRequest)->SelectedSource
+    needs {Transport} fails {NetworkError}{
+    if hopper_metadata.license.check(request.verified_source_license).verdict is .Stop{
+        fail net_error(.License,"An independently verified source license permitting a public port is required")
+    }
+    if request.max==0u64||request.max>MAX_FILE||request.target_game==""{
+        fail net_error(.InvalidRequest,"Invalid source archive limit or target game")
+    }
+    if jar.len()==0u64||jar.len()>MAX_FILE{fail net_error(.TooLarge,"The local JAR is empty or exceeds the publication lookup budget")}
+    let digest=std.enc.hex_str(std.crypto.sha512(jar))
+    let .Some(publication)=project_of_digest(digest,true)? else{
+        fail net_error(.InvalidRequest,"Modrinth doesn't know this local JAR's publication")
+    }
+    let ready=local_source_ready(publication,digest,jar.len())?
+    source_policy(ready,request.verified_source_license)?
+    let .Some(url)=ready.project.source_url else{fail net_error(.InvalidRequest,"The project has no source repository URL")}
+    if hopper.modrinth.github_repo(url) is .None{fail net_error(.InvalidRequest,"Hopper reads source code from GitHub only, for now")}
+    let scan=scan_downloaded(library,ready,jar)?
+    let classes=jar_classes(jar,ready)?
+    fitted_sources_from_scan(ready,request,scan,classes)?
+}
 pub fn fitted_sources(library:hopper.checker.Library,ready:ReadyRemote,request:SourceFitRequest)->SelectedSource
     needs {Transport,ByteDigest} fails {NetworkError} {
     source_policy(ready,request.verified_source_license)?
@@ -77,7 +128,7 @@ pub fn fitted_sources(library:hopper.checker.Library,ready:ReadyRemote,request:S
     let classes=jar_classes(downloaded.body,ready)?
     fitted_sources_from_scan(ready,request,scan,classes)?
 }
-priv fn jar_classes(bytes:Vec<u8>,ready:ReadyRemote)->Vec<str> fails {NetworkError} {
+priv fn jar_classes(bytes:[u8],ready:ReadyRemote)->Vec<str> fails {NetworkError} {
     let slim=try {hopper.source.archive.slim_for_analysis(bytes,ready.project.license,false)?} catch {
         _=>fail net_error(.BadResponse,"Cannot identify the JAR classes for source selection"),
     }

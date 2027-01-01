@@ -16,8 +16,8 @@ test "HUD scope wave exact window and singleton font size receivers"{
     let c=convert([JavaFile{path:"Test.java",text:source}])
     assert c.converted==4u64&&c.statements==4u64
     let h=draw_hook(c)
-    assert h.contains("let width: i32 = graphics.gui_width();")&&h.contains("let height: i32 = graphics.gui_height();")
-    assert h.contains("let text: i32 = graphics.width(&mod_api::Text::literal(\"abc\"));")
+    assert h.contains("let width: i32 = {")&&h.contains("graphics.gui_width()")&&h.contains("let height: i32 = {")&&h.contains("graphics.gui_height()")
+    assert h.contains("let text: i32 = {")&&h.contains("graphics.width(&mod_api::Text::literal(\"abc\"))")
     assert h.contains("graphics.outline(text, 0, width, height, -1);")
 }
 test "HUD scope wave balanced helper calls and typed Client Window proxies"{

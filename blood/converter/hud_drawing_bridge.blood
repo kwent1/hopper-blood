@@ -7,7 +7,8 @@ namespace converter
 priv struct HudBridgeParam {java:str,rust:str,kind:str}
 priv struct HudBridgeMethod {java:str,rust:str,params:Vec<HudBridgeParam>,ret:str,lines:Vec<str>,seen:u64,draws:bool}
 priv struct HudBridgeClass {java:str,module:str,owner:ClassSite,decl:u64,a:u64,b:u64,methods:Vec<HudBridgeMethod>,code:str,seen:u64}
-priv struct HudBridgeBody {lines:Vec<str>=[],seen:u64=0,special:bool=false}
+priv struct HudBridgePiece {lines:Vec<str>,kind:str,a:u64,b:u64,name:str=""}
+priv struct HudBridgeBody {lines:Vec<str>=[],pieces:Vec<HudBridgePiece>=[],seen:u64=0,special:bool=false}
 priv struct HudBridgeStacks {pose:u64=0,clip:u64=0,pose_base:u64=0,clip_base:u64=0}
 priv struct HudBridgeEnv {
     expr:CEnv,draw:str="",draw_rust:str="",font:str="",font_rust:str="",
@@ -62,6 +63,7 @@ priv fn hud_bridge_expr(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<CE>{
 }
 priv fn hud_bridge_int(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<str>{
     if hud_bridge_dimension(ts,r,env) is .Some(code){return .Some(code)}
+    if hud_bridge_width(ts,r,env) is .Some(code){return .Some(code)}
     let v=hud_bridge_expr(ts,r,env)?
     if v.ty!=.Int{return .None}
     .Some(v.code)
@@ -119,17 +121,21 @@ priv fn hud_bridge_value(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<(CE,boo
             }
         }
     }
+    if hud_bridge_width(ts,r,env) is .Some(code){return .Some((ce(code,.Int),true))}
+    .Some((hud_bridge_expr(ts,r,env)?,false))
+}
+priv fn hud_bridge_width(ts:Vec<Token>,r:Range,env:HudBridgeEnv)->Option<str>{
     if env.draw!=""&&r.b>=r.a+4&&t(ts,r.b-1)==")"{
         let open=ts[r.b-1].pair
         if open>=r.a+3&&t(ts,open-1)=="width"&&t(ts,open-2)=="."&&hud_bridge_font(ts,Range{a:r.a,b:open-2},env){
             let args=split_args(ts,open+1,r.b-1)
             if args.len()==1{
                 let value=hud_bridge_text(ts,args[0],env)?
-                return .Some((ce("${env.draw_rust}.width(&$value)",.Int),true))
+                return .Some("${env.draw_rust}.width(&$value)")
             }
         }
     }
-    .Some((hud_bridge_expr(ts,r,env)?,false))
+    .None
 }
 priv fn hud_bridge_declare(ts:Vec<Token>,a:u64,b:u64,mut env:HudBridgeEnv)->Option<(str,bool)>{
     let start=if t(ts,a)=="final"{a+1}else{a}
@@ -227,26 +233,45 @@ priv fn hud_bridge_effect(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,mut stack:H
     }
     for method in candidates{
         if method.java!=m||method.ret!="void"||method.params.len()!=args.len()||!method.draws{continue}
-        let values:Vec<str>=[]
+        let values:Vec<str>=[];let scalar:Vec<bool>=[];let strings:Vec<bool>=[]
+        let last_read:Option<u64>=.None
         for i in 0..args.len(){
             let p=method.params[i];let r=args[i]
             if p.kind=="Graphics"{
                 if compact(ts,r.a,r.b)!=env.draw{return .None}
-                values.push(draw.clone())
+                values.push(draw.clone());scalar.push(false);strings.push(false)
             }else if p.kind=="Font"{
                 if !hud_bridge_font(ts,r,env){return .None}
-                values.push(if env.callback{"classes::Font"}else if compact(ts,r.a,r.b)==env.font{env.font_rust.clone()}else{"super::Font"})
+                values.push(if env.callback{"classes::Font"}else if compact(ts,r.a,r.b)==env.font{env.font_rust.clone()}else{"super::Font"});scalar.push(false);strings.push(false)
             }else if p.kind=="Minecraft"||p.kind=="Window"{
                 let x=compact(ts,r.a,r.b)
                 if p.kind=="Minecraft"&&!hud_bridge_client(x,env)||p.kind=="Window"&&!hud_bridge_window(x,env){return .None}
-                values.push(if env.callback{"classes::Client"}else{"super::Client"})
+                values.push(if env.callback{"classes::Client"}else{"super::Client"});scalar.push(false);strings.push(false)
             }else{
                 let ty=hud_bridge_type(ts,p.kind,env.expr.imp)?
-                let v=hud_bridge_expr(ts,r,env)?
-                values.push(ce_lent(v,ty)?)
+                let (v,reads)=hud_bridge_value(ts,r,env)?
+                if reads{if ty!=.Int&&ty!=.Bool{return .None};last_read=.Some(i)}
+                values.push(ce_lent(v,ty)?);scalar.push(ty==.Int||ty==.Bool||ty==.Float);strings.push(ty==.Str)
             }
         }
-        return .Some(("${prefix}::${method.rust}(${std.text.join(values,", ")});",true))
+        let before:Vec<str>=[]
+        if last_read is .Some(last){
+            // A free function's mutable Graphics argument prevents later
+            // reads through that same object. Preserve earlier argument
+            // evaluation order. Temporaries are lexical, collision-free;
+            // borrowed String lifetimes are deliberately not widened here.
+            for j in 0u64..last+1u64{
+                if strings[j]{return .None}
+                if !scalar[j]{continue}
+                let name="__hopper_hud_arg_$j"
+                if name==draw||name==env.font_rust||env.client!=""&&name==ct_snake(env.client)||env.window!=""&&name==ct_snake(env.window){return .None}
+                for local in env.expr.vars{if local.rust==name{return .None}}
+                before.push("let $name = ${values[j]};");values[j]=name
+            }
+        }
+        let call="${prefix}::${method.rust}(${std.text.join(values,", ")});"
+        if before.is_empty(){return .Some((call,true))}
+        return .Some(("{ ${std.text.join(before," ")} $call }",true))
     }
     .None
 }
@@ -420,6 +445,7 @@ priv fn hud_bridge_body(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,level:u64=0,i
     while i<b{
         let e=stmt_end(ts,i,b,0)
         if e<=i{return .None}
+        let first_line=out.lines.len();let kind="draw";let name=""
         if t(ts,i)=="if"&&t(ts,i+1)=="("{
             // Both arms inherit the host's clip and pose depth, but may
             // neither consume nor mutate a matrix pushed by the parent arm.
@@ -443,10 +469,14 @@ priv fn hud_bridge_body(ts:Vec<Token>,a:u64,b:u64,env:HudBridgeEnv,level:u64=0,i
             }
             out.lines.push("}")
         }else if hud_bridge_declare(ts,i,e,mut active) is .Some((line,special)){
+            let start=if t(ts,i)=="final"{i+1u64}else{i}
+            name=ct_snake(t(ts,start+1u64));kind=if special{"draw_local"}else{"local"}
             out.lines.push(line);out.special=out.special||special;out.seen+=1
         }else if hud_bridge_effect(ts,i,e,active,mut stack) is .Some((line,special)){
             out.lines.push(line);out.special=out.special||special;out.seen+=1
         }else{return .None}
+        let lines:Vec<str>=[];for j in first_line..out.lines.len(){lines.push(out.lines[j].clone())}
+        out.pieces.push(HudBridgePiece{lines,kind,a:i,b:e,name})
         i=e
     }
     if stack.pose!=initial.pose||stack.clip!=initial.clip{return .None}
@@ -459,7 +489,39 @@ priv fn hud_bridge_shared(ts:Vec<Token>,l:Listener)->bool{
     let draw=l.params[0]
     for i in l.a..l.b{
         if t(ts,i)!=draw{continue}
-        if t(ts,i+1)!="."||ct_in(["pose","enableScissor","disableScissor","containsPointInScissor"],t(ts,i+2)){return true}
+        if t(ts,i+1)!="."||ct_in(["pose","enableScissor","disableScissor","containsPointInScissor","horizontalLine","verticalLine","outline"],t(ts,i+2)){return true}
+    }
+    false
+}
+// Only source-proved statements reach this emission step. A lexical local
+// declaration is never merged into a draw scope, and a callback that touches
+// controller/clip state retains one complete shared group.
+priv fn hud_bridge_grouped(body:HudBridgeBody,make:str,source:str,ts:Vec<Token>)->Option<JavaTidied>{
+    let lines:Vec<str>=[];let lets:Vec<JavaHookLet>=[]
+    for piece in body.pieces{
+        if piece.kind=="local"||piece.kind=="draw_local"{
+            if piece.lines.len()!=1u64||piece.name==""{return .None}
+            let line=piece.lines[0]
+            let original=raw(source,ts,piece.a,piece.b)
+            if original==""{return .None}
+            lets.push(JavaHookLet{name:piece.name.clone(),java:.Some(original)})
+            if piece.kind=="local"{lines.push(line.clone());continue}
+            let part:Option<std.text.Pair>=try std.text.split_once(line," = ")
+            let value=part?
+            if !value.after.ends_with(";"){return .None}
+            lines.push("${value.before} = {")
+            lines.push("    $make");lines.push("    ${value.after[..value.after.len()-1u64]}");lines.push("};")
+        }else{
+            lines.push("{");lines.push("    $make")
+            for l in piece.lines{lines.push("    $l")}
+            lines.push("}")
+        }
+    }
+    java_tidy_lets(java_one_graphics_for_make(lines,make),lets,body.seen)
+}
+priv fn hud_bridge_stateful(ts:Vec<Token>,l:Listener)->bool{
+    for i in l.a..l.b{
+        if t(ts,i)==l.params[0]&&t(ts,i+1)=="."&&ct_in(["pose","enableScissor","disableScissor","containsPointInScissor"],t(ts,i+2)){return true}
     }
     false
 }
@@ -477,7 +539,16 @@ priv fn hud_bridge_record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Sha
     }
     let env=HudBridgeEnv{expr:CEnv{class_name:"",imp,vars:[],methods:[],ready:[],static_:true},draw:draw.clone(),draw_rust:ct_snake(draw),font_alias:alias,class_:plan,callback:true}
     if hud_bridge_body(ts,l.a,l.b,env) is .Some(b)&&b.special{
-        let lines:Vec<str>=["{","    let ${env.draw_rust} = &mut classes::Graphics::new(event.draw, host);"]
+        let make="let ${env.draw_rust} = &mut classes::Graphics::new(event.draw, host);"
+        if !hud_bridge_stateful(ts,l){
+            if hud_bridge_grouped(b,make,src.text,ts) is .Some(group){
+                for line in group.lines{if line.trim()==make{out.classes.draws=true}}
+                out.statements+=b.seen;out.converted+=group.done
+                emit_block(mut out,shape.hook,src.path,group.lines);emit_sunrise(mut out,shape.hook,src.path,group.lines)
+                return true
+            }
+        }
+        let lines:Vec<str>=["{","    $make"]
         for line in b.lines{lines.push("    $line")}
         lines.push("}");out.classes.draws=true;out.statements+=b.seen;out.converted+=b.seen
         emit_block(mut out,shape.hook,src.path,lines);emit_sunrise(mut out,shape.hook,src.path,lines)

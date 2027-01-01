@@ -2,6 +2,7 @@
 //! Not a production transpiler; no writes, fetches, or automatic edits.
 mod enum_queries;
 mod option_dispatch;
+mod option_flow;
 mod text_iter;
 use proc_macro2::Span;
 use quote::ToTokens;
@@ -109,6 +110,7 @@ struct Found {
     btree_map_imported: bool,
     local_names: BTreeSet<String>,
     glob_import: bool,
+    local_functions: std::rc::Rc<BTreeMap<String, ItemFn>>,
 }
 fn last_path(p: &syn::Path) -> String {
     p.segments.last().map(|s| s.ident.to_string()).unwrap_or_default()
@@ -227,6 +229,20 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
         }
     }
     local_names.extend(constants.keys().cloned());
+    let mut local_functions = BTreeMap::new();
+    let mut duplicated = BTreeSet::new();
+    for item in items {
+        if let Item::Fn(f) = item {
+            let name = f.sig.ident.to_string();
+            if local_functions.insert(name.clone(), f.clone()).is_some() {
+                duplicated.insert(name);
+            }
+        }
+    }
+    for name in duplicated {
+        local_functions.remove(&name);
+    }
+    let local_functions = std::rc::Rc::new(local_functions);
     let qualify = |s: &str| {
         if prefix.is_empty() { s.to_owned() } else { format!("{prefix}::{s}") }
     };
@@ -246,6 +262,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                 btree_map_imported,
                 local_names: local_names.clone(),
                 glob_import,
+                local_functions: local_functions.clone(),
             }),
             Item::Impl(im) => {
                 let o = if let Some((_, path, _)) = &im.trait_ {
@@ -281,6 +298,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             btree_map_imported,
                             local_names: local_names.clone(),
                             glob_import,
+                            local_functions: local_functions.clone(),
                         });
                     }
                 }
@@ -302,6 +320,7 @@ fn collect(items: &[Item], prefix: &str, inherited: &BTreeMap<String, Expr>, anc
                             btree_map_imported,
                             local_names: local_names.clone(),
                             glob_import,
+                            local_functions: local_functions.clone(),
                         });
                     }
                 }
@@ -2010,6 +2029,8 @@ struct Draft {
     assumptions: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     supporting_types: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    supporting_functions: Vec<String>,
 }
 fn draft(f: &Found, namespace: &str) -> Draft {
     let mut e = E {
@@ -2054,7 +2075,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     if e.issues.is_empty() {
         if let Some((code, supporting_types)) = enum_queries::emit(f, namespace) {
             return Draft {
-                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, assumptions:vec![
+                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, supporting_functions:vec![], assumptions:vec![
                     "Same-module enum/struct declarations are emitted. Read-only queries preserve source order; recognized map-entry methods have explicit mutable receiver adapters.".into(),
                     "Rust String and immutable &str map to Blood str; usize maps to u64. Review integration ownership and compiler-check the draft.".into(),
                     "No generated code is applied or considered parity until reviewed and differential-tested.".into()
@@ -2114,11 +2135,22 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     } else {
         None
     };
+    if code.is_none() && !conditional.0 {
+        if let Some((blood, supporting_functions)) = option_flow::emit(f, namespace) {
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions,
+            assumptions:vec![
+                "Closed Option<String> flow; all captured strings are read-only and pieces are owned where retained.".into(),
+                "Same-module pure helpers are included only from their independently accepted actual AST draft. No recursive or unresolved calls.".into(),
+                "Unicode uppercase follows this Rust compiler's char property; verify compiler versions and run differential tests before integration.".into()
+            ]};
+        }
+    }
     Draft {
         status: if code.is_some() { "draft" } else { "refused" }.into(),
         blood: code,
         issues: e.issues,
         supporting_types: vec![],
+        supporting_functions: vec![],
         assumptions: vec![
             "Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),
             "usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),
@@ -2145,6 +2177,8 @@ struct Record {
     dependencies: Dependencies,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     supporting_type_sources: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    supporting_function_sources: BTreeMap<String, String>,
     draft: Option<Draft>,
 }
 fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
@@ -2171,6 +2205,15 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
                 .collect()
         })
         .unwrap_or_default();
+    let supporting_function_sources = draft
+        .as_ref()
+        .map(|d| {
+            d.supporting_functions
+                .iter()
+                .filter_map(|name| Some((name.clone(), span_text(src, f.local_functions.get(name)?.span()))))
+                .collect()
+        })
+        .unwrap_or_default();
     Record {
         ledger_id: format!("{path}::{}", f.symbol),
         rust_file: path.into(),
@@ -2187,6 +2230,7 @@ fn record(src: &str, path: &str, f: &Found, ns: Option<&str>) -> Record {
         attributes: f.attrs.iter().map(tokens).collect(),
         dependencies: d,
         supporting_type_sources,
+        supporting_function_sources,
         draft,
     }
 }
@@ -2445,6 +2489,53 @@ mod tests {
     }
 
     #[test]
+    fn option_flow_scopes_local_helpers_and_lazy_closures() {
+        let src = r#"fn owned(s:&str)->Option<String>{Some(format!("out:{s}"))}
+        fn route(s:&str)->Option<String>{
+          if let Some((a,b))=s.split_once('!') && a.starts_with("x") && let Some(name)=b.strip_suffix('!'){
+              return owned(name);
+          }
+          None
+        }"#;
+        let candidates = parse(src).unwrap();
+        let f = candidates.iter().find(|f| f.symbol == "route").unwrap();
+        let d = draft(f, "proof.flow");
+        assert_eq!(d.status, "draft");
+        assert_eq!(d.supporting_functions, vec!["owned"]);
+        let code = d.blood.unwrap();
+        assert!(code.contains("pub fn owned(") && code.contains("proof.flow.owned("));
+        for bad in [
+            src.replace("return owned(name)", "return foreign(name)"),
+            src.replace("return owned(name)", "return route(name)"),
+            src.replace(r#"Some(format!("out:{s}"))"#, r#"{println!("side");Some(format!("out:{s}"))}"#),
+            src.replace("fn owned(", "#[cfg(windows)]fn owned("),
+            src.replace("fn owned(", "use foreign::owned; fn owned("),
+        ] {
+            let c = parse(&bad).unwrap();
+            let d = draft(c.iter().find(|f| f.symbol == "route").unwrap(), "proof.refuse");
+            assert_eq!(d.status, "refused", "{bad}");
+            assert!(d.blood.is_none())
+        }
+        for src in [
+            r#"fn f(a:&str,b:&str)->Option<String>{let q=a.strip_prefix('a').or_else(||b.strip_prefix('b'))?;Some(format!("{q}!"))}"#,
+            r#"fn f(a:&str,b:&str)->Option<String>{let q=a.strip_prefix('a').or(Some(b.strip_prefix('b')?))?;Some(q.to_string())}"#,
+            r#"fn f(a:&str)->Option<String>{let n=a.trim_end_matches(|c:char|c.is_ascii_digit());n.strip_suffix('V').filter(|_|!a.ends_with('V')).map(str::to_string)}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "draft", "{src}");
+        }
+        for src in [
+            r#"fn f(a:&str,b:&str)->Option<String>{let q=a.strip_prefix('a').or_else(||{println!("side");b.strip_prefix('b')})?;Some(q.to_owned())}"#,
+            r#"fn f(a:&str)->Option<String>{let n=a.strip_prefix('x').filter(|x|external(x))?;Some(n.to_owned())}"#,
+            r#"fn f(a:&str)->Option<String>{let n=a.strip_prefix('a').map(|n|{println!("side");n.to_owned()})?;Some(n)}"#,
+            r#"fn f(a:&str)->Option<String>{let n=a.trim_end_matches(|c:char|external(c));Some(n.to_string())}"#,
+        ] {
+            let d = one(src);
+            assert_eq!(d.status, "refused", "{src}");
+            assert!(d.blood.is_none())
+        }
+    }
+    #[test]
     fn local_enum_queries_emit_structural_patterns_and_refuse_ambiguous_effects() {
         for src in [
             "enum Token{Literal(String), Named{kind:String}} fn f(xs:&[Token])->bool{xs.iter().any(|x|matches!(x,Token::Named{kind, ..} if kind==\"yes\"))}",
@@ -2602,11 +2693,16 @@ fn add(&mut self,keys:&[Key])->Vec<usize>{
         assert!(generated.contains("let hopper_split_source_1"));
         assert!(generated.contains("std.text.rsplit_once"));
         assert!(generated.contains("std.text.split_once"));
+        // The separate Option-flow module now preserves actual None return,
+        // rather than treating a fallible strip as a total split.
+        let fallible = one("fn f(s: &str)->Option<String>{Some(s.strip_prefix('x')?.to_owned())}");
+        assert_eq!(fallible.status, "draft");
+        assert!(fallible.blood.unwrap().contains("return Option.None<str>"));
         for source in [
             "fn f(s: &str)->Option<&str>{s.split(\"\").next()}",
             "fn f(s: &str)->Option<String>{Some(s.split(|c| c == 'x').next()?.to_owned())}",
             "fn f(s: &str)->Option<String>{Some(s.split('x').next_back()?.to_owned())}",
-            "fn f(s: &str)->Option<String>{Some(s.strip_prefix('x')?.to_owned())}",
+            "fn f(s: &str)->Option<String>{Some(s.strip_prefix(|c| c == 'x')?.to_owned())}",
         ] {
             let refused = one(source);
             assert_eq!(refused.status, "refused", "{source}");

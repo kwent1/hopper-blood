@@ -45,7 +45,7 @@ test "audit HUD balanced pose stack and local width conditions"{
     let b=convert([JavaFile{path:"Test.java",text:drawing_fixture("int w = MC.font.width(\"abc\"); if (w > 5) { Panel.draw(graphics, MC.font, w); }")}])
     assert b.converted==3u64&&b.statements==3u64
     let second=draw_hook(b)
-    assert second.contains("let w: i32 = graphics.width(&mod_api::Text::literal(\"abc\"));")&&second.contains("if w > 5 {")&&second.contains("classes::test::Panel::draw(graphics, classes::Font, w);")
+    assert second.contains("let w: i32 = {")&&second.contains("graphics.width(&mod_api::Text::literal(\"abc\"))")&&second.contains("if w > 5 {")&&second.contains("classes::test::Panel::draw(graphics, classes::Font, w);")
 }
 test "audit HUD shared unknown effects and incomplete pose remain inert"{
     for body in [

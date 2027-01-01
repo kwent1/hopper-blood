@@ -414,3 +414,73 @@ for exact schemas, original body source, emitted Blood, individual cases,
 compiler receipts, scope and ledger snapshot digest. The remaining
 `usage_text` command formatter calls an unresolved cross-module Rust
 `snake` helper and is deliberately refused by this closed module.
+
+## Seventh wave: typed Option flow and local helper bundles
+
+The [Option flow module](src/option_flow.rs) runs only after the existing
+drafting paths refuse. It accepts a closed subset of functions returning
+`Option<String>`: typed string and pair `Option` values, literal-character
+`split/rsplit().next()`, `split_once`/reverse splitting, fallible stripping
+with an explicit None return for `?`, and chained `if let Some(...)`
+bindings with short-circuit scope. It preserves shadowing through fresh
+locals, exhaustive Some/None matches, early returns, and the eager argument
+to `or` versus a lazy `or_else` closure. Read-only string filters, maps,
+literal-array `find_map`, suffix trimming and restricted literal
+format interpolation compose with these operations. A fallible strip is
+never elided as a total split.
+
+For one exact same-module dependency with a proven string parameter and
+`Option<String>` result, the tool invokes its existing AST drafter and
+includes its accepted unmodified function in the same namespace. It
+refuses imported or unresolved helpers, recursive dependency expansion,
+and helper drafts requiring further type/function declarations. The
+`supporting_functions` and `supporting_function_sources` JSON fields
+identify the exact bundled original function source. The entry point
+retains its original name; integration still requires ownership review.
+
+The new Unicode uppercase predicate is generated from the actual Rust
+compiler's `char::is_uppercase` scalar ranges. It uses a bounded binary
+search rather than assuming Blood's Unicode data or ASCII semantics
+matches Rust. The verified Rust 1.101.0 toolchain reports Unicode
+18.0.0. Unsupported closure effects, pointer operations, ambiguous
+imports, recursion, conditional declarations, and non-string conversions
+remain structured refusals.
+
+**Actual original proof:** two additional functions draft without source
+rewriting: `convert/mod.rs::glfw_key_name`, including the already
+verified original same-module `input_key_name` helper, and
+`convert/config.rs::current_name`. The exact Rust function bodies
+and the extracted helper compiled independently; **3,000/3,000** outputs
+matched the untouched assistant Blood source in both VM and native engines.
+This comprises 1,022 GLFW/input strings, 208 old-config names, and
+1,770 adjacent Unicode uppercase transition codepoints. The previously
+documented GLFW refusal is superseded by this proof.
+
+Another 153/153 synthetic Rust-derived tests cover eager/lazy Option
+evaluation (including a fallible eager alternative), a renamed local
+helper and chained Some binding, string matching and literal-array
+search. Blood compiler checks and the 26 actual/5 synthetic test groups
+passed in both engines. The assistant passed 22 Rust unit tests and all
+54 prior negative/reference/compiler regression checks (the newly
+supported GLFW helper is replaced by a still-unsupported original
+declaration in the refusal list). All 36 previous actual drafts remained
+byte-identical to the 2,443 previously verified input receipts. The
+current ledger matches 479 remaining declarations: 23 draftable and
+456 refused. This is draft capability only, with no production status
+promotion or game behavior claim.
+
+Reproduce after the pinned Cargo build:
+```sh
+DIR=blood/tools/port-assistant
+TOOL="$PWD/$DIR/target/debug/hopper-port-assistant"
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/option_flow_proof.py" --assistant "$TOOL" --upstream "$PWD" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/option-proof-new
+python3 "$DIR/proof/option_flow_synthetic.py" --assistant "$TOOL" \
+  --blood "$(command -v blood)" --rustc "$(command -v rustc)" --out /tmp/option-synthetic-new
+```
+
+See [proof/translator-wave7-proof-summary.json](proof/translator-wave7-proof-summary.json)
+for actual source, bundled dependency identity, emitted Blood, per-case
+oracle outputs, compiler version/range proof, regression counts and ledger
+digest.

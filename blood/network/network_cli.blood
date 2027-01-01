@@ -38,6 +38,7 @@ fn usage() needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("hopper-network --export-remote PRIVATE_DIR FILE.zip LIBRARY TARGET horizon|sunrise BUILD_DATE GAME|- [VERIFIED_SOURCE_SPDX TARGET_GAME]")
     std.sys.Stdio.eprintln("hopper-network --export-local PRIVATE_DIR FILE.zip LIBRARY ORIGINAL.jar TRUSTED_JAR_SHA512 SOURCE.zip TRUSTED_SOURCE_SHA512 CAPTURE.json TRUSTED_CAPTURE_SHA512 horizon|sunrise BUILD_DATE GAME")
     std.sys.Stdio.eprintln("hopper-network --source-fit-index LIBRARY TARGET VERIFIED_SOURCE_SPDX TARGET_GAME")
+    std.sys.Stdio.eprintln("hopper-network --source-fit-local-index LIBRARY JAR VERIFIED_SOURCE_SPDX TARGET_GAME")
     std.sys.Stdio.eprintln("hopper-network --resource-local-index LIBRARY JAR SPDX horizon|sunrise BUILD_DATE")
     std.sys.Stdio.eprintln("hopper-network --resource-index LIBRARY TARGET horizon|sunrise BUILD_DATE [GAME]")
     std.sys.Stdio.eprintln("hopper-network --git-refs TARGET VERIFIED_SOURCE_SPDX")
@@ -59,7 +60,7 @@ fn args_game(start:u64) -> (Option<str>,bool) needs { std.sys.Env } fails { Netw
     (game,private)
 }
 pub fn is_network_command(arg:str)->bool {
-    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--fetch-remote-index" || arg=="--fetch-remote-cache-index" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--export-local" || arg == "--source-fit-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
+    arg == "--resolve" || arg == "--check-remote" || arg == "--check-remote-range" || arg == "--check-remote-compat" || arg == "--fetch-remote-index" || arg=="--fetch-remote-cache-index" || arg == "--check-remote-cache" || arg == "--export-remote" || arg == "--export-local" || arg == "--source-fit-index" || arg == "--source-fit-local-index" || arg == "--resource-index" || arg == "--resource-local-index" || arg == "--git-refs" || arg == "--source-index"
 }
 pub fn run_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,std.sys.Process } {
     try {
@@ -168,6 +169,22 @@ fn run_network_cli(mode:str)->u8 needs { std.sys.Env,std.sys.Stdio,std.sys.Fs,Tr
             bytes=bundle.byte_count
         }
         out(ResourceIndexJson{paths,byte_count:bytes,manifest:.None,origin_verified:false})?
+        return 0u8
+    }
+    if mode == "--source-fit-local-index" {
+        let .Some(root)=std.sys.Env.arg(1u64) else{usage();return 2u8}
+        let .Some(path)=std.sys.Env.arg(2u64) else{usage();return 2u8}
+        let .Some(spdx)=std.sys.Env.arg(3u64) else{usage();return 2u8}
+        let .Some(game)=std.sys.Env.arg(4u64) else{usage();return 2u8}
+        if std.sys.Env.arg(5u64) is .Some{fail net_error(.InvalidRequest,"Unexpected extra local source-fit option")}
+        if hopper_metadata.license.check(spdx).verdict is .Stop{fail net_error(.License,"An independently verified source license permitting a public port is required")}
+        let bytes=try{std.sys.Fs.read_regular_bounded_nofollow(path,MAX_FILE)?}catch{_=>fail net_error(.InvalidRequest,"Cannot read a bounded regular local JAR")}
+        let library=try {hopper.checker.load_library(root)?} catch {
+            hopper.checker.LibraryError{path,message}=>fail net_error(.InvalidRequest,"$path: $message"),
+        }
+        let sources=fitted_sources_local(library,bytes.view_of(),SourceFitRequest{target_game:game,verified_source_license:spdx,max:MAX_FILE})?
+        let paths:Vec<str>=[];for f in sources.files{paths.push(f.path.clone())}
+        out(SourceFitJson{source_url:sources.source_url.clone(),ref_value:sources.ref_value.clone(),game:sources.game.clone(),class_count:sources.class_count,paths})?
         return 0u8
     }
     if mode == "--source-fit-index" || mode == "--resource-index" {

@@ -58,17 +58,36 @@ pub fn java_hook_format(parts:[str])->str{"format!(\"${"{}".repeat(parts.len())}
 pub fn java_hook_looked_at(kind:str,code:str)->str{if kind=="identifier"&&code.ends_with(".clone()"){code[..code.len()-8u64].clone()}else{code.clone()}}
 pub const JAVA_HOOK_GRAPHICS_MAKE:str="let graphics = &mut classes::Graphics::new(event.draw, host);"
 pub fn java_one_graphics(lines:[str])->Vec<str>{
+    java_one_graphics_for_make(lines,JAVA_HOOK_GRAPHICS_MAKE)
+}
+// The source-proven draw wrapper's binding is local. A second wrapper
+// must not gain visibility of an arbitrary declaration from the first.
+// Refuse text-only coalescing on incomplete or declaration-bearing blocks.
+priv fn java_graphics_merge_safe(lines:[str],open:u64,pad:str)->bool{
+    let inner="$pad    "
+    for i in open+2u64..lines.len(){
+        let line=lines[i]
+        if line=="$pad}"{return true}
+        if !line.starts_with(inner){return false}
+        let rest=line[inner.len()..]
+        for prefix in ["let ","const ","static ","use ","type ","struct ","enum ","fn ","mod "]{if rest.starts_with(prefix){return false}}
+    }
+    false
+}
+priv fn java_one_graphics_for_make(lines:[str],make:str)->Vec<str>{
     let out:Vec<str>=[];let inside:Option<str>=.None;let ended:Option<(u64,str)>=.None;let i=0u64
+    let inside_safe=false
     while i<lines.len(){
         let line=lines[i];i+=1u64
         let pad=if line.ends_with("{"){line[..line.len()-1u64].clone()}else{"x"}
-        if pad.trim()==""&&inside is .None&&i<lines.len()&&lines[i].trim()==JAVA_HOOK_GRAPHICS_MAKE{
-            if ended==.Some((out.len(),pad.clone())){let _=try out.pop();i+=1u64}else{out.push(line.clone())}
-            inside=.Some(pad.clone());continue
+        if pad.trim()==""&&inside is .None&&i<lines.len()&&lines[i].trim()==make{
+            let safe=java_graphics_merge_safe(lines,i-1u64,pad)
+            if safe&&ended==.Some((out.len(),pad.clone())){let _=try out.pop();i+=1u64}else{out.push(line.clone())}
+            inside_safe=safe;inside=.Some(pad.clone());continue
         }
         let ends=inside is .Some(p)&&line=="$p}"
         out.push(line.clone())
-        if ends{ended=.Some((out.len(),inside??""));inside=.None}
+        if ends{ended=if inside_safe{.Some((out.len(),inside??""))}else{.None};inside=.None;inside_safe=false}
     }
     out
 }
@@ -113,25 +132,29 @@ pub fn java_tidy_once(lines:[str],lets:[JavaHookLet],done:u64)->Option<JavaTidie
         for i in 0u64..out.len(){
             let t=out[i].trim_start()
             let prefix=if t.starts_with("let mut "){"let mut ${decl.name}"}else{"let ${decl.name}"}
-            if t.starts_with(prefix){let rest=t[prefix.len()..];if rest.starts_with(" = ")||rest.starts_with(": "){at=.Some(i);break}}
+            if t.starts_with(prefix){let rest=t[prefix.len()..];if rest.starts_with(" = ")||rest.starts_with(": "){if at is .Some(_){at=.None;break};at=.Some(i)}}
         }
         let .Some(index)=at else{continue}
+        let pad_count=0u64;while pad_count<out[index].len()&&out[index].byte(pad_count)==32u8{pad_count+=1u64}
+        let pad=" ".repeat(pad_count)
+        let end=index
+        if out[index].ends_with("{"){
+            for j in index+1u64..out.len(){if out[j]=="$pad};"{end=j;break}}
+            if end==index{continue}
+        }
         let used=false;let changed=false
         for i in 0u64..out.len(){
-            if i==index||out[i].trim_start().starts_with("//"){continue}
+            if i>=index&&i<=end||out[i].trim_start().starts_with("//"){continue}
             let line=out[i].trim_start()
             if java_hook_has_word(line,decl.name){used=true}
             for op in ["=","+=","-=","*=","/=","%=","&=","|=","^=","<<=",">>="]{if line.starts_with("${decl.name} $op "){changed=true}}
         }
         if !used{
-            let pad_count=0u64;while pad_count<out[index].len()&&out[index].byte(pad_count)==32u8{pad_count+=1u64}
-            let pad=" ".repeat(pad_count);let back:Vec<str>=[]
+            let back:Vec<str>=[]
             if decl.java is .Some(source){
                 if remaining==0{return .None};remaining-=1u64
                 for line in source.lines(){let java=line.trim();if java!=""{back.push("$pad// TODO (Java): $java")}}
             }
-            let end=index
-            if out[index].ends_with("{"){for j in index+1u64..out.len(){if out[j]=="$pad};"{end=j;break}}}
             let next:Vec<str>=[]
             for i in 0u64..index{next.push(out[i].clone())};for row in back{next.push(row.clone())};for i in end+1u64..out.len(){next.push(out[i].clone())}
             out=next;continue
@@ -149,8 +172,12 @@ pub fn java_tidy_once(lines:[str],lets:[JavaHookLet],done:u64)->Option<JavaTidie
 pub fn java_tidy_lets(lines:[str],lets:[JavaHookLet],done:u64)->Option<JavaTidied>{
     let reversed:Vec<JavaHookLet>=[];let i=lets.len();while i>0{i-=1u64;reversed.push(lets[i].clone())}
     let state=java_tidy_once(lines,reversed,done)?
-    let before=lines.len()
-    while state.lines.len()!=before{before=state.lines.len();state=java_tidy_once(state.lines,reversed,state.done)?}
+    let before:Vec<str>=[];for line in lines{before.push(line.clone())}
+    let passes:u64=0
+    while state.lines!=before{
+        if passes>lets.len()+1u64{return .None}
+        passes+=1u64;before=state.lines.clone();state=java_tidy_once(state.lines,reversed,state.done)?
+    }
     .Some(state)
 }
 

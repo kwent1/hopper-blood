@@ -316,7 +316,7 @@ priv fn cf_constant(f:CF)->bool{f.static_&&f.fixed&&!ct_container(f.ty)}
 priv struct CClass {extended_values:bool=true,string_static:bool=false,argb_static:bool=false,name:str,module:str,path:str,slot:u64,pkg:str="",public_:bool=false,referenced:bool=false,ts:Vec<Token>,imp:std.BTreeMap<str,str>,fields:Vec<CF>,methods:Vec<CM>,left:Vec<str>,unknown_fields:bool,constructor_declared:bool=false,record_:bool=false,value_type:bool=false}
 priv struct CSeed {name:str,module:str,path:str,slot:u64,pkg:str,public_:bool,may_value:bool}
 priv struct CExternal {name:str,module:str,typename:str,pkg:str,slot:u64,public_:bool,methods:Vec<CM>,value_ok:bool=false,ctor:Option<CM>=.None,fields:Vec<CF>=[],implicit:Vec<CF>=[]}
-priv struct CEnv { extended_values:bool=true,string_static:bool=false,argb_static:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
+priv struct CEnv { screen_draw_java:str="",screen_draw_rust:str="",extended_values:bool=true,string_static:bool=false,argb_static:bool=false,class_name:str,class_pkg:str="",class_slot:u64=0,cross:Vec<CExternal>=[],imp:std.BTreeMap<str,str>,vars:Vec<CV>,methods:Vec<CM>,ready:Vec<str>,ready_mut:Vec<str>=[],static_:bool,receiver:str="self",in_ctor:bool=false,continue_step:str="",self_value:bool=false,record_:bool=false,unknown_names:Vec<str>=[],self_ctor:bool=false }
 priv fn cv_find(e:CEnv,name:str)->Option<CV>{
     for i in 0..e.vars.len(){let v=e.vars[e.vars.len()-1-i];if v.java==name{return .Some(v.clone())}}
     .None
@@ -967,6 +967,7 @@ priv fn ct_expr(ts:Vec<Token>,a:u64,b:u64,e:CEnv,depth:u64)->Option<CE>{
         if ct_integral(ty)&&!n.lit{return .Some(CE{code:ct_cat([ct_rust(ty),"::wrapping_neg(",n.code.clone(),")"]),ty,busy:true})}
         return .Some(CE{code:ct_cat(["-",ce_at(n,15)]),ty,p:15,lit:n.lit,busy:true})
     }
+    if e.screen_draw_rust!=""&&ci_getter(ts,a,b,e,depth) is .Some(value){return .Some(value)}
     // Primitive/string literal and member/call chains. Decimal literals are split by the common lexer.
     let at=a
     let out:CE=ce("",.Void)
@@ -1842,6 +1843,7 @@ priv fn ct_body(ts:Vec<Token>,a:u64,b:u64,e:CEnv,ret:CT,root:Range,level:u64,in_
             }else if ct_list_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else if ct_map_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else if ct_array_update(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
+            else if env.screen_draw_rust!=""&&ci_draw_stmt(ts,i,semi,env) is .Some(line){body.lines.push(line);body.busy=true}
             else{body.lines.push(ct_call_statement(ts,i,semi,env)?);body.busy=true}
         }
         body.statements+=1
@@ -2245,7 +2247,10 @@ pub fn convert_classes(files:Vec<JavaFile>,extended_values:bool=true)->Classes{
         for seed in seeds{
             if ct_external_slot(now,seed.slot) is .None{now.push(ct_stub(seed))}
         }
-        if !has_references||ct_export_keys(now)==ct_export_keys(previous){return out}
+        if !has_references||ct_export_keys(now)==ct_export_keys(previous){
+            if extended_values{ci_append(files,mut out)}
+            return out
+        }
         previous=now
     }
     Classes{}
