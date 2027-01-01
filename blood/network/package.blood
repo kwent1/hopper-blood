@@ -8,6 +8,6 @@ Package {
         Dep { name: "hopper.source", source: .Path { path: "../source" } },
         Dep { name: "hopper.classfile", source: .Path { path: "../classfile" } },
         Dep { name: "converter", source: .Path { path: "../converter" } },
-        Dep { name: "zip", source: .Blood }
+        Dep { name: "hopper.zip", source: .Path { path: "../vendor/zip" } }
     ],
 }

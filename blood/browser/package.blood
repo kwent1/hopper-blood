@@ -11,6 +11,6 @@ Package {
         Dep { name: "hopper.modrinth", source: .Path { path: "../modrinth" } },
         Dep { name: "hopper.checker", source: .Path { path: "../checker" } },
         Dep { name: "hopper.classfile", source: .Path { path: "../classfile" } },
-        Dep { name: "zip", source: .Blood }
+        Dep { name: "hopper.zip", source: .Path { path: "../vendor/zip" } }
     ]
 }

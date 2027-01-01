@@ -238,3 +238,138 @@ pub fn extract_metadata(archive: zip.Archive, index: u64, mut l: Limits) -> Vec<
     }
     move data
 }
+
+
+// Indexed immutable input uses identical preflight and read/unpack budgets.
+pub fn open_indexed(data: [u8], mut l: Limits) -> zip.IndexedArchive fails { LimitError, zip.Error } {
+    l.check()?
+    if data.len() > (256u64 << 20) {
+        l.stop("it unpacks to too much")
+        l.check()?
+    }
+    l.opening_begin()
+    preflight(data, mut l) catch {
+        e => { l.opening_end(); fail e }
+    }
+    l.opening_end()
+    let opts = zip.Options {
+        max_entries: l.files
+        max_archive_bytes: 256u64 << 20
+        max_entry_bytes: std.u64.MAX
+        max_inflated_bytes: std.u64.MAX
+        max_inflate_bytes: l.unpacked
+        validate_paths: false
+    }
+    let ar = zip.IndexedArchive.from_bytes_with(data, opts)?
+    let _ = l.finish_open(ar.entries().len())
+    l.check()?
+    move ar
+}
+
+pub fn extract_indexed(archive: zip.IndexedArchive, backing:[u8], index: u64, mut l: Limits, max: u64) -> Vec<u8> fails { LimitError, zip.Error } {
+    l.check()?
+    if index >= archive.entries().len() { fail zip.Error.Missing }
+    let entries = archive.entries()
+    let packed = entries[index].compressed_size
+    let size = entries[index].uncompressed_size
+    let _ = l.read(packed)
+    l.check()?
+    if size > max { l.stop("one of its files is too long"); l.check()? }
+    if size > packed && size - packed > l.unpacked {
+        l.stop("it unpacks to too much")
+        l.check()?
+    }
+    let opts = zip.Options {
+        max_entry_bytes: max
+        max_inflate_bytes: max
+        validate_paths: false
+    }
+    let bytes = archive.bytes_at(backing,index,opts)?
+    account_unpacked(mut l, bytes.len(), packed, max)?
+    move bytes
+}
+
+priv fn manifest_prefix_indexed(archive: zip.IndexedArchive, backing:[u8], index: u64, mut l: Limits) -> Vec<u8> fails { LimitError, zip.Error } {
+    let entries = archive.entries()
+    let entry = entries[index]
+    let raw=archive.raw(backing,index)?
+    let cap = std.num.min<u64>(l.metadata_ceiling("META-INF/MANIFEST.MF"), l.unpack_ceiling(MAX_METADATA))
+    let allowed_input = l.unpack_ceiling(std.u64.MAX)
+    let packed = std.num.min<u64>(entry.compressed_size, allowed_input)
+    let out: Vec<u8> = []
+    let consumed = match entry.method {
+        .Stored => {
+            let n = std.num.min<u64>(cap, packed)
+            out.push_bytes(raw[..n])
+            n
+        }
+        .Deflated => {
+            let status = std.compress.deflate.inflate_prefix_into(
+                raw[..packed],
+                std.compress.deflate.Options { max_out: cap, size_hint: cap },
+                32768u64, mut out
+            ) catch {
+                _ => { let _ = l.read(packed); l.check()?; fail zip.Error.Malformed }
+            }
+            match status {
+                .PrefixReached { consumed, .. } => consumed
+                .Complete { consumed, .. } => {
+                    if out.len() != entry.uncompressed_size || consumed != entry.compressed_size {
+                        let _ = l.read(consumed)
+                        account_unpacked(mut l, out.len(), consumed, MAX_METADATA)?
+                        fail zip.Error.SizeMismatch
+                    }
+                    if std.hash.crc32(out) != entry.crc32 {
+                        let _ = l.read(consumed)
+                        account_unpacked(mut l, out.len(), consumed, MAX_METADATA)?
+                        fail zip.Error.CrcMismatch
+                    }
+                    consumed
+                }
+                .NeedInput { consumed, .. } => {
+                    let _ = l.read(consumed)
+                    account_unpacked(mut l, out.len(), consumed, MAX_METADATA)?
+                    if packed < entry.compressed_size {
+                        l.stop("it unpacks to too much")
+                        l.check()?
+                    }
+                    fail zip.Error.Truncated
+                }
+            }
+        }
+    }
+    let _ = l.read(consumed)
+    account_unpacked(mut l, out.len(), consumed, MAX_METADATA)?
+    if out.len() != cap { fail zip.Error.Truncated }
+    move out
+}
+
+pub fn extract_metadata_indexed(archive: zip.IndexedArchive, backing:[u8], index: u64, mut l: Limits) -> Vec<u8> fails { LimitError, zip.Error } {
+    l.check()?
+    if index >= archive.entries().len() { fail zip.Error.Missing }
+    let entries = archive.entries()
+    let name = entries[index].path.clone()
+    let declared = entries[index].uncompressed_size
+    let is_manifest = name == "META-INF/MANIFEST.MF"
+    if !is_manifest && declared > MAX_METADATA {
+        l.stop("one of its files is too long")
+        l.check()?
+    }
+    if !is_manifest && declared > l.metadata_left {
+        l.stop("its metadata and that of the jars in it are too long together")
+        l.check()?
+    }
+    let data = if is_manifest && (declared > MAX_METADATA || declared > l.metadata_left) {
+        manifest_prefix_indexed(archive,backing,index, mut l)?
+    } else { extract_indexed(archive,backing,index, mut l, MAX_METADATA)? }
+    // extract has already charged max(packed, plain); do not count those bytes again.
+    if !count(mut l.metadata_left, data.len()) {
+        l.stop("its metadata and that of the jars in it are too long together")
+        l.check()?
+    }
+    if name.ends_with(".toml") && toml_nesting(data) > MAX_NESTING {
+        l.stop("its metadata nests too deeply")
+        l.check()?
+    }
+    move data
+}
