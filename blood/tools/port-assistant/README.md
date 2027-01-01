@@ -656,3 +656,74 @@ See [proof/translator-wave9-proof-summary.json](proof/translator-wave9-proof-sum
 for the exact original owner/type declarations, emitted field adapters,
 alias provenance, assertion receipts, previous-draft stability and
 ledger snapshot digest.
+
+### Closed aggregate / recursive enum drafts (wave 10)
+
+The aggregate module resolves actual Rust record and enum definitions,
+explicit imports/re-exports, named field accesses and transitive
+inherent methods. It supports closed record constructors and owned
+updates, immutable borrowed receivers, scalar field mutations, exact
+derived unit/tuple enum variants, borrowed matches (including guards
+and alternative bindings), and recursive boxed payloads. It emits
+all referenced type layouts and helper definitions in the draft, rather
+than a guessed record or mocked callee. Each emitted type layout and called function has a
+path, symbol and byte-exact source in `draft.aggregate_evidence`. Literal
+constants are extracted from their original declarations; the proof
+records these exact source declarations separately.
+
+This path drafted the complete actual typed-expression writer family:
+
+- `Ex::{new,atom,number,form,known}` (creation and owned updates);
+- `Ex::{at,typed,object,method,then,there,lent,key}` (precedence,
+  literal suffixes, nullable and lending decisions, method syntax).
+
+The drafts carry the original recursive `Ty` algebraic enum, `Game`,
+`Form` and `Ex` layouts and only the transitively used original query
+methods and class-link helper. No opaque fake type is required for
+this family. `Box<T>` reads are views; an explicit Rust clone of the
+inner value becomes an owned Blood copy, not a borrowed view returned
+as owned. The adapter for a Rust `impl Into<String>` parameter accepts
+the already-converted Blood `str`: integration must perform the
+original conversion at the appropriate evaluation point. Static
+borrowed text returns are represented as Blood text values; arbitrary
+borrowed returns, mutable-reference methods, custom trait/Drop
+implementations, foreign effects, unresolved types/calls or
+conditional declarations are refused. This is a closed AST drafting
+subset, not a Rust trait solver or a replacement for a compiler.
+
+The independent proof compiles the original `Ex`, `Ty`, `Game` and
+`Form` declarations and all actual supporting method bodies unchanged
+with pinned Rust, then compares generated Blood adapters over all 32
+selected actual Rust type trees (including every unit and payload
+variant, every Game variant, nested boxes and nullable collections),
+all four Forms and both literal states. Its **3,328 exact
+original-derived vectors, 11,520 comparison assertions**, and 104/104
+test groups passed both Blood VM and native. Comparison includes all
+five fields of returned records rather than only the emitted Rust
+string, plus input diversity in precedence, empty/Unicode/control/
+separator text, and nested type renders. All 27 Rust unit tests
+passed, including 11 unsupported aggregate cases. The previous 54
+negative/reference/compiler checks also passed, all 56 prior actual
+draft bodies remained byte-identical, and all 13 new emitted bodies
+were unchanged from the compiler-tested sources after final hardening.
+The pinned ledger snapshot contains 476 pending rows, 476 matched
+exactly, 48 draftable (+13), 428 refused and zero unmatched.
+
+Reproduce in the pinned Rust/Blood/LLVM environment:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/aggregate_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --rustc "$(command -v rustc)" --out /tmp/aggregate-proof-new
+```
+
+See [proof/translator-wave10-proof-summary.json](proof/translator-wave10-proof-summary.json)
+for exact original declaration and dependency provenance, emitted
+qualifier/ownership-aware drafts, oracle vectors, comparison receipts
+and earlier-draft stability. This developer tooling does not alter any
+production port ledger status or claim the generated adapters are
+already wired to the production Java converter.

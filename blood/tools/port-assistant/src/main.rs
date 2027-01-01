@@ -1,5 +1,6 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
+mod aggregate;
 mod collection_fields;
 mod enum_queries;
 mod option_dispatch;
@@ -2060,6 +2061,8 @@ struct Draft {
     supporting_functions: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     field_projection: Option<collection_fields::Projection>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    aggregate_evidence: Vec<aggregate::Evidence>,
 }
 fn draft(f: &Found, namespace: &str) -> Draft {
     let mut e = E {
@@ -2104,7 +2107,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     if e.issues.is_empty() {
         if let Some((code, supporting_types)) = enum_queries::emit(f, namespace) {
             return Draft {
-                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, supporting_functions:vec![],field_projection:None, assumptions:vec![
+                status:"draft".into(), blood:Some(code), issues:vec![], supporting_types, supporting_functions:vec![],field_projection:None,aggregate_evidence:vec![], assumptions:vec![
                     "Same-module enum/struct declarations are emitted. Read-only queries preserve source order; recognized map-entry methods have explicit mutable receiver adapters.".into(),
                     "Rust String and immutable &str map to Blood str; usize maps to u64. Review integration ownership and compiler-check the draft.".into(),
                     "No generated code is applied or considered parity until reviewed and differential-tested.".into()
@@ -2166,7 +2169,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     };
     if code.is_none() && !conditional.0 {
         if let Some((blood, supporting_functions)) = option_flow::emit(f, namespace) {
-            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions,field_projection:None, assumptions:vec![
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions,field_projection:None,aggregate_evidence:vec![], assumptions:vec![
                 "Closed Option<String> flow; all captured strings are read-only and pieces are owned where retained.".into(),
                 "Same-module pure helpers are included only from their independently accepted actual AST draft. No recursive or unresolved calls.".into(),
                 "Unicode uppercase follows this Rust compiler's char property; verify compiler versions and run differential tests before integration.".into()
@@ -2175,7 +2178,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     }
     if code.is_none() && !conditional.0 {
         if let Some(blood) = scalar_text::emit(f, namespace) {
-            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,assumptions:vec![
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,aggregate_evidence:vec![],assumptions:vec![
                 "Closed string-builder effects on local values only. Rust immutable strings become Blood str; scalar indices and byte indices remain distinct.".into(),
                 "Full Unicode case predicates and scalar expansions derive from this actual Rust compiler. Verify using the pinned toolchain and actual oracles.".into(),
                 "No generated code is applied or considered parity until reviewed and differential-tested.".into()
@@ -2184,10 +2187,19 @@ fn draft(f: &Found, namespace: &str) -> Draft {
     }
     if code.is_none() && !conditional.0 {
         if let Some((blood, supporting_types, field_projection)) = collection_fields::emit(f, namespace) {
-            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types,supporting_functions:vec![],field_projection:Some(field_projection),assumptions:vec![
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types,supporting_functions:vec![],field_projection:Some(field_projection),aggregate_evidence:vec![],assumptions:vec![
                 "Field-projection adapter: passes only the original touched, disjoint receiver fields. Preserve all other original owner fields.".into(),
                 "Opaque value types must be mapped to reviewed Blood payloads with equivalent value/drop/clone semantics. No unresolved field layout is guessed.".into(),
                 "Borrowed accessors carry lender provenance; do not replace view results with ownership-changing copies.".into(),
+                "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+            ]};
+        }
+    }
+    if code.is_none() && !conditional.0 {
+        if let Some((blood, aggregate_evidence)) = aggregate::emit(f, namespace) {
+            return Draft {status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,aggregate_evidence,assumptions:vec![
+                "Closed aggregate draft: all record/enum layouts and called methods are derived from explicitly resolved Rust sources, including recursive boxed payloads.".into(),
+                "impl Into<String> parameters require original conversion at callsite; Rust references become read-only Blood parameters. No inferred foreign effects or trait implementations.".into(),
                 "No generated code is applied or considered parity until reviewed and differential-tested.".into()
             ]};
         }
@@ -2199,6 +2211,7 @@ fn draft(f: &Found, namespace: &str) -> Draft {
         supporting_types: vec![],
         supporting_functions: vec![],
         field_projection: None,
+        aggregate_evidence:vec![],
         assumptions: vec![
             "Syntactic subset only; no Rust typechecking, lifetime/trait or macro resolution".into(),
             "usize/isize mapped to 64-bit; integer overflow, panic and Unicode semantics require differential tests".into(),
