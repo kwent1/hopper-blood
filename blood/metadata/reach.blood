@@ -83,7 +83,13 @@ fn read_count(x: Links, seen: std.Set<u32>) -> u64 {
     count
 }
 pub fn Links.only_optional(x: Links, outside: [str], own: [str], library: bool) -> bool {
-    if x.unsure { return false }
+    // The original result requires at least one outside name in the graph.
+    // No graph closure or ownership projection can make an empty/unknown
+    // outside list optional. All lookups here are read-only.
+    if x.unsure || outside.is_empty() { return false }
+    let outside_ids:Vec<u32>=[]
+    for name in outside { if x.ids.get_cloned(name) is .Some(n) { outside_ids.push(n) } }
+    if outside_ids.is_empty() { return false }
     let mine: std.Set<u32> = std.Set.new()
     for name in own { if x.ids.get_cloned(name) is .Some(n) { let _ = mine.insert(n) } }
     let keys: std.Set<u32> = std.Set.new()
@@ -104,14 +110,8 @@ pub fn Links.only_optional(x: Links, outside: [str], own: [str], library: bool) 
     let share = count * 100
     let enough = share >= all * 75 || (share >= rest * 75 && share >= all * 50)
     if !enough { return false }
-    let found = false
-    for name in outside {
-        if x.ids.get_cloned(name) is .Some(n) {
-            found = true
-            if led_to.contains(n) { return false }
-        }
-    }
-    found
+    for n in outside_ids { if led_to.contains(n) { return false } }
+    true
 }
 pub fn reads_annotations(refs: [str]) -> bool {
     for r in refs { if ANNOTATIONS.contains(r) { return true } }

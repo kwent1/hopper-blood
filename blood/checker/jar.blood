@@ -503,9 +503,18 @@ fn scan_indexed_inputs<L:HorizonLookup>(library:L,ar:zip.IndexedArchive,data:[u8
         }
     }
     let other = grouped_other(read, files.neoforge is .Some)
-    let outside: Vec<str> = []
-    for group in other { for class in group.classes { outside.push(class.clone()) } }
-    let optional = alone && read.links.only_optional(outside, read.own.keys_cloned(), read.unread)
+    // Every emitted group contains at least one class. A required outside
+    // mod or no outside classes necessarily means not optional. Reuse the
+    // same ordered own-class vector for the graph and final classifier.
+    let own=read.own.keys_cloned()
+    let optional=if alone&&!other.is_empty(){
+        let outside:Vec<str>=[]
+        for group in other{for class in group.classes{outside.push(class.clone())}}
+        read.links.only_optional(outside,own,read.unread)
+    }else{false}
+    // Reading is local to the scanner; no graph facts escape after this
+    // boolean. Release its storage before allocating report/classifier data.
+    read.links=hopper_metadata.reach.Links.new()
     let (other,optional_code):(Vec<OtherCode>,Vec<OtherCode>)=if optional{([],move other)}else{(move other,[])}
     // Code-bearing JARs never consult the resource names. For the files-only
     // route inspect the already validated ZIP directory once, without retaining
@@ -527,7 +536,7 @@ fn scan_indexed_inputs<L:HorizonLookup>(library:L,ar:zip.IndexedArchive,data:[u8
 
     let env = if meta.loader is .NeoForge { read.forge_dist.lookup(meta.id) ?? "*" } else { meta.environment.clone() }
     let input = Input {
-        refs: read.refs.keys_cloned(), own_classes: read.own.keys_cloned(), mixin_targets: read.mixin_targets.keys_cloned(),
+        refs: read.refs.keys_cloned(), own_classes: move own, mixin_targets: read.mixin_targets.keys_cloned(),
         obfuscated, only_files, no_original: private_port || !can_name(meta.id, meta.version),
         other_files: extra.clone(), r#requires: required.clone(), other_code: other.clone(),
     }
