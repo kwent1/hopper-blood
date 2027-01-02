@@ -99,5 +99,10 @@ and [verified packages](../artifacts/autoport-dual-key/README.md).
 The actual Horizon stock source check passed on the native host but its
 WASM SDK vocabulary check was killed by SIGKILL (memory pressure); the
 [failed stock attempt receipt](proof/autoport-dual-key-stock-horizon-attempt.json)
-records exit 1 and no published output. Horizon has no stock artifact yet. This proves SDK source compilation and controlled queue
+records exit 1 and no published output. The bounded one-job retry with
+unchanged source and authenticated stock tool passed the actual native/WASM
+check, build, pack and official Horizon fit (exit 0). It preserved all nine
+source members and generated authentic Cargo.lock and 45 API items.
+See the [Horizon stock retry receipt](proof/autoport-dual-key-stock-horizon-results.json)
+and verified drain-single.hmod. This proves SDK source compilation and controlled queue
 traces, not actual gameplay or screen behavior.
