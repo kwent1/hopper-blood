@@ -1,0 +1,25 @@
+namespace semantic
+priv fn direct_hud_overlay_test_source()->str{
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { @Override public void onInitializeClient(){ ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;client.gui.hud.setOverlayMessage(Component.literal(\"status\"),false);});} }"
+}
+test "certified nonanimated overlay direct semantic HUD and authority guards" {
+    provide {java_ast.ParserC} {
+        let path="src/main/java/demo/Main.java";let text=direct_hud_overlay_test_source()
+        for game in ["26.4.1","26.3"]{
+            let .Ok(g)=emit_sources_for_game([java_ast.SourceFile{path:path.clone(),text:text.clone()}],game) else{assert false;return}
+            assert g.emitted==1&&g.converted==3&&g.statements==3&&g.kept==0
+            assert g.tick_dispatch.get_cloned("client_tick_post")==.Some(["if host.local_player().is_none() {","    return;","}","let _ = host.show_action_bar(Text::literal(\"status\"));"])
+            for bad in [
+                text.replace("client.gui.hud","foreign.gui.hud"),
+                text.replace("status\"),false","status\"),true"),
+                text.replace("status\"),false","status\"),!true"),
+                text.replace("Component.literal(\"status\")","Component.literal(dynamic())"),
+                text.replace("net.minecraft.network.chat.Component","other.Component"),
+                text.replace("client.gui.hud","client.gui.other")
+            ] {
+                let .Ok(blocked)=emit_sources_for_game([java_ast.SourceFile{path:path.clone(),text:bad.clone()}],game) else{assert false;return}
+                assert blocked.emitted==0&&blocked.hooks.keys_cloned().len()==0&&!blocked.gaps.is_empty()
+            }
+        }
+    }
+}

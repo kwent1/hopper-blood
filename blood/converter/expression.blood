@@ -521,7 +521,7 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         let ty=t(ts,i);let name=t(ts,i+1)
         if ts[i].braces!=level||!(ty=="int"||ty=="long"||ty=="double"||ty=="float"||ty=="boolean"||ty=="String"||ty=="var"||text_known_type(ty,ctx))||e<=i+4u64||t(ts,i+2)!="="||t(ts,e-1)!=";"||!ident(name){i=e;continue}
         attempts+=1u64
-        let rust=variable(name)
+        let rust=hygienic_local_name(ctx,name)
         if name==ctx.client||name==ctx.draw||name==ctx.event||name==ctx.callback||name==ctx.overlay||name==ctx.message||role_player(ctx,name)||role_level(ctx,name){i=e;continue}
         let bad=false;let uses=0u64;let changed=false;let text_else=false
         for j in l.a..l.b{

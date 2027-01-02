@@ -1,0 +1,44 @@
+namespace converter
+
+priv fn hygiene_case(code:str,extra:str="",text_import:str="import net.minecraft.text.Text;")->Converted{
+    event_test("import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.client.KeyMapping; import org.lwjgl.glfw.GLFW; $text_import $extra class Deep { static final KeyMapping KEY=new KeyMapping(\"key.deep.key\",GLFW.GLFW_KEY_K,\"deep\"); void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{$code});}}")
+}
+test "Closed scalar hygiene actual original imported colliding Java locals"{
+    let code=r#"int maxFPS=10; int max_f_p_s=20; client.player.sendMessage(Text.literal("sum="+(maxFPS+max_f_p_s)),false); int safe=3; client.player.sendMessage(Text.literal(""+safe),false);"#
+    let c=hygiene_case(code)
+    assert c.converted==5u64&&c.statements==5u64
+    let lines=tick_lines(c)
+    assert lines[0]=="let max_f_p_s_1 = 10;"&&lines[1]=="let max_f_p_s_2 = 20;"
+    assert lines[2].contains("max_f_p_s_1")&&lines[2].contains("max_f_p_s_2")
+    assert lines[3]=="let safe = 3;"
+    let raw=hygiene_case(code,"","")
+    assert raw.converted==2u64&&raw.statements==5u64
+    assert tick_lines(raw)[0].contains("// TODO (Java):")
+}
+test "Closed scalar hygiene reserves existing suffixes and supports distinct typed locals"{
+    let c=hygiene_case(r#"int maxFPS=10; long max_f_p_s=3000000000L; int max_f_p_s_1=3; client.player.sendMessage(Text.literal(""+maxFPS+"/"+max_f_p_s+"/"+max_f_p_s_1),false);"#)
+    assert c.converted==4u64&&c.statements==4u64
+    let lines=tick_lines(c)
+    assert lines[0]=="let max_f_p_s_2 = 10;"&&lines[1]=="let max_f_p_s_3 = 3000000000i64;"&&lines[2]=="let max_f_p_s_1 = 3;"
+    assert lines[3].contains("max_f_p_s_2")&&lines[3].contains("max_f_p_s_3")&&lines[3].contains("max_f_p_s_1")
+    let b=hygiene_case(r#"boolean firstName=true; int first_name=7; client.player.sendSystemMessage(Component.literal(""+firstName+"/"+first_name));"#,"","import net.minecraft.network.chat.Component;")
+    assert b.converted==3u64&&b.statements==3u64
+    assert tick_lines(b)[0]=="let first_name_1 = true;"&&tick_lines(b)[1]=="let first_name_2 = 7;"
+}
+test "Closed scalar hygiene refuses unknown calls repeated scope mutation and false source imports"{
+    for code in [
+        r#"int maxFPS=10; int max_f_p_s=20; maxFPS++; client.player.sendMessage(Text.literal(""+maxFPS+max_f_p_s),false);"#,
+        r#"int maxFPS=10; int max_f_p_s=20; unknown(maxFPS); client.player.sendMessage(Text.literal(""+maxFPS+max_f_p_s),false);"#,
+        r#"{ int maxFPS=10; client.player.sendMessage(Text.literal(""+maxFPS),false); } {int max_f_p_s=20;client.player.sendMessage(Text.literal(""+max_f_p_s),false);}"#,
+        r#"int maxFPS=10; int max_f_p_s=20; client.player.sendMessage(Text.literal(""+maxFPS),false);"#,
+        r#"int maxFPS=10; int max_f_p_s=20; client.player.sendMessage(Text.literal(""+maxFPS+unknown(max_f_p_s)),false);"#,
+        r#"int maxFPS=10; int max_f_p_s=20; if(client.isPaused())client.player.sendMessage(Text.literal(""+maxFPS+max_f_p_s),false);"#,
+        r#"int maxFPS=10; int max_f_p_s=20; client.player.sendMessage(Text.literal(""+maxFPS+other.max_f_p_s),false);"#
+    ]{
+        let c=hygiene_case(code)
+        let lines=std.text.join(tick_lines(c),"\n")
+        assert !lines.contains("let max_f_p_s_1")&&!lines.contains("let max_f_p_s_2")
+    }
+    let fake=hygiene_case(r#"int maxFPS=10; int max_f_p_s=20; client.player.sendMessage(Text.literal(""+maxFPS+max_f_p_s),false);"#,"","import fake.Text;")
+    assert !std.text.join(tick_lines(fake),"\n").contains("let max_f_p_s_1")
+}

@@ -1,0 +1,110 @@
+namespace hopper.native_converter
+
+priv fn config_holder_flat()->str{
+    "package demo; import me.shedaniel.autoconfig.ConfigData; import me.shedaniel.autoconfig.annotation.Config; @Config(name=\"demo\") public class ModConfig implements ConfigData {public boolean shown;}"
+}
+priv fn config_holder_files(body:str,init:str="",cfg:str="")->Vec<converter.JavaFile>{
+    let files=config_alias_files(config_screen_main(body,init),if cfg==""{config_holder_flat()}else{cfg.clone()})
+    files[0].text=files[0].text.replace("import me.shedaniel.autoconfig.AutoConfig;","import net.minecraft.network.chat.Component; import me.shedaniel.autoconfig.AutoConfig;")
+    files
+}
+test "Native named AutoConfig root without custom wrappers proves direct holder write save and retained init"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)"
+        let get="$holder.getConfig()";let save="$holder.save();"
+        for (body,init,count) in [
+            ("$get.shown=true; $save","",2u64),
+            ("$get.shown=!$get.shown; $save","",2u64),
+            ("if($get.shown)return; $get.shown=false; $save","",4u64),
+            ("if(!$get.shown){$get.shown=true;$save}","",3u64),
+            ("config.shown=!config.shown; $save","config=$get;",2u64)
+        ]{
+            let files=config_holder_files(body,init)
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let p=semantic.config_write_proofs(g)
+            assert p.len()==1u64&&p[0].flat&&p[0].body.statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==1u64&&!c.complete
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==p[0].body.horizon
+            assert (c.sunrise.get_cloned("client_tick_post")??[])[0].lines==p[0].body.sunrise
+        }
+    }
+}
+test "Native no-wrapper registered holder supports direct and retained reads and world settings screen"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)"
+        let cfg=config_holder_flat()
+        for (cond,init,expected,text) in [
+            ("$holder.getConfig().shown","","if host.setting_bool(\"shown\").unwrap_or(false) {",cfg.clone()),
+            ("config.shown","config=$holder.getConfig();","if host.setting_bool(\"shown\").unwrap_or(false) {",cfg.clone()),
+            ("$holder.getConfig().size>3","","if (host.setting_f64(\"size\").unwrap_or(5.0) as i32) > 3 {",cfg.replace("import me.shedaniel.autoconfig.ConfigData;","import me.shedaniel.autoconfig.ConfigData; import me.shedaniel.autoconfig.annotation.ConfigEntry;").replace("public boolean shown;","public boolean shown; @ConfigEntry.BoundedDiscrete(min=1,max=20) public int size=5;")),
+            ("$holder.getConfig().mode==ModConfig.Mode.LEFT","","if host.setting_choice(\"mode\") == Some(0) {",cfg.replace("public boolean shown;","public boolean shown; public Mode mode=Mode.RIGHT; public enum Mode {LEFT,RIGHT; }"))
+        ]{
+            let files=config_holder_files("if(client.player==null)return; if($cond){client.player.sendSystemMessage(Component.literal(\"Hi\"));}",init,text)
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==4u64&&c.statements==4u64
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines[3]==expected
+        }
+        let files=config_holder_files("if(client.screen==null){client.setScreen(AutoConfig.getConfigScreen(ModConfig.class,client.screen).get());}")
+        let c=convert_native_selected(converter.ParsedRequest{files})
+        assert c.converted==2u64&&c.statements==2u64&&c.settings.len()==1u64
+        assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==["if host.playing() {","    host.open_mod_settings(ID);","}"]
+    }
+}
+test "Native direct holder graph refuses missing annotation incorrect class fake receiver unproved field and unpersisted paths"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)"
+        let get="$holder.getConfig()";let save="$holder.save();"
+        let body="$get.shown=true; $save";let cfg=config_holder_flat()
+        for files in [
+            config_holder_files(body,"",cfg.replace("@Config(name=\"demo\") ","")),
+            config_holder_files("$get.shown=!$get.shown; $save","",config_flat_config()),
+            config_holder_files(body,"",cfg.replace("import me.shedaniel.autoconfig.ConfigData;","import fake.ConfigData;")),
+            config_holder_files(body,"",cfg.replace("name=\"demo\"","name=\"../demo\"")),
+            config_holder_files(body,"",cfg.replace("name=\"demo\"","name=foreign()")),
+            config_holder_files(body,"",cfg.replace("import me.shedaniel.autoconfig.annotation.Config;","import fake.Config;")),
+            config_holder_files(body,"",cfg.replace("public boolean shown;","private boolean shown;")),
+            config_holder_files(body,"",cfg.replace("public boolean shown;","public static boolean shown;")),
+            config_holder_files(body,"",cfg.replace("public boolean shown;","public boolean shown; public static ModConfig get(){return null;}")),
+            config_holder_files(body,"",cfg.replace("public boolean shown;","public boolean shown; public static void save(){foreign();}")),
+            config_holder_files(body,"",cfg.replace("public boolean shown;","public boolean shown; public Object unknown;")),
+            config_holder_files("$get.shown=true; AutoConfig.getConfigHolder(Other.class).save();"),
+            config_holder_files("AutoConfig.getConfigHolder(Other.class).getConfig().shown=true; $save"),
+            config_holder_files("other.getConfigHolder(ModConfig.class).getConfig().shown=true; $save"),
+            config_holder_files("$get.shown=true; other.getConfigHolder(ModConfig.class).save();"),
+            config_holder_files("$get.shown=true; AutoConfig.getConfigHolder(ModConfig.class).save(1);"),
+            config_holder_files("$get.shown=true;"),
+            config_holder_files("$get.shown=true; if($get.shown)return; $save"),
+            config_holder_files("if($get.shown){$get.shown=false;} $save"),
+            config_holder_files("$get.shown=true; $save foreign();"),
+            config_holder_files("$get.shown=true; $save $save"),
+            config_holder_files("config.shown=true; $save",""),
+            config_holder_files("config.shown=true; $save","config=new ModConfig();"),
+            config_holder_files("config.shown=true; $save","return config=$get;"),
+            config_holder_files("$get.shown=foreign(); $save")
+        ]{
+            let req=converter.ParsedRequest{files:files.clone()}
+            let legacy=converter.convert(files);let enc=std.json.encode(legacy);let cache=NativeSourceCache{}
+            assert std.json.encode(augment_config_write_hooks_cached(legacy,req,mut cache))==enc
+        }
+    }
+}
+
+test "Native one present standard wrapper and one direct holder operation retain exact same source owner"{
+    provide {java_ast.ParserC}{
+        let flat=config_holder_flat().replace("import me.shedaniel.autoconfig.ConfigData;","import me.shedaniel.autoconfig.ConfigData; import me.shedaniel.autoconfig.AutoConfig;")
+        let getonly=flat.replace("public boolean shown;","public boolean shown; public static ModConfig get(){return AutoConfig.getConfigHolder(ModConfig.class).getConfig();}")
+        let saveonly=flat.replace("public boolean shown;","public boolean shown; public static void save(){AutoConfig.getConfigHolder(ModConfig.class).save();}")
+        for (body,cfg) in [
+            ("ModConfig.get().shown=!ModConfig.get().shown; AutoConfig.getConfigHolder(ModConfig.class).save();",getonly),
+            ("AutoConfig.getConfigHolder(ModConfig.class).getConfig().shown=!AutoConfig.getConfigHolder(ModConfig.class).getConfig().shown; ModConfig.save();",saveonly)
+        ]{
+            let files=config_holder_files(body,"",cfg)
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==2u64&&c.statements==2u64&&c.settings.len()==1u64
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==["host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"]
+        }
+    }
+}

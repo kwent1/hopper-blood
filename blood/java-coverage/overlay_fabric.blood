@@ -1,0 +1,172 @@
+namespace java_coverage
+
+@derive(std.Json, Eq)
+pub struct OverlayFabricCertificate {
+    pub class_name:str
+    pub class_path:str
+    pub source_path:str
+    pub messages:Vec<str>
+    pub overlay:Vec<bool>
+    pub effect_sources:Vec<str>
+    pub registration:SourceNode
+    pub coverage:CoverageCertificate
+}
+
+struct OverlayEffects {messages:Vec<str>,overlay:Vec<bool>,effect_sources:Vec<str>,registration:SourceNode}
+// Exact direct Gui.hud false-animation effect. No general object aliases,
+// computed flag or other message API is accepted.
+priv fn overlay_message(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str)->str fails {CoverageError} {
+    let r="fabric.tick.nonanimated-overlay.v1"
+    let c=shape(f,mut slots,id,"expression_statement",.None,"invocation",r)?;arity(f,id,c,2)?
+    token(f,mut slots,c[1],";",.None,r)?
+    let call=shape(f,mut slots,c[0],"method_invocation",.None,"invocation",r)?;arity(f,c[0],call,4)?
+    let hud=shape(f,mut slots,call[0],"field_access",.Some("object"),"reference",r)?;arity(f,call[0],hud,3)?
+    member(f,mut slots,hud[0],.Some("object"),client,"gui",r)?
+    token(f,mut slots,hud[1],".",.None,r)?
+    let _=ident(f,mut slots,hud[2],"identifier",.Some("field"),.Some("hud"),"reference",r)?
+    token(f,mut slots,call[1],".",.None,r)?
+    let _=ident(f,mut slots,call[2],"identifier",.Some("name"),.Some("setOverlayMessage"),"reference",r)?
+    let arg=shape(f,mut slots,call[3],"argument_list",.Some("arguments"),"invocation",r)?;arity(f,call[3],arg,5)?
+    token(f,mut slots,arg[0],"(",.None,r)?
+    let comp=shape(f,mut slots,arg[1],"method_invocation",.None,"invocation",r)?;arity(f,arg[1],comp,4)?
+    let _=ident(f,mut slots,comp[0],"identifier",.Some("object"),.Some("Component"),"reference",r)?
+    token(f,mut slots,comp[1],".",.None,r)?
+    let _=ident(f,mut slots,comp[2],"identifier",.Some("name"),.Some("literal"),"reference",r)?
+    let list=shape(f,mut slots,comp[3],"argument_list",.Some("arguments"),"invocation",r)?;arity(f,comp[3],list,3)?
+    token(f,mut slots,list[0],"(",.None,r)?
+    let message=literal(f,mut slots,list[1],r)?
+    token(f,mut slots,list[2],")",.None,r)?
+    token(f,mut slots,arg[2],",",.None,r)?
+    let _=leaf(f,mut slots,arg[3],"false",.None,.Some("false"),"literal",r,true)?
+    token(f,mut slots,arg[4],")",.None,r)?
+    message
+}
+priv fn overlay_register(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->OverlayEffects fails {CoverageError} {
+    let r="fabric.tick.register-overlay-lambda.v1"
+    let c=shape(f,mut slots,id,"expression_statement",.None,"invocation",r)?
+    arity(f,id,c,2)?
+    token(f,mut slots,c[1],";",.None,r)?
+    let call=shape(f,mut slots,c[0],"method_invocation",.None,"invocation",r)?
+    arity(f,c[0],call,4)?
+    let event="END_CLIENT_TICK"
+    member(f,mut slots,call[0],.Some("object"),"ClientTickEvents",event,r)?
+    token(f,mut slots,call[1],".",.None,r)?
+    let _=ident(f,mut slots,call[2],"identifier",.Some("name"),.Some("register"),"reference",r)?
+    let a=shape(f,mut slots,call[3],"argument_list",.Some("arguments"),"invocation",r)?
+    arity(f,call[3],a,3)?
+    token(f,mut slots,a[0],"(",.None,r)?
+    let l=shape(f,mut slots,a[1],"lambda_expression",.None,"declaration",r)?
+    arity(f,a[1],l,3)?
+    let client=ident(f,mut slots,l[0],"identifier",.Some("parameters"),.None,"binding",r)?
+    if client=="Component" || client=="ClientTickEvents" || client=="ClientModInitializer" {fail node_error(f,l[0],"Lambda parameter shadows certified API type")}
+    token(f,mut slots,l[1],"->",.None,r)?
+    let body=shape(f,mut slots,l[2],"block",.Some("body"),"structure",r)?
+    if body.len()<4 || body.len()>19 {fail node_error(f,l[2],"Certified callback requires one guard and 1..16 literal messages")}
+    token(f,mut slots,body[0],"{",.None,r)?
+    null_guard(f,mut slots,body[1],client)?
+    let messages:Vec<str>=[];let overlay:Vec<bool>=[];let effect_sources:Vec<str>=[]
+    for i in 2..body.len()-1 {
+        // Dispatch using the actual direct method-name node, then exhaustively
+        // claim the independently recognized concrete operation tree.
+        let stmt=visible_children(f,body[i])
+        if stmt.len()!=2 {fail node_error(f,body[i],"Expected one direct certified effect")}
+        let call_nodes=visible_children(f,stmt[0])
+        if call_nodes.len()!=4 {fail node_error(f,stmt[0],"Expected direct certified method invocation")}
+        let action=java_ast.node_text(f,call_nodes[2])==.Some("setOverlayMessage")
+        let .Some(source)=java_ast.node_text(f,body[i]) else {fail node_error(f,body[i],"Missing certified effect source span")}
+        effect_sources.push(source.clone());overlay.push(action)
+        messages.push(if action{overlay_message(f,mut slots,body[i],client)?}else{chat(f,mut slots,body[i],client)?})
+    }
+    if !overlay.contains(true){fail node_error(f,l[2],"Overlay certificate requires at least one direct overlay effect")}
+    token(f,mut slots,body[body.len()-1],"}",.None,r)?
+    token(f,mut slots,a[2],")",.None,r)?
+    OverlayEffects{messages,overlay,effect_sources,registration:SourceNode{file:0,node:c[0]}}
+}
+
+priv fn overlay_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->OverlayEffects fails {CoverageError} {
+    let r="fabric.client-initializer.v1"
+    let c=shape(f,mut slots,id,"method_declaration",.None,"declaration",r)?
+    arity(f,id,c,5)?
+    let m=shape(f,mut slots,c[0],"modifiers",.None,"declaration",r)?
+    arity(f,c[0],m,2)?
+    let a=shape(f,mut slots,m[0],"marker_annotation",.None,"annotation","java.override.v1")?
+    arity(f,m[0],a,2)?
+    token(f,mut slots,a[0],"@",.None,"java.override.v1")?
+    let _=ident(f,mut slots,a[1],"identifier",.Some("name"),.Some("Override"),"annotation","java.override.v1")?
+    token(f,mut slots,m[1],"public",.None,r)?
+    let _=leaf(f,mut slots,c[1],"void_type",.Some("type"),.Some("void"),"type",r,true)?
+    let _=ident(f,mut slots,c[2],"identifier",.Some("name"),.Some("onInitializeClient"),"binding",r)?
+    let p=shape(f,mut slots,c[3],"formal_parameters",.Some("parameters"),"declaration",r)?
+    arity(f,c[3],p,2)?
+    token(f,mut slots,p[0],"(",.None,r)?
+    token(f,mut slots,p[1],")",.None,r)?
+    let b=shape(f,mut slots,c[4],"block",.Some("body"),"structure",r)?
+    arity(f,c[4],b,3)?
+    token(f,mut slots,b[0],"{",.None,r)?
+    let messages=overlay_register(f,mut slots,b[1])?
+    token(f,mut slots,b[2],"}",.None,r)?
+    messages
+}
+
+struct OverlayClassResult {name:str,effects:OverlayEffects}
+priv fn overlay_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->OverlayClassResult fails {CoverageError} {
+    let r="fabric.final-client-class.v1"
+    let c=shape(f,mut slots,id,"class_declaration",.None,"declaration",r)?
+    arity(f,id,c,5)?
+    let m=shape(f,mut slots,c[0],"modifiers",.None,"declaration",r)?
+    arity(f,c[0],m,2)?
+    token(f,mut slots,m[0],"public",.None,r)?
+    token(f,mut slots,m[1],"final",.None,r)?
+    token(f,mut slots,c[1],"class",.None,r)?
+    let name=ident(f,mut slots,c[2],"identifier",.Some("name"),.None,"binding",r)?
+    if name=="Component" || name=="ClientTickEvents" || name=="ClientModInitializer" || name=="Override" {fail node_error(f,c[2],"Class shadows certified Java API type or annotation")}
+    let i=shape(f,mut slots,c[3],"super_interfaces",.Some("interfaces"),"type",r)?
+    arity(f,c[3],i,2)?
+    token(f,mut slots,i[0],"implements",.None,r)?
+    let types=shape(f,mut slots,i[1],"type_list",.None,"type",r)?
+    arity(f,i[1],types,1)?
+    let _=ident(f,mut slots,types[0],"type_identifier",.None,.Some("ClientModInitializer"),"type",r)?
+    let b=shape(f,mut slots,c[4],"class_body",.Some("body"),"structure",r)?
+    arity(f,c[4],b,3)?
+    token(f,mut slots,b[0],"{",.None,r)?
+    let effects=overlay_initializer(f,mut slots,b[1])?
+    token(f,mut slots,b[2],"}",.None,r)?
+    OverlayClassResult{name,effects}
+}
+
+priv fn overlay_ast(project:java_ast.AstProject)->OverlayFabricCertificate fails {CoverageError} {
+    if project.files.len()!=1 {fail source_error("","Certified guarded client initializer requires exactly one Java source file")}
+    let f=project.files[0]
+    if f.text.len()>16384 || f.nodes.len()>8192 {fail source_error(f.path,"Certified Java source exceeds strict profile budget")}
+    let slots=start_slots(f)?
+    let r="fabric.guarded-nonanimated-overlay.v1"
+    let children=shape(f,mut slots,0,"program",.None,"structure",r)?
+    arity(f,0,children,5)?
+    let package=package_name(f,mut slots,children[0])?
+    let seen=std.BTreeSet.new<str>()
+    for i in 1..4u64 {
+        let name=import_name(f,mut slots,children[i])?
+        if seen.contains(name) || !(name=="net.fabricmc.api.ClientModInitializer" || name=="net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents" || name=="net.minecraft.network.chat.Component") {
+            fail node_error(f,children[i],"Unsupported or duplicate import in certified initializer")
+        }
+        seen.insert(name.clone())
+    }
+    let class=overlay_class_shape(f,mut slots,children[4])?
+    let class_path="${package.replace(".","/")}/${class.name}"
+    if f.path!="src/main/java/$class_path.java" {fail source_error(f.path,"Source path does not exactly match certified Java type")}
+    let claims=output_claims(f,slots,0)?
+    let fp=SourceFingerprint{path:f.path.clone(),sha256:std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(f.text)))}
+    let checked=verify_claims(project,r,claims,[fp])
+    let coverage=match move checked {
+        .Ok(proof)=>proof,
+        .Err(e)=>fail e
+    }
+    OverlayFabricCertificate{class_name:"$package.${class.name}",class_path,source_path:f.path.clone(),messages:class.effects.messages.clone(),overlay:class.effects.overlay.clone(),effect_sources:class.effects.effect_sources.clone(),registration:class.effects.registration,coverage}
+}
+
+pub fn certify_fabric_overlay(files:[java_ast.SourceFile])->Result<OverlayFabricCertificate,CoverageError> needs {java_ast.ParserC} {
+    match java_ast.parse_project(files) {
+        .Ok(project)=>try overlay_ast(project),
+        .Err(e)=>.Err(source_error("",e)),
+    }
+}

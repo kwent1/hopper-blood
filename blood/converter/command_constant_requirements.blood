@@ -1,0 +1,182 @@
+namespace converter
+
+priv fn ccr_one_of(value:str,choices:Vec<str>)->bool{choices.contains(value)}
+
+// Brigadier predicates are consulted during parsing AND completion. The
+// pinned client registration APIs cannot express arbitrary Java source
+// predicates. Elide only a closed, source-proven always-true predicate:
+// this preserves node availability as well as callback execution.
+priv fn cmd_requirement_version(ts:Vec<Token>)->Option<str>{
+    for v in ["v2","v1"]{
+        let actual="net.fabricmc.fabric.api.client.command.$v.ClientCommandRegistrationCallback"
+        if verified_command_class(ts,"ClientCommandRegistrationCallback",actual)&&!receiver_shadowed(ts,"ClientCommandRegistrationCallback"){return .Some(v.clone())}
+    }
+    .None
+}
+priv fn cmd_requirement_source_type(ts:Vec<Token>,r:Range,v:str)->bool{
+    let start=if t(ts,r.a)=="final"{r.a+1u64}else{r.a}
+    if r.b<=start+1u64||!ident(t(ts,r.b-1u64)){return false}
+    let source=compact(ts,start,r.b-1u64)
+    command_class(ts,source,"net.fabricmc.fabric.api.client.command.$v.FabricClientCommandSource",false)
+}
+// A nested or anonymous class changes lexical 'this' and unqualified
+// lookup. Require a single ordinary top-level owner, in an actual method;
+// only lexical blocks/loops/control flow/lambdas may enclose the predicate.
+priv fn cmd_requirement_owner(ts:Vec<Token>,at:u64)->Option<ClassSite>{
+    let sites=class_sites(ts)
+    if sites.len()!=1u64{return .None}
+    let site=sites[0]
+    if at<site.a||at>=site.b{return .None}
+    let declaration=false
+    for i in 0u64..site.a{
+        if ts[i].braces==0u64&&t(ts,i)=="class"&&t(ts,i+1u64)==site.name{declaration=true}
+    }
+    if !declaration{return .None}
+    for i in site.a..site.b{
+        if (t(ts,i)=="class"||t(ts,i)=="interface"||t(ts,i)=="enum"||t(ts,i)=="record")&&t(ts,i-1u64)!="."&&ident(t(ts,i+1u64)){return .None}
+    }
+    let method=false
+    for i in site.a..at{
+        if t(ts,i)!="{"||ts[i].pair<=at{continue}
+        let before=t(ts,i-1u64)
+        if ts[i].braces==1u64{
+            if before!=")"{return .None}
+            method=true
+        }else if before==")"{
+            let open=ts[i-1u64].pair
+            if open<=site.a||!ccr_one_of(t(ts,open-1u64),["if","for","while","switch","catch","synchronized","try"]){return .None}
+        }else if !ccr_one_of(before,["->","else","try","finally","do","{","}",";"]){return .None}
+    }
+    if !method{return .None}
+    .Some(site.clone())
+}
+// Literal-initialized static final primitive boolean fields are Java
+// compile-time constants. The whole owner must provide one declaration
+// and no competing bindings (including lambda/array/generic bindings,
+// static imports or unqualified shadowing) for the same simple spelling.
+priv fn cmd_requirement_field(ts:Vec<Token>,owner:ClassSite,r:Range)->Option<bool>{
+    if r.b!=r.a+1u64&&r.b!=r.a+3u64{return .None}
+    let name=t(ts,r.b-1u64)
+    if !ident(name){return .None}
+    if r.b==r.a+3u64&&(t(ts,r.a)!=owner.name||t(ts,r.a+1u64)!="."||!cmd_delegate_owner_type(ts,owner)){return .None}
+    let decl:Option<u64>=.None
+    for i in owner.a..owner.b{
+        if ts[i].braces!=1u64||t(ts,i)!=name||t(ts,i-1u64)!="boolean"||t(ts,i+1u64)!="="||t(ts,i+3u64)!=";"||!ccr_one_of(t(ts,i+2u64),["true","false"]){continue}
+        let start=i-1u64
+        while start>owner.a&&!ccr_one_of(t(ts,start-1u64),[";","{","}"]){start-=1u64}
+        let static_field=false;let final_field=false
+        for j in start..i-1u64{
+            match t(ts,j){
+                "static"=>{static_field=true},
+                "final"=>{final_field=true},
+                "private"|"public"|"protected"=>{},
+                _=>return .None
+            }
+        }
+        if !static_field||!final_field||decl is .Some{return .None}
+        decl=.Some(i)
+    }
+    let at=decl?
+    for i in 0u64..ts.len(){
+        if t(ts,i)!=name||i==at{continue}
+        if i<=owner.a||i>=owner.b||import_token(ts,i){return .None}
+        let before=t(ts,i-1u64);let after=t(ts,i+1u64)
+        if before=="."{
+            if i<2u64||t(ts,i-2u64)!=owner.name||!cmd_delegate_owner_type(ts,owner){return .None}
+        }else if !ccr_one_of(before,["return","->","(","!","&&","||"]){return .None}
+        if !ccr_one_of(after,[";",")","&&","||"]){return .None}
+        // '(NAME) -> ...' is a binding, not a reference to the field.
+        if after==")"&&t(ts,i+2u64)=="->"{return .None}
+    }
+    .Some(t(ts,at+2u64)=="true")
+}
+// Both operands must independently be closed even if short-circuiting
+// would mask an unknown expression; no method call, mutable read or
+// arbitrary source effect is evaluated by this proof.
+priv fn cmd_requirement_expr(ts:Vec<Token>,owner:ClassSite,r:Range,depth:u64)->Option<bool>{
+    if r.a>=r.b||r.b-r.a>64u64||depth>=12u64{return .None}
+    if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1u64{return cmd_requirement_expr(ts,owner,Range{a:r.a+1u64,b:r.b-1u64},depth+1u64)}
+    for op in ["||","&&"]{
+        let i=r.a
+        while i<r.b{
+            if t(ts,i)=="("{
+                if ts[i].pair>=r.b{return .None}
+                i=ts[i].pair+1u64;continue
+            }
+            if t(ts,i)==op{
+                let left=cmd_requirement_expr(ts,owner,Range{a:r.a,b:i},depth+1u64)?
+                let right=cmd_requirement_expr(ts,owner,Range{a:i+1u64,b:r.b},depth+1u64)?
+                return .Some(if op=="||"{left||right}else{left&&right})
+            }
+            i+=1u64
+        }
+    }
+    if t(ts,r.a)=="!"{return .Some(!cmd_requirement_expr(ts,owner,Range{a:r.a+1u64,b:r.b},depth+1u64)?)}
+    if r.b==r.a+1u64&&t(ts,r.a)=="true"{return .Some(true)}
+    if r.b==r.a+1u64&&t(ts,r.a)=="false"{return .Some(false)}
+    cmd_requirement_field(ts,owner,r)
+}
+priv fn cmd_requirement_method(ts:Vec<Token>,owner:ClassSite,receiver:str,name:str,at:u64,v:str)->bool{
+    if name==owner.name||!ident(name){return false}
+    if receiver!=""&&receiver!="this"&&receiver!=owner.name{return false}
+    let declaration:Option<u64>=.None
+    for i in owner.a..owner.b{
+        if ts[i].braces!=1u64||t(ts,i)!=name||t(ts,i+1u64)!="("||ccr_one_of(t(ts,i-1u64),[".","new","="]){continue}
+        if !ccr_one_of(t(ts,ts[i+1u64].pair+1u64),["{",";","throws"]){continue}
+        if declaration is .Some{return false}
+        declaration=.Some(i)
+    }
+    let .Some(i)=declaration else{return false}
+    if t(ts,i-1u64)!="boolean"{return false}
+    let end=ts[i+1u64].pair
+    if t(ts,end+1u64)!="{"||ts[end+1u64].pair>=owner.b{return false}
+    let params=split_args(ts,i+2u64,end)
+    if params.len()!=1u64||!cmd_requirement_source_type(ts,params[0],v){return false}
+    let start=i-1u64
+    while start>owner.a&&!ccr_one_of(t(ts,start-1u64),[";","{","}"]){start-=1u64}
+    let nonvirtual=helper_owner_final(ts,owner);let static_method=false
+    for j in start..i-1u64{
+        match t(ts,j){
+            "private"|"final"=>{nonvirtual=true},
+            "static"=>{nonvirtual=true;static_method=true},
+            "public"|"protected"=>{},
+            _=>return false
+        }
+    }
+    if !nonvirtual||receiver=="this"&&static_method||receiver==owner.name&&(!static_method||!cmd_delegate_owner_type(ts,owner)){return false}
+    if !static_method&&!helper_instance_context(ts,owner,at){return false}
+    let a=end+2u64;let b=ts[end+1u64].pair
+    if a+2u64>=b||t(ts,a)!="return"||t(ts,b-1u64)!=";"{return false}
+    cmd_requirement_expr(ts,owner,Range{a:a+1u64,b:b-1u64},0u64)==.Some(true)
+}
+priv fn cmd_requirement_true(ts:Vec<Token>,r:Range,parts:Vec<CmdPart>)->bool{
+    if ts.len()>24000u64||r.b-r.a>256u64{return false}
+    for p in parts{if !p.trusted{return false}}
+    let .Some(v)=cmd_requirement_version(ts) else{return false}
+    let .Some(owner)=cmd_requirement_owner(ts,r.a) else{return false}
+    if r.b==r.a+3u64&&t(ts,r.a+1u64)=="::"{
+        let receiver=t(ts,r.a)
+        if receiver!="this"&&receiver!=owner.name{return false}
+        return cmd_requirement_method(ts,owner,receiver,t(ts,r.a+2u64),r.a,v)
+    }
+    let .Some(l)=lambda(ts,r.a,r.b) else{return false}
+    if l.params.len()!=1u64||!ident(l.params[0]){return false}
+    if t(ts,r.a)=="("{
+        let ps=split_args(ts,r.a+1u64,ts[r.a].pair)
+        if ps.len()!=1u64{return false}
+        if ps[0].b!=ps[0].a+1u64&&!cmd_requirement_source_type(ts,ps[0],v){return false}
+    }else if t(ts,r.a+1u64)!="->"{return false}
+    let body=Range{a:l.a,b:l.b}
+    if l.a>0u64&&t(ts,l.a-1u64)=="{"{
+        if l.a+2u64>=l.b||t(ts,l.a)!="return"||t(ts,l.b-1u64)!=";"{return false}
+        body=Range{a:l.a+1u64,b:l.b-1u64}
+    }
+    if cmd_requirement_expr(ts,owner,body,0u64)==.Some(true){return true}
+    // A single same-owner helper call with the untouched source argument
+    // is equivalent to the matching nonvirtual method reference.
+    let .Some(c)=command_call(ts,body.a,body.b) else{return false}
+    if ts[c.open].pair!=body.b-1u64{return false}
+    let args=split_args(ts,c.open+1u64,body.b-1u64)
+    if args.len()!=1u64||args[0].b!=args[0].a+1u64||t(ts,args[0].a)!=l.params[0]{return false}
+    cmd_requirement_method(ts,owner,c.class,c.method,body.a,v)
+}

@@ -11,7 +11,7 @@ pub struct ConfigAliasProof{
 }
 priv struct ConfigAliasFrame{root:u64,inner:u64,ownership:u64,binding:u64,options:Vec<ConfigAliasOption>}
 priv struct ConfigOwnedNested{hud:ClassInfo,ownership:u64}
-priv struct ConfigOwnedSchema{root:u64,nested:Option<ConfigOwnedNested>,get:u64,save:u64,options:Vec<ConfigAliasOption>}
+priv struct ConfigOwnedSchema{root:u64,nested:Option<ConfigOwnedNested>,get:Option<u64>,save:Option<u64>,direct:bool,options:Vec<ConfigAliasOption>}
 priv fn ca_nested_owner(schema:ConfigOwnedSchema,owner:u64)->bool{
     if schema.nested is .Some(n){return n.hud.id==owner}
     false
@@ -75,6 +75,40 @@ priv fn ca_class_literal(g:SemanticGraph,r:Ref,c:ClassInfo)->bool{
 priv fn ca_static_call(g:SemanticGraph,r:Ref,id:u64)->bool{
     let call=resolve_call(g,r)
     call.kind=="method_invocation"&&call.proof=="static method"&&call.receiver_kind=="class"&&call.method==.Some(id)
+}
+priv fn ca_optional_static_call(g:SemanticGraph,r:Ref,id:Option<u64>)->bool{
+    if id is .Some(mid){return ca_static_call(g,r,mid)}
+    false
+}
+priv fn ca_method_matches(proved:Option<u64>,actual:Option<u64>)->bool{
+    if proved is .Some(mid){return actual==.Some(mid)}
+    false
+}
+// A root with no custom wrappers must still be a real, named, standard
+// AutoConfig data declaration. Do not admit an unannotated/lookalike root
+// to the new direct-holder route.
+priv fn ca_named_config(g:SemanticGraph,root:ClassInfo)->bool{
+    if root.annotations!=["Config"]||!ca_import(g,root.at.file,"Config","me.shedaniel.autoconfig.annotation.Config"){return false}
+    let count=0u64
+    for mods in ast_named(g.files,root.at){
+        if ast_kind(g.files,mods)!="modifiers"{continue}
+        for ann in ast_named(g.files,mods){
+            if ast_kind(g.files,ann)!="annotation"||named(g,ann,"name")!="Config"{continue}
+            let .Some(args)=ast_field(g.files,ann,"arguments") else{return false}
+            let items=ast_named(g.files,args)
+            if items.len()!=1||ast_kind(g.files,items[0])!="element_value_pair"||named(g,items[0],"key")!="name"{return false}
+            let .Some(v)=ast_field(g.files,items[0],"value") else{return false}
+            let .Some(name)=exact_literal(g,v) else{return false}
+            if name.len()<=2||name.len()>66{return false}
+            for i in 1..name.len()-1{
+                let b=name.byte(i)
+                if !(b>='a'&&b<='z'||b>='A'&&b<='Z'||b>='0'&&b<='9'||b=='_'||b=='-'||b=='.'){return false}
+            }
+            if name=="\".\""||name=="\"..\""{return false}
+            count+=1
+        }
+    }
+    count==1u64
 }
 priv fn ca_ident(s:str)->bool{
     if s==""||s.len()>60u64||s.byte(0)<'a'||s.byte(0)>'z'{return false}
@@ -184,13 +218,26 @@ priv fn ca_schema(g:SemanticGraph,root:ClassInfo)->Option<ConfigOwnedSchema>{
     if root.parent is .Some(_)||root.kind!="class_declaration"||root.open||root.mixin||root.superclass!=""||
         !root.modifiers.contains("public")||!ca_basename(g,root)||root.interfaces.len()!=1||
         resolve_type(g,root.at.file,.Some(root.id),root.interfaces[0]).canonical!="me.shedaniel.autoconfig.ConfigData"||
-        !ca_import(g,root.at.file,"ConfigData","me.shedaniel.autoconfig.ConfigData")||
-        !ca_import(g,root.at.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig")||root.methods.len()!=2{return .None}
+        !ca_import(g,root.at.file,"ConfigData","me.shedaniel.autoconfig.ConfigData")||root.methods.len()>2{return .None}
     if root.annotations.len()!=0&&!(root.annotations==["Config"]&&ca_import(g,root.at.file,"Config","me.shedaniel.autoconfig.annotation.Config")){return .None}
     let holder="AutoConfig.getConfigHolder(${root.name}.class)"
-    let get=ca_method(g,root,"get",root.name,"{return$holder.getConfig();}")?
-    let save=ca_method(g,root,"save","void","{$holder.save();}")?
-    if g.methods[get].return_type.class_id!=.Some(root.id)||!g.methods[save].return_type.primitive||g.methods[save].return_type.canonical!="void"{return .None}
+    let get:Option<u64>=.None;let save:Option<u64>=.None
+    for mid in root.methods{
+        let m=g.methods[mid]
+        if m.name=="get"{
+            if get is .Some(_)||!ca_import(g,root.at.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return .None}
+            let id=ca_method(g,root,"get",root.name,"{return$holder.getConfig();}")?
+            if g.methods[id].return_type.class_id!=.Some(root.id){return .None}
+            get=.Some(id)
+        }else if m.name=="save"{
+            if save is .Some(_)||!ca_import(g,root.at.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return .None}
+            let id=ca_method(g,root,"save","void","{$holder.save();}")?
+            if !g.methods[id].return_type.primitive||g.methods[id].return_type.canonical!="void"{return .None}
+            save=.Some(id)
+        }else{return .None}
+    }
+    let direct=ca_named_config(g,root)
+    if (get is .None||save is .None)&&!direct{return .None}
     let inner:Option<ClassInfo>=.None
     let owned:Option<u64>=.None
     for id in root.fields{
@@ -210,7 +257,12 @@ priv fn ca_schema(g:SemanticGraph,root:ClassInfo)->Option<ConfigOwnedSchema>{
         }
     }
     let nested:Option<ConfigOwnedNested>=.None
-    if inner is .Some(hud){nested=.Some(ConfigOwnedNested{hud:hud.clone(),ownership:owned?})}
+    if inner is .Some(hud){
+        // Optional absent wrappers are admitted only for the newly proved
+        // flat root. The previous nested schema retains both wrappers.
+        if get is .None||save is .None{return .None}
+        nested=.Some(ConfigOwnedNested{hud:hud.clone(),ownership:owned?})
+    }
     else if owned is .Some(_){return .None}
     if !ca_root_fields(g,root,nested){return .None}
     let opts:Vec<ConfigAliasOption>=[]
@@ -224,7 +276,7 @@ priv fn ca_schema(g:SemanticGraph,root:ClassInfo)->Option<ConfigOwnedSchema>{
     let keys=Set.new<str>()
     for p in opts{if keys.contains(p.key){return .None};keys.insert(p.key.clone())}
     for r in ast_named(g.files,root.body){if !one_of(["field_declaration","method_declaration","class_declaration","enum_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
-    .Some(ConfigOwnedSchema{root:root.id,nested,get,save,options:opts})
+    .Some(ConfigOwnedSchema{root:root.id,nested,get,save,direct,options:opts})
 }
 
 priv fn ca_closed_classes(g:SemanticGraph,schema:ConfigOwnedSchema,owner:u64)->bool{
@@ -251,7 +303,7 @@ priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAlias
     // Keep the previous alias route strictly nested; flat retained and
     // getter paths are handled by the source-keyed read/write/screen lane.
     let n=schema.nested?;let hud=n.hud.clone();let hud_field=n.ownership
-    let get=schema.get;let save=schema.save
+    let get=schema.get?;let save=schema.save?
     let opts=schema.options.clone()
     let oid=context(g,route.node).class_id?
     let owner=g.classes[oid]

@@ -4,7 +4,7 @@ namespace converter
 // Resolve the declaration before lowering any caller values. Each scalar is
 // evaluated into a fresh frame local in Java argument order, including unused
 // parameters. Frame writes and returns cannot change the caller's locals/flow.
-priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false,overloaded:bool=false}
+priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false,overloaded:bool=false,normalized_collision:bool=false}
 priv struct ScalarFramePlan{root:ScalarFrameSite,edges:Vec<ScalarFrameSite>=[]}
 priv struct ScalarFrameRender{source:u64,depth:u64,edges:Vec<ScalarFrameSite>}
 priv fn sf_kind(ty:str)->bool{ct_in(["int","long","float","double","boolean","String"],ty)}
@@ -123,6 +123,8 @@ priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,l:Listener,caller_client
     if args.len()!=m.site.types.len()||args.len()>8{return .None}
     let client=""
     let names:Vec<str>=[]
+    let normalized:Vec<str>=[]
+    let normalized_collision=false
     let scalar=0u64
     let keys:Vec<str>=[]
     let decl_close=m.site.listener.a-2u64
@@ -130,9 +132,15 @@ priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,l:Listener,caller_client
     if decl.len()!=args.len(){return .None}
     for i in 0..args.len(){
         let name=m.site.listener.params[i]
+        // A pair of distinct Java identifiers can share a suggested Rust
+        // spelling. The frame never binds by that spelling: it maps each
+        // exact source formal to a disjoint call-path/index local. Reject
+        // actual duplicate source names and SDK type-name shadows only.
+        if names.contains(name)||ct_in(["Minecraft","Component","String","ClientTickEvents"],name){return .None}
+        names.push(name.clone())
         let rust=variable(name)
-        if names.contains(rust)||ct_in(["Minecraft","Component","String","ClientTickEvents"],name){return .None}
-        names.push(rust)
+        if normalized.contains(rust){normalized_collision=true}
+        normalized.push(rust)
         let ty=m.site.types[i]
         if kh_type(target.ts,ty,"net.minecraft.client.Minecraft"){
             if client!=""||caller_client==""||compact(ts,args[i].a,args[i].b)!=caller_client||name_changed(target.ts,m.site.listener.a,m.site.listener.b,name){return .None}
@@ -159,7 +167,7 @@ priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,l:Listener,caller_client
     }
     let shown=raw(source.file.text,ts,a,close+1)
     let comment=if same{"// $shown:"}else{"// $shown, from ${target.file.path}:"}
-    .Some(ScalarFrameSite{source:source.index,a,b:end,args,target,method:m,client,caller:l.clone(),comment,keys,has_scalar:scalar>0,overloaded:choice.overloaded})
+    .Some(ScalarFrameSite{source:source.index,a,b:end,args,target,method:m,client,caller:l.clone(),comment,keys,has_scalar:scalar>0,overloaded:choice.overloaded,normalized_collision})
 }
 // A graph edge is an exact whole method-invocation statement, never an
 // expression, arbitrary evaluated receiver, lambda or extracted substring.
@@ -397,13 +405,14 @@ priv fn sf_render(ts:Vec<Token>,p:ScalarFrameSite,ctx:Context,edges:Vec<ScalarFr
     if depth>6u64{return .None}
     let target=p.target.ts
     let l=p.method.site.listener
-    let arity_root=p.overloaded
-    if depth==0u64{for edge in edges{if edge.overloaded{arity_root=true}}}
-    // A new arity frame is a safe source fallback, not a reason to
-    // suppress an already complete native AST-owned graph. Its root
-    // label is an exact internal marker for the existing native bridge.
+    let provisional_root=p.overloaded||p.normalized_collision
+    if depth==0u64{for edge in edges{if edge.overloaded||edge.normalized_collision{provisional_root=true}}}
+    // A new exact source frame is a safe lexical fallback, not a reason
+    // to suppress an already complete native AST-owned graph. The
+    // historical arity marker is also used for distinct formal-name
+    // hygiene; keeping its spelling preserves all previous arity output.
     let label=if depth==0u64{
-        if arity_root{"hopper_helper_arity_${p.a}"}else{"hopper_helper_${p.a}"}
+        if provisional_root{"hopper_helper_arity_${p.a}"}else{"hopper_helper_${p.a}"}
     }else{"${ctx.execute_label}_s${p.source}_c${p.a}"}
     let frame=Context{shape:Shape{hook:ctx.shape.hook.clone(),roles:["client"]},client:p.client.clone(),minecraft_known:true,hook_minecraft:true,sunrise:ctx.sunrise,execute_label:label.clone()}
     frame.rich=rich_policy(target,l)

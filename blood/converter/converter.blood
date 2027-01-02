@@ -315,7 +315,7 @@ priv fn neo_shape(full:str)->Option<Shape>{
     s.neo=true
     .Some(s)
 }
-priv struct Context {shape:Shape,client:str="",client_singleton:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",roles:RolePlan=.{},loop_depth:u64=0,execute_label:str="",execute_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>(),has_config:bool=false,linear_int_updates:std.BTreeMap<u64,str>=std.BTreeMap.new<u64,str>(),local_blocked:Vec<str>=[]}
+priv struct Context {shape:Shape,client:str="",client_singleton:str="",draw:str="",overlay:str="",event:str="",callback:str="",message:str="",minecraft_known:bool=false,player_alias:str="",level_alias:str="",roles:RolePlan=.{},loop_depth:u64=0,execute_label:str="",execute_depth:u64=0,keys:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), sunrise:bool=false, hook_locals:Vec<HookLocal>=[],hook_math:bool=false,hook_system:bool=false,hook_objects:bool=false,hook_input_constants:bool=false,hook_glfw:bool=false,hook_minecraft:bool=false,hook_java:bool=false,rich:HookTextPolicy=. {}, ints:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), mutable_ints:Vec<str>=[], collections:Vec<CollectionLocal>=[], bools:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(), toggles:std.BTreeMap<str,Toggle>=std.BTreeMap.new<str,Toggle>(),has_config:bool=false,linear_int_updates:std.BTreeMap<u64,str>=std.BTreeMap.new<u64,str>(),local_blocked:Vec<str>=[],local_hygiene:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>()}
 priv fn context(shape:Shape,names:Vec<str>,keys:std.BTreeMap<str,str>)->Option<Context>{
     if names.len()!=shape.roles.len(){return .None}
     let ctx=Context{shape:shape.clone(),keys:keys.clone()}
@@ -875,12 +875,14 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
             emit_sunrise(mut out,shape.hook,src.path,shaped_lines(unsafe_code.lines,shape,shape.guard))
             return
         }
+        let collisions=local_recovery_collisions(ts,l)
+        ctx.local_hygiene=local_hygiene_plan(ts,l,ctx,collisions)
         let level=if l.a<l.b{ts[l.a].braces}else{0u64}
         let names:Vec<str>=[]
         for i in l.a..l.b{
             if (t(ts,i)!="int"&&t(ts,i)!="boolean")||ts[i].braces!=level||i+4>=l.b||t(ts,i+2)!="="||t(ts,i+4)!=";"{continue}
             if !ident(t(ts,i+1))||i>=2&&t(ts,i-1)=="("&&t(ts,i-2)=="for"{continue}
-            let java=t(ts,i+1);let rust=variable(java)
+            let java=t(ts,i+1);let rust=hygienic_local_name(ctx,java)
             if names.contains(rust)||ctx.client==java||ctx.draw==java||ctx.overlay==java||ctx.event==java{continue}
             let other=false
             let changed=false
@@ -917,8 +919,7 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         role_install(mut ctx,roles)
         ctx.collections=collection_candidates(ts,l,ctx)
         ctx.hook_locals=hook_local_candidates(ts,l,ctx)
-        let collisions=local_recovery_collisions(ts,l)
-        if collisions.len()>0&&ctx.shape.state_fields.len()==0&&ctx.collections.len()==0&&ctx.toggles.len()==0{
+        if collisions.len()>0&&ctx.local_hygiene.keys_cloned().len()==0u64&&ctx.shape.state_fields.len()==0&&ctx.collections.len()==0&&ctx.toggles.len()==0{
             local_recovery_withhold(mut ctx,collisions)
         }
         ctx.linear_int_updates=linear_int_updates(ts,l,ctx)
@@ -926,6 +927,24 @@ priv fn record(mut out:Converted,src:JavaFile,ts:Vec<Token>,shape:Shape,l:Listen
         ctx.sunrise=true
         let sun=body(src.text,ts,l.a,l.b,ctx,0,true)
         ctx.sunrise=false
+        if ctx.local_hygiene.keys_cloned().len()>0u64{
+            // Test BOTH actual rendered projections, including final local
+            // tidy, before admitting any new name. Literal initializers
+            // cannot depend on withheld collision bindings, so the fallback
+            // is exactly the original collision-recovery transaction.
+            let checked=b.clone();let checked_sun=sun.clone()
+            java_hook_tidy_emitted(mut checked,src.text,ts,l,ctx)
+            java_hook_tidy_emitted(mut checked_sun,src.text,ts,l,ctx)
+            if !hygiene_complete(checked,ctx)||!hygiene_complete(checked_sun,ctx)||ctx.collections.len()!=0u64{
+                ctx.local_hygiene=std.BTreeMap.new<str,str>()
+                local_recovery_withhold(mut ctx,collisions)
+                ctx.linear_int_updates=linear_int_updates(ts,l,ctx)
+                b=body(src.text,ts,l.a,l.b,ctx,0,true)
+                ctx.sunrise=true
+                sun=body(src.text,ts,l.a,l.b,ctx,0,true)
+                ctx.sunrise=false
+            }
+        }
         if (ctx.shape.state_fields.len()>0||ctx.collections.len()>0)&&(b.seen!=b.done||sun.seen!=sun.done||b.unsafe_flow||sun.unsafe_flow){
             let immutable:Vec<StateField>=[]
             for field in ctx.shape.state_fields{if field.constant{immutable.push(field.clone())}}

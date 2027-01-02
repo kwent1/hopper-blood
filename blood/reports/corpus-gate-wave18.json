@@ -1,0 +1,11 @@
+{
+  "scope": "Recorded original-converter corpus regression gate; not complete semantic/gameplay parity.",
+  "capture_sha256": "f9977af0696a4964550ac72b03d0c824449e88c6d1ad0ea7b86cb769cfd2c11f",
+  "inputs": 363,
+  "previous_exact": 138,
+  "current_exact": 138,
+  "new_exact": [],
+  "receipt_errors": [],
+  "regressions": [],
+  "pass": true
+}

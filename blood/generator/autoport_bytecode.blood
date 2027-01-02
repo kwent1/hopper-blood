@@ -171,11 +171,19 @@ priv fn bc_lambda(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {Invalid
         c.op(code,0x99)? // ifeq jumps to the final return
         if code.len()<=branch || c.u2(code)?!=code.len()-1u64-branch {fail Invalid{message:"Unexpected certified key-loop exit control flow"}}
     }
-    for message in cert.messages {
-        bc_player(mut c,code,pool)?
-        bc_string(mut c,code,pool,message)?
+    for i in 0..cert.messages.len() {
+        let overlay=cert.overlay.len()>0&&cert.overlay[i]
+        if overlay {
+            c.op(code,0x2a)?
+            bc_member_op(mut c,code,pool,0xb4,9,"net/minecraft/client/Minecraft","gui","Lnet/minecraft/client/gui/Gui;")?
+            bc_member_op(mut c,code,pool,0xb4,9,"net/minecraft/client/gui/Gui","hud","Lnet/minecraft/client/gui/Hud;")?
+        }else{bc_player(mut c,code,pool)?}
+        bc_string(mut c,code,pool,cert.messages[i])?
         bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
-        bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+        if overlay {
+            c.op(code,0x03)? // independently certified nonanimated false
+            bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/gui/Hud","setOverlayMessage","(Lnet/minecraft/network/chat/Component;Z)V")?
+        }else{bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?}
     }
     if cert.key is .Some&&!cert.single_click {
         let branch=c.at
@@ -203,6 +211,7 @@ priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fai
 /// Certify the actual JVM executable against the complete source grammar, not just
 /// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
 pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
+    if !cert.overlay.is_empty()&&(cert.overlay.len()!=cert.messages.len()||!cert.overlay.contains(true)||cert.start||cert.key is .Some||cert.single_click||cert.assigned_key){fail Invalid{message:"Invalid certified overlay action inventory"}}
     if cert.start && cert.key is .Some {fail Invalid{message:"START tick key profile is not certified"}}
     if (cert.single_click||cert.assigned_key)&&!(cert.key is .Some){fail Invalid{message:"Single click requires certified key"}}
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
@@ -232,7 +241,7 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
         }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
             let code=bc_method_code(data,pool,mut r,if cert.assigned_key {6u64}else{2u64},1,0)?;bc_initializer(code,pool,cert)?
         }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
-            let code=bc_method_code(data,pool,mut r,2,1,if cert.key is .Some {2u64}else{1u64})?;bc_lambda(code,pool,cert)?
+            let code=bc_method_code(data,pool,mut r,if cert.overlay.is_empty(){2u64}else{3u64},1,if cert.key is .Some {2u64}else{1u64})?;bc_lambda(code,pool,cert)?
         }else if name=="<clinit>" && flags==0x0008 && desc=="()V" && !cert.assigned_key && cert.key is .Some(key) {
             let code=bc_method_code(data,pool,mut r,6,0,0)?;bc_key_static_initializer(code,pool,cert.class_path,key)?
         }else{fail Invalid{message:"Unaccounted executable JVM method: $name"}}

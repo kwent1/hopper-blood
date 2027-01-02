@@ -62,7 +62,7 @@ priv fn cs_registered_uses(g:SemanticGraph,schema:ConfigOwnedSchema,reg:ConfigRe
         }
     }
     for call in collect_calls(g){
-        if call.method==.Some(schema.get)||call.method==.Some(schema.save){return false}
+        if ca_method_matches(schema.get,call.method)||cr_source_save(g,schema,call){return false}
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
         if ca_unexpected_nested_alloc(g,schema,call){return false}
     }

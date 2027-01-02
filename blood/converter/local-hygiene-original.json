@@ -1,0 +1,6 @@
+[
+  {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { int maxFPS = 10; int max_f_p_s = 20;\n        client.player.sendMessage(Text.literal(\"sum=\" + (maxFPS + max_f_p_s)), false);\n        int safe = 3; client.player.sendMessage(Text.literal(\"\" + safe), false); }); }\n}"
+  }
+]

@@ -1,0 +1,119 @@
+namespace converter
+
+// Allocate disjoint Rust names only for an exact complete straight scalar
+// local-use graph. The pre-existing refusal for arbitrary normalized-name
+// collisions remains the fallback. Java source text is never rewritten.
+priv struct HygieneDecl{java:str,rust:str}
+priv fn hygiene_literal(ts:Vec<Token>,r:Range)->Option<HookValue>{
+    if whole_hook_literal(ts,r) is .Some(v){return .Some(v)}
+    if hdecimal(ts,r) is .Some(v){return .Some(v)}
+    if hstring_literal(ts,r) is .Some(v){return .Some(hvalue(v,"String"))}
+    if r.b==r.a+1u64&&(t(ts,r.a)=="true"||t(ts,r.a)=="false"){return .Some(hvalue(t(ts,r.a),"boolean"))}
+    .None
+}
+priv fn hygiene_scalar_type(ty:str)->bool{
+    ty=="int"||ty=="long"||ty=="float"||ty=="double"||ty=="boolean"||ty=="String"
+}
+// A direct chat argument may use literals, earlier declarations and
+// side-effect-free primitive arithmetic/concatenation. Every identifier
+// leaf must resolve to this exact listener declaration set. The normal
+// typed expression renderer is a separate gate on the actual operations.
+priv fn hygiene_expression(ts:Vec<Token>,r:Range,decls:Vec<HygieneDecl>,mut used:Vec<str>,depth:u64=0u64)->bool{
+    if r.a>=r.b||r.b>ts.len()||r.b-r.a>128u64||depth>16u64{return false}
+    if hygiene_literal(ts,r) is .Some(_){return true}
+    if r.b==r.a+1u64{
+        let name=t(ts,r.a)
+        for d in decls{
+            if d.java==name{if !used.contains(name){used.push(name.clone())};return true}
+        }
+        return false
+    }
+    if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1u64{return hygiene_expression(ts,Range{a:r.a+1u64,b:r.b-1u64},decls,mut used,depth+1u64)}
+    for level in 5u64..7u64{
+        if hsplit(ts,r,level) is .Some((at,op,n)){
+            if !(op=="+"||op=="-"||op=="*"||op=="/"||op=="%"){return false}
+            return hygiene_expression(ts,Range{a:r.a,b:at},decls,mut used,depth+1u64)&&hygiene_expression(ts,Range{a:at+n,b:r.b},decls,mut used,depth+1u64)
+        }
+    }
+    if t(ts,r.a)=="-"||t(ts,r.a)=="!"{return hygiene_expression(ts,Range{a:r.a+1u64,b:r.b},decls,mut used,depth+1u64)}
+    false
+}
+priv fn hygiene_chat_argument(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<Range>{
+    if b<=a+10u64||t(ts,b-1u64)!=";"||t(ts,b-2u64)!=")"{return .None}
+    let open=ts[b-2u64].pair
+    if open<=a+2u64||open>=b-2u64{return .None}
+    let receiver=compact(ts,a,open);let args=split_args(ts,open+1u64,b-2u64)
+    let factory=if receiver=="${ctx.client}.player.sendSystemMessage"&&args.len()==1u64&&owned_text_import(ts,"Component","net.minecraft.network.chat.Component")&&hook_unshadowed(ts,"Component"){"Component"}
+        else if receiver=="${ctx.client}.player.sendMessage"&&args.len()==2u64&&compact(ts,args[1].a,args[1].b)=="false"&&owned_text_import(ts,"Text","net.minecraft.text.Text")&&hook_unshadowed(ts,"Text"){"Text"}
+        else{return .None}
+    let r=args[0]
+    if r.b<=r.a+4u64||t(ts,r.a)!=factory||t(ts,r.a+1u64)!="."||t(ts,r.a+2u64)!="literal"||t(ts,r.a+3u64)!="("||
+        ts[r.a+3u64].pair!=r.b-1u64{return .None}
+    let inner=split_args(ts,r.a+4u64,r.b-1u64)
+    if inner.len()!=1u64{return .None}
+    .Some(inner[0])
+}
+priv fn hygiene_closed_decls(ts:Vec<Token>,l:Listener,ctx:Context)->Option<Vec<HygieneDecl>>{
+    if l.a>=l.b||l.b-l.a>4096u64||ctx.client==""||l.params.len()!=1u64||l.params[0]!=ctx.client{return .None}
+    let decls:Vec<HygieneDecl>=[];let used:Vec<str>=[];let i=l.a;let chat=0u64;let steps=0u64
+    while i<l.b{
+        steps+=1u64;if steps>64u64{return .None}
+        let e=stmt_end(ts,i,l.b,0u64)
+        if e<=i||e>l.b||t(ts,e-1u64)!=";"{return .None}
+        let ty=t(ts,i)
+        if hygiene_scalar_type(ty){
+            if e<=i+4u64||t(ts,i+2u64)!="="||decls.len()>=32u64{return .None}
+            let name=t(ts,i+1u64);let rust=variable(name)
+            if !ident(name)||!ident(rust)||name==ctx.client||rust.len()>96u64{return .None}
+            for d in decls{if d.java==name{return .None}}
+            let v=hygiene_literal(ts,Range{a:i+3u64,b:e-1u64})?
+            let _=hook_decl_kind(ty,v)?
+            decls.push(HygieneDecl{java:name.clone(),rust})
+        }else{
+            let value=hygiene_chat_argument(ts,i,e,ctx)?
+            if !hygiene_expression(ts,value,decls,mut used){return .None}
+            chat+=1u64
+        }
+        i=e
+    }
+    if chat==0u64{return .None}
+    for d in decls{if !used.contains(d.java){return .None}}
+    .Some(decls)
+}
+priv fn local_hygiene_plan(ts:Vec<Token>,l:Listener,ctx:Context,collisions:Vec<str>)->std.BTreeMap<str,str>{
+    let map=std.BTreeMap.new<str,str>()
+    if collisions.len()<2u64||collisions.len()>16u64||ctx.shape.origin!=""||ctx.shape.state_fields.len()!=0u64||ctx.toggles.len()!=0u64||
+        !(ctx.shape.hook=="client_tick_post"||ctx.shape.hook=="client_tick_pre"){return map}
+    let .Some(decls)=hygiene_closed_decls(ts,l,ctx) else{return map}
+    let reserved:Vec<str>=["host","event","invocation","graphics","classes","ID","Text","Flow","Relaxed",variable(ctx.client)]
+    for d in decls{if !reserved.contains(d.rust){reserved.push(d.rust.clone())}}
+    // All existing normalized names, including an actual *_1 or *_2 local,
+    // are reserved before choosing a suffix. Every colliding declaration
+    // gets its own stable name in Java declaration order.
+    for d in decls{
+        if !collisions.contains(d.java){continue}
+        let n=1u64;let chosen=""
+        while n<=64u64{
+            let candidate="${d.rust}_$n"
+            if !reserved.contains(candidate){chosen=candidate;break}
+            n+=1u64
+        }
+        if chosen==""{return std.BTreeMap.new<str,str>()}
+        reserved.push(chosen.clone());map.insert(d.java.clone(),chosen)
+    }
+    if map.keys_cloned().len()!=collisions.len(){return std.BTreeMap.new<str,str>()}
+    map
+}
+priv fn hygienic_local_name(ctx:Context,name:str)->str{
+    ctx.local_hygiene.get_cloned(name)??variable(name)
+}
+priv fn hygiene_complete(out:Output,ctx:Context)->bool{
+    if out.unsafe_flow||out.done!=out.seen{return false}
+    for line in out.lines{if line.trim().starts_with("// TODO"){return false}}
+    for java in ctx.local_hygiene.keys_cloned(){
+        let rust=ctx.local_hygiene.get_cloned(java)??"";let count=0u64
+        for line in out.lines{if line.trim().starts_with("let $rust = "){count+=1u64}}
+        if count!=1u64{return false}
+    }
+    true
+}

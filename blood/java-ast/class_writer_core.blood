@@ -875,18 +875,7 @@ pub fn cw_whole_value(f:AstFile,e:u64,ty:CWType,mut w:CWContext)->Result<CWEx,st
 }
 
 priv fn cw_written_vars(f:AstFile,nodes:[u64])->std.BTreeSet<str>{
-    let out=std.BTreeSet.new<str>()
-    for n in nodes{
-        let to:Option<u64>=.None
-        let k=f.nodes[n].kind
-        if k=="assignment_expression"{to=child_by_field(f,n,"left")}
-        else if k=="update_expression"{let kids=class_children(f,n);if kids.len()>0{to=.Some(kids[0])}}
-        if to is .Some(at){
-            let at=class_inner(f,at)
-            if f.nodes[at].kind=="identifier"{out.insert(source_text(f,at))}
-        }
-    }
-    out
+    cw_analysis_changed(f,nodes,f.text,true)
 }
 priv fn cw_from_body(f:AstFile,body:u64)->CWContext{
     let nodes=class_all_nodes(f,body)
@@ -907,7 +896,7 @@ priv fn cw_from_body(f:AstFile,body:u64)->CWContext{
             }
         }
     }
-    let w=cw_context(wraps);w.assigned=cw_written_vars(f,nodes);w.changed=cw_collection_mutations(f,nodes)
+    let w=cw_context(wraps);w.assigned=cw_written_vars(f,nodes);w.changed=cw_analysis_changed(f,nodes,f.text,false)
     w
 }
 pub fn cw_hook_frame(f:AstFile,body:u64,bindings:Vec<CWBoundCall>)->CWContext{

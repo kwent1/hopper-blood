@@ -48,7 +48,7 @@ test "Scalar callback helper guards missing imports unsafe state arguments and n
         good.replace("mc.player.sendSystemMessage","say(a,mc);mc.player.sendSystemMessage"),
     ]{assert kh_todo(convert([JavaFile{path:"Main.java",text:bad.clone()}]))}
     let collision=sf_test_convert("say(1,2,client);","void say(int maxFPS,int max_f_p_s,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+max_f_p_s));}")
-    assert kh_todo(collision)
+    assert collision.converted==collision.statements&&!sf_test_lines(collision).contains("TODO")
     let strings=sf_test_src("say(\"x\",client);","void say(String text,Minecraft mc){mc.player.sendSystemMessage(Component.literal(text));}")
     for imp in ["import other.String;import java.lang.String;","import java.lang.String;import other.String;"]{
         assert kh_todo(convert([JavaFile{path:"Main.java",text:strings.replace("package demo;","package demo;$imp")}]))

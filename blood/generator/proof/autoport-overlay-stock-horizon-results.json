@@ -1,0 +1,76 @@
+{
+  "scope": "Actual pinned official stock tool; source fixture compiled against exact official JDK25 classpath; normal player Rust launcher compiles resulting sources; no gameplay.",
+  "cases": [
+    {
+      "target": "horizon",
+      "fixture": "mixed-order",
+      "tool_sha256": "8e8cdb6ac313e2b7da433fab7d6cfb8cdebd9217fb0737afecc2e74fe016e845",
+      "exit": 0,
+      "stdout": "Stock-verified horizon Rust-source package: <FIXTURES>/mixed-order-horizon/stock.hmod\nSource check, stock build and pinned SDK package fit succeeded. Stock-generated uses.json and Cargo.lock included; all original source/notice files retained byte-for-byte and no compiled binary embedded. The user's Rust launcher still compiles it; no gameplay test or registry signature was performed.\nLocal metadata capture SHA-512: b5f8fd2a0b2fa9492c90d915dfa86ae4fbbb55dfdf79287ad5366abec3f294f957612e97b278af472ebd058fc734c1bfa57737602534fee903ab94ec4fc173ae\nNo live Modrinth or GitHub lookup was performed by Hopper. The captured identity, JAR and source archive were independently SHA-512 checked; official stock tool SDK work is a separate explicitly requested build.\n",
+      "stderr": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\n",
+      "original_candidate_sha256": "711a56b7ab752aaddb568190961e353746eb7a37c80aa3630e85a8560b47b72f",
+      "stock_package_verified": true,
+      "bytes": 9931,
+      "sha256": "35030a9566ac674414e0512f25fce0ae67335b8b25d2713aeba4f6d42d0587f3",
+      "exact_candidate_members": true,
+      "added_entries": [
+        "Cargo.lock",
+        "uses.json"
+      ],
+      "uses_schema": 1,
+      "uses_api_items": 28,
+      "actual_uses_ids": [
+        "capability:registries",
+        "handle:text::Text::literal",
+        "hook:client_tick_post",
+        "macro:horizon_mod",
+        "method:Hooks::client_tick_post",
+        "method:prelude::ClientViewClientHost::show_action_bar",
+        "method:prelude::MenusClientHost::local_player",
+        "method:prelude::NetworkClientHost::chat_line",
+        "trait:ClientHost",
+        "trait:Hooks",
+        "trait:prelude::ClientViewClientHost",
+        "trait:prelude::MenusClientHost",
+        "trait:prelude::NetworkClientHost",
+        "type:ClientTickPostEvent",
+        "type:Compound",
+        "type:PlayerRef",
+        "type:Tag",
+        "type:text::Text",
+        "type:text::TextClick",
+        "type:text::TextContent",
+        "type:text::TextFormError",
+        "type:text::TextHover",
+        "type:text::TextHover.Text",
+        "type:text::TextNbtSource",
+        "type:text::TextObject",
+        "type:text::TextProfile",
+        "type:text::TextProfileProperty",
+        "type:text::TextStyle"
+      ],
+      "embedded_binaries": 0,
+      "official_fit_exit": 0,
+      "no_overwrite": true,
+      "private_staging_cleanup_verified": true,
+      "official_source_and_bytecode_classpath": true,
+      "original_jar_sha512": "c9ea957210af81eec2a4e2668ff3ec68ebdf09a6a2eb51163abffa89be1595b1af88b6981092b13e8b736ca79302f61a8fc2c638ee8149fea66fba15862765e7",
+      "source_archive_sha512": "5350391fc384748703c5520cec75c05fa08b6179e3e235e971312a21fbcbe53ac0e7b517049e3e1d968f09acec7041f9eae4fbf499df8e5545c715e6df15c022",
+      "capture_sha512": "b5f8fd2a0b2fa9492c90d915dfa86ae4fbbb55dfdf79287ad5366abec3f294f957612e97b278af472ebd058fc734c1bfa57737602534fee903ab94ec4fc173ae",
+      "cargo_lock_sha256": "3cbe4ea7d9e6607beeeff0a1258b7bcb80a93e17426dc468cd82f2926f8d3e5d",
+      "exact_overlay_and_post_only_uses_verified": true,
+      "repo_artifact": "artifacts/autoport-overlay/mixed-order.hmod"
+    }
+  ],
+  "official_sdk_tool_authentication": "autoport-stride-horizon-sdk-verification.json; autoport-stride-stock-horizon-results.json",
+  "target_toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "retry_environment": {
+    "CARGO_BUILD_JOBS": "1"
+  },
+  "raw_candidate_official_fit": {
+    "fixture": "overlay-one",
+    "exit": 2,
+    "diagnostic": "Synthetic nonanimated HUD overlay fixture's package was made by an older tool and doesn't say what it uses, so it works on the build it was made for only. Rebuild it with the current `cargo horizon-mod`.",
+    "not_stock_verified": true
+  }
+}

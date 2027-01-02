@@ -1,0 +1,693 @@
+{
+  "base": "wave17",
+  "converter_sha256": "1b69526097f4b96c190a0fc0e2f7e14a5f267f74ccbe467a2428a0cd91011a41",
+  "cli_sha256": "ffcc43d04b1e24558eecebbf589785ed7af8a84b6eb5c40452e9e61dc7635a78",
+  "prior_sha256": "f3a279ac2f0f0bedfa7e8045e741ffc3886fbedda56cd92c9514038d21eba5c8",
+  "prior_cli_sha256": "ad2cee05262cc71d5bb8598e0ae4be99d860ffb68735d3bd9d389af87fc3ebb7",
+  "official_brigadier_positive_fixture_queries": 48,
+  "official_brigadier_negative_guard_queries": 7,
+  "official_brigadier_completion_queries": {
+    "": "parent",
+    "p": "parent",
+    "parent ": "a,b",
+    "parent a": "",
+    "parent z": ""
+  },
+  "horizon_native_runtime_checks": 50,
+  "sunrise_native_runtime_checks": 46,
+  "sunrise_uppercase_absence_checks": 4,
+  "prior_final_cli_backend_projection_checks": 18,
+  "original_valid_runtime_checks": 13,
+  "fixtures": {
+    "raw173": {
+      "native": [
+        3,
+        3
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "a",
+          "ok": true,
+          "literals": [
+            "a"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "a extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "A",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "raw174": {
+      "native": [
+        3,
+        3
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "a",
+          "ok": true,
+          "literals": [
+            "a"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "a extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "A",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "raw175": {
+      "native": [
+        5,
+        5
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        5
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "a",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "a b",
+          "ok": true,
+          "literals": [
+            "a",
+            "b"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "a c",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "a b extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "A b",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "own_field": {
+      "native": [
+        4,
+        4
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        3,
+        4
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "allow",
+          "ok": true,
+          "literals": [
+            "allow"
+          ],
+          "args": [],
+          "messages": [
+            "ok"
+          ]
+        },
+        {
+          "input": "allow extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "Allow",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "pure_expr": {
+      "native": [
+        3,
+        3
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "check",
+          "ok": true,
+          "literals": [
+            "check"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "Check",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "check extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "static_ref": {
+      "native": [
+        3,
+        3
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "may",
+          "ok": true,
+          "literals": [
+            "may"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "May",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "may extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "forward": {
+      "native": [
+        4,
+        4
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        3,
+        4
+      ],
+      "original_valid_runtime_checks": 4,
+      "java_queries": [
+        {
+          "input": "forward -1",
+          "ok": true,
+          "literals": [
+            "forward"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "n=-1"
+          ]
+        },
+        {
+          "input": "forward 0",
+          "ok": true,
+          "literals": [
+            "forward"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "n=0"
+          ]
+        },
+        {
+          "input": "forward 2147483647",
+          "ok": true,
+          "literals": [
+            "forward"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "n=2147483647"
+          ]
+        },
+        {
+          "input": "forward -2147483648",
+          "ok": true,
+          "literals": [
+            "forward"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "n=-2147483648"
+          ]
+        },
+        {
+          "input": "forward 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "forward extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "forward",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "forward +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "forward  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "nested": {
+      "native": [
+        9,
+        9
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        4,
+        9
+      ],
+      "original_valid_runtime_checks": 2,
+      "java_queries": [
+        {
+          "input": "parent a",
+          "ok": true,
+          "literals": [
+            "parent",
+            "a"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "parent b",
+          "ok": true,
+          "literals": [
+            "parent",
+            "b"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "parent",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "parent C",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "parent a extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "Parent b",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "literal_expr": {
+      "native": [
+        3,
+        3
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "original_valid_runtime_checks": 1,
+      "java_queries": [
+        {
+          "input": "proof",
+          "ok": true,
+          "literals": [
+            "proof"
+          ],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "Proof",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "proof extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "no",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    }
+  },
+  "guards": {
+    "false": "complete registration inert",
+    "mutable": "complete registration inert",
+    "instance_constant": "complete registration inert",
+    "boxed": "complete registration inert",
+    "dynamic_init": "complete registration inert",
+    "binding_shadow": "complete registration inert",
+    "lambda_binding_shadow": "complete registration inert",
+    "generic_shadow": "complete registration inert",
+    "array_shadow": "complete registration inert",
+    "nested_owner": "complete registration inert",
+    "wrong_builder": "complete registration inert",
+    "wrong_pred_type": "complete registration inert",
+    "virtual": "complete registration inert",
+    "not_true_method": "complete registration inert",
+    "effect": "complete registration inert",
+    "wrong_type": "complete registration inert",
+    "overload": "complete registration inert",
+    "false_later": "complete registration inert",
+    "unknown_earlier": "complete registration inert",
+    "unknown_operand": "complete registration inert",
+    "unknown_sibling": "complete registration inert",
+    "unicode": "complete registration inert",
+    "hidden_literal": "complete registration inert"
+  },
+  "actual_java_guard_queries": {
+    "false": [
+      {
+        "input": "a",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "A",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "binding_shadow": [
+      {
+        "input": "a",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "not_true_method": [
+      {
+        "input": "a",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "false_later": [
+      {
+        "input": "a",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "hidden_literal": [
+      {
+        "input": "mix hidden",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "mix other",
+        "ok": true,
+        "literals": [
+          "mix"
+        ],
+        "args": [
+          [
+            "word",
+            "str",
+            "other"
+          ]
+        ],
+        "messages": []
+      }
+    ]
+  },
+  "raw_original_captures": {
+    "173": {
+      "raw_report_exact": true,
+      "native": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "source_sha256": "4961e4de0f3e0031d9dd93c480f361f2ced6f2d0df7dbc33510240f77b08826d",
+      "valid_source_corrected_separately": true
+    },
+    "174": {
+      "raw_report_exact": true,
+      "native": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        3
+      ],
+      "source_sha256": "d461dff4da943242a23fc94824080688c83985598ddc44a5df1609fe8ddcb65a",
+      "valid_source_corrected_separately": true
+    },
+    "175": {
+      "raw_report_exact": true,
+      "native": [
+        0,
+        1
+      ],
+      "original": [
+        2,
+        5
+      ],
+      "source_sha256": "f2a5a55f4d85cd238ebcb6863242d5dd99360470c8755e9c42308155b7ec1e88",
+      "valid_source_corrected_separately": true
+    }
+  },
+  "sdk": {
+    "horizon": {
+      "source_typecheck": "passed",
+      "fixture_modules": 10
+    },
+    "sunrise": {
+      "source_typecheck": "passed",
+      "fixture_modules": 10
+    }
+  },
+  "scope": "Actual official Brigadier JDK parse, completion and callback execution; source doubles for Fabric/Text. Generated Rust receives typed invocation and matches resolved Java availability/effects; both pinned SDKs typechecked. No actual SDK parser or game execution claim. Arbitrary unavailable or dynamic predicates remain whole-registration TODO."
+}

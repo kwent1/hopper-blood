@@ -1,0 +1,19 @@
+namespace hopper.cli
+priv fn example_overlay_stock(p:AutoportPin,mixed:bool)->str {
+    let action=if p.target=="sunrise"{"        let _ = host.set_overlay_message(Text::literal(\"test\"), false);\n"}else{"        let _ = host.show_action_bar(Text::literal(\"test\"));\n"}
+    let chat=if mixed {"        let _ = host.chat_line(Text::literal(\"chat\"));\n"}else{""}
+    "// Automatically emitted from fully certified nonanimated Java Hud overlay source via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n$action$chat    }\n}\n"
+}
+test "certified nonanimated overlay stock grammar accepts only real target SDK plus exact false and chat label" {
+    for target in ["horizon","sunrise"] {
+        let p=fixture_pin(target);let code=example_overlay_stock(p,true);let only=example_overlay_stock(p,false)
+        assert stock_overlay_body_certified(code,p,4u64,true)&&stock_overlay_body_certified(only,p,3u64,false)
+        assert !stock_overlay_body_certified(code,p,4u64,false)&&!stock_overlay_body_certified(only,p,3u64,true)
+        for bad in [code.replace("host.local_player().is_none()","host.local_player().is_some()"),code.replace("Text::literal(\"test\")","Text::literal(\"test\").clone()"),code.replace("show_action_bar","set_overlay_message").replace(", false",", true"),code.replace("client_tick_post","client_tick_pre")]{
+            assert !stock_overlay_body_certified(bad,p,4u64,true)
+        }
+        let c=fixture_cert(p);c.certification="strict_fabric_guarded_nonanimated_overlay_and_literal_chat_v1";c.converter_statements=4u64;c.converter_converted=4u64
+        assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.converter_statements=3u64;c.converter_converted=3u64;assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+    }
+}

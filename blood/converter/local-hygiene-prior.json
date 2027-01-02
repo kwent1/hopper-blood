@@ -1,0 +1,83 @@
+[
+  {
+    "row": 193,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { { int n = 1; client.player.sendMessage(Text.literal(\"\" + n), false); }\n        { int n = count(); client.player.sendMessage(Text.literal(\"\" + n), false); }\n        { LocalPlayer p = client.player; p.sendSystemMessage(Text.literal(\"a\")); }\n        { Player p = nearest(); p.sendSystemMessage(Text.literal(\"b\")); } }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 205,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { int n = 0; int m = 1; if (n > 3) { client.player.sendMessage(Text.literal(\"a\"), false); } n = count(); m += 2;\n        for (String s : names) { m++; } String sure = \"b\"; client.player.sendMessage(Text.literal(sure + 1), false); }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 213,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { int n = 2; while (n > 0) { n = unknown(); } }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 230,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static final int LIMIT = 20 * 60; static final float SIZE = 2; static final String NAME = \"a\"; static final int[] X = {}; final int own = 3; static final String Y = load();\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            client.player.sendSystemMessage(Component.literal(NAME + LIMIT)); float half = 1 / SIZE; if (half > Main.LIMIT) return; foo(own + Y);\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 342,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { String a = \"HELLO\".toLowerCase();\n        if (a == \"hello\") client.player.sendMessage(Text.literal(\"same object\"), false);\n        if (a != \"hello\") client.player.sendMessage(Text.literal(\"different object\"), false);\n        if (a.equals(\"hello\")) client.player.sendMessage(Text.literal(\"same contents\"), false); }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 344,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { int x = 1; String s = \"At \"; String all = s + x + \", \" + client.isPaused(); client.player.sendMessage(Text.literal(all + (x + 1) + x), false); client.player.sendMessage(Text.literal(\"Half: \" + 0.5), false); }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 359,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nclass D {\n    void init() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            int color = 0xFFFFFFFF;\n            if (client.options.foo) color = 0xFF00FF00;\n            int small = 0x10;\n            client.player.sendMessage(Text.literal(\"x\" + small), false);\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 360,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { int type = 1; int host = 2; type += host; client.player.sendSystemMessage(Component.literal(\"\" + type)); }); }\n}"
+      }
+    ]
+  },
+  {
+    "row": 361,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\nclass Deep {\n    static final KeyMapping KEY = new KeyMapping(\"key.deep.key\", GLFW.GLFW_KEY_K, \"deep\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { if (client == null || client.level == null) return;\n         if (client != null && client.getConnection() != null && !client.isPaused()) client.player.sendSystemMessage(Component.literal(\"a\"));\n         if (null == client.world || client.player == null || client.isPaused()) return;\n         if (client == null) return; }); }\n}"
+      }
+    ]
+  }
+]

@@ -1,0 +1,55 @@
+{
+  "scope": "Authenticated official SDK source and indexed surface, exact bounded Java nonanimated action bar. Actual original Java classes compiled against official JDK/API classpaths; recording double tests are not gameplay or implementation decompilation.",
+  "jdk_receipts": [
+    "../../qa/autoport-wave2/jdk25-receipt.json",
+    "../../qa/autoport-wave2/mojang-receipts.json",
+    "../../qa/autoport-wave2/fabric-api-receipts.json"
+  ],
+  "targets": [
+    {
+      "target": "horizon",
+      "sdk": "b7fad5b4222906033b3a3621924169e9256b1eee",
+      "surface_sha256": "85d471d8cb2225ef2cd1c7060df68a46eec96bed87d315d2fb0e12fb069027f5",
+      "source_archive_sha256": "0be715a8dab7b988472524b03a5f5b79cc956e696ecf7c526831fede5d3c744b",
+      "source_member": "./crates/horizon-mod-vocab/src/host/client_view.rs",
+      "source_member_sha256": "6a1a04b230c22b4b1e01eb4ae22ca7dd24fed4a0cae007907e09bbcbccbcc658",
+      "exact_surface_api": {
+        "id": "method:prelude::ClientViewClientHost::show_action_bar",
+        "hash": "b1aaa36ee11e229c0613310326847e3c",
+        "doc": "Side: client.\nShow styled `line` in this client's action bar, replacing the previous overlay\nmessage and restarting its normal 60-tick lifetime. Available while playing,\nincluding from local key callbacks on a remote server; sends nothing to the server.\nAn invalid component returns [`TextFormError`] without changing the overlay.",
+        "signature": "fn show_action_bar(&mut self, _: text::Text) -> Result<(), text::TextFormError>",
+        "required": true,
+        "wasm": true,
+        "refs": [
+          "trait:prelude::ClientViewClientHost",
+          "type:text::Text",
+          "type:text::TextFormError"
+        ]
+      },
+      "authenticated_tool_and_archive_receipt": "autoport-stride-horizon-sdk-verification.json",
+      "scope": "Local single-slot nonanimated text replacement without network; stock compilation and actual gameplay separate."
+    },
+    {
+      "target": "sunrise",
+      "sdk": "814d486a73389a36d02a4e5b1e04e43edd13a439",
+      "surface_sha256": "08589a4272d520da0ab78333d6b05504b0ac7e711e4d08aadc4996544ad13bff",
+      "source_archive_sha256": "607444a16d8004a6462ece443638d40155a3e09d3cbe4011a589b99806854418",
+      "source_member": "./crates/sunrise-mod-vocab/src/host/client_view.rs",
+      "source_member_sha256": "0aa5c4289af86a5292ab51946ce675ac837f1cd6ae690e249edc175815cc7180",
+      "exact_surface_api": {
+        "id": "method:prelude::ClientViewClientHost::set_overlay_message",
+        "hash": "6b40186daeec73521de4465e8d13d840",
+        "doc": "Side: client.\nShows `line` over this window's hotbar (the action bar), as `Hud.setOverlayMessage`\ndoes: it replaces the current line, empty text included, and restarts the stock\noverlay timer and fade (`Hud.tick`, `Hud.extractOverlayMessage`). `animate_color`\ncycles the colour as a jukebox's \"Now Playing\" line does. One slot: a server's\naction-bar packet or a jukebox message replaces a mod's line, and a mod's line\nreplaces theirs. Nothing joins chat or its history, no chat event fires, nothing is\nnarrated and nothing is sent. Text the boundary refuses is an error and the previous\nline stays.",
+        "signature": "fn set_overlay_message(&mut self, _: text::Text, _: bool) -> Result<(), text::TextFormError>",
+        "required": true,
+        "refs": [
+          "trait:prelude::ClientViewClientHost",
+          "type:text::Text",
+          "type:text::TextFormError"
+        ]
+      },
+      "authenticated_tool_and_archive_receipt": "autoport-stride-stock-sunrise-results.json",
+      "scope": "Local single-slot nonanimated text replacement without network; stock compilation and actual gameplay separate."
+    }
+  ]
+}

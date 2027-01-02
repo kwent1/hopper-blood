@@ -1,0 +1,90 @@
+namespace converter
+
+priv fn ccr_source(tree:str,helpers:str="")->str{
+    csr_source(tree,helpers)
+}
+priv fn ccr_run(tree:str,helpers:str="")->Converted{
+    csr_run(ccr_source(tree,helpers))
+}
+priv fn ccr_active(c:Converted)->bool{
+    let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    c.converted==c.statements&&c.converted>0&&h.contains("client_command_invocation(event.command)")&&s.contains("executes_client(")&&!h.contains("TODO")&&!s.contains("TODO")
+}
+priv fn ccr_inert(c:Converted)->bool{
+    c.converted==0&&!c.hooks.contains("command")&&!typed_cmd_hook(c,"register_client_commands",true).contains("executes_client(")
+}
+test "command constant requires exact own compile time boolean fields and pure expression"{
+    let helpers="private static final boolean ALLOWED = true; static final boolean DENIED = false;"
+    for value in ["ALLOWED","Demo.ALLOWED","(ALLOWED && !DENIED) || false","((true)) && !false"]{
+        let c=ccr_run("ClientCommands.literal(\"allow\").requires(s->$value).executes(c->{c.getSource().sendFeedback(Component.literal(\"ok\"));return 1;})",helpers)
+        assert ccr_active(c)&&c.converted==4u64&&typed_cmd_hook(c,"command").contains("ok")
+    }
+    let typed=ccr_run(r#"ClientCommands.literal("allow").requires((final FabricClientCommandSource s)->{return ALLOWED;}).executes(c->{return 1;})"#,helpers)
+    assert ccr_active(typed)&&typed.converted==3u64
+}
+test "command constant requires exact nonvirtual actual source method references and forwarded calls"{
+    for form in ["this::may","source->may(source)","source->{return this.may(source);}"]{
+        let c=ccr_run("ClientCommands.literal(\"may\").executes(c->{return 1;}).requires($form)","private boolean may(final FabricClientCommandSource s){return true;}")
+        assert ccr_active(c)&&c.converted==3u64
+    }
+    for form in ["Demo::may","source->Demo.may(source)","source->may(source)"]{
+        let c=ccr_run("ClientCommands.literal(\"may\").requires($form).executes(c->{return 1;})","private static boolean may(FabricClientCommandSource s){return ALLOWED && !false;} static final boolean ALLOWED=true;")
+        assert ccr_active(c)&&c.converted==3u64
+    }
+}
+test "command constant requires all nested and repeated true predicates retain complete typed root"{
+    let c=ccr_run(r#"ClientCommands.literal("a").requires(s->ONE).then(ClientCommands.literal("b").requires(s->TWO).executes(c->{return 1;})).requires(s->THREE)"#,"static final boolean ONE=true;static final boolean TWO=true;static final boolean THREE=true;")
+    assert ccr_active(c)&&c.converted==5u64&&typed_cmd_hook(c,"register_client_commands").contains("Command::new(\"a b\")")
+    let mixed=ccr_run(r#"ClientCommands.literal("parent").requires(s->true).then(ClientCommands.literal("a").requires(this::may).executes(c->{return 1;})).then(ClientCommands.literal("b").executes(c->{return 1;})).requires(s->true)"#,"private boolean may(FabricClientCommandSource s){return true;}")
+    assert ccr_active(mixed)&&mixed.converted==9u64
+}
+test "command constant requires actual false mutable shadowed effectful and wrong authority remain inert"{
+    let tree=r#"ClientCommands.literal("a").requires(s->ALLOWED).executes(c->{return 1;})"#
+    for field in [
+        "static final boolean ALLOWED=false;",
+        "static boolean ALLOWED=true;",
+        "final boolean ALLOWED=true;",
+        "static final Boolean ALLOWED=true;",
+        "static final boolean ALLOWED=unknown();",
+        "static final boolean ALLOWED=true;void other(boolean ALLOWED){}",
+        "static final boolean ALLOWED=true;void other(){boolean x=false, ALLOWED=false;}",
+        "static final boolean ALLOWED=true;void other(){java.util.function.Predicate<Object> p=(ALLOWED)->false;}",
+        "static final boolean ALLOWED=true;class Nested{boolean ALLOWED=false;}"
+    ]{assert ccr_inert(ccr_run(tree,field))}
+    let l=ccr_source(tree,"static final boolean ALLOWED=true;").replace("void init(){","void init(){boolean ALLOWED=false;")
+    assert ccr_inert(csr_run(l))
+    let p=ccr_source(tree,"static final boolean ALLOWED=true;").replace("s->ALLOWED","ALLOWED->ALLOWED")
+    assert ccr_inert(csr_run(p))
+    let wrong=ccr_source(tree,"static final boolean ALLOWED=true;").replace("net.fabricmc.fabric.api.client.command.v2.ClientCommands","other.ClientCommands")
+    assert ccr_inert(csr_run(wrong))
+}
+test "command constant requires method identity rejects virtual unknown effects wrong type overload and anonymous owner"{
+    let tree=r#"ClientCommands.literal("a").requires(this::may).executes(c->{return 1;})"#
+    for helper in [
+        "boolean may(FabricClientCommandSource s){return true;}",
+        "private boolean may(FabricClientCommandSource s){return false;}",
+        "private boolean may(FabricClientCommandSource s){return s!=null;}",
+        "private boolean may(FabricClientCommandSource s){s.sendFeedback(Component.literal(\"effect\"));return true;}",
+        "private synchronized boolean may(FabricClientCommandSource s){return true;}",
+        "private boolean may(Object s){return true;}",
+        "private boolean may(FabricClientCommandSource s){return true;}private boolean may(Object s){return false;}"
+    ]{assert ccr_inert(ccr_run(tree,helper))}
+    let wrong=ccr_source(tree,"private boolean may(FabricClientCommandSource s){return true;}").replace("net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource","other.FabricClientCommandSource")
+    assert ccr_inert(csr_run(wrong))
+    let anonymous=ccr_source(tree,"private boolean may(FabricClientCommandSource s){return true;}").replace("void init(){","void init(){new Object(){void run(){").replace("});} private","});}};} private")
+    assert ccr_inert(csr_run(anonymous))
+    let dynamic_receiver=ccr_run(tree.replace("this::may","factory()::may"),"private boolean may(FabricClientCommandSource s){return true;}")
+    assert ccr_inert(dynamic_receiver)
+}
+test "command constant requires false dynamic repeated unknown root and uppercase target stay fail closed"{
+    let helper="private static final boolean ALLOWED=true; private static final boolean DENIED=false;"
+    for requirements in ["s->ALLOWED).requires(s->DENIED","s->false).requires(s->ALLOWED","s->ALLOWED).requires(s->unknown(s)","s->unknown(s)).requires(s->ALLOWED","s->ALLOWED || unknown(s)"]{
+        let tree="ClientCommands.literal(\"a\").requires($requirements).executes(c->{return 1;})"
+        assert ccr_inert(ccr_run(tree,helper))
+    }
+    let unknown=r#"ClientCommands.literal("a").requires(s->ALLOWED).then(ClientCommands.literal("ok").executes(c->{return 1;})).then(ClientCommands.literal("bad").executes(c->{unknown(c);return 1;}))"#
+    assert ccr_inert(ccr_run(unknown,helper))
+    let upper=ccr_run(r#"ClientCommands.literal("A").requires(s->ALLOWED).executes(c->{return 1;})"#,helper)
+    assert upper.converted==upper.statements&&upper.converted==3u64&&typed_cmd_hook(upper,"command").contains("client_command_invocation(event.command)")
+    assert typed_cmd_hook(upper,"register_client_commands",true).contains("uppercase literals")&&!typed_cmd_hook(upper,"register_client_commands",true).contains("executes_client(")
+}

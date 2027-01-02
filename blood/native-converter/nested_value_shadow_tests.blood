@@ -1,0 +1,33 @@
+namespace hopper.native_converter
+
+priv fn shadow_fixture(method:str,body:str="Point p = new Point(4); int n = p.twice(4); if (n > p.x && client.isPaused()) { p = new Point(n); }",field:str="final int x")->str{
+    "import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; class Main implements ClientModInitializer { static class Point { $field; Point(int x) { this.x=x; } $method } public void onInitializeClient() { ClientTickEvents.END_CLIENT_TICK.register(client -> { $body }); } }"
+}
+test "Native immutable nested Point admits an assigned parameter or local shadowing its final field"{
+    provide {java_ast.ParserC}{
+        for method in ["int twice(int x){x=x+1;return x*2;}", "int twice(int y){int x=y+1;x=x+1;return x*2;}", "int twice(int x){x=x+1;return this.x+x;}"]{
+            let source=shadow_fixture(method)
+            let report=convert_native_selected(converter.ParsedRequest{files:[converter.JavaFile{path:"Main.java",text:source.clone()}]})
+            assert report.converted==4u64&&report.statements==4u64&&report.classes.files.len()==1u64
+            assert report.classes.files[0].1.contains("pub fn twice(&self,")
+            let lines=(report.hooks.get_cloned("client_tick_post")??[])[0].lines
+            assert lines==["let mut p = classes::main::Point::new(4);","let n = p.twice(4);","if n > p.x && host.is_paused() {","    p = classes::main::Point::new(n);","}"]
+        }
+    }
+}
+test "Nested local shadow precision does not waive real receiver mutation or alias guards"{
+    provide {java_ast.ParserC}{
+        let body="Point p = new Point(4); int n = p.twice(4); if (n > p.x && client.isPaused()) { p = new Point(n); }"
+        let cases=[
+            shadow_fixture("int twice(int x){this.x+=x;return this.x;}",body,"int x"),
+            shadow_fixture("int twice(int x){x=x+1;return x*2;}","Point p = new Point(4); Point q = p; int n = q.twice(4);"),
+            shadow_fixture("int twice(int x){x=x+1;return x*2;}","Point p = new Point(4); other.run(p); int n = p.twice(4);")
+        ]
+        for source in cases{
+            let fs:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:source.clone()}]
+            let before=converter.convert(fs);let actual=convert_native_selected(converter.ParsedRequest{files:fs})
+            assert actual.converted==0u64&&actual.classes.files.len()==0u64
+            assert std.json.encode(actual)==std.json.encode(before)
+        }
+    }
+}

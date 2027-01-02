@@ -1,0 +1,28 @@
+namespace java_ast
+
+test "Exact production mutation facts separate assignment from internal changes"{
+    provide {ParserC}{
+        let src="class C { void f(){ int x=1; x=x+1; arr[0]=x; list.addFirst(x); list.computeIfAbsent(x,null); list.iterator().remove(); other.toString(); } }"
+        let .Ok(f)=parse_java("C.java",src) else{assert false;return}
+        let method=0u64;for n in 0u64..f.nodes.len(){if f.nodes[n].kind=="method_declaration"{method=n}}
+        let .Some(body)=child_by_field(f,method,"body") else{assert false;return}
+        let nodes=class_all_nodes(f,body)
+        let frame=cw_hook_frame(f,body,[])
+        assert frame.assigned.to_vec_cloned()==["x"]
+        assert frame.changed.to_vec_cloned()==["arr","list"]
+        assert cw_collection_mutations(f,nodes).to_vec_cloned()==["arr","list","x"]
+        assert cw_analysis_declared(f,nodes,f.text).to_vec_cloned()==["x"]
+    }
+}
+
+test "Original local and parameter shadowing do not make the receiver mutable"{
+    provide {ParserC}{
+        let src="class C { int x; C(int x){this.x=x;} int param(int x){x=x+1;return x;} int local(int y){int x=y;x++;return x;} int actual(int n){this.x+=n;return x;} int calls(int n){return actual(n);} int reads(int n){return param(n);} int before(){x++;int x=1;return x;} int expired(){{int x=1;x++;}x++;return x;} int sibling(){{int x=1;x++;}{x++;}return x;} }"
+        let .Ok(f)=parse_java("C.java",src) else{assert false;return}
+        let c=0u64;for n in 0u64..f.nodes.len(){if f.nodes[n].kind=="class_declaration"{c=n}}
+        let .Ok(info)=cw_member_info(f,c,"C") else{assert false;return}
+        for method in info.methods{
+            assert method.changes==(method.java=="actual"||method.java=="calls"||method.java=="before"||method.java=="expired"||method.java=="sibling")
+        }
+    }
+}

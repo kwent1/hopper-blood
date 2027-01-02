@@ -331,6 +331,23 @@ priv fn gui(g:SemanticGraph,r:Ref,env:EmitEnv)->bool{
     if object_of(g,r) is .Some(o)&&value_of(g,o,env,0) is .Some(v){return v.kind=="client"}
     false
 }
+// Modern pinned Minecraft exposes the action bar via the direct
+// Minecraft.gui -> Gui.hud field chain. Do not infer a HUD from an
+// arbitrary value or dynamic receiver; use the actual callback binding.
+priv fn direct_hud_overlay(g:SemanticGraph,r:Ref,env:EmitEnv,args:[Ref])->Option<str>{
+    if args.len()!=2||ast_kind(g.files,r)!="field_access"||named(g,r,"field")!="hud"||ast_kind(g.files,args[1])!="false"{return .None}
+    let receiver=object_of(g,r)?
+    if ast_kind(g.files,receiver)!="field_access"||named(g,receiver,"field")!="gui"{return .None}
+    let client=object_of(g,receiver)?
+    if ast_kind(g.files,client)!="identifier"||!gui(g,receiver,env){return .None}
+    if ast_kind(g.files,args[0])!="method_invocation"||named(g,args[0],"name")!="literal"{return .None}
+    let component=object_of(g,args[0])?
+    if !canonical_qualifier(g,component,"net.minecraft.network.chat.Component"){return .None}
+    let values=args_of(g,args[0])
+    if values.len()!=1||ast_kind(g.files,values[0])!="string_literal"{return .None}
+    let literal=exact_literal(g,values[0])?
+    .Some("let _ = host.show_action_bar(Text::literal($literal));")
+}
 priv fn condition(g:SemanticGraph,r:Ref,env:EmitEnv)->Option<str>{
     if ast_kind(g.files,r)=="parenthesized_expression"{let c=ast_named(g.files,r);if c.len()!=1{return .None};return condition(g,c[0],env)}
     if ast_kind(g.files,r)=="binary_expression"{
@@ -351,6 +368,9 @@ priv fn game_statement(g:SemanticGraph,r:Ref,env:EmitEnv)->Option<str>{
             let v=value_of(g,args[0],env,0)?
             if v.kind!="text"{return .None}
             return .Some(if name=="sendSystemMessage"{"let _ = host.chat_line(${v.code});"}else{"let _ = host.show_action_bar(${v.code});"})
+        }
+        if name=="setOverlayMessage"&&args.len()==2{
+            if direct_hud_overlay(g,o,env,args) is .Some(line){return .Some(line)}
         }
         if gui(g,o,env)&&name=="setOverlayMessage"&&args.len()==2{
             let v=value_of(g,args[0],env,0)?;let flag=value_of(g,args[1],env,0)?

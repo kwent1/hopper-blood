@@ -1,0 +1,71 @@
+namespace java_ast
+
+// Source-proven original classes/writer.rs analysis helpers (Wave17 draft
+// receipt). This production adapter uses the actual Java AST arena and stores
+// names as owned strings in CWContext's BTreeSet; no Node identity is guessed.
+// Keep the exact original split between replacement of a whole value and
+// mutation of the value inside it.
+pub fn cw_analysis_root(f:AstFile,n:u64)->u64{
+    let e=n
+    loop{
+        e=class_inner(f,e)
+        if f.nodes[e].kind!="array_access"{return e}
+        let .Some(array)=child_by_field(f,e,"array") else{return e}
+        e=array
+    }
+}
+priv fn cw_analysis_text(f:AstFile,n:u64,src:str)->str{
+    let a=f.nodes[n].start;let b=f.nodes[n].end
+    // Original convert::text uses str::get(byte_range()).unwrap_or("").
+    if a>b||b>src.len(){return ""}
+    if a<src.len()&&(src.byte(a)&192u8)==128u8{return ""}
+    if b<src.len()&&(src.byte(b)&192u8)==128u8{return ""}
+    src[a..b].clone()
+}
+priv fn cw_analysis_change_name(s:str)->bool{
+    // Exact original CHANGE array in classes/writer.rs, not a guessed API list.
+    s=="add"||s=="addAll"||s=="addFirst"||s=="addLast"||s=="append"||s=="clear"||
+    s=="compute"||s=="computeIfAbsent"||s=="delete"||s=="deleteCharAt"||
+    s=="insert"||s=="merge"||s=="put"||s=="putAll"||s=="putIfAbsent"||
+    s=="remove"||s=="removeAll"||s=="removeFirst"||s=="removeIf"||s=="removeLast"||
+    s=="replaceAll"||s=="retainAll"||s=="reverse"||s=="set"||s=="setLength"||s=="sort"
+}
+pub fn cw_analysis_change(f:AstFile,n:u64,src:str)->Option<(u64,bool)>{
+    let to=0u64
+    let k=f.nodes[n].kind
+    if k=="assignment_expression"{to=child_by_field(f,n,"left")?}
+    else if k=="update_expression"{
+        let xs=class_children(f,n)
+        if xs.len()==0u64{return .None}
+        to=xs[0u64]
+    }else if k=="method_invocation"{
+        let object=class_inner(f,child_by_field(f,n,"object")?)
+        let m=child_by_field(f,n,"name")?
+        if !cw_analysis_change_name(cw_analysis_text(f,m,src)){return .None}
+        while f.nodes[object].kind=="method_invocation"{
+            object=class_inner(f,child_by_field(f,object,"object")?)
+        }
+        return .Some((cw_analysis_root(f,object),false))
+    }else{return .None}
+    to=class_inner(f,to)
+    .Some((cw_analysis_root(f,to),f.nodes[to].kind!="array_access"))
+}
+pub fn cw_analysis_changed(f:AstFile,nodes:[u64],src:str,whole:bool)->std.BTreeSet<str>{
+    let names=std.BTreeSet.new<str>()
+    for n in nodes{
+        if cw_analysis_change(f,n,src) is .Some((to,all)){
+            if all==whole&&f.nodes[to].kind=="identifier"{names.insert(cw_analysis_text(f,to,src))}
+        }
+    }
+    names
+}
+pub fn cw_analysis_declared(f:AstFile,nodes:[u64],src:str)->std.BTreeSet<str>{
+    let names=std.BTreeSet.new<str>()
+    for n in nodes{
+        let k=f.nodes[n].kind
+        if k=="variable_declarator"||k=="enhanced_for_statement"||k=="formal_parameter"||k=="catch_formal_parameter"{
+            if child_by_field(f,n,"name") is .Some(to){names.insert(cw_analysis_text(f,to,src))}
+        }
+    }
+    names
+}

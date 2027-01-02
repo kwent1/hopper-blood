@@ -1,0 +1,66 @@
+namespace converter
+
+test "Scalar formal hygiene actual normalized collision and independent sibling helper"{
+    let c=kh_convert(kh_main("int first=10;int second=20;collide(first,second,client);separate(first,second,client);","void collide(int maxFPS,int max_f_p_s,Minecraft client){client.player.sendSystemMessage(Component.literal(\"\"+(maxFPS+max_f_p_s)));}void separate(int low,int high,Minecraft client){client.player.sendSystemMessage(Component.literal(\"\"+(low+high)));}"))
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&c.statements==6
+    assert !lines.contains("TODO")&&lines.contains("// collide(first,second,client):")&&lines.contains("// separate(first,second,client):")
+    assert lines.contains("_arg_0: i32 = first;")&&lines.contains("_arg_1: i32 = second;")
+    assert lines.contains("'hopper_helper_arity_")
+}
+test "Scalar formal hygiene nested reversed mutable parameters use exact distinct source bindings"{
+    let c=sf_test_convert("outer(1,5,client);","private void outer(int maxFPS,int max_f_p_s,Minecraft mc){maxFPS++;leaf(max_f_p_s,maxFPS,mc);mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+\":\"+max_f_p_s));}private void leaf(int maxFPS,int max_f_p_s,Minecraft mc){max_f_p_s++;mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+\":\"+max_f_p_s));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("// leaf(max_f_p_s,maxFPS,mc):")&&lines.contains("wrapping_add(1)")
+    let args:Vec<str>=[]
+    for line in kh_lines(c){
+        let row=line.trim()
+        if (row.starts_with("let hopper_helper_")||row.starts_with("let mut hopper_helper_"))&&row.contains("_arg_"){
+            let left=row.split(":")[0].clone()
+            assert !args.contains(left)
+            args.push(left)
+        }
+    }
+    assert args.len()==4
+}
+test "Scalar formal hygiene String and client-role normalized collisions remain exact source names"{
+    let str_case=sf_test_convert("outer(\"a\",\"b\",client);","private void outer(String textValue,String text_value,Minecraft mc){textValue+=\"!\";inner(text_value,textValue,mc);mc.player.sendSystemMessage(Component.literal(textValue+\":\"+text_value));}private void inner(String textValue,String text_value,Minecraft mc){text_value+=\"?\";mc.player.sendSystemMessage(Component.literal(textValue+\":\"+text_value));}")
+    assert str_case.converted==str_case.statements&&!sf_test_lines(str_case).contains("TODO")
+    let client_case=sf_test_convert("say(3,client);","private void say(int the_client,Minecraft theClient){theClient.player.sendSystemMessage(Component.literal(\"\"+the_client));}")
+    assert client_case.converted==client_case.statements&&!sf_test_lines(client_case).contains("TODO")
+    let reserved=sf_test_convert("say(7,8,client);","private void say(int host,int host_,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+host+\":\"+host_));}")
+    assert reserved.converted==reserved.statements&&!sf_test_lines(reserved).contains("TODO")
+}
+test "Scalar formal hygiene key arguments still evaluate each value once in source order"{
+    let c=kh_convert(kh_main("say(KEY.consumeClick(), KEY.consumeClick(), client);","private void say(boolean clickNow,boolean click_now,Minecraft mc){if(clickNow)mc.player.sendSystemMessage(Component.literal(\"first\"));if(click_now)mc.player.sendSystemMessage(Component.literal(\"second\"));}"))
+    let lines=sf_test_lines(c)
+    assert !lines.contains("TODO")&&c.converted==c.statements
+    let count=0u64
+    for line in kh_lines(c){if line.contains("host.consume_click(ID, \"go\")"){count+=1}}
+    assert count==2
+}
+test "Scalar formal hygiene does not admit duplicate source formals or reserved SDK shadows"{
+    for method in [
+        "private void say(int maxFPS,int maxFPS,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"wrong\"));}",
+        "private void say(int Minecraft,int minecraft,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"wrong\"));}",
+        "private void say(int Component,int component,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"wrong\"));}",
+        "private void say(int maxFPS,int max_f_p_s,Minecraft mc){unknown(maxFPS);mc.player.sendSystemMessage(Component.literal(\"wrong\"));}",
+    ]{
+        let c=sf_test_convert("say(1,2,client);",method.clone())
+        assert kh_todo(c)&&!sf_test_lines(c).contains("hopper_helper_")
+    }
+}
+test "Scalar formal hygiene preserves exact caller and generated binding collision guards"{
+    let c=sf_test_convert("int maxFPS=1;int max_f_p_s=2;say(maxFPS,max_f_p_s,client);","private void say(int maxFPS,int max_f_p_s,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+\":\"+max_f_p_s));}")
+    // The distinct-formal rule is not a caller-scope rename pass.
+    assert kh_todo(c)
+    let src=sf_test_src("int placeholder=1;say(placeholder,2,client);","private void say(int maxFPS,int max_f_p_s,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+max_f_p_s));}")
+    let .Some(ts)=lex(src) else{assert false;return}
+    let at=0u64
+    for i in 1u64..ts.len(){if t(ts,i)=="say"&&t(ts,i-1u64)==";"{at=i;break}}
+    assert at>0u64
+    let generated="hopper_helper_arity_${at}_arg_0"
+    let bad=convert([JavaFile{path:"Main.java",text:src.replace("placeholder",generated)}])
+    assert kh_todo(bad)&&!sf_test_lines(bad).contains("'hopper_helper_arity_${at}: {")
+}

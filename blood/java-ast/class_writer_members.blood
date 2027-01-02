@@ -106,26 +106,54 @@ pub fn cw_own_call(f:AstFile,e:u64,mut w:CWContext)->Result<Option<CWEx>,str>{
     let ty=if m.gives is .Some(t){t.clone()}else{cw_leaf(OriginalTy{tag:"Void",debug:"Void",rust:"()",borrowed:"()",copy:true})}
     .Ok(.Some(cw_ex_atom("$prefix${m.rust}($rendered)",ty)))
 }
+// The original declaration helper returns every name in the method;
+// the production receiver guard additionally requires those names to be
+// in scope at the actual mutation. A later local or an expired sibling
+// block must not hide a true field write in Java.
+priv fn cw_receiver_scope(f:AstFile,node:u64,scope:u64)->bool{
+    let at:Option<u64>=.Some(node)
+    while at is .Some(n){if n==scope{return true};at=f.nodes[n].parent}
+    false
+}
+priv fn cw_receiver_shadow(f:AstFile,nodes:[u64],node:u64,name:str,params:std.BTreeSet<str>,locals:std.BTreeSet<str>)->bool{
+    if params.contains(name){return true}
+    if !locals.contains(name){return false}
+    for d in nodes{
+        let k=f.nodes[d].kind
+        if k!="variable_declarator"&&k!="enhanced_for_statement"&&k!="catch_formal_parameter"{continue}
+        let .Some(named)=child_by_field(f,d,"name") else{continue}
+        if source_text(f,named)!=name{continue}
+        if k=="variable_declarator"{
+            let .Some(decl)=f.nodes[d].parent else{continue}
+            if f.nodes[decl].kind!="local_variable_declaration"||f.nodes[decl].end>f.nodes[node].start{continue}
+            let .Some(scope)=f.nodes[decl].parent else{continue}
+            let kind=f.nodes[scope].kind
+            if (kind=="block"||kind=="constructor_body"||kind=="for_statement")&&cw_receiver_scope(f,node,scope){return true}
+        }else if k=="enhanced_for_statement"{
+            if child_by_field(f,d,"body") is .Some(scope)&&cw_receiver_scope(f,node,scope){return true}
+        }else if f.nodes[d].parent is .Some(clause)&&f.nodes[clause].kind=="catch_clause"{
+            if child_by_field(f,clause,"body") is .Some(scope)&&cw_receiver_scope(f,node,scope){return true}
+        }
+    }
+    false
+}
 pub fn cw_change_receiver(f:AstFile,m:CWSignature,info:CWClass)->bool{
     if m.static_||m.constructor{return false}
     let .Some(body)=child_by_field(f,m.node,"body") else{return false}
-    let locals=std.BTreeSet.new<str>()
-    if child_by_field(f,m.node,"parameters") is .Some(params){
-        for p in class_children(f,params){if child_by_field(f,p,"name") is .Some(n){locals.insert(source_text(f,n))}}
+    let nodes=class_all_nodes(f,body)
+    let locals=cw_analysis_declared(f,nodes,f.text)
+    let params=std.BTreeSet.new<str>()
+    if child_by_field(f,m.node,"parameters") is .Some(parameter_node){
+        for p in class_children(f,parameter_node){if child_by_field(f,p,"name") is .Some(n){params.insert(source_text(f,n))}}
     }
-    for n in class_all_nodes(f,body){
-        if f.nodes[n].kind=="variable_declarator"&&child_by_field(f,n,"name") is .Some(name){locals.insert(source_text(f,name))}
-    }
-    for n in class_all_nodes(f,body){
+    for n in nodes{
         let k=f.nodes[n].kind
-        let to:Option<u64>=.None
-        if k=="assignment_expression"{to=child_by_field(f,n,"left")}
-        else if k=="update_expression"{let kids=class_children(f,n);if kids.len()>0{to=.Some(kids[0])}}
-        if to is .Some(i){
-            let node=class_inner(f,i)
+        if cw_analysis_change(f,n,f.text) is .Some((node,_)){
             if f.nodes[node].kind=="identifier"{
                 let name=source_text(f,node)
-                if cw_has_field(info,name,true){return true}
+                // Original Writer::changes excludes method-local and parameter
+                // names, even if they shadow a field of the receiver.
+                if cw_has_field(info,name,true)&&!cw_receiver_shadow(f,nodes,node,name,params,locals){return true}
             }else if f.nodes[node].kind=="field_access"&&child_by_field(f,node,"object") is .Some(o)&&f.nodes[o].kind=="this"{return true}
         }
         if k=="method_invocation"&&child_by_field(f,n,"name") is .Some(name){

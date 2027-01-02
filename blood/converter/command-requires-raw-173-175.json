@@ -1,0 +1,14 @@
+{
+  "173": {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass Asks {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> { dispatcher.register(literal(\"a\").requires(source -> allowed).executes(context -> { return 1; })); });\n    }\n}"
+  },
+  "174": {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass Asks {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> { dispatcher.register(literal(\"a\").executes(context -> { return 1; }).requires(this::may)); });\n    }\n}"
+  },
+  "175": {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass Asks {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> { dispatcher.register(literal(\"a\").requires(s -> one).then(literal(\"b\").requires(s -> two).executes(context -> { return 1; })).requires(s -> three)); });\n    }\n}"
+  }
+}

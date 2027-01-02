@@ -152,6 +152,12 @@ pub fn cw_collection_mutations(f:AstFile,nodes:[u64])->std.BTreeSet<str>{
             if f.nodes[root].kind=="identifier"{out.insert(source_text(f,root))}
         }
     }
+    // This caller is the conservative foreach safety gate, not Writer.changed.
+    // Keep every prior rejection while admitting the original full analysis
+    // as additional evidence: replacing the iterable or mutating it inside the
+    // loop must both remain blocked.
+    for name in cw_analysis_changed(f,nodes,f.text,true).to_vec_cloned(){out.insert(name.clone())}
+    for name in cw_analysis_changed(f,nodes,f.text,false).to_vec_cloned(){out.insert(name.clone())}
     out
 }
 pub fn cw_appended(f:AstFile,x:u64,mut w:CWContext)->Result<str,str>{

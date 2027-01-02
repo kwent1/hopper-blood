@@ -11,7 +11,7 @@ pub struct ConfigWriteProof{
 priv struct ConfigWriteInstaller{
     owner:u64,slot:Option<u64>=.None,left:Option<Ref>=.None,right:Option<Ref>=.None,callback:Listener
 }
-priv struct ConfigWriteLine{left:Ref,line:str}
+priv struct ConfigWriteLine{left:Ref,line:str,graph:bool}
 priv fn cwrite_installer(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route:Route)->Option<ConfigWriteInstaller>{
     if ast_kind(g.files,ast_parent(g.files,route.node)?)!="expression_statement"{return .None}
     if cr_install(g,root,schema,route) is .Some(p){
@@ -28,8 +28,16 @@ priv fn cwrite_line(g:SemanticGraph,s:Ref,ctx:ConfigReadFrame)->Option<ConfigWri
     // A read may use the standard getter, but a write requires an actual
     // resolved public source option field, never a getter result or alias.
     if ast_kind(g.files,left)!="field_access"{return .None}
-    let id=resolved_field(g,left)?
-    if cr_field(g,left,ctx)!=.Some(id){return .None}
+    let id=cr_field(g,left,ctx)?
+    let graph_id=resolved_field(g,left)
+    if graph_id is .Some(fid){if fid!=id{return .None}}
+    else{
+        // The Java graph cannot infer the standard generic holder's
+        // external getConfig() return type. Admit this one flat root
+        // field only when the exact canonical holder class literal and the
+        // source field identity have been independently established above.
+        if ctx.schema.nested is .Some(_)||!ctx.schema.direct||!cr_holder(g,object_of(g,left)?,g.classes[ctx.schema.root]){return .None}
+    }
     let option:Option<ConfigAliasOption>=.None
     for p in ctx.schema.options{if p.field==id{option=.Some(p.clone())}}
     let p=option?
@@ -37,14 +45,14 @@ priv fn cwrite_line(g:SemanticGraph,s:Ref,ctx:ConfigReadFrame)->Option<ConfigWri
     let kind=ast_kind(g.files,right)
     let value=if one_of(["true","false"],kind){kind}else{cr_bool(g,right,ctx)?}
     let text=if value=="true"||value=="false"{"\"$value\""}else{"if $value { \"true\" } else { \"false\" }"}
-    .Some(ConfigWriteLine{left,line:"host.set_setting(ID, \"${p.key}\", $text);"})
+    .Some(ConfigWriteLine{left,line:"host.set_setting(ID, \"${p.key}\", $text);",graph:graph_id is .Some(_)})
 }
 priv fn cwrite_save(g:SemanticGraph,s:Ref,schema:ConfigOwnedSchema)->bool{
     if ast_kind(g.files,s)!="expression_statement"{return false}
     let ns=ast_named(g.files,s)
-    ns.len()==1&&ca_static_call(g,ns[0],schema.save)
+    ns.len()==1&&(ca_optional_static_call(g,ns[0],schema.save)||(schema.nested is .None&&schema.direct&&cr_direct_save(g,ns[0],g.classes[schema.root])))
 }
-priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteInstaller,writes:Vec<Ref>)->bool{
+priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteInstaller,writes:Vec<Ref>,graph_writes:u64)->bool{
     let init_writes=0u64;let actual_writes=0u64
     for u in collect_field_uses(g){
         let f=g.fields[u.field]
@@ -65,11 +73,11 @@ priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteIns
             return false
         }
     }
-    if (inst.slot is .Some(_)&&init_writes!=1u64)||(inst.slot is .None&&init_writes!=0u64)||actual_writes!=writes.len(){return false}
+    if (inst.slot is .Some(_)&&init_writes!=1u64)||(inst.slot is .None&&init_writes!=0u64)||actual_writes!=graph_writes{return false}
     let saves=0u64
     for call in collect_calls(g){
-        if call.method==.Some(schema.get)&&inst.right!=.Some(call.at)&&!node_inside(g,call.at,inst.callback.body){return false}
-        if call.method==.Some(schema.save){
+        if ca_method_matches(schema.get,call.method)&&inst.right!=.Some(call.at)&&!node_inside(g,call.at,inst.callback.body){return false}
+        if cr_source_save(g,schema,call){
             if !node_inside(g,call.at,inst.callback.body){return false}
             saves+=1
         }
@@ -82,9 +90,8 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
     let schema=ca_schema(g,root)?
     let inst=cwrite_installer(g,root,schema,route)?
     let cb=inst.callback.clone();let extras=cr_extras(g,schema)?
-    // An uninitialized slot cannot match a real field ID. Registration-only
-    // mode can therefore use only the exact standard holder/getter route.
-    let ctx=ConfigReadFrame{schema:schema.clone(),owner:inst.owner,slot:inst.slot??g.fields.len(),extras:extras.clone()}
+    // Registration-only uses only the exact standard holder/getter.
+    let ctx=ConfigReadFrame{schema:schema.clone(),owner:inst.owner,slot:inst.slot,extras:extras.clone()}
     let body=ast_named(g.files,cb.body)
     if body.len()==0||body.len()>32{return .None}
     let prefix:Vec<str>=[];let prefix_count=0u64;let start=0u64
@@ -99,7 +106,7 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
     if start>=body.len(){return .None}
     let horizon=prefix.clone();let sunrise=prefix.clone()
     let source:Vec<str>=[];let barriers:Vec<str>=[]
-    let writes:Vec<Ref>=[];let count=prefix_count
+    let writes:Vec<Ref>=[];let graph_writes=0u64;let count=prefix_count
     let unconditional=false;let saved=false
     let save_at:Option<u64>=.None;let save_todo:Vec<str>=[]
     for i in start..body.len(){
@@ -131,7 +138,7 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
                 if !last||writes.len()!=0||!cwrite_save(g,ss[1],schema){return .None}
                 saved=true;count+=1
             }else if last{return .None}
-            writes.push(w.left)
+            writes.push(w.left);if w.graph{graph_writes+=1}
             horizon.push("if $cond {");horizon.push("    ${w.line}")
             if ss.len()==2{
                 save_at=.Some(horizon.len());save_todo=indent_lines(prefix_todo(ast_text(g.files,ss[1])))
@@ -143,9 +150,9 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
         }
         if last||saved{return .None}
         let w=cwrite_line(g,s,ctx)?
-        horizon.push(w.line.clone());writes.push(w.left);count+=1;unconditional=true
+        horizon.push(w.line.clone());writes.push(w.left);if w.graph{graph_writes+=1};count+=1;unconditional=true
     }
-    if !saved||writes.len()==0||!cwrite_uses(g,schema,inst,writes){return .None}
+    if !saved||writes.len()==0||!cwrite_uses(g,schema,inst,writes,graph_writes){return .None}
     // Independent exact projection of the same typed hook with its one
     // Java save still a TODO. Used only for root-only partial conversion.
     let at=save_at?

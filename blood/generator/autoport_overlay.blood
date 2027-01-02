@@ -1,0 +1,70 @@
+namespace generator
+
+priv fn overlay_label(mixed:bool)->str {
+    if mixed {"strict_fabric_guarded_nonanimated_overlay_and_literal_chat_v1"}else{"strict_fabric_guarded_nonanimated_literal_overlay_v1"}
+}
+priv fn overlay_lines(c:JavaCompleteCert,sunrise:bool=false)->Vec<str> {
+    let lines:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
+    for i in 0..c.messages.len() {
+        let m=toml_str(c.messages[i])
+        if c.overlay[i] {
+            // Only the exact source/JVM nonanimated Gui.hud call can be
+            // adapted. The official Sunrise SDK preserves the explicit false.
+            lines.push(if sunrise {"let _ = host.set_overlay_message(Text::literal($m), false);"}else{"let _ = host.show_action_bar(Text::literal($m));"})
+        }else{lines.push("let _ = host.chat_line(Text::literal($m));")}
+    }
+    lines
+}
+priv fn certified_overlay_dispatch(c:JavaCompleteCert,ast:java_coverage.OverlayFabricCertificate,graph:semantic.SemanticEmit,converted:converter.Converted,target:AutoportTarget)->Vec<str> fails {Invalid} {
+    let total=c.messages.len()+2u64
+    if graph.source_game!=target.game||graph.recognized!=1||graph.emitted!=1||graph.statements!=total||graph.converted!=total||graph.kept!=0||!graph.gaps.is_empty()||!graph.hud_bindings.is_empty()||!graph.variables.is_empty()||!graph.state_variables.is_empty()||!graph.client_prefixes.is_empty()||graph.callback_bindings.len()!=1||!graph.key_bindings.is_empty()||!graph.keys.is_empty()||graph.key_defaults.keys_cloned().len()!=0||graph.key_ids.keys_cloned().len()!=0||graph.hooks.keys_cloned()!=["client_tick_post"]||graph.sunrise.keys_cloned().len()!=0 {fail Invalid{message:"Independent semantic overlay inventory incomplete"}}
+    if converted.statements!=total||converted.converted!=total||converted.kept!=0||!converted.warnings.is_empty()||!converted.variables.is_empty()||!converted.settings.is_empty()||converted.classes.files.len()!=0||converted.classes.keeps||converted.classes.draws||converted.classes.statements!=0||converted.classes.methods!=0||converted.classes.left!=0||!converted.keys.is_empty()||converted.key_ids.keys_cloned().len()!=0||converted.key_defaults.keys_cloned().len()!=0||converted.resource_fragments.len()!=0||converted.hooks.keys_cloned()!=["client_tick_post"] {fail Invalid{message:"Established converter did not fully emit certified overlay effects"}}
+    let cb=graph.callback_bindings[0]
+    if cb.registration.file!=ast.registration.file||cb.registration.node!=ast.registration.node||cb.installer_owner!=c.class_name||cb.installer_name!="onInitializeClient"||cb.callback_file!=c.source_path||cb.callback_method is .Some||cb.callback_owner!=""||cb.callback_name!=""||cb.hook!="client_tick_post"||cb.roles!=["client"] {fail Invalid{message:"Overlay semantic callback identity differs from independently certified source"}}
+    let expected=overlay_lines(c)
+    let blocks=graph.hooks.get_cloned("client_tick_post")??[];let lexical=converted.hooks.get_cloned("client_tick_post")??[]
+    if blocks.len()!=1||lexical.len()!=1||blocks[0].file!=c.source_path||lexical[0].file!=c.source_path||blocks[0].lines!=expected||lexical[0].lines!=expected||graph.tick_dispatch.keys_cloned()!=["client_tick_post"]||graph.sunrise_tick_dispatch.keys_cloned()!=["client_tick_post"]||graph.tick_dispatch.get_cloned("client_tick_post")!=.Some(expected.clone())||graph.sunrise_tick_dispatch.get_cloned("client_tick_post")!=.Some(expected.clone()) {fail Invalid{message:"Exact semantic graph and established converter overlay effect order differs from source"}}
+    // The established local converter deliberately has a Sunrise TODO for
+    // this previously unsupported host call. Account for each one by its
+    // exact independently parsed source span; nothing from the TODO is emitted.
+    // All other Sunrise body lines and the entire raw Horizon body must match.
+    let gaps:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
+    if ast.effect_sources.len()!=c.messages.len(){fail Invalid{message:"Missing exact independently parsed overlay source spans"}}
+    for i in 0..c.messages.len() {
+        if c.overlay[i] {
+            for line in ast.effect_sources[i].lines(){gaps.push("// TODO (Java): ${line.trim()}")}
+        }else{gaps.push(expected[i+3u64].clone())}
+    }
+    let alternate=converted.sunrise.get_cloned("client_tick_post")??[]
+    if converted.sunrise.keys_cloned()!=["client_tick_post"]||alternate.len()!=1||alternate[0].file!=c.source_path||alternate[0].lines!=gaps {fail Invalid{message:"Existing converter Sunrise gap is not exactly the independently certified overlay source spans"}}
+    if target.target=="sunrise"{overlay_lines(c,true)}else{blocks[0].lines.clone()}
+}
+priv fn overlay_source_rust(target:AutoportTarget,lines:[str])->str {
+    let code="// Automatically emitted from fully certified nonanimated Java Hud overlay source via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, Text};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${target.target}_mod]\nimpl Hooks for AutoportMod {\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n"
+    for line in lines {code.push("        $line\n")}
+    code.push("    }\n}\n");code
+}
+priv fn prepare_complete_overlay(target:AutoportTarget,ex:zip.Archive,original:zip.Archive,source:zip.Archive,mut exl:hopper.limits.Limits,mut jl:hopper.limits.Limits,mut sl:hopper.limits.Limits,root:std.json.DocNode,p:CertifiedCodeInputs,c:JavaCompleteCert,text:str)->AutoportPackage needs {java_ast.ParserC} fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:c.source_path.clone(),text:text.clone()}]
+    let ast=match java_coverage.certify_fabric_overlay(files){.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native overlay AST coverage refused: ${e.message}"}}
+    if ast.class_name!=c.class_name||ast.class_path!=c.class_path||ast.source_path!=c.source_path||ast.overlay!=c.overlay||ast.messages!=c.messages||ast.coverage.profile!="fabric.guarded-nonanimated-overlay.v1"||!ast.coverage.source_complete||ast.coverage.files.len()!=1||ast.coverage.claims.len()!=ast.coverage.files[0].nodes||ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {fail Invalid{message:"Independent overlay AST coverage identity differs"}}
+    let report=doc_checked(export_member(ex,"report.json",mut exl,4*1024*1024)?,4*1024*1024)?
+    let mixed=c.overlay.contains(false)
+    check_autoport_scan(report.root(),target,false,1,false,false,true,mixed)?
+    let class_file="${c.class_path}.class"
+    certify_original_class(export_member(original,class_file,mut jl,1_048_576)?,c)?
+    let identity=verify_certified_code_inventory(target,ex,original,source,mut exl,mut jl,mut sl,root,p,c.class_name,[class_file],[c.source_path.clone()])?
+    exl.check()?;jl.check()?;sl.check()?
+    let graph=match semantic.emit_sources_for_game(files,target.game){.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native semantic overlay graph failed: $e"}}
+    let converted=converter.convert([converter.JavaFile{path:c.source_path.clone(),text:text.clone()}])
+    let lines=certified_overlay_dispatch(c,ast,graph,converted,target)?
+    let cert=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:p.jar_digest.clone(),source_archive_sha512:p.source_digest.clone(),modrinth_url:p.mod_url.clone(),source_url:p.source_url.clone(),source_files:[c.source_path.clone()],source_class:c.class_name.clone(),certification:overlay_label(mixed),source_bytecode_verified:true,converter_statements:graph.statements,converter_converted:graph.converted,converter_kept:graph.kept,converter_generic_complete:graph.complete,missing:[],complete:true,sdk_compilation_verified:false}
+    let credits="Certified whole-source Java nonanimated Hud overlay port of ${identity.name} ${identity.version}, ${p.mod_url}. Original MIT notices retained."
+    let manifest=autoport_manifest(target,identity.id,identity.name,identity.version,identity.authors,credits,"Automatically converted certified nonanimated client-tick overlay source. SDK build and gameplay are separate.")?
+    let cargo=cargo_toml(identity.id,identity.name,"MIT",target.target,false)?.replace("version = \"0.1.0\"","version = ${toml_str(identity.version)}").replace("publish = false","publish = false\nbuild = false")
+    let provenance="Verified original JAR SHA-512: ${p.jar_digest}\nIndependently supplied source ZIP SHA-512: ${p.source_digest}\nSource URL: ${p.source_url}\nReported tree ref: ${p.ref_name}\nComplete lexical and independent Java AST source coverage; exact original JVM client GUI/Hud field references, literal Component construction, false animation flag, ordered direct overlay and optional local-chat effects after one local-player guard. Independent semantic graph and established local converter agree on exact raw order. Official Horizon show_action_bar and Sunrise set_overlay_message(..., false) preserve the nonanimated local replacement operation; these are separate from chat history. Stock SDK compilation and gameplay remain separate.\nOriginal Fabric metadata (not loaded by native SDK):\n${std.bytes.to_str(identity.metadata)?}\n"
+    provenance.push(local_analysis_provenance(report.root(),root,p.source_digest)?)
+    let readme="# Certified nonanimated client overlay port\n\nWhole source and original JVM certified. Ordinary Rust source preserves guarded local nonanimated action-bar replacement and optional literal chat effects in original order. Raw source candidate still requires actual stock SDK check/build/API-use evidence before installation. No embedded binary or gameplay claim.\n"
+    let members:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",overlay_source_rust(target,lines)),File{path:"LICENSE",bytes:identity.license.clone()},File{path:"NOTICE-Source-MIT.txt",bytes:identity.source_license.clone()},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(cert)),text_file("README.md",readme)]
+    AutoportPackage{bytes:zip_stored(members)?,certificate:cert}
+}

@@ -3,7 +3,7 @@ namespace converter
 // A small structural Brigadier translator. The parser must consume the entire registration
 // and every action before emitting runnable Rust. Unknown branches are not executed.
 priv struct CmdPart {name:str, kind:str="",java_type:str="",lo:Option<str>=.None,hi:Option<str>=.None,bound_source:str="",trusted:bool=false}
-priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0,method_ref:Option<Range>=.None,superseded:u64=0,superseded_seen:u64=0}
+priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0,requires_exact:bool=false,method_ref:Option<Range>=.None,superseded:u64=0,superseded_seen:u64=0}
 priv struct CmdCode {register:Vec<str>=[],run:Vec<str>=[],sunrise:Vec<str>=[],seen:u64=0,done:u64=0}
 priv fn valid_word(w:str)->bool{
     if w.len()==0{return false}
@@ -175,7 +175,7 @@ priv fn command_true_requirement(ts:Vec<Token>,p:Listener)->bool{
     (p.b==p.a+1&&t(ts,p.a)=="true")||
     (p.b==p.a+3&&t(ts,p.a)=="return"&&t(ts,p.a+1)=="true"&&t(ts,p.a+2)==";")
 }
-priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Option<Range>,inherited_true:u64,mut found:Vec<Usage>,depth:u64)->bool{
+priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Option<Range>,inherited_true:u64,inherited_exact:bool,mut found:Vec<Usage>,depth:u64)->bool{
     if depth>=16||found.len()>=128{return false}
     let before=found.len()
     let pair=part_at(ts,a,b)
@@ -186,7 +186,8 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Opti
     let i=after
     let requirement=inherited
     let true_count=inherited_true
-    let local_requirement=false
+    let exact_requirement=inherited_exact
+    let local_requirement:Option<Range>=.None
     let chain:Vec<(str,Range,u64)>=[] 
     while i<b{
         if i+2>=b||t(ts,i)!="."||t(ts,i+2)!="("{return false}
@@ -196,18 +197,23 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Opti
         if args.len()!=1{return false}
         let method=t(ts,i+1)
         if method=="requires"{
-            if local_requirement{return false}
             let r=args[0]
-            let .Some(pred)=lambda(ts,r.a,r.b) else{return false}
-            if pred.params.len()!=1u64||!ident(pred.params[0]){return false}
-            if command_true_requirement(ts,pred){
+            let pred=lambda(ts,r.a,r.b)
+            let simple_true=if pred is .Some(p){p.params.len()==1u64&&ident(p.params[0])&&command_true_requirement(ts,p)}else{false}
+            let repeated=local_requirement is .Some
+            // Keep the legacy direct literal-true case unchanged. Every
+            // newly admitted expression and all repeated predicates need
+            // actual builder/owner/source authority and pure constant truth.
+            if local_requirement is .Some(previous)&&!cmd_requirement_true(ts,previous,parts){return false}
+            let new_true=if !simple_true||repeated{cmd_requirement_true(ts,r,parts)}else{false}
+            if simple_true&&!repeated||new_true{
                 let .Some(builder)=command_call(ts,a,b) else{return false}
                 if !recognized_builder(ts,builder,false){return false}
                 true_count+=1u64
-            }
-            else if requirement is .None&&compact(ts,pred.a,pred.b)=="${pred.params[0]}.getPlayer()!=null"{requirement=.Some(Range{a:i+2u64,b:close+1u64})}
+                if new_true{exact_requirement=true}
+            }else if !repeated&&requirement is .None&&pred is .Some(p)&&p.params.len()==1u64&&ident(p.params[0])&&compact(ts,p.a,p.b)=="${p.params[0]}.getPlayer()!=null"{requirement=.Some(Range{a:i+2u64,b:close+1u64})}
             else{return false}
-            local_requirement=true
+            local_requirement=.Some(r)
         }else if method=="then"||method=="executes"{chain.push((method,args[0],close+1u64))}
         else{return false}
         i=close+1u64
@@ -215,20 +221,20 @@ priv fn collect_usage(ts:Vec<Token>,a:u64,b:u64,path:Vec<CmdPart>,inherited:Opti
     let seen=false
     for item in chain{
         if item.0=="then"{
-            if !collect_usage(ts,item.1.a,item.1.b,parts,requirement,true_count,mut found,depth+1u64){return false}
+            if !collect_usage(ts,item.1.a,item.1.b,parts,requirement,true_count,exact_requirement,mut found,depth+1u64){return false}
         }else{
             if seen{return false};seen=true
             let l=lambda(ts,item.1.a,item.1.b)
             if l is .Some(listener){
                 if listener.params.len()!=1u64{return false}
                 // Preserve the full builder chain so a trailing requires is not lost.
-                let finish=if local_requirement{b}else{item.2}
-                found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:finish},requires_player:requirement,requires_true:true_count})
+                let finish=if local_requirement is .Some{b}else{item.2}
+                found.push(Usage{parts:parts.clone(),exec:listener.clone(),original:Range{a,b:finish},requires_player:requirement,requires_true:true_count,requires_exact:exact_requirement})
             }else if command_reference_shape(ts,item.1){
-                let finish=if local_requirement{b}else{item.2}
+                let finish=if local_requirement is .Some{b}else{item.2}
                 // Even an unresolved reference reserves its original usage.
                 // Action resolution happens before routing and omissions.
-                found.push(Usage{parts:parts.clone(),exec:Listener{params:[],a:item.1.a,b:item.1.b},original:Range{a,b:finish},requires_player:requirement,requires_true:true_count,method_ref:.Some(item.1)})
+                found.push(Usage{parts:parts.clone(),exec:Listener{params:[],a:item.1.a,b:item.1.b},original:Range{a,b:finish},requires_player:requirement,requires_true:true_count,requires_exact:exact_requirement,method_ref:.Some(item.1)})
             }else{return false}
         }
     }
@@ -417,7 +423,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         let close=ts[i+3].pair
         if close>=l.b{return .None}
         let args=split_args(ts,i+4,close)
-        if args.len()!=1||!collect_usage(ts,args[0].a,args[0].b,[],.None,0u64,mut found,0){return .None}
+        if args.len()!=1||!collect_usage(ts,args[0].a,args[0].b,[],.None,0u64,false,mut found,0){return .None}
         if close+1==l.b{i=close+1}
         else if t(ts,close+1)==";"{i=close+2}
         else{return .None}
@@ -425,6 +431,9 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
     if found.len()==0{return .None}
     let found=cmd_duplicate_paths(ts,found)
     let typed=command_typed_routes(ts,found)
+    // New predicate erasure is never allowed on the approximate raw
+    // matcher or a partly supported root. Preserve the entire callback.
+    for j in 0u64..found.len(){if found[j].requires_exact&&(!typed[j]||s.contains("\\u")){return .None}}
     let (blocked,sunrise_overlap)=command_blocked(ts,found,typed)
     let sunrise_case_roots=command_sunrise_case_roots(found)
     // Keep the complete original registration and its surrounding authority

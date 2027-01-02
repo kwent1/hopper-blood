@@ -1,0 +1,21 @@
+namespace generator
+priv fn overlay_fixture()->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { @Override public void onInitializeClient(){ ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return; client.gui.hud.setOverlayMessage(Component.literal(\"first\"),false); client.player.sendSystemMessage(Component.literal(\"chat\")); client.gui.hud.setOverlayMessage(Component.literal(\"second\"), false); }); } }"
+}
+test "certified nonanimated overlay lexical AST semantic and established converter source order" {
+    provide {java_ast.ParserC} {
+        let text=overlay_fixture();let path="src/main/java/demo/Main.java";let c=certify_java_source(path,text,false,false,false,true)?
+        assert c.overlay==[true,false,true]&&c.messages==["first","chat","second"]
+        let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
+        let .Ok(ast)=java_coverage.certify_fabric_overlay(files) else{assert false;return}
+        let old=converter.convert([converter.JavaFile{path:path.clone(),text:text.clone()}])
+        let .Ok(horizon)=semantic.emit_sources_for_game(files,"26.4.1") else{assert false;return}
+        let .Ok(sunrise)=semantic.emit_sources_for_game(files,"26.3") else{assert false;return}
+        assert certified_overlay_dispatch(c,ast,horizon,old,autoport_target("horizon")?)?==overlay_lines(c)
+        assert certified_overlay_dispatch(c,ast,sunrise,old,autoport_target("sunrise")?)?==overlay_lines(c,true)
+        assert (try certify_java_source(path,text)) is .Err
+        for bad in [text.replace("false","true"),text.replace("gui.hud","gui"),text.replace("==null","!=null"),text.replace("END_CLIENT_TICK","START_CLIENT_TICK"),text.replace("client.gui.hud","client.player")]{
+            assert (try certify_java_source(path,bad,false,false,false,true)) is .Err
+        }
+    }
+}

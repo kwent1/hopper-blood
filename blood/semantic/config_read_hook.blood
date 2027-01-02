@@ -12,7 +12,7 @@ pub struct ConfigReadProof{
     pub file:str,pub hook:str,pub root:str,pub options:Vec<ConfigAliasOption>,pub extras:Vec<ConfigReadExtra>,
     pub prefix:Vec<str>,pub todo:Vec<str>,pub horizon:Vec<str>,pub sunrise:Vec<str>,pub statements:u64
 }
-priv struct ConfigReadFrame{schema:ConfigOwnedSchema,owner:u64,slot:u64,extras:Vec<ConfigReadExtra>}
+priv struct ConfigReadFrame{schema:ConfigOwnedSchema,owner:u64,slot:Option<u64>,extras:Vec<ConfigReadExtra>}
 
 priv fn cr_root_extra(g:SemanticGraph,f:FieldInfo)->Option<ConfigReadExtra>{
     if !f.modifiers.contains("public")||f.modifiers.contains("static")||f.modifiers.contains("final")||
@@ -75,20 +75,36 @@ priv fn cr_getter_field(g:SemanticGraph,c:ClassInfo,m:MethodInfo)->Option<u64>{
 // receiver has no ordinary Java source method signature. Admit only the
 // real imported standard chain and exact root class literal, not an unknown
 // external method merely returning a similarly named type.
+priv fn cr_standard_holder(g:SemanticGraph,r:Ref,root:ClassInfo)->bool{
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="method_invocation"||named(g,n,"name")!="getConfigHolder"{return false}
+    let .Some(qual)=object_of(g,n) else{return false}
+    if !canonical_qualifier(g,qual,"me.shedaniel.autoconfig.AutoConfig")||
+        !ca_import(g,n.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return false}
+    let args=args_of(g,n)
+    args.len()==1&&ca_class_literal(g,args[0],root)
+}
 priv fn cr_holder(g:SemanticGraph,r:Ref,root:ClassInfo)->bool{
     let n=ca_unwrap(g,r)
     if ast_kind(g.files,n)!="method_invocation"||named(g,n,"name")!="getConfig"||args_of(g,n).len()!=0{return false}
     let .Some(holder)=object_of(g,n) else{return false}
-    if ast_kind(g.files,holder)!="method_invocation"||named(g,holder,"name")!="getConfigHolder"{return false}
-    let .Some(qual)=object_of(g,holder) else{return false}
-    if !canonical_qualifier(g,qual,"me.shedaniel.autoconfig.AutoConfig")||
-        !ca_import(g,n.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return false}
-    let args=args_of(g,holder)
-    args.len()==1&&ca_class_literal(g,args[0],root)
+    cr_standard_holder(g,holder,root)
+}
+priv fn cr_direct_save(g:SemanticGraph,r:Ref,root:ClassInfo)->bool{
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="method_invocation"||named(g,n,"name")!="save"||args_of(g,n).len()!=0{return false}
+    let .Some(holder)=object_of(g,n) else{return false}
+    cr_standard_holder(g,holder,root)
+}
+priv fn cr_source_save(g:SemanticGraph,schema:ConfigOwnedSchema,call:CallInfo)->bool{
+    if ca_method_matches(schema.save,call.method){return true}
+    // The exact standard holder call inside a proved wrapper is the
+    // implementation of that wrapper, not a second source save.
+    !ca_method_matches(schema.save,call.caller)&&cr_direct_save(g,call.at,g.classes[schema.root])
 }
 priv fn cr_root(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->bool{
     let n=ca_unwrap(g,r)
-    if resolved_field(g,n)==.Some(ctx.slot){
+    if ctx.slot is .Some(slot)&&resolved_field(g,n)==.Some(slot){
         // Unqualified local-shadowed names fail resolved_field. Explicit
         // static qualification must denote the exact installer class,
         // never an object-qualified static access that evaluates a receiver.
@@ -99,7 +115,7 @@ priv fn cr_root(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->bool{
         return false
     }
     if ast_kind(g.files,n)!="method_invocation"{return false}
-    ca_static_call(g,n,ctx.schema.get)||cr_holder(g,n,g.classes[ctx.schema.root])
+    ca_optional_static_call(g,n,ctx.schema.get)||cr_holder(g,n,g.classes[ctx.schema.root])
 }
 priv fn cr_hud(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->bool{
     let .Some(nested)=ctx.schema.nested else{return false}
@@ -249,7 +265,8 @@ priv fn cr_install(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route
     let f=g.fields[slot]
     if f.owner!=reg.owner||f.ty.class_id!=.Some(root.id)||f.ty.dimensions!=0||
         !f.modifiers.contains("private")||!f.modifiers.contains("static")||f.modifiers.contains("final")||
-        f.modifiers.contains("volatile")||f.modifiers.contains("transient")||f.annotations.len()!=0||!ca_static_call(g,right,schema.get){return .None}
+        f.modifiers.contains("volatile")||f.modifiers.contains("transient")||f.annotations.len()!=0||
+        !(ca_optional_static_call(g,right,schema.get)||(schema.nested is .None&&schema.direct&&cr_holder(g,right,root))){return .None}
     if ast_kind(g.files,left)!="identifier"{
         if ast_kind(g.files,left)!="field_access"||receiver_class_name(g,object_of(g,left)?)!=.Some(reg.owner){return .None}
     }
@@ -290,20 +307,42 @@ priv fn cr_installed_uses(g:SemanticGraph,schema:ConfigOwnedSchema,installed:Con
     }
     if writes!=1{return false}
     for call in collect_calls(g){
-        if call.method==.Some(schema.get)&&call.at!=right&&!node_inside(g,call.at,cb.body){return false}
-        if call.method==.Some(schema.save){return false}
+        if ca_method_matches(schema.get,call.method)&&call.at!=right&&!node_inside(g,call.at,cb.body){return false}
+        if cr_source_save(g,schema,call){return false}
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
         if ca_unexpected_nested_alloc(g,schema,call){return false}
     }
     true
 }
 
+priv fn cr_registered_read_uses(g:SemanticGraph,schema:ConfigOwnedSchema,reg:ConfigRegisteredInstaller)->bool{
+    // Registration-only flat reads cannot access a retained owner field.
+    // The exact standard getter chain is validated at the expression site.
+    if schema.nested is .Some(_)||!schema.direct{return false}
+    for u in collect_field_uses(g){
+        let f=g.fields[u.field]
+        if f.owner==reg.owner{return false}
+        if ca_schema_owner(schema,f.owner){
+            if !node_inside(g,u.at,reg.callback.body)||!one_of(["read","possible_receiver_effect"],u.access){return false}
+        }
+    }
+    for call in collect_calls(g){
+        if ca_method_matches(schema.get,call.method)&&!node_inside(g,call.at,reg.callback.body){return false}
+        if cr_source_save(g,schema,call){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
+        if ca_unexpected_nested_alloc(g,schema,call){return false}
+    }
+    true
+}
 priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadProof>{
     let schema=ca_schema(g,root)?
-    let installed=cr_install(g,root,schema,route)?
+    let installed=cr_install(g,root,schema,route)
+    let registered:Option<ConfigRegisteredInstaller>=if installed is .None&&schema.nested is .None&&schema.direct{cr_registered(g,root,schema,route,2u64)}else{.None}
     let extras=cr_extras(g,schema)?
-    let cb=installed.callback.clone()
-    let ctx=ConfigReadFrame{schema:schema.clone(),owner:installed.owner,slot:installed.slot,extras:extras.clone()}
+    let cb:Listener=if installed is .Some(p){p.callback.clone()}else{(registered?).callback.clone()}
+    let owner=if installed is .Some(p){p.owner}else{(registered?).owner}
+    let slot:Option<u64>=if installed is .Some(p){.Some(p.slot)}else{.None}
+    let ctx=ConfigReadFrame{schema:schema.clone(),owner,slot,extras:extras.clone()}
     let body=ast_named(g.files,cb.body)
     if body.len()!=2{return .None}
     // Preserve the actual already-typed player presence guard, and only
@@ -326,7 +365,9 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
     let literal=args_of(g,callargs[0])
     if literal.len()!=1||exact_literal(g,literal[0]) is .None{return .None}
     let chat=game_statement(g,expr[0],cb.env)?
-    if !cr_installed_uses(g,schema,installed){return .None}
+    if installed is .Some(p){
+        if !cr_installed_uses(g,schema,p){return .None}
+    }else if !cr_registered_read_uses(g,schema,registered?){return .None}
     let prefix:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
     let todo=prefix_todo(ast_text(g.files,branch))
     let horizon=prefix.clone();horizon.push("if $cond {");horizon.push("    $chat");horizon.push("}")

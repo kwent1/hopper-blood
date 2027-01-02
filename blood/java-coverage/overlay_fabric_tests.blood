@@ -1,0 +1,15 @@
+namespace java_coverage
+priv fn overlay_ast_fixture()->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { @Override public void onInitializeClient(){ ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return; client.gui.hud.setOverlayMessage(Component.literal(\"first\"),false); client.player.sendSystemMessage(Component.literal(\"chat\")); client.gui.hud.setOverlayMessage(Component.literal(\"second\"), false); }); } }"
+}
+test "certified nonanimated overlay whole AST claims both separate ordered effects" {
+    provide {java_ast.ParserC} {
+        let text=overlay_ast_fixture();let files=key_files(text)
+        let .Ok(c)=certify_fabric_overlay(files) else{assert false;return}
+        let .Ok(ast)=java_ast.parse_project(files) else{assert false;return}
+        assert c.messages==["first","chat","second"]&&c.overlay==[true,false,true]&&c.coverage.source_complete&&c.coverage.claims.len()==ast.files[0].nodes.len()
+        for bad in [text.replace("false","true"),text.replace("gui.hud","gui"),text.replace("==null","!=null"),text.replace("END_CLIENT_TICK","START_CLIENT_TICK"),text.replace("client.gui.hud","client.player"),text.replace("false","!true")] {
+            assert certify_fabric_overlay(key_files(bad)) is .Err(_)
+        }
+    }
+}

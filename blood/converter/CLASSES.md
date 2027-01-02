@@ -766,3 +766,36 @@ original capture 125, its proper-import valid derivative, neighboring
 ambiguous/varargs/virtual/private controls, exact JVM/original Rust/target
 proofs and prior callback graph/frame regression. Pinned SDK typechecks do
 not constitute live gameplay.
+
+### Exact formal identities and hygienic helper frames
+
+A helper's formal argument identity is its exact Java source spelling, not
+the suggested Rust variable name. Distinct Java parameters such as maxFPS and
+max_f_p_s, or host and host_, may normalize to the same spelling. This
+previously caused the entire fixed callback frame to remain Java, although all
+generated frame variables are already disjoint source-call-path/argument-index
+bindings. The parameter proof now rejects actual duplicate source names and
+reserved SDK class/role shadows, but admits distinct formal spellings through
+those hygienic bindings. Every read, mutation, forwarded argument and client
+role is still checked by its exact Java name; nested mutable String, scalar and
+registered boolean-key arguments retain their independent copies and Java
+left-to-right evaluation order.
+
+The historical arity fallback marker is reused for newly admitted formal
+collisions. Previously complete semantic graphs retain their exact reports
+under the same wholly-marked-block and semantic authority checks, while
+mixed callbacks retain already executable independent lines. This is not
+a general caller-local renaming pass; unresolved caller lexical collisions
+and generated binding-name shadowing remain guarded.
+
+Original capture 138 has missing imports in the raw fixture and remains
+unchanged. With the exact required imports it is valid Java, but the original
+Rust converter refuses one normalized-name collision while converting the
+independent separate call. Completing both calls is an explicitly JVM-proven
+extension, not a claim of identical full original behavior. The original
+implemented subset is separately replayed with its isolated valid Java call.
+
+See callback-formal-hygiene-differential-results.json and
+callback-formal-hygiene-original-class-regression-results.json for the
+complete graph, original partial correspondence, exact previous report
+preservation, target SDK checks and refusal controls.

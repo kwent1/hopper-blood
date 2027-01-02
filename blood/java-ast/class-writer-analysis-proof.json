@@ -1,0 +1,55 @@
+{
+  "scope": "Actual original Wave17 full-core Tree-sitter cursor oracle, exact source and vendor hashes verified. Production class_writer_analysis functions copied byte-for-byte, original_ast adapters and native C parser unchanged. Native complete original projection equality; VM pure replay. Owned BTreeSet contents compared to original borrowed sets in sorted order.",
+  "original_receipt": "blood/tools/port-assistant/proof/translator-wave17-proof-summary.json",
+  "original_receipt_sha256": "8c82478ff59876a2225d9ea954c8b662021fde32437d9f75f8670c813c7444fd",
+  "production_source_sha256": "ee0a0942067bf800b908d0d977af333d2f10df15af14193d1973a1077791b20a",
+  "vectors_by_function": {
+    "root": 2471,
+    "change": 2471,
+    "changed": 392,
+    "declared": 196
+  },
+  "comparison_vectors": 5530,
+  "native_assertions": 5614,
+  "vm_assertions": 5558,
+  "checks": [
+    {
+      "stdout": "ok: check\n",
+      "stderr": "",
+      "command": [
+        "--all-errors",
+        "check"
+      ],
+      "mode": "vm"
+    },
+    {
+      "stdout": "ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0\n",
+      "stderr": "",
+      "command": [
+        "test",
+        "--engine",
+        "vm"
+      ],
+      "mode": "vm"
+    },
+    {
+      "stdout": "ok: check\n",
+      "stderr": "",
+      "command": [
+        "--all-errors",
+        "check"
+      ],
+      "mode": "native"
+    },
+    {
+      "stdout": "ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0\n",
+      "stderr": "",
+      "command": [
+        "test",
+        "--engine",
+        "native"
+      ],
+      "mode": "native"
+    }
+  ]
+}

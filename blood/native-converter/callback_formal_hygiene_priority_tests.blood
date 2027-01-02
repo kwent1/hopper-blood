@@ -1,0 +1,14 @@
+namespace hopper.native_converter
+
+test "Native formal hygiene keeps previous complete AST literal frame exactly"{
+    provide {java_ast.ParserC}{
+        let files:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:"package demo;import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;class Main{void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{say(1,2,client);});}private void say(int maxFPS,int max_f_p_s,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+\":\"+max_f_p_s));}}"}]
+        let pure=converter.convert(files)
+        let before=(pure.hooks.get_cloned("client_tick_post")??[])[0]
+        assert pure.converted==2&&arity_whole_fallback_block(before)
+        let .Some(native)=convert_native_request(std.bytes.of_str(std.json.encode(files))) else{assert false;return}
+        let hook=(native.hooks.get_cloned("client_tick_post")??[])[0]
+        assert native.converted==2&&!arity_fallback_block(hook)
+        assert hook.lines==["// say(1,2,client):","{","    let _ = host.chat_line(Text::literal(format!(\"{}{}{}{}\", \"\", 1, \":\", 2)));","}"]
+    }
+}
