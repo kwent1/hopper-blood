@@ -13,7 +13,7 @@ test "Native owned array admits original dynamic local index grouped TODO and co
         let c=array_hook_convert(source)
         assert c.statements==3u64&&c.converted==3u64
         assert c.key_defaults.get_cloned("key.a.go")==.Some("key.keyboard.n")
-        assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==["let n = 1;","let mut items = vec![0; 3];","items[n as usize] = 1;"]
+        assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==["let n = 1;","let mut items = vec![0; 3];","{\n    let at = n as usize;\n    items[at] = 1;\n}"]
     }
 }
 test "Native owned array proves dynamic length and read modification and bool element"{
@@ -21,11 +21,13 @@ test "Native owned array proves dynamic length and read modification and bool el
         let c=array_hook_convert(array_hook_source("int size=3; int n=1; int[] items=new int[size]; items[n]=4; items[n]+=2; items[n]++; if(items[n]==7 && client.isPaused()) return;"))
         assert c.converted==8u64&&c.statements==8u64
         let lines=(c.hooks.get_cloned("client_tick_post")??[])[0].lines
-        assert lines.contains("let mut items = vec![0; size as usize];")&&lines.contains("items[n as usize] += 2;")&&lines.contains("items[n as usize] += 1;")
+        // A simple assignment snapshots the Java index before evaluating its RHS.
+        // Compound assignments still use Rust's matching index evaluation order.
+        assert lines==["let size = 3;","let n = 1;","let mut items = vec![0; size as usize];","{\n    let at = n as usize;\n    items[at] = 4;\n}","items[n as usize] += 2;","items[n as usize] += 1;","if items[n as usize] == 7 && host.is_paused() {","    return;","}"]
         let b=array_hook_convert(array_hook_source("int n=1; boolean[] flags=new boolean[2]; flags[n]=true; if(flags[n] && client.isPaused()) return;"))
         assert b.converted==5u64
         let out=(b.hooks.get_cloned("client_tick_post")??[])[0].lines
-        assert out.contains("let mut flags = vec![false; 2];")&&out.contains("flags[n as usize] = true;")
+        assert out==["let n = 1;","let mut flags = vec![false; 2];","{\n    let at = n as usize;\n    flags[at] = true;\n}","if flags[n as usize] && host.is_paused() {","    return;","}"]
     }
 }
 test "Native owned array merges equal scalar facts from both branches and preserves array reads"{
