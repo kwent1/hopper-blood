@@ -1,4 +1,4 @@
 Workspace {
-    members: ["classfile", "metadata", "checker", "modrinth", "source", "server-data", "abi-contracts", "abi-apps", "cache-apps", "java-ast", "java-coverage", "semantic", "vendor/zip"],
+    members: ["classfile", "metadata", "checker", "modrinth", "source", "server-data", "abi-contracts", "abi-apps", "cache-apps", "java-ast", "java-coverage", "semantic", "vendor/zip", "converter", "native-converter", "java-apps", "network", "projectgen"],
     toolchain: "0.0.29"
 }
