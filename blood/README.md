@@ -1,5 +1,5 @@
-# Hopper Blood — experimental migration (part 2/4)
+# Hopper Blood — experimental migration (part 3/4)
 
-Part 2 adds deterministic Java conversion, typed native converter helpers, project generation and bounded network support on top of the parser/checker foundations from part 1. The full CLI, generator, HTTP/browser entry points and integration checks arrive in part 3. Stock Hopper Rust and mappings remain unchanged.
+Part 3 adds the native CLI, generator, browser, HTTP server, survey adapter and Hopper benchmark harness on top of the parser/checker and converter layers. Stock Rust remains the reference and the standard player-side Horizon/Sunrise compiler. The final part adds the remaining audit, examples and proof corpus and restores the complete documentation.
 
-Blood 0.0.29 is pinned. From `blood/`, run `python3 java-ast/materialize_vendor.py`, `blood pkg fetch`, `blood --frozen --all-errors check`, and `BLOOD_NO_VERDICT_CACHE=1 blood --frozen test`. Unsupported conversion is explicitly incomplete, not a working mod or gameplay parity guarantee.
+Blood 0.0.29 is pinned. From the repository root, use `bash blood/verify.sh` and `bash blood/build.sh`; exact checks and boundaries are documented in the individual package READMEs. Source-only `.hmod`/`.smod` packages do not establish gameplay parity. Partial conversion remains TODO, never silently advertised as complete.

@@ -1,4 +1,9 @@
 Workspace {
-    members: ["classfile", "metadata", "checker", "modrinth", "source", "server-data", "abi-contracts", "abi-apps", "cache-apps", "java-ast", "java-coverage", "semantic", "vendor/zip", "converter", "native-converter", "java-apps", "network", "projectgen"],
+    members: ["native-converter", "apps", "classfile", "metadata", "checker", "converter", "generator", "cli", "server", "modrinth", "source", "server-data", "network", "browser", "java-ast", "java-coverage", "semantic", "java-apps", "abi-contracts", "abi-apps", "starters", "projectgen", "cache-apps", "vendor/zip"],
     toolchain: "0.0.29"
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
 }
