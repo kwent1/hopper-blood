@@ -1,0 +1,24 @@
+namespace converter
+priv fn toggle_overlay_source_test(initial:bool=false)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping KEY=new KeyMapping(\"key.demo.toggle\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static boolean enabled=$initial; @Override public void onInitializeClient(){KeyMappingHelper.registerKeyMapping(KEY);ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;if(KEY.consumeClick()){enabled=!enabled;if(enabled){client.gui.hud.setOverlayMessage(Component.literal(\"ON\"),false);}else{client.gui.hud.setOverlayMessage(Component.literal(\"OFF\"),false);}}});}}"
+}
+test "registered boolean toggle overlay exact legacy state preflight both target bodies" {
+    for initial in [false,true]{
+        let text=toggle_overlay_source_test(initial);let c=convert([JavaFile{path:"src/main/java/demo/Main.java",text:text.clone()}])
+        assert c.converted==7&&c.statements==7&&c.kept==0
+        assert c.variables==[("ENABLED","/// `Main.enabled` in the original.\nstatic ENABLED: AtomicBool = AtomicBool::new($initial);")]
+        let h=tick_lines(c)
+        assert h.contains("    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);")&&h.contains("        let _ = host.show_action_bar(Text::literal(\"ON\"));")
+        let s=(c.sunrise.get_cloned("client_tick_post")??[])[0].lines
+        assert s.contains("    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);")&&s.contains("        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);")&&s.contains("        let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);")
+    }
+}
+test "registered boolean toggle overlay lexical Sunrise explicit import and literal authority" {
+    let text="package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { @Override public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);});}}"
+    let c=convert([JavaFile{path:"Main.java",text:text.clone()}])
+    assert (c.sunrise.get_cloned("client_tick_post")??[])[0].lines.contains("let _ = host.set_overlay_message(Text::literal(\"test\"), false);")
+    for bad in [text.replace("import net.minecraft.network.chat.Component;",""),text.replace("net.minecraft.network.chat.Component","fake.Component"),text.replace("client.gui.hud","other.gui.hud"),text.replace("client.gui.hud","client.gui"),text.replace(",false",",true"),text.replace(",false",",!true"),text.replace("Component.literal(\"test\")","Component.literal(dynamic())")]{
+        let d=convert([JavaFile{path:"Main.java",text:bad.clone()}])
+        for b in d.sunrise.get_cloned("client_tick_post")??[]{assert !std.text.join(b.lines,"\n").contains("host.set_overlay_message(")}
+    }
+}

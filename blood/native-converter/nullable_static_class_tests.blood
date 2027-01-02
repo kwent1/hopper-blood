@@ -1,0 +1,45 @@
+namespace hopper.native_converter
+
+test "Native closed scalar nullable class route completes formerly unresolved exact String methods"{
+    provide {java_ast.ParserC}{
+        let fixtures=[
+            ("static String f(String a){if(a==null)return \"none\";return a;}","Some(a.as_deref().unwrap().to_string())"),
+            ("static String f(int a){String s=a>1?\"b\":null;return s;}","let s: Option<String> = if a > 1 { Some(\"b\".to_string()) } else { None };"),
+            ("static String f(int a){String s=a>1?\"b\":null;if(s==null)return \"none\";return s;}","Some(s.as_deref().unwrap().to_string())"),
+            ("static String f(int a){String s=a>1?(a>2?\"b\":null):\"a\";return s;}","if a > 1 { if a > 2 { Some(\"b\".to_string()) } else { None } } else { Some(\"a\".to_string()) }"),
+            ("static String f(int a){String b=null;if(a>1)b=\"x\";return b;}","b = Some(\"x\".to_string());"),
+            ("static String f(String a){String b=a;b=null;return b;}","let mut b = Some(a.to_string());"),
+            ("static int f(String a){if(a==null)throw new IllegalArgumentException();return a.length();}","a.as_deref().unwrap().encode_utf16().count() as i32"),
+            ("static String f(int a){return a>1?(a>2?\"b\":null):\"a\";}","if a > 1 { if a > 2 { Some(\"b\".to_string()) } else { None } } else { Some(\"a\".to_string()) }")
+        ]
+        for (method,expected) in fixtures{
+            let source="class Demo{$method}"
+            let fs:Vec<converter.JavaFile>=[converter.JavaFile{path:"Demo.java",text:source.clone()}]
+            let before=converter.convert(fs)
+            assert before.classes.files.len()==0u64
+            let actual=convert_native_selected(converter.ParsedRequest{files:fs})
+            assert actual.classes.files.len()==1u64&&actual.classes.methods==1u64&&actual.classes.left==0u64
+            assert actual.classes.files[0].1.contains(expected)
+            assert actual.hooks.keys_cloned().len()==0u64&&actual.converted==0u64
+        }
+    }
+}
+
+test "Native nullable static fallback keeps existing ordinary exact classes and unresolved non-profile classes unchanged"{
+    provide {java_ast.ParserC}{
+        let controls=[
+            "class Demo{static int f(String a){if(a==null)return 0;return a.length();}}",
+            "class Demo{static boolean f(String a){return a!=null&&a.isEmpty();}}",
+            "class Demo{static String f(int a){return a>1?\"b\":null;}}",
+            "class Demo{static String f(String a){if(a==null)return other(a);return a;}}",
+            "class Demo{String f(String a){if(a==null)return \"none\";return a;}}",
+            "class Demo{static String f(String a){if(a==null){a=\"x\";}return a;}}"
+        ]
+        for source in controls{
+            let fs:Vec<converter.JavaFile>=[converter.JavaFile{path:"Demo.java",text:source.clone()}]
+            let before=converter.convert(fs)
+            let actual=convert_native_selected(converter.ParsedRequest{files:fs})
+            assert std.json.encode(before)==std.json.encode(actual)
+        }
+    }
+}

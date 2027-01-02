@@ -1,0 +1,291 @@
+{
+  "scope": "Actual release common native converter, original Rust raw hooks/state exact; pinned Sunrise local Hud literal false correction and strict receiver/import/flag authority. Existing generic raw key selector is adapted in project/source generator. No stock or gameplay claim from this proof alone.",
+  "sha256": "599f70da7013710d015de8e56b3cf2b7f6ff96b0e1941019faae51d775deee9f",
+  "authority_cases": [
+    {
+      "case": "valid",
+      "adapted": true,
+      "sunrise": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "let _ = host.set_overlay_message(Text::literal(\"test\"), false);"
+      ],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "let _ = host.show_action_bar(Text::literal(\"test\"));"
+      ]
+    },
+    {
+      "case": "no-component-import",
+      "adapted": false,
+      "sunrise": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "let _ = host.show_action_bar(Text::literal(\"test\"));"
+      ]
+    },
+    {
+      "case": "wrong-component-import",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ]
+    },
+    {
+      "case": "foreigner",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): other.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ]
+    },
+    {
+      "case": "old-gui",
+      "adapted": false,
+      "sunrise": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.setOverlayMessage(Component.literal(\"test\"),false);"
+      ],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "let _ = host.show_action_bar(Text::literal(\"test\"));"
+      ]
+    },
+    {
+      "case": "animated",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),true);"
+      ]
+    },
+    {
+      "case": "computed-flag",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),!true);"
+      ]
+    },
+    {
+      "case": "dynamic-message",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(dynamic()),false);"
+      ]
+    },
+    {
+      "case": "start-phase",
+      "adapted": false,
+      "sunrise": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "let _ = host.show_action_bar(Text::literal(\"test\"));"
+      ]
+    },
+    {
+      "case": "missing-event-import",
+      "adapted": false,
+      "sunrise": [],
+      "raw": []
+    },
+    {
+      "case": "foreign-event-import",
+      "adapted": false,
+      "sunrise": [],
+      "raw": []
+    },
+    {
+      "case": "shadowed-event",
+      "adapted": false,
+      "sunrise": [],
+      "raw": []
+    },
+    {
+      "case": "shadowed-component",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "// TODO (Java): Object Component=null;",
+        "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ]
+    },
+    {
+      "case": "shadowed-client",
+      "adapted": false,
+      "sunrise": [],
+      "raw": [
+        "// TODO (Java): if(client.player==null)return;client=other;client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+      ]
+    }
+  ],
+  "original_raw_cases": [
+    {
+      "fixture": "toggle-max-z",
+      "target": "horizon",
+      "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"mode\") {",
+        "    ACTIVE_FLAG.store(!ACTIVE_FLAG.load(Relaxed), Relaxed);",
+        "    if ACTIVE_FLAG.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"\"), false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "fixture": "toggle-max-z",
+      "target": "sunrise",
+      "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"mode\") {",
+        "    ACTIVE_FLAG.store(!ACTIVE_FLAG.load(Relaxed), Relaxed);",
+        "    if ACTIVE_FLAG.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"\"), false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "fixture": "toggle-off-o",
+      "target": "horizon",
+      "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"toggle\") {",
+        "    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);",
+        "    if ENABLED.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "fixture": "toggle-off-o",
+      "target": "sunrise",
+      "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"toggle\") {",
+        "    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);",
+        "    if ENABLED.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "fixture": "toggle-on-a",
+      "target": "horizon",
+      "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"invert\") {",
+        "    FEATURE_ON.store(!FEATURE_ON.load(Relaxed), Relaxed);",
+        "    if FEATURE_ON.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"enabled\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"disabled\"), false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "fixture": "toggle-on-a",
+      "target": "sunrise",
+      "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+      "raw_hooks_exact": true,
+      "state_declaration_exact": true,
+      "converted": 7,
+      "sunrise_raw_overlay_correction": [
+        "if host.local_player().is_none() {",
+        "    return;",
+        "}",
+        "if host.consume_click(ID, \"invert\") {",
+        "    FEATURE_ON.store(!FEATURE_ON.load(Relaxed), Relaxed);",
+        "    if FEATURE_ON.load(Relaxed) {",
+        "        let _ = host.set_overlay_message(Text::literal(\"enabled\"), false);",
+        "    } else {",
+        "        let _ = host.set_overlay_message(Text::literal(\"disabled\"), false);",
+        "    }",
+        "}"
+      ]
+    }
+  ]
+}

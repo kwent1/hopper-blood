@@ -1,0 +1,787 @@
+{
+  "scope": "Exact directly registered Fabric client tick Runnable helper scopes and the original inline current-client contract. JDK inline model asserts the thread; no arbitrary scheduling or actual game runtime claim.",
+  "native_binary_sha256": "599f70da7013710d015de8e56b3cf2b7f6ff96b0e1941019faae51d775deee9f",
+  "previous_binary_sha256": "1b69526097f4b96c190a0fc0e2f7e14a5f267f74ccbe467a2428a0cd91011a41",
+  "original_binary_sha256": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+  "cases": {
+    "capture122_expression": {
+      "before": 0,
+      "after": 3,
+      "statements": 3,
+      "original": 3,
+      "original_statements": 3,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:Hi",
+        "tick:1",
+        "chat:Hi",
+        "tick:2",
+        "chat:Hi",
+        "tick:3",
+        "chat:Hi"
+      ],
+      "trace_sha256": "0426996dbd29cf7db5ae5174b0dbe007519647f6e6edd062fb3915b7ba964332",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "capture122_block_previous": {
+      "before": 3,
+      "after": 3,
+      "statements": 3,
+      "original": 3,
+      "original_statements": 3,
+      "previous_complete_route_entire_report_exact": true,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:Hi",
+        "tick:1",
+        "chat:Hi",
+        "tick:2",
+        "chat:Hi",
+        "tick:3",
+        "chat:Hi"
+      ],
+      "trace_sha256": "0426996dbd29cf7db5ae5174b0dbe007519647f6e6edd062fb3915b7ba964332",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "plain_expression_client": {
+      "before": 0,
+      "after": 3,
+      "statements": 3,
+      "original": 3,
+      "original_statements": 3,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:Hi",
+        "tick:1",
+        "chat:Hi",
+        "tick:2",
+        "chat:Hi",
+        "tick:3",
+        "chat:Hi"
+      ],
+      "trace_sha256": "0426996dbd29cf7db5ae5174b0dbe007519647f6e6edd062fb3915b7ba964332",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "scalar_expression": {
+      "before": 0,
+      "after": 3,
+      "statements": 3,
+      "original": 3,
+      "original_statements": 3,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:1",
+        "tick:1",
+        "chat:1",
+        "tick:2",
+        "chat:1",
+        "tick:3",
+        "chat:1"
+      ],
+      "trace_sha256": "ce342f00c8afb77ba6d1afbc7faa8847b131e9b3e245e62dc4ea231fe6f24183",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "block_captured_copy": {
+      "before": 0,
+      "after": 8,
+      "statements": 8,
+      "original": 8,
+      "original_statements": 8,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 12,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:inside:8",
+        "chat:after:7",
+        "tick:1",
+        "chat:inside:8",
+        "chat:after:7",
+        "tick:2",
+        "chat:inside:8",
+        "chat:after:7",
+        "tick:3",
+        "chat:inside:8",
+        "chat:after:7"
+      ],
+      "trace_sha256": "1aeb74b6e08b69853494421b2d1c5c2e3cde7761e130eced9c3579428d271cab",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "direct_expression_chat": {
+      "before": 0,
+      "after": 2,
+      "statements": 2,
+      "original": 2,
+      "original_statements": 2,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:inline",
+        "tick:1",
+        "chat:inline",
+        "tick:2",
+        "chat:inline",
+        "tick:3",
+        "chat:inline"
+      ],
+      "trace_sha256": "4c8ef559b0666cea22c83d9e7575e219ddde319dbc652c54873d438bf7325c93",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "nested_execute_graph": {
+      "before": 3,
+      "after": 10,
+      "statements": 10,
+      "original": 10,
+      "original_statements": 10,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 16,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:parent:1",
+        "chat:inner-after",
+        "chat:outer-after",
+        "tick:1",
+        "chat:parent:1",
+        "chat:inner-after",
+        "chat:outer-after",
+        "tick:2",
+        "chat:parent:1",
+        "chat:inner-after",
+        "chat:outer-after",
+        "tick:3",
+        "chat:parent:1",
+        "chat:inner-after",
+        "chat:outer-after"
+      ],
+      "trace_sha256": "f53a22646d623af7bb22b1865a34c71ae34c8747a1d4c58938811c669b2be026",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "nonterminal_helper_return": {
+      "before": 1,
+      "after": 6,
+      "statements": 6,
+      "original": 6,
+      "original_statements": 6,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 8,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:after",
+        "tick:1",
+        "chat:after",
+        "tick:2",
+        "chat:after",
+        "tick:3",
+        "chat:after"
+      ],
+      "trace_sha256": "d6cbedddeec2696eb5b5fd71c22733e667d721815835d959fa662501b7b43f63",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "string_graph_capture": {
+      "before": 0,
+      "after": 9,
+      "statements": 9,
+      "original": 9,
+      "original_statements": 9,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 16,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:a!?",
+        "chat:a!",
+        "chat:a",
+        "tick:1",
+        "chat:a!?",
+        "chat:a!",
+        "chat:a",
+        "tick:2",
+        "chat:a!?",
+        "chat:a!",
+        "chat:a",
+        "tick:3",
+        "chat:a!?",
+        "chat:a!",
+        "chat:a"
+      ],
+      "trace_sha256": "46d5564ae1a0bee9422b21bec687cf640d183fa7c23c6c7a496c13e135babc94",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "key_order_expression": {
+      "before": 0,
+      "after": 6,
+      "statements": 6,
+      "original": 1,
+      "original_statements": 2,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 17,
+      "original_runtime_match": false,
+      "trace": [
+        "tick:0",
+        "click:go:false",
+        "click:go:false",
+        "tick:1",
+        "click:go:true",
+        "click:go:false",
+        "chat:first",
+        "tick:2",
+        "click:go:true",
+        "click:go:true",
+        "chat:first",
+        "chat:second",
+        "tick:3",
+        "click:go:true",
+        "click:go:true",
+        "chat:first",
+        "chat:second"
+      ],
+      "trace_sha256": "ecd8d963eeaa5b67d4cc6e2c84829d2295a780f541bc6b61287de9b9ae4d77aa",
+      "default_cli_horizon_sunrise_hooks_exact": true
+    },
+    "block_mixed_previous": {
+      "before": 2,
+      "after": 4,
+      "statements": 4,
+      "original": 4,
+      "original_statements": 4,
+      "previous_complete_route_entire_report_exact": false,
+      "jvm_native_observations_per_target": 12,
+      "original_runtime_match": true,
+      "trace": [
+        "tick:0",
+        "chat:pre",
+        "chat:1",
+        "tick:1",
+        "chat:pre",
+        "chat:1",
+        "tick:2",
+        "chat:pre",
+        "chat:1",
+        "tick:3",
+        "chat:pre",
+        "chat:1"
+      ],
+      "trace_sha256": "3e5e3a636daab8574cd2d194b6f0992b17f83c315ada61cb5f231b441477bb55",
+      "old_independent_executable_line_exact": true,
+      "default_cli_horizon_sunrise_hooks_exact": true
+    }
+  },
+  "raw_execute_exact": [
+    {
+      "row": 122,
+      "source_sha256": "cce16efe3410b78150e6b0693bb0829d099663d5ab9d86c3d3349686242ce6bb",
+      "report_sha256": "241e1bd9b638a6f119c28d8af63e8ba4054d72fb7271f4ab7318443bf148a8d1"
+    },
+    {
+      "row": 200,
+      "source_sha256": "2c2d5daf880cb22092cc3d3d26928eb6b11bfc7618cb2c776bb2d319f4b966b3",
+      "report_sha256": "5b4abafeb2c2a8370fdd176f03dbcebb9f26f63e978b7ac62a0690ebcf8635fb"
+    },
+    {
+      "row": 259,
+      "source_sha256": "fe49e32f76453336bd103568c99d3556fdaad851ab4a86660b09a28cc0e9c923",
+      "report_sha256": "895b32f1fa5b7083be1b7e2175edc3ca1d1cc9b15e3af5bdd6b5c6072aad0f98"
+    },
+    {
+      "row": 260,
+      "source_sha256": "8f5fd5102594b75e894a423762bb697bf145c623fbbb478f2bbda1bd6e9e27c3",
+      "report_sha256": "413a1a05c6a1a9ea1bddf498bd2b2e0b38c0c07aadb1859c9e2595bc5f2f2204"
+    },
+    {
+      "row": 290,
+      "source_sha256": "bf5660c6b02fae14506253bd596c264d09d96014ff279742d342fcb6416f1c9a",
+      "report_sha256": "5e7826ebf2e18407b6591441c56ec9db278493262a1945856f5fe63e0ce14e91"
+    },
+    {
+      "row": 308,
+      "source_sha256": "3587bed064d2ef0029e151b8e4a13f6817b48242332df1d08efe122c12e03ce9",
+      "report_sha256": "4d8b81e9c5c4b8265b852f8d882aeecaa008c8869b3108a695790db80350dc5f"
+    }
+  ],
+  "prior_frames_exact": [
+    {
+      "case": "capture134",
+      "report_sha256": "741e864b9fed560bf274c84346ad9752d829944c5a100fab6d02b52bd840e1a5"
+    },
+    {
+      "case": "capture136",
+      "report_sha256": "e9fe12e7fa5fdfc39c8e3f7a10045cf9c347455821397e6235aabfc3b85f0fbf"
+    },
+    {
+      "case": "capture138_separate",
+      "report_sha256": "3ba71861d499773fe857c134be06bcb20e0572e9aa05b601679ac4506099cfdc"
+    },
+    {
+      "case": "capture137_key",
+      "report_sha256": "01c3ccc84abce46cc209cf2cf757e5be357fb8a18627b0a65d8ebb4f1b91432a"
+    },
+    {
+      "case": "reversed_mutation",
+      "report_sha256": "a01ca3403debc11ac803535e277ddd7deceee2732f8fb91f09d7de655089396b"
+    },
+    {
+      "case": "early_return",
+      "report_sha256": "69a82e111c9b69a52cd49fb791c9e24dbb4470d52bcd6d14af7ab4d799a73a4e"
+    },
+    {
+      "case": "wrapping_and_unused",
+      "report_sha256": "0b84734bb7ca01724b65752a4ccc546d5bc6db50a808389ac5d0525f5f1c1947"
+    },
+    {
+      "case": "cross_copy",
+      "report_sha256": "9557966d652efb5929bda1336d78cde64f2b2deac518e676a4295e434be702c2"
+    },
+    {
+      "case": "key_arg_order",
+      "report_sha256": "8adeca022e50655720169ebd43db756f233e1e6ec0b4ac98084529f0ecb55cca"
+    }
+  ],
+  "prior_frame_guards_exact": [
+    {
+      "case": "unimported",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "shadow_component",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "unknown_argument",
+      "report_sha256": "67546c15c4e3a236fdfb809e3875dbabf9f6e740231298a3b7b79d7e7dc6e0c5"
+    },
+    {
+      "case": "nullable",
+      "report_sha256": "ce3f89a19b09aaeac671c83872aac01336e447327214a3084e341d03fdd7768c"
+    },
+    {
+      "case": "virtual",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "overload",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "field_write",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "recursive",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "caller_string_shadow",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "final_write",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "conflicting_string_import",
+      "report_sha256": "999fae5fac7dca895eaa29da079f57caf62517e92ddc02ceeb4068a557a9ebe0"
+    },
+    {
+      "case": "nullable_string",
+      "report_sha256": "2a0328ca6cc8fe215751eab3d7b37bdfa9739feb2c6fc92dafa2d04d1ba1dfc5"
+    }
+  ],
+  "prior_graphs_exact": [
+    {
+      "case": "acyclic_capture145",
+      "report_sha256": "203db83221a3e31b5c718c300b07327c8f0be46ebb63e5a57302be043bbb0f97"
+    },
+    {
+      "case": "typed_same",
+      "report_sha256": "647dba0e83584874cabef9af2cb17cb557461a075784645d6b59e2561eaf69f5"
+    },
+    {
+      "case": "typed_imported",
+      "report_sha256": "ad40c9baf4b215ac233b19771acf87318e8aafed57013a7bcc52e7f12474f8ec"
+    },
+    {
+      "case": "cross_three_way_branch",
+      "report_sha256": "ed4b55f04e2e046193aaf654574bc02855d28539798ce6ad888dc81ba889c2f1"
+    },
+    {
+      "case": "repeated_diamond",
+      "report_sha256": "27fb33ab9234f70b26b2a38d87c5540ffe01638e4347b1e4a897ab37b1ebf380"
+    },
+    {
+      "case": "key_frame_forward",
+      "report_sha256": "6b4fe479963551021235e1c0afaacf67a07eb5705fc752097b45307ed5ef6bb4"
+    },
+    {
+      "case": "nested_reversed_mutable",
+      "report_sha256": "64a42103ae17e6bbf61b1a1f46c555122cf6ee166f51b81c4e9aeb94a938e8f3"
+    }
+  ],
+  "prior_graph_guards_exact": [
+    {
+      "case": "direct_cycle",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "mutual_cycle",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "hidden_false_cycle",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "unknown_child",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "unknown_arg",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "nullable_client",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "overloaded_child",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "mutable_client",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "dynamic_receiver",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    },
+    {
+      "case": "depth_bound",
+      "report_sha256": "c13c7422b51b9d98787ab7770030e372777740060bb7afea4557d8a673681952"
+    },
+    {
+      "case": "edge_fan_bound",
+      "report_sha256": "5606d67a1335c827f2711340f3eeb0be1fa8479534b6f15e7fcaec99dbff960c"
+    },
+    {
+      "case": "external_initializer",
+      "report_sha256": "27cf9754776c6233fc2fa2e6f03835e81486dde245d2b284a7896546330d3822"
+    },
+    {
+      "case": "external_private",
+      "report_sha256": "27cf9754776c6233fc2fa2e6f03835e81486dde245d2b284a7896546330d3822"
+    },
+    {
+      "case": "wrong_child_import",
+      "report_sha256": "27cf9754776c6233fc2fa2e6f03835e81486dde245d2b284a7896546330d3822"
+    },
+    {
+      "case": "duplicate_target",
+      "report_sha256": "27cf9754776c6233fc2fa2e6f03835e81486dde245d2b284a7896546330d3822"
+    },
+    {
+      "case": "parameter_key_shadow",
+      "report_sha256": "d1274940f6d906ddb1eb50595177c51df2e49c4ac7d51ed78845984177c9f2a8"
+    },
+    {
+      "case": "qualified_parameter_key_shadow",
+      "report_sha256": "f6b92321c66625db70ff8b730ae71e7e358afc705996c21599c3abe8cc487dc8"
+    }
+  ],
+  "prior_arity_exact": [
+    {
+      "case": "capture125",
+      "report_sha256": "90b482084f0a9bf5be6e5ccce0d450bf67a8775adfa967ba1237c7526a72dea9"
+    },
+    {
+      "case": "typed_private_static",
+      "report_sha256": "9796dba5d0f902be95d7ccf07fc59766380ffe95fefba4f707022430fd789356"
+    },
+    {
+      "case": "cross_file",
+      "report_sha256": "ffd18b2f949cd8257e67697d53c2cf02aa0f5a0dfbb4ddd679f41314a567d0bd"
+    },
+    {
+      "case": "nested_arity_graph",
+      "report_sha256": "967e66460f51faaab72108204233354a3b5bc45de7942ca78a8181f90232bff6"
+    },
+    {
+      "case": "other_arity_ambiguous",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "zero_arity",
+      "report_sha256": "5632a527d3cc0a62212df2c5b07333227b27e2360cb7ab57802e2d769afc1a3a"
+    },
+    {
+      "case": "primitive_widening",
+      "report_sha256": "1d91271177c566aa3e0a27bda4126b3c92e9199769d435838bf2358e12452cfc"
+    }
+  ],
+  "prior_arity_guards_exact": [
+    {
+      "case": "same_arity_object",
+      "report_sha256": "96e120a3a2e4c8102ad31d77bfcdd08297bd611a2951c73dff9cfc3b377eca9a"
+    },
+    {
+      "case": "varargs_competitor",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "generic_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "annotated_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "throws_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "duplicate_canonical_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "native_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "array_sibling",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "reserved_parameter",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "duplicate_parameter",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "unknown_type_signature",
+      "report_sha256": "15400fc40ac41d759968a018ae49c1ed1e38636433f83adc2082b8b6b1515a6b"
+    },
+    {
+      "case": "selected_same_arity",
+      "report_sha256": "258134d0478849113bf56fd5e8d0a295923363d2ef5efd3bebba8ef8866e7aea"
+    },
+    {
+      "case": "virtual_receiver",
+      "report_sha256": "96e120a3a2e4c8102ad31d77bfcdd08297bd611a2951c73dff9cfc3b377eca9a"
+    },
+    {
+      "case": "unknown_argument",
+      "report_sha256": "5ca82ee344146f2b8c2c7f5fe7d7a8aee21ad3fb2649495533c69254fc8d2c41"
+    },
+    {
+      "case": "nullable_client",
+      "report_sha256": "ea35a3a625f3e45f36a81fe6dde085e7cc4294f0f88ba67dd64646dd24de84c4"
+    },
+    {
+      "case": "external_initializer",
+      "report_sha256": "c756528a2fd390e84f5d3d071ec6d591b1567aee9772ebf3babfa79c65f3ab21"
+    },
+    {
+      "case": "wrong_import",
+      "report_sha256": "c756528a2fd390e84f5d3d071ec6d591b1567aee9772ebf3babfa79c65f3ab21"
+    },
+    {
+      "case": "duplicate_owner",
+      "report_sha256": "c756528a2fd390e84f5d3d071ec6d591b1567aee9772ebf3babfa79c65f3ab21"
+    },
+    {
+      "case": "private_selected_cross",
+      "report_sha256": "8da9557007ae223a2868ec1bb87d526140aee0ee792e1e270a21951aa88d4829"
+    },
+    {
+      "case": "instance_selected_as_class",
+      "report_sha256": "8da9557007ae223a2868ec1bb87d526140aee0ee792e1e270a21951aa88d4829"
+    },
+    {
+      "case": "nested_selected_same_arity",
+      "report_sha256": "ac9d70239f15adf66c261c475574528d810faf9ebaad337d664e56bab811df44"
+    }
+  ],
+  "prior_formal_exact": [
+    {
+      "case": "capture138_full",
+      "report_sha256": "4eed89633bb2b60795697214266f541245e342d57d74d5837302e404341b05d5"
+    },
+    {
+      "case": "former_valid_formal_collision",
+      "report_sha256": "bbf22ef1f3c3be5afef94765721faae5f91ff9780cf28fe4a55588a3700a4a14"
+    },
+    {
+      "case": "nested_reversed_mutation",
+      "report_sha256": "0f37e20584a36de1693e03c042b431e22585a0630277b47e780ccf0b68026b00"
+    },
+    {
+      "case": "nested_string_copy",
+      "report_sha256": "b8fd3c51d2e938bab0f259c42d95a48d89b6b57e407f7524bb161f2c128a410a"
+    },
+    {
+      "case": "key_arg_order_collision",
+      "report_sha256": "b93c8f63956cbc50064b09a06ad20232b348f6b332f82c624820e597bebc2f70"
+    },
+    {
+      "case": "mixed_original_executable",
+      "report_sha256": "c70f5547a11abd93e8156609229912e4c7e9e601f1a62db6e42a35fa925ab41c"
+    },
+    {
+      "case": "prior_private_complete",
+      "report_sha256": "fa131a66f4563ca7aa1ae71b231822e168e8e251e4c64d2dd3000dc9eecb90dd"
+    },
+    {
+      "case": "prior_unused_one",
+      "report_sha256": "e484ac911f169b2c120022cc555f6853a5e6250ee5bcce1e51bdc789651b8394"
+    },
+    {
+      "case": "prior_unused_both",
+      "report_sha256": "95912956a7881729133bb1c4b14d25955f28208b97b2f0a2232006ee36a03a1e"
+    },
+    {
+      "case": "prior_role_collision",
+      "report_sha256": "59bcca87cf6555a8e368b2df0df4b3169c1d4ba6a3840d54b10f96405b6e61c3"
+    },
+    {
+      "case": "prior_reserved_rust_name",
+      "report_sha256": "a1e401e12e8374c960ad2cb59861aab25b6463567f86d8c251f65c3ce02b98af"
+    },
+    {
+      "case": "prior_overloaded",
+      "report_sha256": "e93e4d058177388200c174a4a23061d4db4f7b89b918068964afd406e9166315"
+    },
+    {
+      "case": "wrapping_independent",
+      "report_sha256": "875ded6403141d676be1dd51613bae591fc09c263df09f8701c17ec32fe83e53"
+    }
+  ],
+  "guards": [
+    {
+      "case": "arbitrary_worker",
+      "report_sha256": "9fb9f86e49190ed7203f12cd073f2c5543f6631334ddc29d4cba1fa9967e8f45",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "parameterized_lambda",
+      "report_sha256": "c9bfad49031e045590f3715e3447efc77904e886cc7fe2775fa9fbc0a83f8577",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "unknown_expression",
+      "report_sha256": "4ecc629d0e6f5aaf8c49764b5f0ead562f1ba200f121d9792e9c931ddf4218b2",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "unknown_direct_method",
+      "report_sha256": "82a0b1b4e50f410d9083fa6c2d715c9540493b0b0fe838b1051b8296602f153d",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "mutable_capture_before",
+      "report_sha256": "bae7effd166b7aa628ba7a0dc00a2338a70075f98a9581c5adcc7dfb05fd0866",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "mutable_capture_after",
+      "report_sha256": "0cb588dd3158ef53f90f479e2543eef7d38236f14c8f995a2c6834f96ac18536",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "unknown_in_block",
+      "report_sha256": "f0e06da7abf1da4fbca9fe9cfb712f7068870c3e9e906450e1b0ffdf3c1db326",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "lambda_local_unproved",
+      "report_sha256": "6eabf7d97cfd48210604e2e0312fe27244d550b0b2562a4acd22c73cbc61fc61",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "wrong_event_import",
+      "report_sha256": "fad785c369d50c9a9e73f767c599a5b262f317f75003c67bfc2fb9cb752b6ec1",
+      "existing_native_todo": false,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "wrong_component_import",
+      "report_sha256": "ed2ac73ba331435eace80e428aa493a231cd6a7a522b3733ea7a1268df297f01",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "unproved_client_alias",
+      "report_sha256": "bc6f16408f88b00685a5105bdd1a433bc54cf9798be56a9fee1b5ac0215889fb",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "expression_assignment",
+      "report_sha256": "ecc2857639989ea3cfdb364117a67ccb13fac61732e51afc43912b4c37ef5704",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "method_reference_unproved_route",
+      "report_sha256": "ed2ac73ba331435eace80e428aa493a231cd6a7a522b3733ea7a1268df297f01",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false
+    },
+    {
+      "case": "worker_valid_inline_model",
+      "report_sha256": "9fb9f86e49190ed7203f12cd073f2c5543f6631334ddc29d4cba1fa9967e8f45",
+      "existing_native_todo": true,
+      "new_execute_helper_emitted": false,
+      "valid_java_inline_worker_trace": [
+        "tick:0",
+        "chat:1",
+        "tick:1",
+        "chat:1",
+        "tick:2",
+        "chat:1",
+        "tick:3",
+        "chat:1"
+      ]
+    }
+  ],
+  "default_cli_binary_sha256": "a0595c1ad4227265abebe90f5fc01a7762b51b2e55952e41a8ae26514d25d513",
+  "sdk": {
+    "horizon": {
+      "actual_sdk_typecheck": "passed",
+      "native_hooks": 11,
+      "sdk_manifest_sha256": "431f5da622332e2c85e92b2c5f84403da13fe3281891d066adc88cfb389b400d",
+      "generated_source_sha256": "82220422ee6f4b9e651bdf148bba08a68738d277bff58b165d62ed566c7f95b4",
+      "sdk_runtime": "not-run"
+    },
+    "sunrise": {
+      "actual_sdk_typecheck": "passed",
+      "native_hooks": 11,
+      "sdk_manifest_sha256": "5f3d1d83c7def75c93b0ca4b77f58e46506fe066514d288c7762ea32e0327c59",
+      "generated_source_sha256": "0200fd2adcee695216549ba0f31be947a710b800487e878132ff108e9e5cad38",
+      "sdk_runtime": "not-run"
+    }
+  }
+}

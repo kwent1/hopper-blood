@@ -1080,7 +1080,7 @@ priv fn method_type(ts:Vec<Token>,name:str)->Option<str>{
     }
     found
 }
-priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>,mut influence:EventMapInfluence){
+priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,event_hooks:Vec<EventHook>,bindings:Vec<OwnBinding>,mut seen:Vec<EventSeen>,mut influence:EventMapInfluence,allow_deep_rank:bool){
     let file=source.file;let ts=source.ts;let keys=source.keys;let toggles=source.toggles
     let imp=imports(ts);let guards:Vec<GuardRecord>=[]
     for i in 1..ts.len(){
@@ -1100,7 +1100,7 @@ priv fn convert_file(mut out:Converted,source:EventFile,sources:Vec<EventFile>,e
                     if event_listener(sources,source,args[0],.Some(2u64)) is .Some(listener){
                         let target=event_source(sources,listener.source)
                         if target is .Some(target_file){
-                            if !record_command_listener(mut out,target_file,listener.listener){
+                            if !record_command_listener(mut out,target_file,listener.listener,allow_deep_rank){
                                 preserve_registration(mut out,file,ts,call_start,close,shape,mut guards)
                                 out.warnings.push("${file.path}: unsupported or overlapping Brigadier command tree retained")
                             }
@@ -1267,7 +1267,8 @@ pub fn convert_with_hook_proof(files:Vec<JavaFile>,event_hooks:Vec<EventHook>)->
     }
     let bindings=ownership_plan(sources,files.len()==parsed.len())
     let seen:Vec<EventSeen>=[]
-    for source in sources{convert_file(mut out,source,sources,event_hooks,bindings,mut seen,mut influence)}
+    let allow_deep_rank=cmd_rank_source_scope(sources,files.len()==parsed.len())
+    for source in sources{convert_file(mut out,source,sources,event_hooks,bindings,mut seen,mut influence,allow_deep_rank)}
     out.variables.sort_by {a,b => state_order(bindings,a.0).cmp(state_order(bindings,b.0))}
     for hook in out.sunrise.keys_cloned(){
         let a=out.sunrise.get_cloned(hook)??[]

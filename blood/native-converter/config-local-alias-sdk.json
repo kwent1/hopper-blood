@@ -1,0 +1,206 @@
+{
+  "native_sha256": "a0595c1ad4227265abebe90f5fc01a7762b51b2e55952e41a8ae26514d25d513",
+  "backend_sha256": "599f70da7013710d015de8e56b3cf2b7f6ff96b0e1941019faae51d775deee9f",
+  "generator_sha256": "8a2704456aaa0b9b3978a113443a90f789624dd415e823fd97cd476b8f5f2cd5",
+  "original_generator_oracle_sha256": "a9222758648d5b17960298e141b6dfb7e619b8c35b2f6cfc87de97e91bf8b47c",
+  "targets": {
+    "horizon": {
+      "exact_original_rows": [
+        {
+          "case": "flat_wrapper_alias",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"false\");\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+        },
+        {
+          "case": "flat_direct_alias",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"false\");\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+        },
+        {
+          "case": "flat_direct_alias_literal",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        host.set_setting(ID, \"shown\", \"true\");"
+        },
+        {
+          "case": "flat_alias_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");"
+        },
+        {
+          "case": "flat_alias_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }"
+        }
+      ],
+      "extension_rows": [
+        {
+          "case": "holder_local_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md",
+            "demo/src/lib.rs"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): h.getConfig().shown=!h.getConfig().shown;\n        // TODO (Java): h.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": false
+        },
+        {
+          "case": "holder_plus_config_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md",
+            "demo/src/lib.rs"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });",
+          "original_generated_hook": "        // TODO (Java): var holder=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): ModConfig c=holder.getConfig();\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): holder.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": false
+        },
+        {
+          "case": "holder_branch_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md",
+            "demo/src/lib.rs"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(!h.getConfig().shown){h.getConfig().shown=true;h.save();}",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": false
+        },
+        {
+          "case": "holder_early_return",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md",
+            "demo/src/lib.rs"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(h.getConfig().shown)return;\n        // TODO (Java): h.getConfig().shown=false;\n        // TODO (Java): h.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": false
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables)]\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"false\");\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"false\");\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        host.set_setting(ID, \"shown\", \"true\");\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }\n}\nfn tick_5(host:&mut dyn mod_api::ClientHost){\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_6(host:&mut dyn mod_api::ClientHost){\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_7(host:&mut dyn mod_api::ClientHost){\n        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }\n}\nfn tick_8(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");\n}\n",
+      "stderr": "     Locking 79 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-local-alias-horizon-proof v0.0.0 (/tmp/tmpy44xa0fc/horizon)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.03s\n",
+      "stock_config_api_sha256": "f6295a2f750be9a2f6fb9fbfa34a078716b03967acd7cc8bb2fc561f22690705"
+    },
+    "sunrise": {
+      "exact_original_rows": [
+        {
+          "case": "flat_wrapper_alias",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(c.shown){c.shown=false;}\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_direct_alias",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(c.shown){c.shown=false;}\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+        },
+        {
+          "case": "flat_direct_alias_literal",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): c.shown=true;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+        },
+        {
+          "case": "flat_alias_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(c.shown)return;\n        // TODO (Java): c.shown=false;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();"
+        },
+        {
+          "case": "flat_alias_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(!c.shown){c.shown=true;AutoConfig.getConfigHolder(ModConfig.class).save();}"
+        }
+      ],
+      "extension_rows": [
+        {
+          "case": "holder_local_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): h.getConfig().shown=!h.getConfig().shown;\n        // TODO (Java): h.save();",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): h.getConfig().shown=!h.getConfig().shown;\n        // TODO (Java): h.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": true
+        },
+        {
+          "case": "holder_plus_config_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        // TODO (Java): var holder=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): ModConfig c=holder.getConfig();\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): holder.save();",
+          "original_generated_hook": "        // TODO (Java): var holder=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): ModConfig c=holder.getConfig();\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): holder.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": true
+        },
+        {
+          "case": "holder_branch_alias",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(!h.getConfig().shown){h.getConfig().shown=true;h.save();}",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(!h.getConfig().shown){h.getConfig().shown=true;h.save();}",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": true
+        },
+        {
+          "case": "holder_early_return",
+          "full_members": 9,
+          "differences": [
+            "demo/README.md"
+          ],
+          "exact_members": false,
+          "actual_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(h.getConfig().shown)return;\n        // TODO (Java): h.getConfig().shown=false;\n        // TODO (Java): h.save();",
+          "original_generated_hook": "        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(h.getConfig().shown)return;\n        // TODO (Java): h.getConfig().shown=false;\n        // TODO (Java): h.save();",
+          "original_explicit_todo": true,
+          "only_proved_hook_and_count_changed": true,
+          "exact_sunrise_hook": true
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables)]\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(c.shown){c.shown=false;}\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(c.shown){c.shown=false;}\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): c.shown=true;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(c.shown)return;\n        // TODO (Java): c.shown=false;\n        // TODO (Java): AutoConfig.getConfigHolder(ModConfig.class).save();\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(!c.shown){c.shown=true;AutoConfig.getConfigHolder(ModConfig.class).save();}\n}\nfn tick_5(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): h.getConfig().shown=!h.getConfig().shown;\n        // TODO (Java): h.save();\n}\nfn tick_6(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): var holder=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): ModConfig c=holder.getConfig();\n        // TODO (Java): c.shown=!c.shown;\n        // TODO (Java): holder.save();\n}\nfn tick_7(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(!h.getConfig().shown){h.getConfig().shown=true;h.save();}\n}\nfn tick_8(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): var h=AutoConfig.getConfigHolder(ModConfig.class);\n        // TODO (Java): if(h.getConfig().shown)return;\n        // TODO (Java): h.getConfig().shown=false;\n        // TODO (Java): h.save();\n}\n",
+      "stderr": "     Locking 89 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-local-alias-sunrise-proof v0.0.0 (/tmp/tmpy44xa0fc/sunrise)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.93s\n",
+      "stock_config_api_sha256": "3f3e5ec1b46d2d80f87871c2d27003b58b0e21705316077dedf776fee5301dbe"
+    }
+  }
+}

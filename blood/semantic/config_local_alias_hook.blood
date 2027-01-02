@@ -1,0 +1,173 @@
+namespace semantic
+
+// Separate exact original flat typed-local alias proof and the deliberate
+// beyond-original local standard-holder profile. Both reuse the registered
+// configuration schema, source binding identities and exact Boolean options.
+pub struct ConfigLocalAliasProof{
+    pub body:ConfigAliasProof,pub extras:Vec<ConfigReadExtra>,pub extension:bool
+}
+priv struct ConfigLocalDecl{binding:u64,value:Ref,type_text:str,ty:TypeInfo}
+priv struct ConfigLocalWrite{left:Ref,line:str,graph:bool}
+priv fn cla_decl(g:SemanticGraph,s:Ref)->Option<ConfigLocalDecl>{
+    if ast_kind(g.files,s)!="local_variable_declaration"{return .None}
+    let typ=ast_field(g.files,s,"type")?
+    let decl:Option<Ref>=.None
+    for n in ast_named(g.files,s){
+        if n==typ{continue}
+        let kind=ast_kind(g.files,n)
+        if kind=="modifiers"&&ca_compact(g,n)=="final"{continue}
+        if kind!="variable_declarator"||decl is .Some(_){return .None}
+        decl=.Some(n)
+    }
+    let d=decl?
+    if ast_field(g.files,d,"dimensions") is .Some(_){return .None}
+    let value=ast_field(g.files,d,"value")?
+    let found:Option<Binding>=.None
+    for v in g.bindings{
+        if v.at==d&&v.kind=="local"{
+            if found is .Some(_){return .None}
+            found=.Some(v.clone())
+        }
+    }
+    let b=found?
+    if b.ty.dimensions!=0{return .None}
+    .Some(ConfigLocalDecl{binding:b.id,value,type_text:ca_compact(g,typ),ty:b.ty.clone()})
+}
+priv fn cla_save(g:SemanticGraph,s:Ref,schema:ConfigOwnedSchema,ctx:ConfigAliasFrame)->bool{
+    if ast_kind(g.files,s)!="expression_statement"{return false}
+    let ns=ast_named(g.files,s)
+    if ns.len()!=1{return false}
+    if ctx.holder is .Some(_){return ca_holder_local_call(g,ns[0],ctx,"save")}
+    ca_optional_static_call(g,ns[0],schema.save)||cr_direct_save(g,ns[0],g.classes[schema.root])
+}
+priv fn cla_write(g:SemanticGraph,s:Ref,ctx:ConfigAliasFrame)->Option<ConfigLocalWrite>{
+    if ast_kind(g.files,s)!="expression_statement"{return .None}
+    let ns=ast_named(g.files,s)
+    if ns.len()!=1||ast_kind(g.files,ns[0])!="assignment_expression"||named(g,ns[0],"operator")!="="{return .None}
+    let left=ast_field(g.files,ns[0],"left")?
+    // Exact left-hand option field, never rebind the local itself.
+    if ast_kind(g.files,left)!="field_access"{return .None}
+    let p=ca_access(g,left,ctx)?
+    let graph_id=resolved_field(g,left)
+    if graph_id is .Some(fid){if fid!=p.field{return .None}}
+    else if !ca_holder_local_call(g,object_of(g,left)?,ctx,"getConfig"){return .None}
+    let value=ca_bool(g,ast_field(g.files,ns[0],"right")?,ctx,true)?
+    let text=if value=="true"||value=="false"{"\"$value\""}else{"if $value { \"true\" } else { \"false\" }"}
+    .Some(ConfigLocalWrite{left,line:"host.set_setting(ID, \"${p.key}\", $text);",graph:graph_id is .Some(_)})
+}
+priv fn cla_uses(g:SemanticGraph,schema:ConfigOwnedSchema,reg:ConfigRegisteredInstaller,ctx:ConfigAliasFrame,writes:Vec<Ref>,graph_count:u64)->bool{
+    let actual=0u64
+    for u in collect_field_uses(g){
+        let f=g.fields[u.field]
+        if f.owner==reg.owner{return false}
+        if ca_schema_owner(schema,f.owner){
+            if !node_inside(g,u.at,reg.callback.body){return false}
+            if u.access=="write"{
+                if !writes.contains(u.at){return false}
+                actual+=1;continue
+            }
+            if !one_of(["read","possible_receiver_effect"],u.access){return false}
+        }
+    }
+    if actual!=graph_count{return false}
+    let saves=0u64
+    for call in collect_calls(g){
+        if ca_method_matches(schema.get,call.method)&&!node_inside(g,call.at,reg.callback.body){return false}
+        if cr_source_save(g,schema,call)||ca_holder_local_call(g,call.at,ctx,"save"){
+            if !node_inside(g,call.at,reg.callback.body){return false}
+            saves+=1
+        }
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
+        if ca_unexpected_nested_alloc(g,schema,call){return false}
+    }
+    saves==1u64
+}
+priv fn cla_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigLocalAliasProof>{
+    let schema=ca_schema(g,root)?
+    if schema.nested is .Some(_)||!schema.direct{return .None}
+    let reg=cr_registered(g,root,schema,route,2u64)?
+    let cb=reg.callback.clone()
+    let extras=cr_extras(g,schema)?
+    let body=ast_named(g.files,cb.body)
+    if body.len()<2||body.len()>32{return .None}
+    let first=cla_decl(g,body[0])?
+    let holder:Option<u64>=.None;let alias:Option<u64>=.None;let start=1u64
+    if first.type_text=="var"{
+        if !cr_standard_holder(g,first.value,root){return .None}
+        holder=.Some(first.binding)
+        if ast_kind(g.files,body[1])=="local_variable_declaration"{
+            let next=cla_decl(g,body[1])?
+            let hctx=ConfigAliasFrame{root:root.id,ownership:.None,binding:.None,holder,options:schema.options.clone()}
+            if next.ty.class_id!=.Some(root.id)||!one_of([root.name.clone(),root.qualified.clone()],next.type_text)||next.binding==first.binding||!ca_holder_local_call(g,next.value,hctx,"getConfig"){return .None}
+            alias=.Some(next.binding);start=2
+        }
+    }else{
+        if first.ty.class_id!=.Some(root.id)||!one_of([root.name.clone(),root.qualified.clone()],first.type_text)||!(ca_optional_static_call(g,first.value,schema.get)||cr_holder(g,first.value,root)){return .None}
+        alias=.Some(first.binding)
+    }
+    if start>=body.len(){return .None}
+    let extension=holder is .Some(_)
+    let ctx=ConfigAliasFrame{root:root.id,ownership:.None,binding:alias,holder,options:schema.options.clone()}
+    let horizon:Vec<str>=[];let sunrise:Vec<str>=[];let source:Vec<str>=[];let barriers:Vec<str>=[]
+    let writes:Vec<Ref>=[];let graph_count=0u64;let count=start
+    let unconditional=false;let saved=false
+    for i in 0..start{
+        source.push(ast_text(g.files,body[i]))
+        // Original knows the explicit typed config local and omits its
+        // declaration. The local-holder extension retains the complete
+        // original TODO source on Sunrise, including its declaration(s).
+        if extension{for l in prefix_todo(ast_text(g.files,body[i])){sunrise.push(l.clone())}}
+    }
+    for i in start..body.len(){
+        let s=body[i];let last=i+1==body.len()
+        source.push(ast_text(g.files,s))
+        for l in prefix_todo(ast_text(g.files,s)){sunrise.push(l.clone())}
+        if cla_save(g,s,schema,ctx){
+            if !last||!unconditional||writes.len()==0||saved{return .None}
+            count+=1;saved=true;continue
+        }
+        if ast_kind(g.files,s)=="if_statement"{
+            if ast_field(g.files,s,"alternative") is .Some(_){return .None}
+            let cond=ca_bool(g,ast_field(g.files,s,"condition")?,ctx,false)?
+            let branch=ast_field(g.files,s,"consequence")?
+            if simple_return(g,branch){
+                if last||writes.len()!=0||saved{return .None}
+                horizon.push("if $cond {");horizon.push("    return;");horizon.push("}")
+                count+=2;barriers.push(no_space(std.text.join(source,"")));continue
+            }
+            let ss:Vec<Ref>=if ast_kind(g.files,branch)=="block"{ast_named(g.files,branch)}else{[branch]}
+            if ss.len()==0||ss.len()>2{return .None}
+            let w=cla_write(g,ss[0],ctx)?
+            if ss.len()==2{
+                if !last||writes.len()!=0||!cla_save(g,ss[1],schema,ctx){return .None}
+                saved=true;count+=1
+            }else if last{return .None}
+            writes.push(w.left);if w.graph{graph_count+=1}
+            horizon.push("if $cond {");horizon.push("    ${w.line}");horizon.push("}")
+            count+=2;if !last{barriers.push(no_space(std.text.join(source,"")))}
+            continue
+        }
+        if last||saved{return .None}
+        let w=cla_write(g,s,ctx)?
+        horizon.push(w.line.clone());writes.push(w.left);if w.graph{graph_count+=1};count+=1;unconditional=true
+    }
+    if !saved||writes.len()==0||!cla_uses(g,schema,reg,ctx,writes,graph_count){return .None}
+    let p=ConfigAliasProof{file:g.files[cb.body.file].path.clone(),hook:route.hook.clone(),source,barriers,horizon,sunrise,
+        options:schema.options.clone(),root:root.name.clone(),statements:count}
+    .Some(ConfigLocalAliasProof{body:p,extras,extension})
+}
+pub fn config_local_alias_proofs(g:SemanticGraph)->Vec<ConfigLocalAliasProof>{
+    let out:Vec<ConfigLocalAliasProof>=[]
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<2u64||g.classes.len()>4u64{return out}
+    for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ConfigHolder","ClientTickEvents"],c.name){return out}}
+    for f in 0..g.files.len(){
+        for n in 0..g.files[f].nodes.len(){
+            let r=Ref{file:f,node:n}
+            if registry_kind(g,r)!="tick"{continue}
+            let .Some(route)=route_of(g,r,"tick") else{continue}
+            if ast_kind(g.files,route.listener)!="lambda_expression"{continue}
+            for c in g.classes{if cla_proof(g,c,route) is .Some(p){out.push(p)}}
+        }
+    }
+    out
+}

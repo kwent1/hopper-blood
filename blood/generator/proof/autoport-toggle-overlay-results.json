@@ -1,0 +1,2486 @@
+{
+  "scope": "Actual official JDK25 Java registered single-key Boolean toggle and local nonanimated actionbar. Exact unchanged original Rust converter raw hooks/state, actual Blood source candidate and independent recording doubles. Actual stock SDK separate; not gameplay.",
+  "positive": [
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "toggle-off-o",
+      "initial": false,
+      "key": {
+        "letter": "O",
+        "action": "toggle",
+        "scancode": 18
+      },
+      "field": "enabled",
+      "on": "ON",
+      "off": "OFF",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "5310b5cd9ac6ba6890cf1be761ad9a1580a6b3d2df84756094ad05324bf03a9d7ac001f502ac436feef507747db8f96ce8ebe6fb10e6303b3d96509ac84eb4f0",
+      "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+      "jar_sha512": "197ed2b90d13425d47360e207bedcc94cfc4f1c656969a6396943d7de010ab66de975639c5159ba5429480d9a00e64ac71a729fd2242827be832993608a87716",
+      "source_sha512": "9cd3e67215e7ae9af54e7223481257f82496893c0e1a34c54813f09be9a704f12f8e96b0a76f7c3e9155979f8b5f8b05331916fbd0e3081ec77b3a667fcacaea",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "5431f57a50c513d8c295ab5d5d7967c7a0ab81a68545b757d626a91f835a00cf95648c29ad773829e2c7d3471901be7f9443496fd899f4269faa8c97a3a8f418",
+      "candidate_sha256": "cce3cd12cccaf3095d9d5ab7968af7ff62c1c9b384addf4ad4c993ce94e23835",
+      "candidate_bytes": 10000,
+      "certificate": "strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.toggle:18",
+        "initial:false",
+        "tick:0:false:3:false",
+        "after:3:false:<none>",
+        "tick:1:true:3:false",
+        "overlay:ON:false",
+        "after:2:true:ON",
+        "tick:2:true:2:true",
+        "overlay:OFF:false",
+        "after:1:false:OFF",
+        "tick:3:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON",
+        "tick:4:false:3:true",
+        "after:3:true:ON",
+        "tick:5:true:3:true",
+        "overlay:OFF:false",
+        "after:2:false:OFF",
+        "tick:6:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON",
+        "tick:7:true:2:true",
+        "overlay:OFF:false",
+        "after:1:false:OFF",
+        "tick:8:false:2:false",
+        "after:2:false:OFF",
+        "tick:9:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "toggle-on-a",
+      "initial": true,
+      "key": {
+        "letter": "A",
+        "action": "invert",
+        "scancode": 4
+      },
+      "field": "featureOn",
+      "on": "enabled",
+      "off": "disabled",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "4239e9493ed1b0c1ee5e6159e483cf2d693cf7eadc0ce01f391d9518a75dae07521f46a4eddb6d4cea34cd3c4ac3dab0550b38da85b510937f081706d1ff20c2",
+      "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+      "jar_sha512": "d6ccfa11e4a4276809c81be46e78e6ea3aa9a2f3da0cd6f11f46d5eb5a33c96ab4439c98a7e4d31dcd7b9e7849ec227514f40400e13146651de424d98ffc8185",
+      "source_sha512": "c08f7771e7ba5738c1e7b2135e2203bc51680742c57f214f2a77cf7c35744cbb4a131af1f26ef91000110bd1863e08d66ec8f7e365d4cf468137f0a96ed72016",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "43188ac6cd9c9090c4a696d414a7288418a998884b03da202737fbb25309c5af0cf548ea1febc890e45bb65ba7f110bf80c0dda8cdd89c9f6dd7b5211f5189e2",
+      "candidate_sha256": "dad0e9be7ae00d3bec17cc584ee2b8f6358e7922f1fe3f6d8e81912f58431c2b",
+      "candidate_bytes": 10022,
+      "certificate": "strict_fabric_single_registered_key_toggle_true_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.invert:4",
+        "initial:true",
+        "tick:0:false:3:true",
+        "after:3:true:<none>",
+        "tick:1:true:3:true",
+        "overlay:disabled:false",
+        "after:2:false:disabled",
+        "tick:2:true:2:false",
+        "overlay:enabled:false",
+        "after:1:true:enabled",
+        "tick:3:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled",
+        "tick:4:false:3:false",
+        "after:3:false:disabled",
+        "tick:5:true:3:false",
+        "overlay:enabled:false",
+        "after:2:true:enabled",
+        "tick:6:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled",
+        "tick:7:true:2:false",
+        "overlay:enabled:false",
+        "after:1:true:enabled",
+        "tick:8:false:2:true",
+        "after:2:true:enabled",
+        "tick:9:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "toggle-max-z",
+      "initial": false,
+      "key": {
+        "letter": "Z",
+        "action": "mode",
+        "scancode": 29
+      },
+      "field": "activeFlag",
+      "on": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "off": "",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "9489c862924e5063a3ddfeb27fa7c897d94f9496ffe9b2fa5f8ad54f47c4dc137f77f4045540d796c4e03b09edb8806cb7b3afac4dbc2665482adee675a03da4",
+      "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+      "jar_sha512": "bc9915efc970c61a4978c55d6430dd2a2e490bab790ef24ef4a31cef6f917ee5e98a775a53b56624766de52004759a66ec505b8726a098a62c9d6c08bad98c7f",
+      "source_sha512": "10d7f6cf2c4366c07cb4ba3a02df85f753e9bbcec5e856079ff027f38231c962ddc3832c9784c84a233d139336164a3c9ce89c56f446fd0bc5be42b2087f5a7e",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "e8828dc8efeb8c1d14b149673ce18ef6516e2bf4f24bb5bb317c1a6c1b9ecebb8eff9e4f709d44f5f3c12a372713ae847e6f67353e4f055bd10c6d035c892203",
+      "candidate_sha256": "78e91dc941be3710f6030e977906e5f6e2c3ab71cb0b2b437896664eb20f5b54",
+      "candidate_bytes": 10264,
+      "certificate": "strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.mode:29",
+        "initial:false",
+        "tick:0:false:3:false",
+        "after:3:false:<none>",
+        "tick:1:true:3:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:2:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:2:true:2:true",
+        "overlay::false",
+        "after:1:false:",
+        "tick:3:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:4:false:3:true",
+        "after:3:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:5:true:3:true",
+        "overlay::false",
+        "after:2:false:",
+        "tick:6:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:7:true:2:true",
+        "overlay::false",
+        "after:1:false:",
+        "tick:8:false:2:false",
+        "after:2:false:",
+        "tick:9:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "toggle-off-o",
+      "initial": false,
+      "key": {
+        "letter": "O",
+        "action": "toggle",
+        "scancode": 18
+      },
+      "field": "enabled",
+      "on": "ON",
+      "off": "OFF",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "5310b5cd9ac6ba6890cf1be761ad9a1580a6b3d2df84756094ad05324bf03a9d7ac001f502ac436feef507747db8f96ce8ebe6fb10e6303b3d96509ac84eb4f0",
+      "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+      "jar_sha512": "197ed2b90d13425d47360e207bedcc94cfc4f1c656969a6396943d7de010ab66de975639c5159ba5429480d9a00e64ac71a729fd2242827be832993608a87716",
+      "source_sha512": "9cd3e67215e7ae9af54e7223481257f82496893c0e1a34c54813f09be9a704f12f8e96b0a76f7c3e9155979f8b5f8b05331916fbd0e3081ec77b3a667fcacaea",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "bd16d852a61e1cc58232a6b54679fa9f691bf6d01bdeb253c36588a528a2104d588c35c55a6975a917bbfcd08a99b603dfd4053a6ce9158d21846fe86ae6be33",
+      "candidate_sha256": "9414971f5fa79e9a4b2a6c9b97bf23b3e2e109f65faa8ec6be35d47eae134ca1",
+      "candidate_bytes": 10073,
+      "certificate": "strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.toggle:18",
+        "initial:false",
+        "tick:0:false:3:false",
+        "after:3:false:<none>",
+        "tick:1:true:3:false",
+        "overlay:ON:false",
+        "after:2:true:ON",
+        "tick:2:true:2:true",
+        "overlay:OFF:false",
+        "after:1:false:OFF",
+        "tick:3:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON",
+        "tick:4:false:3:true",
+        "after:3:true:ON",
+        "tick:5:true:3:true",
+        "overlay:OFF:false",
+        "after:2:false:OFF",
+        "tick:6:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON",
+        "tick:7:true:2:true",
+        "overlay:OFF:false",
+        "after:1:false:OFF",
+        "tick:8:false:2:false",
+        "after:2:false:OFF",
+        "tick:9:true:2:false",
+        "overlay:ON:false",
+        "after:1:true:ON"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "toggle-on-a",
+      "initial": true,
+      "key": {
+        "letter": "A",
+        "action": "invert",
+        "scancode": 4
+      },
+      "field": "featureOn",
+      "on": "enabled",
+      "off": "disabled",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "4239e9493ed1b0c1ee5e6159e483cf2d693cf7eadc0ce01f391d9518a75dae07521f46a4eddb6d4cea34cd3c4ac3dab0550b38da85b510937f081706d1ff20c2",
+      "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+      "jar_sha512": "d6ccfa11e4a4276809c81be46e78e6ea3aa9a2f3da0cd6f11f46d5eb5a33c96ab4439c98a7e4d31dcd7b9e7849ec227514f40400e13146651de424d98ffc8185",
+      "source_sha512": "c08f7771e7ba5738c1e7b2135e2203bc51680742c57f214f2a77cf7c35744cbb4a131af1f26ef91000110bd1863e08d66ec8f7e365d4cf468137f0a96ed72016",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "75f3b746682c127f23ee3e1d34f9e25d2167d7ddfa6c603ed1aa5c63669b3b9abe5ca3357cf4509b1a9cfc38734b2eb15d6f28e6217c4ecb8333c25119554a82",
+      "candidate_sha256": "e75364b46b2cd2f12ef110d5615e4ed56f3c71343bbf0fd4c156cc1af014b021",
+      "candidate_bytes": 10095,
+      "certificate": "strict_fabric_single_registered_key_toggle_true_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.invert:4",
+        "initial:true",
+        "tick:0:false:3:true",
+        "after:3:true:<none>",
+        "tick:1:true:3:true",
+        "overlay:disabled:false",
+        "after:2:false:disabled",
+        "tick:2:true:2:false",
+        "overlay:enabled:false",
+        "after:1:true:enabled",
+        "tick:3:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled",
+        "tick:4:false:3:false",
+        "after:3:false:disabled",
+        "tick:5:true:3:false",
+        "overlay:enabled:false",
+        "after:2:true:enabled",
+        "tick:6:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled",
+        "tick:7:true:2:false",
+        "overlay:enabled:false",
+        "after:1:true:enabled",
+        "tick:8:false:2:true",
+        "after:2:true:enabled",
+        "tick:9:true:2:true",
+        "overlay:disabled:false",
+        "after:1:false:disabled"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "toggle-max-z",
+      "initial": false,
+      "key": {
+        "letter": "Z",
+        "action": "mode",
+        "scancode": 29
+      },
+      "field": "activeFlag",
+      "on": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "off": "",
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "9489c862924e5063a3ddfeb27fa7c897d94f9496ffe9b2fa5f8ad54f47c4dc137f77f4045540d796c4e03b09edb8806cb7b3afac4dbc2665482adee675a03da4",
+      "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+      "jar_sha512": "bc9915efc970c61a4978c55d6430dd2a2e490bab790ef24ef4a31cef6f917ee5e98a775a53b56624766de52004759a66ec505b8726a098a62c9d6c08bad98c7f",
+      "source_sha512": "10d7f6cf2c4366c07cb4ba3a02df85f753e9bbcec5e856079ff027f38231c962ddc3832c9784c84a233d139336164a3c9ce89c56f446fd0bc5be42b2087f5a7e",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "private_field_observation_test_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/hud-set-overlay-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/gui-hud",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "draw/minecraft-gui",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "7ac9e8bbf5575deaae03bea702a9b4c8d3a35a44c51ad2df09ebcef28f49160e8dbf664377b753b0be0513597a1a1f81b307c9aee34c44569f99d9b732fd9e2e",
+      "candidate_sha256": "6e7cb9dcdaad1d26431ec6f8e6eb3cb7d889e91bc36e61f48b1ba829f5f0dbc2",
+      "candidate_bytes": 10337,
+      "certificate": "strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1",
+      "original_rust_state_and_target_adapted_hook_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_toggle.mode:29",
+        "initial:false",
+        "tick:0:false:3:false",
+        "after:3:false:<none>",
+        "tick:1:true:3:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:2:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:2:true:2:true",
+        "overlay::false",
+        "after:1:false:",
+        "tick:3:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:4:false:3:true",
+        "after:3:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:5:true:3:true",
+        "overlay::false",
+        "after:2:false:",
+        "tick:6:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "tick:7:true:2:true",
+        "overlay::false",
+        "after:1:false:",
+        "tick:8:false:2:false",
+        "after:2:false:",
+        "tick:9:true:2:false",
+        "overlay:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx:false",
+        "after:1:true:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "recording_trace_events": 31,
+      "no_overwrite": true,
+      "stock_verified": false
+    }
+  ],
+  "negative": [
+    {
+      "target": "horizon",
+      "case": "source-initial",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-key-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-drain-click",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-wrong-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-wrong-branch",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-public-boolean",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-extra-state-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-animation",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-key-owner",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-initial",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-negation-branch",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-first-effect-animation",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-first-effect-literal",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-stackmap-join-kind",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nBoolean negation JVM join requires one integer stack item\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "actual-drain-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "73e1d0b69ac13bac803097de1dcb7c3fce531aeee550ac9cdfb27ef59454f0332735be9211f859c7658e86da0a01768c277e3eb39ef032dd14745b0c2885e5f3",
+      "source_sha512": "090e3383055e8f542d54c193f4531d2d0c08cbfa85356a58b019b49b0b537d2da2c7fdf15541a37e2f116e7942ad6b17aa32d68783d84cac9b8a1cfcf4d96e68",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "actual-animated-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "4cf1786a1020cfc5b1d181ef8ed4611bdacf1087057c39c5db47f2554ac1b27ac8dc57b4cccb134d77c5155a563154f494342844842af6c63d2af4d382ded736",
+      "source_sha512": "292418ce72eb6fbdfe7ecd65f425e84e08c02ebc31a985821bf49601d6bc1d81de29e971c6670358bd849688a0822c6856fb11955d10c9444a32b0a9983c45e4",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "actual-inverted-branch-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "fd760997d34be691186e64cf6284ec9f7e0799ec43d1b9d006944d5ecc212b49ff4b6629d33893b5343db7e04ae943049b6a7c7d5a4ff1d765a959fb769b71e3",
+      "source_sha512": "41a5716b6ae25ce8e5e6f5b8885dcd9ddbc92c7da9ec7087d9af8529f908c4edc4dcff07806b4a7d31c4fed0b3b75789843e5758843afcb6479d54b62800ae45",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-initial",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-key-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-drain-click",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-wrong-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-wrong-branch",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-public-boolean",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-extra-state-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-animation",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-key-owner",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-initial",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-negation-branch",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-first-effect-animation",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-first-effect-literal",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-stackmap-join-kind",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nBoolean negation JVM join requires one integer stack item\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "actual-drain-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "73e1d0b69ac13bac803097de1dcb7c3fce531aeee550ac9cdfb27ef59454f0332735be9211f859c7658e86da0a01768c277e3eb39ef032dd14745b0c2885e5f3",
+      "source_sha512": "090e3383055e8f542d54c193f4531d2d0c08cbfa85356a58b019b49b0b537d2da2c7fdf15541a37e2f116e7942ad6b17aa32d68783d84cac9b8a1cfcf4d96e68",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "actual-animated-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "4cf1786a1020cfc5b1d181ef8ed4611bdacf1087057c39c5db47f2554ac1b27ac8dc57b4cccb134d77c5155a563154f494342844842af6c63d2af4d382ded736",
+      "source_sha512": "292418ce72eb6fbdfe7ecd65f425e84e08c02ebc31a985821bf49601d6bc1d81de29e971c6670358bd849688a0822c6856fb11955d10c9444a32b0a9983c45e4",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "actual-inverted-branch-source-jvm",
+      "actual_official_compilation": true,
+      "jar_sha512": "fd760997d34be691186e64cf6284ec9f7e0799ec43d1b9d006944d5ecc212b49ff4b6629d33893b5343db7e04ae943049b6a7c7d5a4ff1d765a959fb769b71e3",
+      "source_sha512": "41a5716b6ae25ce8e5e6f5b8885dcd9ddbc92c7da9ec7087d9af8529f908c4edc4dcff07806b4a7d31c4fed0b3b75789843e5758843afcb6479d54b62800ae45",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected @; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    }
+  ],
+  "stock_precompiler_refusals": [
+    {
+      "target": "horizon",
+      "case": "wrong-initial-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "old-key-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Unexpected non-certified manifest fields"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-initial-state",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "drain-instead-once",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-toggle-negation",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-same-field",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-boolean-branch",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-action-key",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-key-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-target-api",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "extra-state-write",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-count",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-source-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    },
+    {
+      "target": "horizon",
+      "case": "cargo-build-script",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-initial-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "old-key-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Unexpected non-certified manifest fields"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-initial-state",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "drain-instead-once",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-toggle-negation",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-same-field",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-boolean-branch",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-action-key",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-key-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-target-api",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "extra-state-write",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-count",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-source-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    },
+    {
+      "target": "sunrise",
+      "case": "cargo-build-script",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)"
+    },
+    {
+      "target": "sunrise",
+      "case": "animated-flag",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    }
+  ],
+  "summary": {
+    "raw_candidates": 6,
+    "prior_producer_refusals": 6,
+    "source_jvm_refusals": 38,
+    "stock_precompiler_refusals": 29,
+    "trace_events": 186,
+    "stock_packages": 0,
+    "legacy_candidate_exact": 76
+  },
+  "legacy_candidate_regression": [
+    {
+      "fixture": "start-one",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "75f2a17f4540241e863aa5f7d3f6e81ab8b09d4a20cd9f670a5b9815cf671ae4",
+      "bytes": 9010,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-one",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "175f06d4441e591b7b989a2bdb8c90586336259689427c27faafcfbfb28b6d3e",
+      "bytes": 9006,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-multi",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "e69583b32140a3dc824d9a64c782a83668b5d2497adc3c0ac0643059ff7ee2a0",
+      "bytes": 9125,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-multi",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "a9a3406590cbf6152a05da6e69419ea5e53ef03988d81794320cb9843a79054e",
+      "bytes": 9121,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-max",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "aa4a4e0c012e833745a61fe006fc99cc919cd91f1d4abc22f16a5a00a5637214",
+      "bytes": 10133,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-max",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "05fddd0c9d545cfa86a742201e94f50368cab73872cc6a51fc3f02185be8d997",
+      "bytes": 10129,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-one",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "3316542eed34723f823399dd41a9b1b6b66550906aa09a56c91431e660b19618",
+      "bytes": 8550,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-one",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "b0313482728114650c2a4a9059e4101c5c39aa86e193ed58cca2104ee9c39c4e",
+      "bytes": 8546,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-multi",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "20b475c01850323a7eac2598432c1620e3054d5228caa208c4c9c24c48942950",
+      "bytes": 8665,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-multi",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "4c0eb8bc96f42b77ce2cc49cbab1fb846f999aeb518828231c9120ecedc25f4e",
+      "bytes": 8661,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "471dbcd712808d3768f65d550b8377205d39958d723c8b998206e917f2a96d73",
+      "bytes": 9657,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "feaf054cb4c40576d819c39b865bd19a1b57af40148c9152eb8785aee634e86c",
+      "bytes": 9653,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "6fe0ed71614373818632a15783472c5b7d88037b76672cdf66a2baa3e7dd5465",
+      "bytes": 9754,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "54abcb21755dd08f56bfad3aaf9dd2ebc18e7d891550398f1335959d7a9137fd",
+      "bytes": 9750,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "b16acafa0796cc6b67592725df661a8cf59ddc1a1b433bca0cdcbc8f78dc5ec3",
+      "bytes": 9650,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "a6b56c77e2a03353acc856c574ace9f54f12453b794e3f9485c988982d7d9959",
+      "bytes": 9646,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "ba2edcbfc17fcf1ded87c877eb1931494b8360653c108776d206ac6053630a55",
+      "bytes": 9744,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "3f4c0230c86638decf1e13e34e7d18b93f47cbeaaf3d4a52a10e787f8e3fba1a",
+      "bytes": 9740,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-max",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "8a8565e04c182de492fa84a09aeee2a5d7950d1b973441149fd5f4a4adc7a6f6",
+      "bytes": 9714,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-max",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "f4a4ded8ba2230339cb8f109de2fa566885a6ba922d6c8f1acb61ded2e96c05c",
+      "bytes": 9710,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "bb867e71311a3b143a18accd0c23056ec7f945d595f042d77844fddf66dcdcd0",
+      "bytes": 9624,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "da6d25ee96d18e59c074631029eb8fdaa55cb904bc2bb956712d30fc5cd08ce7",
+      "bytes": 9620,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "0affc8accbf3808995d024a496bdf68116ac589458fb8cc9d4f355fa40512090",
+      "bytes": 9658,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "7d3429262cdbcf2ce222f7f41f779c2351e83c14d26fcd805e536df48a24cb19",
+      "bytes": 9654,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-two",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "4a8af4a25ec26bd0035468fea8235a107a698afe3618f4869e643ce7239347af",
+      "bytes": 9568,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-two",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "198f03c3d5f801cfa48ed0a9b8b65e5cdcc4c721cf7c57745b91bfda06a8d3d9",
+      "bytes": 9564,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-128",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "80948f65a3dc614ca52b9d920d007831a4ec10a208a0852d0238d9cc4563bc22",
+      "bytes": 9644,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-128",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "a345a70c7e5ccca80f5f66984f3e21e34aad79d2f4bbd0d5159407b6cbc16980",
+      "bytes": 9640,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-32768",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "6ffa7f048a56f3c7f3e5a8e5931e36e7c37499d248636cfb0471539360eedca0",
+      "bytes": 9587,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-32768",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "4cba2a842076e85e7fc3d905a929d1451f0ce816d7944256add9c310c5905dba",
+      "bytes": 9583,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-max",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "d18f21c86c64933f3be4f9df34f9a9a300adf386b0bf4e0e57c000de0714e28d",
+      "bytes": 9606,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-max",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "2a7b5f5e91c9f0e0a08f21e6fbd4216f29fc154b7b1ce7b41796f6140816c58a",
+      "bytes": 9602,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "6c3c8d12fd0ef4a08375e0a836da1d5e29b2bc59e639d98967ff442dc23aee09",
+      "bytes": 9534,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "e3866dea3d7ffdae914c246b3203e4998be5023df5e6146478d545409992a782",
+      "bytes": 9530,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-two",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "0ddca85420d52bd3150245e56d5c9421ec50e7929ffedee736f40f7094da8505",
+      "bytes": 9152,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-two",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "68f347188763ddb211d1a15964096aa414ef2eb47400b039324af7f9498782b5",
+      "bytes": 9148,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-three",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "5be473622f69b03406dcd44d16de44bb54e5796b6b05787bc28fb7ad17e81ea7",
+      "bytes": 9399,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-three",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "210c7d92ecfc181a4d92b57bf8c11f4efce8283b53f83ac9d8426eb793ffe133",
+      "bytes": 9395,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-four",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "e4374e239a1dad73ecff22348cda3d333f4a3e6ff6051fd2963eb6c9dd35468c",
+      "bytes": 10367,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-four",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "4983b51de1bc4e2305ccf4e28f289d023f1ce1a9594d6f4f028d6d204c5052e3",
+      "bytes": 10363,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "pre-then-post",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "7bc616c6079ca36ce2600685f47ebe6100cdd004cd2631cecfae4df756aa2766",
+      "bytes": 9137,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "pre-then-post",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "03cab1a31be07b3f62298ca1feb2894c8f8508e77ff6c4348cb121767992d6d4",
+      "bytes": 9133,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "post-then-pre",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "a66792ebd5ba8a1511874446a87260f23448e122ed386a362b6af7eb181ddce6",
+      "bytes": 9189,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "post-then-pre",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "79f1a85a999762f19953255b2987031c56f11631e859b69c676a75dba4112b84",
+      "bytes": 9185,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-max",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "f3d7475a2020b8b1a850159052e5696bb00bd731bbe55e31ce02f83e0ba38fc4",
+      "bytes": 11022,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-max",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "17231ad93e6efdf4ed799474af4e2c87bd728da69878d94a49a3b42b9f3fe37d",
+      "bytes": 11018,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-a",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "69e6cbf15f185a06c952669ad2782f94060d853f627b7aa4fe8afd90405ffc99",
+      "bytes": 9843,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-a",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "b46cb863d78e8331329d6440035b837b624a9cdfd5bb0d558e9015515e4c6eeb",
+      "bytes": 9894,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-o",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "b414e8042adddb1a19729e704dcf69a04686d4f3365a14f6d81d0729de9c0ca3",
+      "bytes": 9966,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-o",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "9e929218ed8f89d59e6c51359352dd4292968fae94f0c103686e06b94a4d2a27",
+      "bytes": 10017,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-z",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "a45135da0ef1fba0c6681499c1e92781e227f3317a5c438e365049829cb9055d",
+      "bytes": 11029,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-z",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "d8788fa876ee34ac9843edc1e7e751f77653905028ac4da52c1451271fc4f288",
+      "bytes": 11080,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-drain",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "f5381a6d0b03b9a7402f9f36f55047adab812c7c20ba02c7c45da80114fb9bed",
+      "bytes": 9849,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-drain",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "dd9ad2721168fb799346eb643048dcab00b731e44d7ed1a94b72a72c865d0c15",
+      "bytes": 9900,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-a-drain",
+      "target": "horizon",
+      "prior_wave": 16,
+      "candidate_sha256": "f67ca05818de79b7671b04154128b8054c7747ed9f9b408fb1e1a1f60b7d306d",
+      "bytes": 10421,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-a-drain",
+      "target": "sunrise",
+      "prior_wave": 16,
+      "candidate_sha256": "287c047be362ba671ab099413073214b7fb75b8e79ad91e6f811d45baf8723ce",
+      "bytes": 10472,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-o-once",
+      "target": "horizon",
+      "prior_wave": 16,
+      "candidate_sha256": "9c9e8991d53654c87064030205d45442af1a7202bdb27159d853cc07b39efdbd",
+      "bytes": 10658,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-o-once",
+      "target": "sunrise",
+      "prior_wave": 16,
+      "candidate_sha256": "d6b2e8f61778f6611696d93d7fec9e7f8cab58601ef03c1ac590937ff607bbd3",
+      "bytes": 10709,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-z-drain-max",
+      "target": "horizon",
+      "prior_wave": 16,
+      "candidate_sha256": "ee5289fb1c0dfe83544b259e49fbcb35ebec4c3ca489382bda3ff77f717f8390",
+      "bytes": 11736,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-z-drain-max",
+      "target": "sunrise",
+      "prior_wave": 16,
+      "candidate_sha256": "aaa9f45c8f9588aacc4802b03b36ae475c5c9ae51d4224c1e3b1887bb49e7817",
+      "bytes": 11787,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-z-once-max",
+      "target": "horizon",
+      "prior_wave": 16,
+      "candidate_sha256": "574ac6a611a7790e850aaee91b2feb6a978ddee26acea53c15d64f0757af7958",
+      "bytes": 11576,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "assigned-z-once-max",
+      "target": "sunrise",
+      "prior_wave": 16,
+      "candidate_sha256": "b70ae54e80cd6542835843e55f893208f76b6e7384e00a06cf6410d7028ae8ad",
+      "bytes": 11627,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "drain-single",
+      "target": "horizon",
+      "prior_wave": 17,
+      "candidate_sha256": "94d2000b078897067e7772680a54bbfb391dd6116bdf12dab44674bfdf384cbd",
+      "bytes": 9549,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "drain-single",
+      "target": "sunrise",
+      "prior_wave": 17,
+      "candidate_sha256": "56106f47ef618a297aadbce734bf2bde12aa0978545662a647dcdd358cc748af",
+      "bytes": 9655,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "single-drain",
+      "target": "horizon",
+      "prior_wave": 17,
+      "candidate_sha256": "d5bba8843ac75a270e3ca341e091fa2388a4e4aa11d8e79805a178a27081b4ba",
+      "bytes": 9548,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "single-drain",
+      "target": "sunrise",
+      "prior_wave": 17,
+      "candidate_sha256": "9b62a11a2c1c36f2e687add2de9eb453740ccdd2033b47195e3e19d5b7595551",
+      "bytes": 9654,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "single-single",
+      "target": "horizon",
+      "prior_wave": 17,
+      "candidate_sha256": "f4f298a5d800c7315bdabd8ea7f75721d046577ebced5206ce3e4d312faeaaf2",
+      "bytes": 9477,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "single-single",
+      "target": "sunrise",
+      "prior_wave": 17,
+      "candidate_sha256": "11d983465620e0783ba55f29914d7da43f48139fcd2e535fc238aefdf76cf21a",
+      "bytes": 9583,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "drain-drain-max",
+      "target": "horizon",
+      "prior_wave": 17,
+      "candidate_sha256": "1d3c8b5a3698b29ad338c79838cb970ace0e61d65c7784bd4ba1922354afbe33",
+      "bytes": 11608,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "drain-drain-max",
+      "target": "sunrise",
+      "prior_wave": 17,
+      "candidate_sha256": "823bfdf44d604101851fbc6d2863954f24cce8854aed05cef5253ec0107cd459",
+      "bytes": 11714,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "overlay-one",
+      "target": "horizon",
+      "prior_wave": 18,
+      "candidate_sha256": "cb1e643362fe0f7021a5ad470ac38e4b55873a5c650442a4104c2d3bb81d0e3d",
+      "bytes": 8954,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "overlay-one",
+      "target": "sunrise",
+      "prior_wave": 18,
+      "candidate_sha256": "08d74f1d93dabb8883a8a6145040790b103f65f027b8ecd7a313c85f2784a2c4",
+      "bytes": 8961,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "overlay-replacement-max",
+      "target": "horizon",
+      "prior_wave": 18,
+      "candidate_sha256": "8a7e2826e25a7fcaea285e2446708ebdfb5500066b898584cbaf8479adf394f7",
+      "bytes": 10201,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "overlay-replacement-max",
+      "target": "sunrise",
+      "prior_wave": 18,
+      "candidate_sha256": "5dde3aebe1ceb0e9d40c47a1c84a5796264a43b7f1bd32acdd1c163b3c23c165",
+      "bytes": 10373,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-order",
+      "target": "horizon",
+      "prior_wave": 18,
+      "candidate_sha256": "711a56b7ab752aaddb568190961e353746eb7a37c80aa3630e85a8560b47b72f",
+      "bytes": 9222,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-order",
+      "target": "sunrise",
+      "prior_wave": 18,
+      "candidate_sha256": "a87cd2e660af61aed1f197a07abd84501537c6728f3c12455e7ceb178d15bf39",
+      "bytes": 9240,
+      "exact_bytes": true
+    }
+  ],
+  "native_blood_toolchain": "Blood 0.0.29",
+  "native_proof_binaries_sha256": {
+    "generator": "8a2704456aaa0b9b3978a113443a90f789624dd415e823fd97cd476b8f5f2cd5",
+    "integrated_cli": "a0595c1ad4227265abebe90f5fc01a7762b51b2e55952e41a8ae26514d25d513",
+    "exporter_prior_verified_release": "9a0484410e86041871623ef0aad81ae5450631fee82ad982c4913149ce6e7694"
+  },
+  "native_converter_authority_receipt": "autoport-toggle-overlay-native-authority.json",
+  "native_converter_authority_verified": {
+    "scope": "Actual release common native converter, original Rust raw hooks/state exact; pinned Sunrise local Hud literal false correction and strict receiver/import/flag authority. Existing generic raw key selector is adapted in project/source generator. No stock or gameplay claim from this proof alone.",
+    "sha256": "599f70da7013710d015de8e56b3cf2b7f6ff96b0e1941019faae51d775deee9f",
+    "authority_cases": [
+      {
+        "case": "valid",
+        "adapted": true,
+        "sunrise": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "let _ = host.set_overlay_message(Text::literal(\"test\"), false);"
+        ],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "let _ = host.show_action_bar(Text::literal(\"test\"));"
+        ]
+      },
+      {
+        "case": "no-component-import",
+        "adapted": false,
+        "sunrise": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "let _ = host.show_action_bar(Text::literal(\"test\"));"
+        ]
+      },
+      {
+        "case": "wrong-component-import",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ]
+      },
+      {
+        "case": "foreigner",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): other.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ]
+      },
+      {
+        "case": "old-gui",
+        "adapted": false,
+        "sunrise": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.setOverlayMessage(Component.literal(\"test\"),false);"
+        ],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "let _ = host.show_action_bar(Text::literal(\"test\"));"
+        ]
+      },
+      {
+        "case": "animated",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),true);"
+        ]
+      },
+      {
+        "case": "computed-flag",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),!true);"
+        ]
+      },
+      {
+        "case": "dynamic-message",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(dynamic()),false);"
+        ]
+      },
+      {
+        "case": "start-phase",
+        "adapted": false,
+        "sunrise": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "let _ = host.show_action_bar(Text::literal(\"test\"));"
+        ]
+      },
+      {
+        "case": "missing-event-import",
+        "adapted": false,
+        "sunrise": [],
+        "raw": []
+      },
+      {
+        "case": "foreign-event-import",
+        "adapted": false,
+        "sunrise": [],
+        "raw": []
+      },
+      {
+        "case": "shadowed-event",
+        "adapted": false,
+        "sunrise": [],
+        "raw": []
+      },
+      {
+        "case": "shadowed-component",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "// TODO (Java): Object Component=null;",
+          "// TODO (Java): client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ]
+      },
+      {
+        "case": "shadowed-client",
+        "adapted": false,
+        "sunrise": [],
+        "raw": [
+          "// TODO (Java): if(client.player==null)return;client=other;client.gui.hud.setOverlayMessage(Component.literal(\"test\"),false);"
+        ]
+      }
+    ],
+    "original_raw_cases": [
+      {
+        "fixture": "toggle-max-z",
+        "target": "horizon",
+        "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"mode\") {",
+          "    ACTIVE_FLAG.store(!ACTIVE_FLAG.load(Relaxed), Relaxed);",
+          "    if ACTIVE_FLAG.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"\"), false);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "fixture": "toggle-max-z",
+        "target": "sunrise",
+        "source_text_sha512": "0d09452e164920290c64d75b4fbf67b1d85d6c73691f282c0bd66d6532373621dd0cf39e84e24f174e3ac926752107edbd9e1d3ec9734acffbc150cd70ff9e46",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"mode\") {",
+          "    ACTIVE_FLAG.store(!ACTIVE_FLAG.load(Relaxed), Relaxed);",
+          "    if ACTIVE_FLAG.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"\"), false);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "fixture": "toggle-off-o",
+        "target": "horizon",
+        "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"toggle\") {",
+          "    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);",
+          "    if ENABLED.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "fixture": "toggle-off-o",
+        "target": "sunrise",
+        "source_text_sha512": "b9fb7aac0b0ee95da3916c35ec13f5bd246562ef2db383f2b695f963997f66e8021e682bb990d373a4825c9da2800cecec36a82321d249b4e3090c2f6f4e5512",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"toggle\") {",
+          "    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);",
+          "    if ENABLED.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "fixture": "toggle-on-a",
+        "target": "horizon",
+        "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"invert\") {",
+          "    FEATURE_ON.store(!FEATURE_ON.load(Relaxed), Relaxed);",
+          "    if FEATURE_ON.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"enabled\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"disabled\"), false);",
+          "    }",
+          "}"
+        ]
+      },
+      {
+        "fixture": "toggle-on-a",
+        "target": "sunrise",
+        "source_text_sha512": "60bb108ba019d7bc25ced455ae786d8f50c33055a0fba98936fce6cd00390a75d33760c6b601c3b42015e854784fd3dbf8204278cd3714dbf447df4af8616003",
+        "raw_hooks_exact": true,
+        "state_declaration_exact": true,
+        "converted": 7,
+        "sunrise_raw_overlay_correction": [
+          "if host.local_player().is_none() {",
+          "    return;",
+          "}",
+          "if host.consume_click(ID, \"invert\") {",
+          "    FEATURE_ON.store(!FEATURE_ON.load(Relaxed), Relaxed);",
+          "    if FEATURE_ON.load(Relaxed) {",
+          "        let _ = host.set_overlay_message(Text::literal(\"enabled\"), false);",
+          "    } else {",
+          "        let _ = host.set_overlay_message(Text::literal(\"disabled\"), false);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  "original_rust_oracle_sha256": "716b6beb5ddc68560991183f778acf358226890771b33fb5eb7c54692962b8f9",
+  "target_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "event_contract_receipt": "autoport-toggle-overlay-event-contract.json",
+  "official_receipts": [
+    "../../qa/autoport-wave2/jdk25-receipt.json",
+    "../../qa/autoport-wave2/mojang-receipts.json",
+    "../../qa/autoport-wave2/fabric-api-receipts.json"
+  ],
+  "native_regression_checks": {
+    "isolated_full_package_compiler_check": true,
+    "native_focused_tests": 7,
+    "integrated_release_producer_and_front_used": true
+  }
+}

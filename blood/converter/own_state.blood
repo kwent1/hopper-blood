@@ -254,7 +254,7 @@ priv fn receiver_shadowed(ts:Vec<Token>,receiver:str)->bool{
     }
     false
 }
-priv fn own_uses(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot,id:u64)->Option<Vec<OwnUse>>{
+priv fn own_uses(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot,id:u64,readonly:bool=false)->Option<Vec<OwnUse>>{
     let uses:Vec<OwnUse>=[]
     if reflection_possible(sources,slot){return .None}
     let writes=false
@@ -339,7 +339,10 @@ priv fn own_uses(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot,
             if !reached&&!slot.field.constant{return .None}
         }
     }
-    if uses.len()==0||(!slot.field.constant&&!writes){return .None}
+    // The separate source-closed snapshot proof may ask for the exact
+    // same nonconstant owner closure, but with NO writes at all. Do not
+    // weaken the ordinary mutable-field proof or explicit-final policy.
+    if uses.len()==0||(!slot.field.constant&&!writes&&!readonly)||readonly&&(slot.field.constant||writes){return .None}
     .Some(uses)
 }
 priv fn own_binding_fields(bindings:Vec<OwnBinding>,source:u64,l:Listener,hook:str)->Vec<StateField>{
@@ -376,9 +379,11 @@ priv fn own_preflight(sources:Vec<EventFile>,listeners:Vec<OwnListener>,bindings
                     }
                 }
             }
-            // Source-proven immutable literal constants need no generated state
-            // or complete body transaction; unrelated TODOs do not invalidate them.
-            if failed{for field in fields{if !field.constant&&!bad.contains(field.rust){bad.push(field.rust.clone())}}}
+            // Genuine explicit final literals retain their historic
+            // partial-body policy. An effectively immutable NON-final
+            // snapshot must instead pass the full two-target transaction
+            // for all listeners that read it; revoke it with mutable state.
+            if failed{for field in fields{if (!field.constant||field.readonly_snapshot)&&!bad.contains(field.rust){bad.push(field.rust.clone())}}}
         }
     }
     for name in mutable_names{if !written.contains(name)&&!bad.contains(name){bad.push(name.clone())}}
@@ -394,7 +399,21 @@ priv fn ownership_plan(sources:Vec<EventFile>,complete:bool)->Vec<OwnBinding>{
     let slots=own_slots(sources)
     if slots.len()>=128{return []}
     let uses:Vec<OwnUse>=[]
-    for i in 0..slots.len(){if own_uses(sources,listeners,slots[i],i) is .Some(found){for u in found{uses.push(u.clone())}}}
+    let snapshot_attempts=0u64
+    for i in 0..slots.len(){
+        if own_uses(sources,listeners,slots[i],i) is .Some(found){for u in found{uses.push(u.clone())}}
+        else if snapshot_attempts<16u64&&readonly_state_candidate(slots[i]){
+            snapshot_attempts+=1u64
+            if readonly_state_closed(sources,listeners,slots[i])&&own_uses(sources,listeners,slots[i],i,true) is .Some(found){
+                // This is an internal literal-backed snapshot for a
+                // complete supplied-source owner, not a Java final edit.
+                // Preserve storage identity for transaction removal.
+                slots[i].field.constant=true;slots[i].field.readonly_snapshot=true
+                if slots[i].field.kind=="long"{slots[i].field.initial="${slots[i].field.initial}i64"}
+                for u in found{uses.push(u.clone())}
+            }
+        }
+    }
     let bindings:Vec<OwnBinding>=[]
     for l in listeners{
         let fields:Vec<StateField>=[]

@@ -75,7 +75,7 @@ priv fn cmd_typed_advanced(a:Usage)->bool{
     }
     false
 }
-priv fn command_typed_routes(ts:Vec<Token>,found:Vec<Usage>)->Vec<bool>{
+priv fn command_typed_routes(ts:Vec<Token>,found:Vec<Usage>,allow_deep:bool)->Vec<bool>{
     let typed:Vec<bool>=[];let roots:Vec<str>=[]
     for _ in found{typed.push(false)}
     for u in found{
@@ -102,6 +102,10 @@ priv fn command_typed_routes(ts:Vec<Token>,found:Vec<Usage>)->Vec<bool>{
             if cmd_terminal_new_pair(x,y){advanced=true}
             if overlaps(x.parts,y.parts)&&!ordered_terminal_siblings(x,y,true,true){advanced=true}
         }}
+        // The ordinary pair rule remains unchanged. Extend only a
+        // complete, bounded, equal-depth typed group whose actual
+        // first-child discovery order matches both pinned SDK trees.
+        if !safe&&allow_deep&&cmd_deep_rank_group(found,group){safe=true;advanced=true}
         if safe&&advanced{for j in group{typed[j]=true}}
     }
     typed

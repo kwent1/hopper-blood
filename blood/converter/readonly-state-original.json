@@ -1,0 +1,6 @@
+[
+  {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static boolean on = true;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            if (on) { client.player.sendSystemMessage(Component.literal(\"a\")); }\n        });\n    }\n}"
+  }
+]

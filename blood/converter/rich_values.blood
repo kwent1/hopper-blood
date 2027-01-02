@@ -275,6 +275,27 @@ priv fn rich_effect_stmt(ts:Vec<Token>,receiver:str,method:str,args:Vec<Range>,c
             return .Some("let _ = host.$to($v);")
         }
     }
+    // Actual pinned modern Sunrise Hud API, not the older direct Gui
+    // spelling. Require the direct callback receiver, explicit unshadowed
+    // Component import, one plain literal and literal false (no aliases,
+    // dynamic text, computed flags or animated colour). This makes legacy
+    // state preflight complete on both independently supported targets.
+    if ctx.sunrise&&ctx.shape.hook=="client_tick_post"&&method=="setOverlayMessage"&&args.len()==2u64&&ctx.client!=""&&rich_client(ctx.client,ctx)&&receiver=="${ctx.client}.gui.hud"&&args[1].b==args[1].a+1u64&&t(ts,args[1].a)=="false"&&ctx.rich.moj&&imports(ts).get_cloned("Component")==.Some("net.minecraft.network.chat.Component"){
+        let a=args[0].a;let b=args[0].b
+        if b==a+6u64&&t(ts,a)=="Component"&&t(ts,a+1u64)=="."&&t(ts,a+2u64)=="literal"&&t(ts,a+3u64)=="("&&ts[a+3u64].pair==b-1u64&&t(ts,b-1u64)==")"{
+            let lit=t(ts,a+4u64)
+            if lit.len()>=2u64&&lit.len()<=258u64&&lit.starts_with("\"")&&lit.ends_with("\""){
+                let plain=true
+                for i in 1u64..lit.len()-1u64 {
+                    let ch=lit.byte(i);if ch<32u8||ch>=127u8||ch==34u8||ch==92u8{plain=false}
+                }
+                if plain {
+                    let v=text_expr(ts,args[0],ctx)?
+                    return .Some("let _ = host.set_overlay_message($v, false);")
+                }
+            }
+        }
+    }
     if !ctx.sunrise&&method=="setOverlayMessage"&&args.len()==2u64&&compact(ts,args[1].a,args[1].b)=="false"{
         for root in [ctx.client.clone(),ctx.client_singleton.clone(),"Minecraft.getInstance()","MinecraftClient.getInstance()"]{
             if rich_client(root,ctx)&&(receiver=="$root.gui"||receiver=="$root.gui.hud"||receiver=="$root.inGameHud"){

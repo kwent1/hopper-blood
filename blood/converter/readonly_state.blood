@@ -1,0 +1,94 @@
+namespace converter
+
+// An effectively immutable package-static primitive can be read as its
+// initializer ONLY when the whole supplied source set proves it cannot
+// be written or observed through another owner. An explicit final field
+// and a private class-owned mutable field keep their existing routes.
+priv fn readonly_state_candidate(slot:OwnSlot)->bool{
+    slot.static_field&&!slot.private_field&&!slot.public_field&&!slot.field.constant&&
+        (slot.field.kind=="boolean"||slot.field.kind=="int"||slot.field.kind=="long")
+}
+priv fn readonly_state_imports(ts:Vec<Token>)->bool{
+    // Require real simple-name API imports for this new profile: a raw
+    // fixture with omitted Minecraft/Fabric imports stays at its prior
+    // conservative result. java.lang primitive/String types need no import.
+    let types:Vec<(str,str)>=[
+        ("Component","net.minecraft.network.chat.Component"),("Text","net.minecraft.text.Text"),
+        ("MutableComponent","net.minecraft.network.chat.MutableComponent"),("MutableText","net.minecraft.text.MutableText"),
+        ("KeyMapping","net.minecraft.client.KeyMapping"),("GLFW","org.lwjgl.glfw.GLFW"),
+        ("ClientModInitializer","net.fabricmc.api.ClientModInitializer"),
+        ("Minecraft","net.minecraft.client.Minecraft"),("MinecraftClient","net.minecraft.client.MinecraftClient"),
+    ]
+    for (name,path) in types{
+        let present=for i in 0u64..ts.len(){if t(ts,i)==name&&!import_token(ts,i){break true}}else{false}
+        if present{
+            if !owned_text_import(ts,name,path){return false}
+            for site in class_sites(ts){if site.name==name{return false}}
+            // KeyMapping and ClientModInitializer can appear in typed
+            // declaration/implements positions, not just expression
+            // receivers. The actual rich renderer independently guards
+            // chat/value receiver shadowing in the complete transaction.
+        }
+    }
+    true
+}
+priv fn readonly_state_use(ts:Vec<Token>,slot:OwnSlot,k:u64)->Option<u64>{
+    if t(ts,k)!=slot.field.java{return .None}
+    let start=k
+    if k>=2u64&&t(ts,k-1u64)=="."{
+        start=ref_start(ts,k-2u64)
+        let receiver=compact(ts,start,k-1u64)
+        if !(receiver==slot.site.name||receiver==slot.site.full)||receiver_shadowed(ts,receiver){return .None}
+    }
+    // In addition to the existing source write classifier, require a
+    // complete supported operand boundary. Compound shifts or unfamiliar
+    // operator tokens cannot accidentally be mistaken for a read.
+    if write_token(ts,start,k){return .None}
+    let next=t(ts,k+1u64);let following=t(ts,k+2u64)
+    if (next=="<"&&following=="<")||(next==">"&&following==">")||(next=="+"&&following=="+")||(next=="-"&&following=="-"){return .None}
+    let readable:Vec<str>=[")",";",",","+","-","*","/","%","<",">","<=",">=","==","!=","&&","||","&","|","^","?",":"]
+    if !readable.contains(next){return .None}
+    .Some(start)
+}
+priv fn readonly_state_direct_listener(ts:Vec<Token>,entry:OwnListener,slot:OwnSlot,start:u64,end:u64)->bool{
+    let l=entry.listener
+    if entry.source!=slot.source||start<l.a||end>l.b||l.a<2u64||entry.shape.origin!=""||entry.shape.neo||
+        !(entry.shape.hook=="client_tick_pre"||entry.shape.hook=="client_tick_post"){return false}
+    // Restrict snapshot migration to the exact registered block-lambda
+    // body. Nested lambda/method references are not evidence that a
+    // callback is evaluated as part of this direct listener; retain them
+    // even if another converter lane can lower an independent wrapper.
+    if t(ts,l.a-1u64)!="{"||t(ts,l.a-2u64)!="->"||ts[l.a-1u64].pair!=l.b{return false}
+    for i in l.a..l.b{if t(ts,i)=="->"||t(ts,i)=="::"{return false}}
+    true
+}
+priv fn readonly_state_closed(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot)->bool{
+    if !readonly_state_candidate(slot)||sources.len()>128u64||reflection_possible(sources,slot){return false}
+    let occurrences=0u64
+    let reflect:Vec<str>=["getClass","forName","loadClass","getField","getFields","getDeclaredField","getDeclaredFields","getMethod","getMethods","getDeclaredMethod","getDeclaredMethods","MethodHandles","VarHandle","Unsafe","setAccessible","invoke"]
+    for src in sources{
+        let ts=src.ts
+        if src.index==slot.source&&!readonly_state_imports(ts){return false}
+        for i in 0u64..ts.len(){
+            let name=t(ts,i)
+            if reflect.contains(name)||name=="import"&&t(ts,i+1u64)=="static"{return false}
+            if name.starts_with("\""){
+                if name=="\"${slot.field.java}\""||name=="\"${slot.site.name}\""||name.contains(std.text.join(["$",slot.site.name.clone(),"\""],""))||name.contains(".${slot.site.name}\""){return false}
+            }
+            if name==slot.site.name{
+                if i>=1u64&&(t(ts,i-1u64)=="new"||t(ts,i-1u64)=="extends")||t(ts,i+1u64)=="::"&&t(ts,i+2u64)=="new"||t(ts,i+1u64)=="."&&t(ts,i+2u64)=="class"{return false}
+            }
+            if name!=slot.field.java||src.index==slot.source&&i==slot.decl{continue}
+            // An unresolved occurrence in another owner or scope is a
+            // refusal rather than a hidden field write or a shadow guess.
+            if src.index!=slot.source||import_token(ts,i){return false}
+            let .Some(site)=enclosing_class(ts,i) else{return false}
+            if site.full!=slot.site.full{return false}
+            let .Some(start)=readonly_state_use(ts,slot,i) else{return false}
+            let found=for l in listeners{if readonly_state_direct_listener(ts,l,slot,start,i+1u64){break true}}else{false}
+            if !found{return false}
+            occurrences+=1u64;if occurrences>64u64{return false}
+        }
+    }
+    occurrences>0u64
+}

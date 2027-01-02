@@ -38,7 +38,7 @@ priv fn certified_mapping(entry:str,status:str,with_key:bool,start:bool=false,mi
 }
 priv fn check_mapped(node:std.json.DocNode,with_key:bool,start:bool=false,mixed:bool=false,overlay:bool=false,overlay_chat:bool=false) fails {Invalid} {
     let .Some(list)=node.get("mapped") else {fail Invalid{message:"Static analysis has no required API mapping list"}}
-    if !list.is_array() || list.len()!=(if overlay {if overlay_chat {9u64}else{8u64}}else if mixed {8u64}else if with_key {12u64}else{6u64}) {fail Invalid{message:"Static mapping list is not exactly the certified required APIs"}}
+    if !list.is_array() || list.len()!=(if overlay {if with_key {14u64}else if overlay_chat {9u64}else{8u64}}else if mixed {8u64}else if with_key {12u64}else{6u64}) {fail Invalid{message:"Static mapping list is not exactly the certified required APIs"}}
     let seen=Set.new<str>()
     for i in 0..list.len() {
         let .Some(row)=list.at(i) else {fail Invalid{message:"Invalid mapping row"}}
@@ -48,7 +48,7 @@ priv fn check_mapped(node:std.json.DocNode,with_key:bool,start:bool=false,mixed:
     }
 }
 priv fn check_autoport_scan(report:std.json.DocNode,cert_target:AutoportTarget,with_key:bool,expected_classes:u64=1,start:bool=false,mixed:bool=false,overlay:bool=false,overlay_chat:bool=false) fails {Invalid} {
-    if overlay&&(with_key||start||mixed){fail Invalid{message:"Unexpected mixed overlay mapping profile"}}
+    if overlay&&(start||mixed||(with_key&&overlay_chat)){fail Invalid{message:"Unexpected mixed overlay mapping profile"}}
     if (start||mixed) && with_key {fail Invalid{message:"START tick key profile is not certified"}}
     let .Some(checked)=report.get("checked") else {fail Invalid{message:"Missing checked project"}}
     let .Some(games)=checked.get("games") else {fail Invalid{message:"Missing publication games"}}
@@ -291,6 +291,7 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
             let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
             let provenance=CertifiedCodeInputs{jar_digest:trusted_jar_sha512.clone(),source_digest:trusted_source_sha512.clone(),mod_url:mod_url.clone(),source_url:source_url.clone(),ref_name:ref_name.clone(),source_root:source_root.clone()}
             if (try certify_java_source(path,text,false,false,false,true)) is .Ok(overlay) {return prepare_complete_overlay(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,overlay,text)?}
+            if (try certify_toggle_overlay_source(path,text)) is .Ok(toggle){return prepare_complete_toggle_overlay(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,toggle,text)?}
             if (try certify_dual_key_source(path,text)) is .Ok(dual) {return prepare_complete_dual_key(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,dual,text)?}
             if (try certify_multi_java_source(path,text)) is .Ok(multi) {return prepare_complete_multi_end(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,multi,text)?}
             if (try certify_multi_java_source(path,text,true)) is .Ok(mixed) {return prepare_complete_mixed_phase(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,mixed,text)?}

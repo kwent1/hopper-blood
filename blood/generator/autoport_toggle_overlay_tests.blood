@@ -1,0 +1,30 @@
+namespace generator
+priv fn toggle_overlay_generator_fixture(initial:bool=false)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping KEY=new KeyMapping(\"key.demo.toggle\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static boolean enabled=$initial; @Override public void onInitializeClient(){KeyMappingHelper.registerKeyMapping(KEY);ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;if(KEY.consumeClick()){enabled=!enabled;if(enabled){client.gui.hud.setOverlayMessage(Component.literal(\"ON\"),false);}else{client.gui.hud.setOverlayMessage(Component.literal(\"OFF\"),false);}}});}}"
+}
+test "registered boolean toggle overlay lexical AST native graph and converter exact state authority" {
+    provide {java_ast.ParserC} {
+        let path="src/main/java/demo/Main.java"
+        for initial in [false,true] {
+            let text=toggle_overlay_generator_fixture(initial);let c=certify_toggle_overlay_source(path,text)?
+            let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
+            let .Ok(ast)=java_coverage.certify_fabric_toggle_overlay(files) else{assert false;return}
+            let old=converter.convert([converter.JavaFile{path:path.clone(),text:text.clone()}])
+            assert c.initial==initial&&c.state_name=="enabled"&&c.messages==["ON","OFF"]
+            for name in ["horizon","sunrise"] {
+                let target=autoport_target(name)?
+                let .Some(graph)=semantic.certify_toggle_overlay_graph(files,target.game) else{assert false;return}
+                let lines=certified_toggle_overlay_lines(c,ast,graph,old,target)?
+                assert lines==toggle_overlay_expected(c,"ENABLED",name=="sunrise")
+            }
+            assert (try certify_java_source(path,text)) is .Err
+            for bad in [text.replace("enabled=!enabled","enabled=true"),text.replace("if(enabled)","if(!enabled)"),text.replace("if(KEY.consumeClick())","while(KEY.consumeClick())"),text.replace(",false",",true"),text.replace("private static boolean","public static boolean")]{assert (try certify_toggle_overlay_source(path,bad)) is .Err}
+        }
+    }
+}
+test "registered boolean toggle overlay exact five verifier frames and one int join" {
+    bc_toggle_frames([0u8,5u8,8u8,18u8,64u8,1u8,27u8,15u8],[8u64,27u64,28u64,56u64,72u64])?
+    bc_toggle_frames([0u8,5u8,8u8,251u8,0u8,70u8,247u8,0u8,0u8,1u8,27u8,15u8],[8u64,79u64,80u64,108u64,124u64])?
+    assert (try bc_toggle_frames([0u8,5u8,8u8,18u8,64u8,2u8,27u8,15u8],[8u64,27u64,28u64,56u64,72u64])) is .Err
+    assert (try bc_toggle_frames([0u8,5u8,8u8,18u8,64u8,1u8,28u8,15u8],[8u64,27u64,28u64,56u64,72u64])) is .Err
+}

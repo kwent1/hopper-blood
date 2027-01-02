@@ -108,6 +108,7 @@ priv fn augment_native_selected_cached(pure:converter.Converted,request:converte
     legacy=augment_linked_class_hooks_cached(legacy,request,mut cache)
     legacy=augment_config_persistence_cached(legacy,request,mut cache)
     legacy=augment_config_alias_hooks_cached(legacy,request,mut cache)
+    legacy=augment_config_local_alias_hooks_cached(legacy,request,mut cache)
     legacy=augment_config_read_hooks_cached(legacy,request,mut cache)
     legacy=augment_config_screen_hooks_cached(legacy,request,mut cache)
     legacy=augment_config_write_hooks_cached(legacy,request,mut cache)

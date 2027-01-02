@@ -1,0 +1,14 @@
+{
+  "scope": "Restricted sequential one END callback with one registered key, exact private module-static Boolean state and two nonanimated local overlay effects. Actual official SDK source and surface receipts reused; no gameplay, timing, arbitrary concurrency or hot-reload claim.",
+  "registered_key_contract": "autoport-dual-key-event-contract.json",
+  "nonanimated_overlay_contract": "autoport-overlay-event-contract.json",
+  "jdk25": "../../qa/autoport-wave2/jdk25-receipt.json",
+  "official_minecraft_classpaths": "../../qa/autoport-wave2/mojang-receipts.json",
+  "official_fabric_api_classpaths": "../../qa/autoport-wave2/fabric-api-receipts.json",
+  "horizon_authenticated_sdk": "autoport-stride-horizon-sdk-verification.json",
+  "sunrise_authenticated_sdk": "autoport-stride-stock-sunrise-results.json",
+  "target_pins": {
+    "horizon": "b7fad5b4222906033b3a3621924169e9256b1eee",
+    "sunrise": "814d486a73389a36d02a4e5b1e04e43edd13a439"
+  }
+}

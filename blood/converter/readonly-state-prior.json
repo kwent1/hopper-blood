@@ -1,0 +1,145 @@
+[
+  {
+    "row": 177,
+    "files": [
+      {
+        "path": "demo/Main.java",
+        "text": "package demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\npublic class Main {\n    static boolean on;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\non = !on;\n        });\n    }\n}\n"
+      },
+      {
+        "path": "demo/Other.java",
+        "text": "package demo;\nimport static demo.Main.on;\npublic class Other {\n    void reset() { on = true; }\n}\n"
+      }
+    ]
+  },
+  {
+    "row": 178,
+    "files": [
+      {
+        "path": "demo/Main.java",
+        "text": "package demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\npublic class Main {\n    static boolean on;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\non = !on;\n        });\n    }\n}\n"
+      },
+      {
+        "path": "demo/Other.java",
+        "text": "package demo;\nimport static demo.Main.*;\npublic class Other {\n    void reset() { on = true; }\n}\n"
+      }
+    ]
+  },
+  {
+    "row": 215,
+    "files": [
+      {
+        "path": "demo/Main.java",
+        "text": "package demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\npublic class Main {\n    static int ticks;\n    static long last;\n    static final long FAR = 3000000000L;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\nticks++;\nlast = ticks;\nif (last > ticks) ticks = 0;\nif (ticks > 3000000000L) ticks = 0;\nif (ticks > FAR) ticks = 0;\nlong seen = ticks;\nif (seen > last) last = seen;\n        });\n    }\n}\n"
+      }
+    ]
+  },
+  {
+    "row": 317,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int ticks = 0, wait = 2;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            if (++ticks < 5) return; if (wait-- > 0) return; ticks = 0; wait += 3; wait = wait == 1 ? 2 : 4;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 319,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n; static void reset() { n = 0; }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n++;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 320,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n; void more() { step(); } static void step() { n++; }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            step();\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 321,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n; @Override public void tick() { n++; }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            tick();\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 322,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n++; other.run(() -> { n = 5; });\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 323,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            if (unknown()) { n = 2; } n++;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 325,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n = load();\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n++;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 326,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n; Object o = Main.class;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n++;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 327,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    @Entry public static int n;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n++;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 328,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            int a = n++; foo(a);\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 329,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static int n, m; void more() { m = 1; }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            n = m;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 358,
+    "files": [
+      {
+        "path": "demo/Main.java",
+        "text": "package demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\npublic class Main {\n    static final int LOW = -2147483648;\n    static int color;\n    static long big;\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\ncolor = LOW;\ncolor = -2147483648;\nbig = -2147483648;\nif (color == -LOW) color = 0;\n        });\n    }\n}\n"
+      }
+    ]
+  }
+]

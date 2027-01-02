@@ -1,0 +1,16 @@
+namespace java_coverage
+priv fn toggle_overlay_ast_text(initial:bool=false)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping KEY=new KeyMapping(\"key.demo.toggle\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static boolean enabled=$initial; @Override public void onInitializeClient(){KeyMappingHelper.registerKeyMapping(KEY);ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;if(KEY.consumeClick()){enabled=!enabled;if(enabled){client.gui.hud.setOverlayMessage(Component.literal(\"ON\"),false);}else{client.gui.hud.setOverlayMessage(Component.literal(\"OFF\"),false);}}});}}"
+}
+test "registered boolean toggle overlay complete independent AST state and effect identity" {
+    provide {java_ast.ParserC} {
+        for initial in [false,true] {
+            let text=toggle_overlay_ast_text(initial);let files=key_files(text)
+            let .Ok(c)=certify_fabric_toggle_overlay(files) else{assert false;return}
+            let .Ok(ast)=java_ast.parse_project(files) else{assert false;return}
+            assert c.initial==initial&&c.state_name=="enabled"&&c.key.key_id=="toggle"&&c.messages==["ON","OFF"]&&c.coverage.source_complete&&c.coverage.claims.len()==ast.files[0].nodes.len()
+            assert c.nodes.state_write.node<c.nodes.state_toggle_read.node&&c.nodes.state_toggle_read.node<c.nodes.state_branch_read.node&&c.nodes.state_branch_read.node<c.nodes.effect_nodes[0].node&&c.nodes.effect_nodes[0].node<c.nodes.effect_nodes[1].node
+            for bad in [text.replace("if(KEY.consumeClick())","while(KEY.consumeClick())"),text.replace("enabled=!enabled","enabled=true"),text.replace("if(enabled)","if(!enabled)"),text.replace("private static boolean","public static boolean"),text.replace(",false",",true"),text.replace("client.gui.hud","client.gui"),text.replace("if(client.player==null)","if(client.player!=null)")]{assert certify_fabric_toggle_overlay(key_files(bad)) is .Err}
+        }
+    }
+}

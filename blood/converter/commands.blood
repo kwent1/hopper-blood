@@ -413,7 +413,7 @@ priv fn command_sunrise_case_todo(s:str,ts:Vec<Token>,u:Usage,usage:str,mut line
     lines.push("// TODO: port /$usage on Sunrise: its Brigadier root has uppercase literals (only lowercase literals are registered).")
     for line in raw(s,ts,u.original.a,u.original.b).lines(){lines.push("// TODO (Java): ${line.trim()}")}
 }
-priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
+priv fn command_block(s:str,ts:Vec<Token>,l:Listener,allow_deep_rank:bool)->Option<CmdCode>{
     if l.params.len()!=2||!ident(l.params[0])||!ident(l.params[1]){return .None}
     let found:Vec<Usage>=[]
     let i=l.a
@@ -430,7 +430,9 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
     }
     if found.len()==0{return .None}
     let found=cmd_duplicate_paths(ts,found)
-    let typed=command_typed_routes(ts,found)
+    // New deep ordering proof cannot infer hidden nodes in Java Unicode
+    // escapes preprocessed before lexical tokenization.
+    let typed=command_typed_routes(ts,found,allow_deep_rank&&!s.contains("\\u"))
     // New predicate erasure is never allowed on the approximate raw
     // matcher or a partly supported root. Preserve the entire callback.
     for j in 0u64..found.len(){if found[j].requires_exact&&(!typed[j]||s.contains("\\u")){return .None}}
@@ -611,7 +613,7 @@ priv fn record_commands(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,clos
     if args.len()!=1{return false}
     let l=lambda(ts,args[0].a,args[0].b)
     if l is .Some(listener){
-        if command_block(file.text,ts,listener) is .Some(code){
+        if command_block(file.text,ts,listener,false) is .Some(code){
             out.statements+=code.seen;out.converted+=code.done
             if code.register.len()>0{emit_block(mut out,"register_client_commands",file.path,code.register)}
             if code.run.len()>0{
@@ -625,8 +627,8 @@ priv fn record_commands(mut out:Converted,file:JavaFile,ts:Vec<Token>,i:u64,clos
     false
 }
 
-priv fn record_command_listener(mut out:Converted,src:EventFile,l:Listener)->bool{
-    if command_block(src.file.text,src.ts,l) is .Some(code){
+priv fn record_command_listener(mut out:Converted,src:EventFile,l:Listener,allow_deep_rank:bool)->bool{
+    if command_block(src.file.text,src.ts,l,allow_deep_rank) is .Some(code){
         out.statements+=code.seen;out.converted+=code.done
         if code.register.len()>0{emit_block(mut out,"register_client_commands",src.file.path,code.register)}
         if code.run.len()>0{

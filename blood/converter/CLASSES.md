@@ -799,3 +799,34 @@ See callback-formal-hygiene-differential-results.json and
 callback-formal-hygiene-original-class-regression-results.json for the
 complete graph, original partial correspondence, exact previous report
 preservation, target SDK checks and refusal controls.
+
+### Source-proved client Runnable helper scopes
+
+For the exact directly registered Fabric START/END_CLIENT_TICK client lambda,
+the original Translator::client_execute contract runs a current-client
+Runnable in place on the game thread. The source proof requires the actual
+named Fabric registration and containment in that callback, exact client
+receiver, zero-parameter Runnable and imported API authority. The
+statement-expression form, e.g. client.execute(() -> greet(client)), now
+admits a complete source-owned typed helper frame, or the exact existing
+Component.literal client chat operation. A block Runnable also admits
+source-proved helper calls and nested current-client Runnable scopes. The
+new scope retains independently verified immutable caller captures, staged
+helper arguments and helper-local return labels; the callback's continuation
+does not become the helper's return target. When any newly expanded block
+is incomplete or unsafe, the established block route is re-rendered rather
+than silently declaring that new scope complete.
+
+This is a bounded inline current-client tick contract, not an asynchronous
+scheduler emulation. Arbitrary receivers, worker executors, unverified
+aliases, mutable captures, parameterized lambdas, unknown operations and
+arbitrary source scheduling remain unproved. Existing complete block
+Runnable routes retain their prior output. The raw original capture 122
+lacks required game imports; its valid proper-import derivative is replayed
+against the actual original Rust converter and a JDK model that asserts the
+current client thread before invoking Runnable.run. Horizon/Sunrise actual
+SDK checks validate the generated hooks, not live Minecraft scheduling.
+
+See execute-helper-graph-differential-results.json and
+execute-helper-graph-original-class-regression-results.json for exact
+previous reports, complete inline cases, runtime observations and refusals.

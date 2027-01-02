@@ -36,7 +36,7 @@ priv fn certified_overlay_dispatch(c:JavaCompleteCert,ast:java_coverage.OverlayF
         }else{gaps.push(expected[i+3u64].clone())}
     }
     let alternate=converted.sunrise.get_cloned("client_tick_post")??[]
-    if converted.sunrise.keys_cloned()!=["client_tick_post"]||alternate.len()!=1||alternate[0].file!=c.source_path||alternate[0].lines!=gaps {fail Invalid{message:"Existing converter Sunrise gap is not exactly the independently certified overlay source spans"}}
+    if converted.sunrise.keys_cloned()!=["client_tick_post"]||alternate.len()!=1||alternate[0].file!=c.source_path||!(alternate[0].lines==gaps||alternate[0].lines==overlay_lines(c,true)) {fail Invalid{message:"Existing converter Sunrise gap is not exactly the independently certified overlay source spans"}}
     if target.target=="sunrise"{overlay_lines(c,true)}else{blocks[0].lines.clone()}
 }
 priv fn overlay_source_rust(target:AutoportTarget,lines:[str])->str {

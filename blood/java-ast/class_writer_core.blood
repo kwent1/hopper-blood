@@ -45,6 +45,7 @@ pub struct CWContext {
     pub wraps:bool=false,
     pub left:u64=50000,pub info:CWClass=CWClass{},pub receiver:str="",
     pub hook_bindings:Option<Vec<CWBoundCall>>=.None,pub hook_used:Vec<u64>=[],pub array_sizes:Vec<CWArraySizeProof>=[],
+    pub nullable_lane:bool=false,pub missing:std.BTreeSet<str>,
     pub stateful:bool=false,pub state_fields:Vec<CWStateField>=[],pub state_calls:Vec<CWStateCall>=[]
 }
 pub fn cw_no<T>(why:str)->Result<T,str>{.Err(why.clone())}
@@ -120,7 +121,7 @@ pub fn cw_ex_key(e:CWEx)->str{
 }
 
 pub fn cw_context(wraps:bool)->CWContext{
-    CWContext{vars:std.BTreeMap.new<str,CWVar>(),assigned:std.BTreeSet.new<str>(),changed:std.BTreeSet.new<str>(),wraps}
+    CWContext{vars:std.BTreeMap.new<str,CWVar>(),assigned:std.BTreeSet.new<str>(),changed:std.BTreeSet.new<str>(),missing:std.BTreeSet.new<str>(),wraps}
 }
 pub fn cw_changed_text(w:CWContext,e:CWEx)->bool{
     if e.ty.desc.debug!="Game(Text)"||e.form!=.Kept{return false}
@@ -820,8 +821,10 @@ pub fn cw_value(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
         "unary_expression"=>cw_unary(f,e,mut w),
         "binary_expression"=>{
             let op=source_text(f,class_part(f,e,"operator")?)
-            let a=cw_expr(f,class_part(f,e,"left")?,mut w)?
-            let b=cw_expr(f,class_part(f,e,"right")?,mut w)?
+            let left=class_part(f,e,"left")?;let right=class_part(f,e,"right")?
+            if w.nullable_lane&&cw_nullable_test(f,w,left,right,op)? is .Some(done){return .Ok(done)}
+            let a=cw_expr(f,left,mut w)?
+            let b=cw_expr(f,right,mut w)?
             cw_operate(w,op,a,b)
         },
         "ternary_expression"=>{
@@ -861,6 +864,22 @@ pub fn cw_value(f:AstFile,e:u64,mut w:CWContext)->Result<CWEx,str>{
 pub fn cw_value_for(f:AstFile,e:u64,ty:CWType,mut w:CWContext)->Result<CWEx,str>{
     let n=class_inner(f,e)
     if cw_tag(ty,"Maybe")&&f.nodes[n].kind=="null_literal"{return .Ok(cw_ex_atom("None",ty))}
+    if w.nullable_lane&&cw_tag(ty,"Maybe")&&f.nodes[n].kind=="ternary_expression"{
+        let condition_node=class_part(f,n,"condition")?
+        let condition=cw_in_condition(cw_truth(f,condition_node,mut w)?)
+        let a=class_part(f,n,"consequence")?;let b=class_part(f,n,"alternative")?
+        let yes=cw_nullable_known(f,condition_node,true,[a],w)
+        let before=cw_there(mut w,yes)
+        let left=cw_value_for(f,a,ty,mut w)
+        cw_nullable_restore(mut w,before)
+        let left=left?
+        let no=cw_nullable_known(f,condition_node,false,[b],w)
+        let before=cw_there(mut w,no)
+        let right=cw_value_for(f,b,ty,mut w)
+        cw_nullable_restore(mut w,before)
+        let right=right?
+        return .Ok(cw_ex_new("if $condition { ${left.code} } else { ${right.code} }",ty,CW_LOOSE))
+    }
     if cw_made(f,n,ty,mut w)? is .Some(m){return .Ok(m.clone())}
     let a=cw_expr(f,n,mut w)?
     if a.literal&&cw_tag(a.ty,"Int")&&(cw_tag(ty,"Byte")||cw_tag(ty,"Short")){return cw_cast(a,ty)}
@@ -1009,6 +1028,10 @@ pub fn cw_local(f:AstFile,s:u64,mut w:CWContext,mut out:Vec<str>)->Result<(),str
         if child_by_field(f,own,"dimensions") is .Some(_)||w.vars.contains(java){return .Err(java)}
         let value=class_part(f,own,"value")?
         let ty=if source_text(f,written)=="var"{cw_expr(f,class_inner(f,value),mut w)?.ty.clone()}else{cw_type_at(f,written)?}
+        if w.nullable_lane&&w.missing.contains(java){
+            if !cw_tag(ty,"Str"){return .Err("null")}
+            ty=cw_maybe(ty)
+        }
         let a=cw_whole_value(f,value,ty,mut w)?
         let mutable=if w.assigned.contains(java)||w.changed.contains(java){"mut "}else{""}
         let rust=cw_declare(mut w,java,ty,.Kept)?
@@ -1050,6 +1073,25 @@ pub fn cw_statement(f:AstFile,s:u64,mut w:CWContext,mut out:Vec<str>)->Result<()
             out.push("{");cw_nested(f,s,mut w,mut out)?;out.push("}");.Ok(())
         },
         "if_statement"=>{
+            if w.nullable_lane{
+                if child_by_field(f,s,"alternative") is .Some(_){return .Err("unproved nullable else")}
+                let condition_node=class_part(f,s,"condition")?
+                let condition=cw_truth(f,condition_node,mut w)?
+                let then=class_part(f,s,"consequence")?
+                out.push("if ${cw_in_condition(condition)} {")
+                let known=cw_nullable_known(f,condition_node,true,[then],w)
+                let before=cw_there(mut w,known)
+                let done=cw_nested(f,then,mut w,mut out)
+                cw_nullable_restore(mut w,before)
+                done?
+                out.push("}")
+                if cw_analysis_leaves(f,then){
+                    let rest=cw_nullable_rest(f,s)
+                    let known=cw_nullable_known(f,condition_node,false,rest,w)
+                    let _=cw_there(mut w,known)
+                }
+                return .Ok(())
+            }
             let node=s
             let start="if"
             loop{
@@ -1147,7 +1189,7 @@ priv fn cw_returns(f:AstFile,s:u64)->bool{
 pub struct CWMethodEmission{pub name:str,pub code:str,pub statements:u64,pub works:bool,pub used:Vec<u64>=[]}
 // Optional exact bindings are supplied only by a checked source graph. Existing
 // lexical own-class method lowering remains unchanged without them.
-pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Option<Vec<CWBoundCall>>=.None)->Result<CWMethodEmission,str>{
+pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Option<Vec<CWBoundCall>>=.None,nullable_lane:bool=false)->Result<CWMethodEmission,str>{
     if f.nodes[node].kind!="method_declaration"&&f.nodes[node].kind!="constructor_declaration"{return cw_no("method")}
     let body=class_part(f,node,"body")?
     if java_height(f,body,150u64)>=150u64{return cw_no("code too deep")}
@@ -1155,9 +1197,19 @@ pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Opt
     // Nullable flow, cross-class identity, mixins and renderer operations
     // remain with the existing converter until the complete state is wired.
     for n in nodes{
-        if f.nodes[n].kind=="null_literal"||f.nodes[n].has_error{return cw_no("unproved nullable or parse recovery")}
+        if (!nullable_lane&&f.nodes[n].kind=="null_literal")||f.nodes[n].has_error{return cw_no("unproved nullable or parse recovery")}
     }
     let w=cw_from_body(f,body);w.info=info.clone();w.gives=method.gives.clone();w.hook_bindings=bindings.clone()
+    if nullable_lane{
+        if bindings is .Some(_)||method.node!=node{return cw_no("unproved nullable class profile")}
+        let .Some(proven)=cw_nullable_signature(f,info,method) else{return cw_no("unproved nullable class profile")}
+        if proven.params.len()!=method.params.len(){return cw_no("unproved nullable signature")}
+        for i in 0u64..proven.params.len(){if !cw_eq(proven.params[i],method.params[i]){return cw_no("unproved nullable signature")}}
+        let .Some(actual)=method.gives else{return cw_no("unproved nullable return")}
+        let .Some(expected)=proven.gives else{return cw_no("unproved nullable return")}
+        if !cw_eq(actual,expected){return cw_no("unproved nullable return")}
+        w.nullable_lane=true;w.missing=cw_analysis_nullable(f,nodes,f.text)
+    }
     if method.gives is .Some(_)&&!cw_returns(f,body){return .Err("return")}
     let signature:Vec<str>=[]
     let lines:Vec<str>=[]
@@ -1165,10 +1217,12 @@ pub fn cw_method(f:AstFile,node:u64,info:CWClass,method:CWSignature,bindings:Opt
         w.receiver="self"
         signature.push(if method.changes{"&mut self"}else{"&self"})
     }
-    for p in class_children(f,class_part(f,node,"parameters")?){
+    let param_nodes=class_children(f,class_part(f,node,"parameters")?)
+    for i in 0u64..param_nodes.len(){
+        let p=param_nodes[i]
         if f.nodes[p].kind!="formal_parameter"||child_by_field(f,p,"dimensions") is .Some(_){return .Err("parameter")}
         let java=source_text(f,class_part(f,p,"name")?)
-        let ty=cw_type_at(f,class_part(f,p,"type")?)?
+        let ty=if nullable_lane{if i>=method.params.len(){return .Err("parameter")};method.params[i].clone()}else{cw_type_at(f,class_part(f,p,"type")?)?}
         signature.push(cw_param(mut w,java,ty,mut lines)?)
     }
     if method.constructor{
@@ -1209,6 +1263,12 @@ pub fn original_core_classes(files:[AstFile])->Vec<EnumClassEmission>{
     let .Some(module)=enum_module(f.path) else{return out}
     if !enum_ident(class_name)||class_name=="String"||class_name=="Math"||class_name=="Objects"{return out}
     let .Ok(info)=cw_member_info(f,c.node,c.written) else{return out}
+    let nullable_lane=false
+    if info.methods.len()==1u64&&info.fields.len()==0u64{
+        if cw_nullable_signature(f,info,info.methods[0]) is .Some(adjusted){
+            info.methods[0]=adjusted;nullable_lane=true
+        }
+    }
     let fields:Vec<str>=[]
     let methods:Vec<str>=[]
     let names=std.BTreeSet.new<str>()
@@ -1225,7 +1285,7 @@ pub fn original_core_classes(files:[AstFile])->Vec<EnumClassEmission>{
         if k!="method_declaration"&&k!="constructor_declaration"{return []}
     }
     for m in info.methods{
-        let .Ok(method)=cw_method(f,m.node,info,m) else{return []}
+        let .Ok(method)=cw_method(f,m.node,info,m,.None,nullable_lane) else{return []}
         if names.contains(method.name){return []}
         names.insert(method.name.clone());methods.push(cw_indent(method.code));statements+=method.statements;works=works||method.works
         constructor=constructor||m.constructor

@@ -1,0 +1,107 @@
+namespace converter
+
+// The typed trie proof is not valid if another command listener can
+// reserve or merge a sibling outside the current callback. Count actual
+// callback authority across ALL supplied parsed sources. A static EVENT
+// import, captured callback receiver, competing reference, preprocessed
+// Unicode or missing source can hide that ordering; refuse this new rule.
+priv fn cmd_rank_source_scope(sources:Vec<EventFile>,complete:bool)->bool{
+    if !complete{return false}
+    let count=0u64
+    for src in sources{
+        if src.file.text.contains("\\u"){return false}
+        if !src.file.text.contains("ClientCommandRegistrationCallback"){continue}
+        let ts=src.ts;let imp=imports(ts)
+        for i in 0u64..ts.len(){
+            if t(ts,i)!="ClientCommandRegistrationCallback"{continue}
+            if import_token(ts,i){
+                if t(ts,i+1u64)!=";"{return false}
+                continue
+            }
+            if compact(ts,i,i+6u64)!="ClientCommandRegistrationCallback.EVENT.register("{return false}
+            let (start,full)=class_full(ts,i,imp)
+            if full!="net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback"&&full!="net.fabricmc.fabric.api.client.command.v1.ClientCommandRegistrationCallback"{return false}
+            if !plain_registration(ts,start,ts[i+5u64].pair){return false}
+            count+=1u64
+            if count>1u64{return false}
+        }
+    }
+    count==1u64
+}
+
+// Both pinned SDK hosts merge the report tree by exact node key and add
+// children in serde_json::Map order. Brigadier uses first discovery in a
+// LinkedHashMap. For deeper branches, discovery is per *parent child*,
+// not per terminal executor: a later registration may return to an
+// earlier shared argument node. A complete group proof is necessary.
+priv fn cmd_rank_same_node(a:CmdPart,b:CmdPart)->bool{
+    a.name==b.name&&a.kind==b.kind&&a.java_type==b.java_type&&a.lo==b.lo&&a.hi==b.hi&&a.bound_source==b.bound_source
+}
+priv fn cmd_rank_prefix(a:Vec<CmdPart>,b:Vec<CmdPart>,through:u64)->bool{
+    if a.len()<=through||b.len()<=through{return false}
+    for i in 0u64..through+1u64{if !cmd_rank_same_node(a[i],b[i]){return false}}
+    true
+}
+priv fn cmd_rank_first(found:Vec<Usage>,group:Vec<u64>,path:Vec<CmdPart>,through:u64)->Option<u64>{
+    for i in group{if cmd_rank_prefix(found[i].parts,path,through){return .Some(i)}}
+    .None
+}
+priv fn cmd_rank_part(p:CmdPart)->bool{
+    // Never normalize/rename visible keys in a newly admitted group.
+    // These are the real single-token readers with exact Java i32 bounds
+    // or Brigadier word/literal behavior, no quoting or greedy suffix.
+    if !p.trusted||cmd_typed_name(p)!=p.name||!valid_word(p.name){return false}
+    if p.kind==""{return true}
+    if p.kind=="word"{return p.java_type=="String"&&p.lo is .None&&p.hi is .None&&p.bound_source==""}
+    p.kind=="integer"&&p.java_type=="int"&&cmd_numeric_domain(p) is .Some
+}
+priv fn cmd_rank_arguments(a:CmdPart,b:CmdPart)->bool{
+    if a.kind=="word"&&b.kind=="integer"||a.kind=="integer"&&b.kind=="word"{return true}
+    if cmd_numeric_domain(a) is .Some((al,ah))&&cmd_numeric_domain(b) is .Some((bl,bh)){
+        // Overlapping numeric domains with competing node identities have
+        // not been admitted by this rule, even if discovery order aligns.
+        return ah<bl||bh<al
+    }
+    false
+}
+priv fn cmd_deep_rank_group(found:Vec<Usage>,group:Vec<u64>)->bool{
+    if group.len()<2u64||group.len()>16u64{return false}
+    let length=found[group[0]].parts.len()
+    if length<3u64||length>8u64{return false}
+    for i in group{
+        let u=found[i]
+        // Same terminal depth and single-token paths rule out a stock
+        // executable-vs-incomplete tie absent in Java's rank comparator.
+        // Every handler was already proved before this function; unknown
+        // branches, availability predicates and duplicate paths stay out.
+        if u.parts.len()!=length||u.requires_player is .Some||u.requires_true>0u64||u.superseded>0u64{return false}
+        for p in u.parts{if !cmd_rank_part(p){return false}}
+    }
+    let deeper=false
+    for i in 0u64..group.len(){
+        for j in i+1u64..group.len(){
+            let x=found[group[i]].parts;let y=found[group[j]].parts
+            if cmd_typed_signature(x)==cmd_typed_signature(y){return false}
+            let at=0u64
+            while at<length&&cmd_rank_same_node(x[at],y[at]){at+=1u64}
+            if at>=length||x[at].name==y[at].name{return false}
+            let a=x[at];let b=y[at]
+            if a.kind==""||b.kind==""{
+                // Actual literal relevance precedes parsing argument
+                // siblings in both dispatchers, even when the literal's
+                // deeper suffix fails. Distinct literals are disjoint.
+                continue
+            }
+            if !cmd_rank_arguments(a,b){return false}
+            let .Some(first_a)=cmd_rank_first(found,group,x,at) else{return false}
+            let .Some(first_b)=cmd_rank_first(found,group,y,at) else{return false}
+            // Compare real first insertion of the shared prefix node, not
+            // the current pair's registration order. Order must agree
+            // even for disjoint numeric domains: incomplete completions
+            // can still inspect overlapping parse prefixes.
+            if first_a==first_b||(first_a<first_b)!=cmd_ascii_before(a.name,b.name){return false}
+            if at+1u64<length{deeper=true}
+        }
+    }
+    deeper
+}

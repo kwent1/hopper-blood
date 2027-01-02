@@ -42,14 +42,16 @@ test "terminal command disjoint bounded integer and long domains ignore report o
     assert wide.converted==wide.statements&&wide.converted>0&&wh.contains("CommandArgumentValue::Long")&&wh.contains("CommandArgumentValue::Integer")
     assert ws.contains("<wide:long(2147483648,9223372036854775807)>")&&!ws.contains("TODO")
 }
-test "terminal command exact shared typed prefix is permitted but deeper divergence remains inert"{
+test "terminal command exact shared typed prefix and aligned deeper literal alternatives"{
     let prefix=cto_run(r#"literal("zone").then(argument("where",StringArgumentType.word())
        .then(argument("n",IntegerArgumentType.integer(1,9)).executes(c->{c.getSource().sendFeedback(Component.literal("int"));return 1;}))
        .then(argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("word"));return 1;})))"#)
     let h=typed_cmd_hook(prefix,"command");let s=typed_cmd_hook(prefix,"register_client_commands",true)
     assert prefix.converted==prefix.statements&&prefix.converted>0&&h.contains("client_command_invocation(event.command)")&&s.contains("<where:word> <n:integer(1,9)>")&&!s.contains("TODO")
     let deep=cto_run(r#"literal("zone").then(argument("a",IntegerArgumentType.integer()).then(literal("one").executes(c->{return 1;}))).then(argument("b",StringArgumentType.word()).then(literal("two").executes(c->{return 1;})))"#)
-    assert deep.converted==0&&typed_cmd_hook(deep,"command")==""
+    assert deep.converted==deep.statements&&deep.converted==4u64&&typed_cmd_hook(deep,"command").contains("client_command_invocation(event.command)")&&typed_cmd_hook(deep,"register_client_commands",true).contains("executes_client(")
+    let reversed=cto_run(r#"literal("zone").then(argument("b",StringArgumentType.word()).then(literal("two").executes(c->{return 1;}))).then(argument("a",IntegerArgumentType.integer()).then(literal("one").executes(c->{return 1;})))"#)
+    assert reversed.converted==0&&typed_cmd_hook(reversed,"command")==""
 }
 test "terminal command order mismatch overlapping ranges and greedy do not gain typed route"{
     let mismatch=cto_run(cto_word_first().replace("\"num\"","\"n\""))

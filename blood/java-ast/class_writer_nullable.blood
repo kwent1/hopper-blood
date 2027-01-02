@@ -1,0 +1,142 @@
+namespace java_ast
+
+// Independent opt-in closure for previously unresolved standalone, field-free
+// single-static-method scalar/String classes. The default CW member/linked/
+// nested/stateful routes still reject unproved nullable flow. No blanket
+// nullable method inference, foreign ownership or API extension.
+priv fn cw_nullable_type(t:CWType)->bool{
+    cw_tag(t,"Str")||cw_tag(t,"Int")||cw_tag(t,"Bool")
+}
+priv fn cw_nullable_simple_kind(k:str)->bool{
+    k=="block"||k=="local_variable_declaration"||k=="variable_declarator"||
+    k=="identifier"||k=="integral_type"||k=="boolean_type"||k=="type_identifier"||
+    k=="binary_expression"||k=="unary_expression"||k=="parenthesized_expression"||
+    k=="ternary_expression"||k=="null_literal"||k=="string_literal"||k=="string_fragment"||
+    k=="escape_sequence"||k=="decimal_integer_literal"||k=="hex_integer_literal"||
+    k=="true"||k=="false"||k=="return_statement"||k=="if_statement"||
+    k=="assignment_expression"||k=="expression_statement"||k=="method_invocation"||
+    k=="argument_list"||k=="throw_statement"||k=="object_creation_expression"||k=="modifiers"
+}
+priv fn cw_nullable_throw(f:AstFile,n:u64)->bool{
+    let .Some(p)=f.nodes[n].parent else{return false}
+    if f.nodes[p].kind!="throw_statement"{return false}
+    let .Some(t)=child_by_field(f,n,"type") else{return false}
+    let kind=source_text(f,t)
+    if kind!="AssertionError"&&kind!="IllegalArgumentException"&&kind!="IllegalStateException"&&kind!="IndexOutOfBoundsException"&&kind!="RuntimeException"&&kind!="UnsupportedOperationException"{return false}
+    if original_imports(f).get_cloned(kind) is .Some(full)&&full!="java.lang.$kind"{return false}
+    cw_arguments(f,n).len()==0u64
+}
+pub fn cw_nullable_signature(f:AstFile,info:CWClass,m:CWSignature)->Option<CWSignature>{
+    if info.fields.len()!=0u64||info.methods.len()!=1u64||info.methods[0].node!=m.node||!m.static_||m.constructor||m.changes||m.gives is .None{return .None}
+    if m.node>=f.nodes.len()||f.nodes[m.node].kind!="method_declaration"||!own_is(f,m.node,"static"){return .None}
+    let named=child_by_field(f,m.node,"name")?
+    if source_text(f,named)!=m.java||class_variable(m.java)!=m.rust{return .None}
+    let body=child_by_field(f,m.node,"body")?
+    if java_height(f,body,150u64)>=150u64||f.nodes[body].has_error||!cw_analysis_leaves(f,body){return .None}
+    let nodes=class_all_nodes(f,body)
+    let has_null=false
+    for n in nodes{
+        let k=f.nodes[n].kind
+        if f.nodes[n].has_error{return .None}
+        if !f.nodes[n].named||f.nodes[n].extra{continue}
+        if !cw_nullable_simple_kind(k){return .None}
+        if k=="null_literal"{has_null=true}
+        if k=="local_variable_declaration"{
+            let t=child_by_field(f,n,"type")?
+            let .Ok(ty)=cw_type_at(f,t) else{return .None}
+            if !cw_nullable_type(ty){return .None}
+        }
+        if k=="if_statement"&&child_by_field(f,n,"alternative") is .Some(_){return .None}
+        if k=="assignment_expression"{
+            let l=class_inner(f,child_by_field(f,n,"left")?)
+            let op=source_text(f,child_by_field(f,n,"operator")?)
+            if f.nodes[l].kind!="identifier"||op!="="||!(f.nodes[n].parent is .Some(p)&&f.nodes[p].kind=="expression_statement"){return .None}
+        }
+        if k=="method_invocation"{
+            let object=class_inner(f,child_by_field(f,n,"object")?)
+            let name=source_text(f,child_by_field(f,n,"name")?)
+            if f.nodes[object].kind!="identifier"||(name!="length"&&name!="isEmpty")||cw_arguments(f,n).len()!=0u64{return .None}
+        }
+        if k=="object_creation_expression"&&!cw_nullable_throw(f,n){return .None}
+        if k=="binary_expression"{
+            let op=source_text(f,child_by_field(f,n,"operator")?)
+            if op=="=="||op=="!="{
+                let a=class_inner(f,child_by_field(f,n,"left")?)
+                let b=class_inner(f,child_by_field(f,n,"right")?)
+                // This lane certifies direct identifier/null guards, not Java
+                // object identity or arbitrary equality over String objects.
+                let direct=(f.nodes[a].kind=="identifier"&&f.nodes[b].kind=="null_literal")||(f.nodes[b].kind=="identifier"&&f.nodes[a].kind=="null_literal")
+                if !direct{return .None}
+            }else if op!=">"&&op!="<"&&op!=">="&&op!="<="{return .None}
+        }
+    }
+    if !has_null{return .None}
+    let missing=cw_analysis_nullable(f,nodes,f.text)
+    let out=m.clone()
+    let ps=class_children(f,child_by_field(f,m.node,"parameters")?)
+    if ps.len()!=m.params.len(){return .None}
+    for i in 0u64..ps.len(){
+        let n=source_text(f,child_by_field(f,ps[i],"name")?)
+        let .Ok(base)=cw_type_at(f,child_by_field(f,ps[i],"type")?) else{return .None}
+        if !cw_nullable_type(base){return .None}
+        out.params[i]=base.clone()
+        if missing.contains(n){
+            if !cw_tag(base,"Str"){return .None}
+            out.params[i]=cw_maybe(base)
+        }
+    }
+    let .Ok(gives)=cw_type_at(f,child_by_field(f,m.node,"type")?) else{return .None}
+    if !cw_nullable_type(gives){return .None}
+    out.gives=.Some(gives.clone())
+    if cw_analysis_gives_null(f,nodes,f.text,{n=>missing.contains(n)}){
+        if !cw_tag(gives,"Str"){return .None}
+        out.gives=.Some(cw_maybe(gives))
+    }
+    .Some(out)
+}
+pub fn cw_nullable_known(f:AstFile,condition:u64,holds:bool,code:[u64],w:CWContext)->Vec<str>{
+    // Exact supported direct-identifier branch of Writer::known. Other
+    // control-flow shapes never claim additional nullability facts.
+    let n=class_inner(f,condition)
+    if f.nodes[n].kind!="binary_expression"{return []}
+    let .Some(op)=child_by_field(f,n,"operator") else{return []}
+    if source_text(f,op)!=(if holds{"!="}else{"=="}){return []}
+    let .Some(a)=child_by_field(f,n,"left") else{return []}
+    let .Some(b)=child_by_field(f,n,"right") else{return []}
+    let a=class_inner(f,a);let b=class_inner(f,b)
+    let name=if f.nodes[a].kind=="identifier"&&f.nodes[b].kind=="null_literal"{source_text(f,a)}
+             else if f.nodes[b].kind=="identifier"&&f.nodes[a].kind=="null_literal"{source_text(f,b)}
+             else{return []}
+    let .Some(v)=w.vars.get_cloned(name) else{return []}
+    if !cw_tag(v.ty,"Maybe"){return []}
+    let nodes:Vec<u64>=[]
+    for c in code{for n in class_all_nodes(f,c){nodes.push(n)}}
+    if cw_analysis_changed(f,nodes,f.text,true).contains(name){return []}
+    [name]
+}
+pub fn cw_nullable_rest(f:AstFile,n:u64)->Vec<u64>{
+    let out:Vec<u64>=[]
+    let .Some(p)=f.nodes[n].parent else{return out}
+    let later=false
+    for c in f.nodes[p].children{
+        if later&&f.nodes[c].named{out.push(c)}
+        if c==n{later=true}
+    }
+    out
+}
+pub fn cw_nullable_restore(mut w:CWContext,before:[str]){
+    for name in before{
+        if w.vars.get_cloned(name) is .Some(v){let v=v.clone();v.there=false;w.vars.insert(name.clone(),v)}
+    }
+}
+pub fn cw_nullable_test(f:AstFile,w:CWContext,a:u64,b:u64,op:str)->Result<Option<CWEx>,str>{
+    if op!="=="&&op!="!="{return .Ok(.None)}
+    let a=class_inner(f,a);let b=class_inner(f,b)
+    if f.nodes[a].kind!="null_literal"&&f.nodes[b].kind!="null_literal"{return .Ok(.None)}
+    let n=if f.nodes[a].kind=="null_literal"{b}else{a}
+    if f.nodes[n].kind!="identifier"{return .Err("null")}
+    let name=source_text(f,n)
+    let .Some(v)=w.vars.get_cloned(name) else{return .Err("null")}
+    if !cw_tag(v.ty,"Maybe"){return .Err("null")}
+    .Ok(.Some(cw_ex_atom("${v.rust}.${if op=="=="{"is_none"}else{"is_some"}}()",cw_bool())))
+}

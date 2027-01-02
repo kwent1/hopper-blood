@@ -19,15 +19,67 @@ priv fn terminal_clock_execute(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<Ve
     .Some(["{","    let $rust = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);","    if $rust == 0 {","        return;","    }","}"])
 }
 
+// Match the exact Java Runnable shape, including the statement-expression
+// form used by the original Own helper fixture. The receiver must be the
+// already established client role, not an arbitrary executor or worker.
+priv fn execute_runnable(ts:Vec<Token>,a:u64,b:u64,client:str)->Option<Listener>{
+    if client==""||b<a+10u64||compact(ts,a,a+4u64)!="$client.execute("||t(ts,b-1u64)!=";"||t(ts,b-2u64)!=")"||ts[a+3u64].pair!=b-2u64{return .None}
+    if t(ts,a+4u64)!="("||ts[a+4u64].pair!=a+5u64||t(ts,a+6u64)!="->"{return .None}
+    if t(ts,a+7u64)=="{"&&ts[a+7u64].pair!=b-3u64{return .None}
+    let l=lambda(ts,a+4u64,b-2u64)?
+    if l.params.len()!=0u64{return .None}
+    .Some(l)
+}
+priv fn execute_source_authority(ts:Vec<Token>,shape:Shape)->bool{
+    // Original Translator::client_execute is inline for the game's own
+    // hook thread. This new route only proves the exact Fabric client tick
+    // role, not arbitrary asynchronous work or mutable receiver state.
+    (shape.hook=="client_tick_pre"||shape.hook=="client_tick_post")&&!shape.neo&&!shape.flow&&!shape.cancel&&!shape.kept&&shape.origin==""&&shape.roles==["client"]&&shape.state_fields.len()==0&&
+      owned_text_import(ts,"ClientTickEvents","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents")&&!sf_receiver_shadowed(ts,"ClientTickEvents")&&!sf_shadow_types(ts)
+}
+// Exact source callback registration, not merely a hook name or an unused
+// Fabric import. Refuse a mapped/non-Fabric callback or unrelated executor
+// even when its parameters happen to look like the client role.
+priv fn execute_tick_scope(ts:Vec<Token>,shape:Shape,client:str,a:u64,b:u64)->bool{
+    if !execute_source_authority(ts,shape)||client==""||a>=b{return false}
+    let event=if shape.hook=="client_tick_pre"{"START_CLIENT_TICK"}else{"END_CLIENT_TICK"}
+    let found=false
+    for i in 0u64..ts.len(){
+        if i+5u64>=ts.len()||t(ts,i)!="ClientTickEvents"||i>0u64&&t(ts,i-1u64)=="."{continue}
+        if compact(ts,i,i+6u64)!="ClientTickEvents.$event.register("{continue}
+        let close=ts[i+5u64].pair
+        if close<=i+5u64||close>=ts.len(){return false}
+        let args=split_args(ts,i+6u64,close)
+        if args.len()!=1u64{continue}
+        if lambda(ts,args[0].a,args[0].b) is .Some(l)&&l.params.len()==1u64&&l.params[0]==client&&a>=l.a&&b<=l.b{
+            if found{return false}
+            found=true
+        }
+    }
+    found
+}
 // A real zero-argument Runnable on the already-current client tick thread has
 // its own return scope, not the enclosing hook's. Do not infer arbitrary
 // receivers, executors, async work, parameterized lambdas or mutable captures.
 priv fn scoped_client_execute(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool)->Option<Output>{
     if ctx.shape.flow||ctx.shape.cancel||!(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")||ctx.execute_depth>=8u64{return .None}
-    if b<a+10u64||compact(ts,a,a+4u64)!="${ctx.client}.execute("||t(ts,b-1u64)!=";"||t(ts,b-2u64)!=")"||ts[a+3u64].pair!=b-2u64{return .None}
-    if t(ts,a+4u64)!="("||ts[a+4u64].pair!=a+5u64||t(ts,a+6u64)!="->"||t(ts,a+7u64)!="{"||ts[a+7u64].pair!=b-3u64{return .None}
-    let l=lambda(ts,a+4u64,b-2u64)?
-    if l.params.len()!=0u64{return .None}
+    let l=execute_runnable(ts,a,b,ctx.client)?
+    let expression=t(ts,a+7u64)!="{"
+    let planned=false
+    for p in ctx.shape.scalar_frames{
+        if p.root.in_execute&&p.root.a>=l.a&&p.root.b<=l.b{planned=true}
+    }
+    if expression{
+        if !execute_tick_scope(ts,ctx.shape,ctx.client,a,b)||ctx.collections.len()!=0||ctx.toggles.len()!=0{return .None}
+        // Only a complete planned own-helper invocation or the exact
+        // client chat statement is admitted in expression Runnable form.
+        // No arbitrary expression, assignment, object construction or
+        // guessed scheduling operation becomes runnable.
+        let exact=false
+        for p in ctx.shape.scalar_frames{if p.root.in_execute&&p.root.a==l.a&&p.root.b==l.b{exact=true}}
+        if !exact&&!sf_execute_chat_leaf(ts,l.a,l.b,ctx.client,true){return .None}
+    }
+    if planned&&!execute_tick_scope(ts,ctx.shape,ctx.client,a,b){return .None}
     // Java captures must be effectively final. Preserve unknown/unsupported
     // captures and potentially mutable state rather than rebind outer locals.
     for name in ctx.mutable_ints{for i in l.a..l.b{if t(ts,i)==name{return .None}}}
@@ -37,6 +89,19 @@ priv fn scoped_client_execute(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:
     let terminal=tail&&ctx.loop_depth==0u64&&ctx.execute_depth==0u64
     scope.execute_label=if terminal{""}else if scope.execute_depth==1u64{"execute"}else{"execute${scope.execute_depth}"}
     let inside=body(s,ts,l.a,l.b,scope,depth+1u64,terminal)
+    if expression{
+        if inside.unsafe_flow||inside.seen==0||inside.done!=inside.seen{return .None}
+    }else if planned&&(inside.unsafe_flow||inside.done!=inside.seen){
+        // A newly planned helper cannot quietly certify a partially known
+        // Runnable. Re-render only the preexisting scoped block path, so
+        // already supported independent chat/effects keep their bytes.
+        let kept:Vec<ScalarFramePlan>=[]
+        for p in scope.shape.scalar_frames{
+            if !(p.root.in_execute&&p.root.a>=l.a&&p.root.b<=l.b){kept.push(p.clone())}
+        }
+        scope.shape.scalar_frames=kept
+        inside=body(s,ts,l.a,l.b,scope,depth+1u64,terminal)
+    }
     if inside.unsafe_flow{return .None}
     let used=false
     if scope.execute_label!=""{for line in inside.lines{if line.trim()=="break '${scope.execute_label};"{used=true}}}

@@ -1,0 +1,105 @@
+namespace converter
+
+priv fn cdr_source(body:str)->str{
+    "import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback; import net.fabricmc.fabric.api.client.command.v2.ClientCommands; import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource; import com.mojang.brigadier.arguments.IntegerArgumentType; import com.mojang.brigadier.arguments.StringArgumentType; import net.minecraft.network.chat.Component; class Demo {void init(){ClientCommandRegistrationCallback.EVENT.register((d,a)->{$body});}}"
+}
+priv fn cdr_run(body:str)->Converted{convert([JavaFile{path:"Demo.java",text:cdr_source(body)}])}
+priv fn cdr_pair()->str{
+    r#"d.register(ClientCommands.literal("a")
+    .then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("int-word"));return 1;})))
+    .then(ClientCommands.argument("name",StringArgumentType.word()).then(ClientCommands.literal("b").executes(c->{c.getSource().sendFeedback(Component.literal("word-literal"));return 1;}))));"#
+}
+priv fn cdr_three()->str{
+    r#"d.register(ClientCommands.literal("a").then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.literal("b").executes(c->{c.getSource().sendFeedback(Component.literal("int-literal"));return 1;}))));
+    d.register(ClientCommands.literal("a").then(ClientCommands.argument("name",StringArgumentType.word()).then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(c->{c.getSource().sendFeedback(Component.literal("word-int"));return 1;}))));
+    d.register(ClientCommands.literal("a").then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("int-word"));return 1;}))));"#
+}
+priv fn cdr_active(c:Converted)->bool{
+    let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    c.converted==c.statements&&c.converted>0&&h.contains("client_command_invocation(event.command)")&&s.contains("executes_client(")&&!h.contains("TODO")&&!s.contains("TODO")
+}
+priv fn cdr_not_typed(c:Converted)->bool{
+    !typed_cmd_hook(c,"command").contains("client_command_invocation(event.command)")&&!typed_cmd_hook(c,"register_client_commands",true).contains("executes_client(")
+}
+test "deep rank exact aligned original argument sibling with overlapping terminal language"{
+    let c=cdr_run(cdr_pair());let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert cdr_active(c)&&c.converted==6u64&&h.contains("int-word")&&h.contains("word-literal")
+    assert s.contains("a <n:integer> <name:word>")&&s.contains("a <name:word> b")
+}
+test "deep rank exact first discovery belongs to shared child not later usage order"{
+    let c=cdr_run(cdr_three());let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert cdr_active(c)&&c.converted==9u64&&h.contains("int-word")&&h.contains("int-literal")&&h.contains("word-int")
+    assert s.contains("a <n:integer> b")&&s.contains("a <name:word> <n:integer>")&&s.contains("a <n:integer> <name:word>")
+}
+test "deep rank exact shared typed prefix and aligned disjoint numeric domains"{
+    let prefix=cdr_run(r#"d.register(ClientCommands.literal("zone").then(ClientCommands.argument("where",StringArgumentType.word())
+      .then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.literal("one").executes(c->{return 1;})))
+      .then(ClientCommands.argument("name",StringArgumentType.word()).then(ClientCommands.literal("two").executes(c->{return 1;})))));"#)
+    assert cdr_active(prefix)&&prefix.converted==4u64
+    let range=cdr_run(r#"d.register(ClientCommands.literal("range")
+      .then(ClientCommands.argument("a",IntegerArgumentType.integer(-2,-1)).then(ClientCommands.literal("one").executes(c->{return 1;})))
+      .then(ClientCommands.argument("b",IntegerArgumentType.integer(0,2)).then(ClientCommands.literal("two").executes(c->{return 1;}))));"#)
+    assert cdr_active(range)&&range.converted==6u64
+    let intersect=cdr_run(r#"d.register(ClientCommands.literal("range")
+      .then(ClientCommands.argument("a",IntegerArgumentType.integer(-2,1)).then(ClientCommands.literal("one").executes(c->{return 1;})))
+      .then(ClientCommands.argument("b",IntegerArgumentType.integer(0,2)).then(ClientCommands.literal("two").executes(c->{return 1;}))));"#)
+    assert intersect.converted==0&&cdr_not_typed(intersect)
+}
+test "deep rank reversed first-discovery mismatched parser names normalization and overlap refuse"{
+    let reversed=cdr_run(r#"d.register(ClientCommands.literal("a").then(ClientCommands.argument("name",StringArgumentType.word()).then(ClientCommands.literal("b").executes(c->{return 1;}))).then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{return 1;}))));"#)
+    assert reversed.converted==0&&cdr_not_typed(reversed)
+    let norm=cdr_run(cdr_pair().replace("\"n\"","\"NValue\""))
+    assert norm.converted==0&&cdr_not_typed(norm)
+    let same_word=cdr_run(cdr_pair().replace("IntegerArgumentType.integer()","StringArgumentType.word()"))
+    assert same_word.converted==0&&cdr_not_typed(same_word)
+    let same_key=cdr_run(cdr_three().replace("argument(\"name\",StringArgumentType.word()).then(ClientCommands.argument(\"n\",IntegerArgumentType.integer())","argument(\"n\",StringArgumentType.word()).then(ClientCommands.argument(\"value\",IntegerArgumentType.integer())"))
+    assert same_key.converted==0&&cdr_not_typed(same_key)
+}
+test "deep rank unsupported greedy quoted unknown and unequal depth paths still refuse"{
+    let bad=cdr_run(cdr_pair().replace("StringArgumentType.word()","StringArgumentType.string()"))
+    assert bad.converted==0&&cdr_not_typed(bad)
+    let greedy=cdr_run(cdr_pair().replace("StringArgumentType.word()","StringArgumentType.greedyString()"))
+    assert greedy.converted==0&&cdr_not_typed(greedy)
+    let unknown=cdr_run(cdr_pair().replace("c.getSource().sendFeedback(Component.literal(\"word-literal\"));","unknown(c);"))
+    assert unknown.converted==0&&cdr_not_typed(unknown)
+    let length=cdr_run(r#"d.register(ClientCommands.literal("a").then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.literal("one").executes(c->{return 1;}))).then(ClientCommands.argument("name",StringArgumentType.word()).executes(c->{return 1;})));"#)
+    assert length.converted==0&&cdr_not_typed(length)
+    let req=cdr_run(cdr_pair().replace("ClientCommands.literal(\"a\")","ClientCommands.literal(\"a\").requires(s->true)"))
+    assert req.converted==0&&cdr_not_typed(req)
+}
+test "deep rank complete uppercase root stays Horizon only"{
+    let c=cdr_run(cdr_three().replace("literal(\"a\")","literal(\"A\")"));let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==c.statements&&c.converted==9u64&&h.contains("client_command_invocation(event.command)")
+    assert s.contains("uppercase literals")&&!s.contains("executes_client(")
+}
+test "deep rank bounded group and Unicode preprocessing remain inert"{
+    let many="d.register(ClientCommands.literal(\"a\").then(ClientCommands.argument(\"n\",IntegerArgumentType.integer())"
+    for i in 0u64..9u64{many.push(".then(ClientCommands.literal(\"left$i\").executes(c->{return 1;}))")}
+    many.push(").then(ClientCommands.argument(\"name\",StringArgumentType.word())")
+    for i in 0u64..8u64{many.push(".then(ClientCommands.literal(\"right$i\").executes(c->{return 1;}))")}
+    many.push("));")
+    let overflow=cdr_run(many)
+    assert overflow.converted==0&&cdr_not_typed(overflow)
+    let unicode=convert([JavaFile{path:"Demo.java",text:cdr_source(cdr_pair()).replace("void init(){","void init(){/* \\u0061 */")}])
+    assert unicode.converted==0&&cdr_not_typed(unicode)
+}
+priv fn cdr_split_callback()->str{
+    cdr_source(cdr_pair()).replace("});}}",r#"});ClientCommandRegistrationCallback.EVENT.register((d,a)->{d.register(ClientCommands.literal("a").then(ClientCommands.literal("1").then(ClientCommands.literal("b").executes(c->{reserved(c);return 1;}))));});}
+        private void reserved(com.mojang.brigadier.context.CommandContext<FabricClientCommandSource> c){c.getSource().sendFeedback(Component.literal("later"));}
+    }"#)
+}
+test "deep rank callback scope cannot expose branches reserved by another listener"{
+    let same=convert([JavaFile{path:"Demo.java",text:cdr_split_callback()}])
+    assert same.converted==0&&cdr_not_typed(same)&&!typed_cmd_hook(same,"command").contains("int-word")
+    let second=cdr_source(r#"d.register(ClientCommands.literal("a").then(ClientCommands.literal("1").then(ClientCommands.literal("b").executes(c->{unknown(c);return 1;}))));"#).replace("class Demo","class Other")
+    let multi=convert([JavaFile{path:"Demo.java",text:cdr_source(cdr_pair())},JavaFile{path:"Other.java",text:second}])
+    assert multi.converted==0&&cdr_not_typed(multi)
+    // Unrelated prior legacy command stays supported when another
+    // callback disables the NEW deep proof. No global registration ban.
+    let independent=cdr_source(r#"d.register(ClientCommands.literal("safe").executes(c->{return 1;}));"#).replace("class Demo","class Other")
+    let mixed=convert([JavaFile{path:"Demo.java",text:cdr_source(cdr_pair())},JavaFile{path:"Other.java",text:independent}])
+    assert mixed.converted==2u64&&typed_cmd_hook(mixed,"command").contains("safe")&&!typed_cmd_hook(mixed,"command").contains("int-word")
+    let ignored=cdr_source(cdr_pair()).replace("ClientCommandRegistrationCallback.EVENT.register","EVENT.register").replace("import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;","import static net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT;")
+    let via_static=convert([JavaFile{path:"Demo.java",text:ignored}])
+    assert via_static.converted==0&&cdr_not_typed(via_static)
+}

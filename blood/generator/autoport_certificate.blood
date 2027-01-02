@@ -41,7 +41,7 @@ priv fn lex_complete(source:str)->Vec<str> fails {Invalid} {
             at+=1
             while at<source.len() && (std.text.is_ascii_alnum(source.byte(at)) || source.byte(at)==95u8) {at+=1}
         }else if at+1<source.len() && (source[at..at+2]=="->" || source[at..at+2]=="==") {at+=2}
-        else if c==46u8 || c==59u8 || c==123u8 || c==125u8 || c==40u8 || c==41u8 || c==64u8 || c==61u8 || c==44u8 {at+=1}
+        else if c==46u8 || c==59u8 || c==123u8 || c==125u8 || c==40u8 || c==41u8 || c==64u8 || c==61u8 || c==44u8 || c==33u8 {at+=1}
         else {fail Invalid{message:"Unsupported Java token in whole-source certificate"}}
         tokens.push(source[start..at].clone())
         if tokens.len()>4096 {fail Invalid{message:"Certified Java token budget exceeded"}}
@@ -235,4 +235,43 @@ priv fn certify_dual_key_source(path:str,source:str)->DualKeyCert fails {Invalid
     let class_path="${package.replace(".","/")}/$name"
     if c.at!=c.tokens.len()||path!="src/main/java/$class_path.java" {fail Invalid{message:"Additional unsupported dual-key source or wrong path"}}
     DualKeyCert{class_name:"$package.$name",class_path,source_path:path.clone(),keys,single,messages}
+}
+
+// Exact registered single-click toggle with one explicit private static
+// Boolean initialized at class load and two mutually exclusive, direct
+// nonanimated local Hud effects. No arbitrary state or branch expressions.
+struct ToggleOverlayCert {class_name:str,class_path:str,source_path:str,key:CertifiedKey,state_name:str,initial:bool,messages:Vec<str>}
+priv fn toggle_overlay_literal(mut c:CertCursor,client:str)->str fails {Invalid} {
+    c.sequence([client.clone(),".","gui",".","hud",".","setOverlayMessage","(","Component",".","literal","("])?
+    let m=c.literal()?
+    c.sequence([")",",","false",")",";"])?
+    m
+}
+priv fn certify_toggle_overlay_source(path:str,text:str)->ToggleOverlayCert fails {Invalid} {
+    let c=CertCursor{tokens:lex_complete(text)?,at:0}
+    c.expect("package")?;let package=c.qualified()?;c.expect(";")?
+    let imports=Set.new<str>();let allowed:Vec<str>=["net.fabricmc.api.ClientModInitializer","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper","net.minecraft.client.KeyMapping","com.mojang.blaze3d.platform.InputConstants","net.minecraft.network.chat.Component"]
+    while c.peek()=="import" {
+        c.expect("import")?;let imp=c.qualified()?;c.expect(";")?
+        if !imports.insert(imp.clone())||!allowed.contains(imp){fail Invalid{message:"Unexpected registered toggle import"}}
+    }
+    if imports.len()!=6 {fail Invalid{message:"Registered toggle requires six exact imports"}}
+    c.sequence(["public","final","class"])?;let name=c.ident()?;c.sequence(["implements","ClientModInitializer","{"])?
+    let key=certified_key_field(mut c)?
+    c.sequence(["private","static","boolean"])?;let state_name=c.ident()?;c.expect("=")?
+    let literal=c.take()?
+    if literal!="true"&&literal!="false"{fail Invalid{message:"Toggle initial state requires exact boolean literal"}}
+    c.expect(";")?
+    if state_name==key.field_name||state_name==name||key.field_name==name {fail Invalid{message:"Toggle fields must have distinct owner identities"}}
+    c.sequence(["@","Override","public","void","onInitializeClient","(",")","{","KeyMappingHelper",".","registerKeyMapping","(",key.field_name.clone(),")",";","ClientTickEvents",".","END_CLIENT_TICK",".","register","("])?
+    let client=c.ident()?
+    if client==key.field_name||client==state_name{fail Invalid{message:"Callback shadows certified toggle state/key"}}
+    c.sequence(["->","{","if","(",client.clone(),".","player","==","null",")","return",";","if","(",key.field_name.clone(),".","consumeClick","(",")",")","{",state_name.clone(),"=","!",state_name.clone(),";","if","(",state_name.clone(),")","{"])?
+    let on=toggle_overlay_literal(mut c,client)?
+    c.sequence(["}","else","{"])?
+    let off=toggle_overlay_literal(mut c,client)?
+    c.sequence(["}","}","}",")",";","}","}"])?
+    let class_path="${package.replace(".","/")}/$name"
+    if c.at!=c.tokens.len()||path!="src/main/java/$class_path.java"{fail Invalid{message:"Additional unsupported registered toggle source or wrong path"}}
+    ToggleOverlayCert{class_name:"$package.$name",class_path,source_path:path.clone(),key,state_name,initial:literal=="true",messages:[on,off]}
 }

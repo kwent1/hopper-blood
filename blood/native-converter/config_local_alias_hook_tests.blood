@@ -1,0 +1,116 @@
+namespace hopper.native_converter
+
+priv fn config_local_alias_both()->str{
+    config_holder_flat().replace("import me.shedaniel.autoconfig.ConfigData;","import me.shedaniel.autoconfig.ConfigData; import me.shedaniel.autoconfig.AutoConfig;").replace("public boolean shown;","public boolean shown; public static ModConfig get(){return AutoConfig.getConfigHolder(ModConfig.class).getConfig();} public static void save(){AutoConfig.getConfigHolder(ModConfig.class).save();}")
+}
+test "Native flat local typed config aliases preserve exact original write and conditional save grammar"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)";let get="$holder.getConfig()";let save="$holder.save();"
+        let direct=config_holder_flat();let wrapped=config_local_alias_both()
+        for (body,cfg,count) in [
+            ("ModConfig c=ModConfig.get(); if(c.shown){c.shown=false;} c.shown=!c.shown; ModConfig.save();",wrapped,5u64),
+            ("ModConfig c=$get; if(c.shown){c.shown=false;} c.shown=!c.shown; $save",direct.clone(),5u64),
+            ("ModConfig c=$get; c.shown=true; $save",direct.clone(),3u64),
+            ("ModConfig c=$get; if(c.shown)return; c.shown=false; $save",direct.clone(),5u64),
+            ("ModConfig c=$get; if(!c.shown){c.shown=true;$save}",direct.clone(),4u64)
+        ]{
+            let files=config_holder_files(body,"",cfg)
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let p=semantic.config_local_alias_proofs(g)
+            assert p.len()==1u64&&!p[0].extension&&p[0].body.statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==1u64&&!c.complete
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==p[0].body.horizon
+            let sun=(c.sunrise.get_cloned("client_tick_post")??[])[0].lines
+            assert sun==p[0].body.sunrise&&!sun[0].contains("ModConfig c=")
+        }
+    }
+}
+test "Native named local standard holder alias extension proves exact source binding and leaves all Sunrise source TODOs"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)"
+        for (body,count) in [
+            ("var h=$holder; h.getConfig().shown=!h.getConfig().shown; h.save();",3u64),
+            ("var holder=$holder; ModConfig c=holder.getConfig(); c.shown=!c.shown; holder.save();",4u64),
+            ("var h=$holder; if(!h.getConfig().shown){h.getConfig().shown=true;h.save();}",4u64),
+            ("var h=$holder; if(h.getConfig().shown)return; h.getConfig().shown=false; h.save();",5u64)
+        ]{
+            let files=config_holder_files(body)
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let p=semantic.config_local_alias_proofs(g)
+            assert p.len()==1u64&&p[0].extension&&p[0].body.statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==1u64&&!c.complete
+            let h=(c.hooks.get_cloned("client_tick_post")??[])[0].lines
+            let sun=(c.sunrise.get_cloned("client_tick_post")??[])[0].lines
+            assert h==p[0].body.horizon&&sun==p[0].body.sunrise
+            assert sun[0].starts_with("// TODO (Java): var ")
+            for l in h{assert !l.contains("TODO")}
+            for l in sun{assert !l.contains("host.set_setting")&&!l.contains("host.setting_bool")}
+        }
+    }
+}
+test "Native flat local alias graph rejects unproved holder or value escape rebinding and save paths"{
+    provide {java_ast.ParserC}{
+        let holder="AutoConfig.getConfigHolder(ModConfig.class)";let get="$holder.getConfig()";let save="$holder.save();"
+        let b="var h=$holder; h.getConfig().shown=true; h.save();";let cfg=config_holder_flat()
+        for fs in [
+            config_holder_files("ModConfig c=new ModConfig(); c.shown=true; $save"),
+            config_holder_files("ModConfig c=null; c.shown=true; $save"),
+            config_holder_files("ModConfig c=$get; c=new ModConfig(); c.shown=true; $save"),
+            config_holder_files("ModConfig c=$get; foreign(c); c.shown=true; $save"),
+            config_holder_files("ModConfig c=$get; c.shown=true; Other.save();"),
+            config_holder_files("ModConfig c=$get; if(c.shown){c.shown=false;} $save"),
+            config_holder_files("ModConfig c=$get; c.shown=true; if(c.shown)return; $save"),
+            config_holder_files("ModConfig c=$get; c.shown=true;"),
+            config_holder_files("ModConfig c=$get; c.shown=true; $save $save"),
+            config_holder_files("var h=other.getConfigHolder(ModConfig.class); h.getConfig().shown=true; h.save();"),
+            config_holder_files("var h=AutoConfig.getConfigHolder(Other.class); h.getConfig().shown=true; h.save();"),
+            config_holder_files("Object h=$holder; h.getConfig().shown=true; h.save();"),
+            config_holder_files("var h=$holder; h=other(); h.getConfig().shown=true; h.save();"),
+            config_holder_files("var h=$holder; foreign(h); h.getConfig().shown=true; h.save();"),
+            config_holder_files("var h=$holder; h.getConfig().shown=true; other.save();"),
+            config_holder_files("var h=$holder; h.getConfig().shown=true; $save"),
+            config_holder_files("var h=$holder; h.getConfig().shown=unknown(); h.save();"),
+            config_holder_files("var h=$holder; h.getConfig().shown=true; h.save(1);"),
+            config_holder_files("var h=$holder; h.getConfig().shown=true; h.save(); foreign();"),
+            config_holder_files("var h=$holder; var h2=$holder; h.getConfig().shown=true; h2.save();"),
+            config_holder_files("var h=$holder; ModConfig c=new ModConfig(); c.shown=true; h.save();"),
+            config_holder_files("var h=$holder; ModConfig c=h.getConfig(); c=other(); c.shown=true; h.save();"),
+            config_holder_files("var h=$holder; if(h.getConfig().shown){h.getConfig().shown=false;} h.save();"),
+            config_holder_files("var h=$holder; h.getConfig().shown=true; if(h.getConfig().shown)return; h.save();"),
+            config_holder_files(b,"",cfg.replace("@Config(name=\"demo\") ","")),
+            config_holder_files(b,"",cfg.replace("public boolean shown;","private boolean shown;")),
+            config_holder_files(b,"",cfg.replace("public boolean shown;","public static boolean shown;"))
+        ]{
+            let req=converter.ParsedRequest{files:fs.clone()}
+            let legacy=converter.convert(fs);let enc=std.json.encode(legacy);let cache=NativeSourceCache{}
+            assert std.json.encode(augment_config_local_alias_hooks_cached(legacy,req,mut cache))==enc
+        }
+    }
+}
+test "Native local holder source transaction cannot erase an altered source or conditional marker"{
+    provide {java_ast.ParserC}{
+        let files=config_holder_files("var h=AutoConfig.getConfigHolder(ModConfig.class); if(h.getConfig().shown)return; h.getConfig().shown=false; h.save();")
+        let req=converter.ParsedRequest{files:files.clone()}
+        let legacy=converter.convert(files);let cache=NativeSourceCache{}
+        let original=augment_config_local_alias_hooks_cached(legacy,req,mut cache)
+        assert original.converted==5u64
+        let bad=converter.convert(req.files)
+        let block=(bad.hooks.get_cloned("client_tick_post")??[])[0].clone()
+        block.lines[0]="// TODO (Java): var h=foreign();"
+        bad.hooks.insert("client_tick_post",[block])
+        let enc=std.json.encode(bad)
+        assert std.json.encode(augment_config_local_alias_hooks_cached(bad,req,mut cache))==enc
+        let bad2=converter.convert(req.files)
+        let block2=(bad2.hooks.get_cloned("client_tick_post")??[])[0].clone()
+        block2.lines[1]="// TODO: the code below must only run when the Java above doesn't leave first."
+        bad2.hooks.insert("client_tick_post",[block2])
+        let enc2=std.json.encode(bad2)
+        assert std.json.encode(augment_config_local_alias_hooks_cached(bad2,req,mut cache))==enc2
+    }
+}

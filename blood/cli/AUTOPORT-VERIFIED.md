@@ -88,3 +88,5 @@ source header/grammar. See [real source-only artifacts](../artifacts/autoport-as
 - [Certified two independently registered key handlers with ordered drain/single-click modes](../generator/AUTOPORT-DUAL-KEY.md).
 
 - [Certified direct nonanimated local Hud action bar, including ordered mixed chat effects](../generator/AUTOPORT-OVERLAY.md).
+
+- [Certified registered single-key Boolean toggle with mutually exclusive nonanimated Hud overlays](../generator/AUTOPORT-TOGGLE-OVERLAY.md).

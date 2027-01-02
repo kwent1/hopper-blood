@@ -32,7 +32,7 @@ priv fn quoted_value(s:str)->bool{
     }
     true
 }
-priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool,window:bool,overlay:bool=false)->(str,str,str) fails {FrontError}{
+priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool,window:bool,overlay:bool=false,toggle:bool=false)->(str,str,str) fails {FrontError}{
     if !checked_autoport_manifest(meta,p){fail front_error("Candidate manifest does not pin the certified target")}
     let lines=meta.lines().filter { s => s.trim()!="" }
     let keys:Vec<str>=["id","name","version","description","authors","license","credits","api","side","capabilities","[native]","game",p.target.clone(),"mixins"]
@@ -48,7 +48,7 @@ priv fn stock_manifest_id(meta:str,p:AutoportPin,state:bool,window:bool,overlay:
     if !quoted_value(values[0])||!quoted_value(values[1])||!quoted_value(values[2])||!quoted_value(values[3])||!quoted_value(values[6]){
         fail front_error("Invalid canonical manifest string")
     }
-    let description=if overlay{"\"Automatically converted certified nonanimated client-tick overlay source. SDK build and gameplay are separate.\""}else if window{"\"Automatically converted certified typed local/boolean window source. SDK build and gameplay are separate.\""}else if state{"\"Automatically converted certified static i32 client-tick counter source. SDK build and gameplay are separate.\""}else{"\"Automatically converted certified guarded client-tick chat source. SDK build and gameplay are separate.\""}
+    let description=if toggle{"\"Automatically converted certified registered key boolean toggle overlay source. SDK build and gameplay are separate.\""}else if overlay{"\"Automatically converted certified nonanimated client-tick overlay source. SDK build and gameplay are separate.\""}else if window{"\"Automatically converted certified typed local/boolean window source. SDK build and gameplay are separate.\""}else if state{"\"Automatically converted certified static i32 client-tick counter source. SDK build and gameplay are separate.\""}else{"\"Automatically converted certified guarded client-tick chat source. SDK build and gameplay are separate.\""}
     if values[3]!=description||values[5]!="\"MIT\""||values[7]!="\"0.2\""||values[8]!="\"client\""||values[9]!="[\"registries\"]"{
         fail front_error("Unexpected non-certified manifest fields")
     }
@@ -284,6 +284,40 @@ priv fn certified_counter_symbol(field:str)->Option<str>{
     if name==""||name=="_"{return .None}
     .Some(name)
 }
+priv fn stock_toggle_overlay_effect(line:str,p:AutoportPin)->bool {
+    let call=if p.target=="sunrise"{"                let _ = host.set_overlay_message(Text::literal(\""}else{"                let _ = host.show_action_bar(Text::literal(\""}
+    let close=if p.target=="sunrise"{"\"), false);"}else{"\"));"}
+    if !line.starts_with(call)||!line.ends_with(close)||line.len<call.len+close.len{return false}
+    let literal=line[call.len..line.len-close.len]
+    if literal.len>256u64{return false}
+    for i in 0u64..literal.len{let c=literal.byte(i);if c<32u8||c>=127u8||c==34u8||c==92u8{return false}}
+    true
+}
+// Only one same-field Boolean negation/store, one key single click,
+// two mutually exclusive nonanimated local Hud literal effects. Initial
+// state is bound to its own certificate label, not inferred from Rust.
+pub fn stock_toggle_overlay_certified(code:str,p:AutoportPin,count:u64,id:str,source_class:str,initial:bool)->bool{
+    if count!=7u64{return false}
+    let parts=source_class.split(".")
+    if parts.is_empty(){return false}
+    for part in parts{if !java_simple_identifier(part){return false}}
+    let cls=parts[parts.len()-1u64];let mark=std.text.from_utf8_slice([96u8])??""
+    let prefix="// Automatically emitted from fully certified registered key Boolean toggle and nonanimated Java Hud overlay via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, KeyRegistration, Registrar, RegistrationContext, Text};\nuse std::sync::atomic::{AtomicBool, Ordering::Relaxed};\n\npub const ID: &str = \"$id\";\n\n/// $mark$cls."
+    if !code.starts_with(prefix){return false}
+    let rest=code[prefix.len..];let bound:Option<u64>=try std.text.find(rest,"$mark in the original.\n")
+    let .Some(stop)=bound else{return false}
+    let field=rest[..stop].clone();let .Some(symbol)=certified_counter_symbol(field) else{return false}
+    if symbol=="ID"{return false}
+    let start="$prefix$field$mark in the original.\nstatic $symbol: AtomicBool = AtomicBool::new($initial);\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {\n"
+    let tail="    }\n}\n"
+    if !code.starts_with(start)||!code.ends_with(tail)||code.len<=start.len+tail.len{return false}
+    let middle=code[start.len..code.len-tail.len].clone();let lines=middle.lines()
+    if lines.len()!=15u64||lines[1]!="    }"||lines[2]!=""||lines[3]!="    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {"||lines[4]!="        if host.local_player().is_none() {"||lines[5]!="            return;"||lines[6]!="        }"{return false}
+    let .Some(registered)=stock_dual_key_registration(lines[0],id) else{return false}
+    let (key,_)=registered
+    let control=if p.target=="horizon"{"host.consume_click(ID, \"$key\")"}else{"host.mod_key_mapping(ID, \"$key\").and_then(|k| k.consume_click(host)).unwrap_or(false)"}
+    lines[7]=="        if $control {"&&lines[8]=="            $symbol.store(!$symbol.load(Relaxed), Relaxed);"&&lines[9]=="            if $symbol.load(Relaxed) {"&&stock_toggle_overlay_effect(lines[10],p)&&lines[11]=="            } else {"&&stock_toggle_overlay_effect(lines[12],p)&&lines[13]=="            }"&&lines[14]=="        }"
+}
 pub fn stock_counter_body_certified(code:str,p:AutoportPin,count:u64,source_class:str,stride:bool=false,comparison:str="==")->bool{
     if !(comparison=="=="||comparison==">="||comparison==">")||(comparison!="=="&&stride){return false}
     let parts=source_class.split(".")
@@ -426,22 +460,24 @@ priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
     let comparison=if c.certification=="strict_fabric_static_i32_at_least_counter_guarded_literal_chat_v1"{">="}else if c.certification=="strict_fabric_static_i32_greater_counter_guarded_literal_chat_v1"{">"}else{"=="}
     let state=comparison!="=="||stride||c.certification=="strict_fabric_static_i32_counter_guarded_literal_chat_v1"
     let window=c.certification=="strict_fabric_static_i32_local_window_guarded_literal_chat_v1"
-    let overlay=c.certification=="strict_fabric_guarded_nonanimated_literal_overlay_v1"||c.certification=="strict_fabric_guarded_nonanimated_overlay_and_literal_chat_v1"
+    let toggle=c.certification=="strict_fabric_single_registered_key_toggle_true_nonanimated_overlay_v1"||c.certification=="strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1"
+    let toggle_initial=c.certification=="strict_fabric_single_registered_key_toggle_true_nonanimated_overlay_v1"
+    let overlay=toggle||c.certification=="strict_fabric_guarded_nonanimated_literal_overlay_v1"||c.certification=="strict_fabric_guarded_nonanimated_overlay_and_literal_chat_v1"
     let overlay_chat=c.certification=="strict_fabric_guarded_nonanimated_overlay_and_literal_chat_v1"
-    let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state,window,overlay)?
+    let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state,window,overlay,toggle)?
     if !stock_cargo_exact(stock_text(files,"Cargo.toml")?,p,id,name,version){fail front_error("Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)")}
     let code=stock_text(files,"src/lib.rs")?
     let dual_key=c.certification=="strict_fabric_two_registered_keys_drain_then_drain_literal_chat_v1"||c.certification=="strict_fabric_two_registered_keys_drain_then_single_literal_chat_v1"||c.certification=="strict_fabric_two_registered_keys_single_then_drain_literal_chat_v1"||c.certification=="strict_fabric_two_registered_keys_single_then_single_literal_chat_v1"
     let dual_first_single=c.certification=="strict_fabric_two_registered_keys_single_then_drain_literal_chat_v1"||c.certification=="strict_fabric_two_registered_keys_single_then_single_literal_chat_v1"
     let dual_second_single=c.certification=="strict_fabric_two_registered_keys_drain_then_single_literal_chat_v1"||c.certification=="strict_fabric_two_registered_keys_single_then_single_literal_chat_v1"
     let assigned=c.certification=="strict_fabric_initializer_assigned_key_drain_literal_chat_v1"||c.certification=="strict_fabric_initializer_assigned_key_single_click_literal_chat_v1"
-    let key_once=c.certification=="strict_fabric_guarded_key_single_click_literal_chat_v1"||c.certification=="strict_fabric_initializer_assigned_key_single_click_literal_chat_v1"
+    let key_once=toggle||c.certification=="strict_fabric_guarded_key_single_click_literal_chat_v1"||c.certification=="strict_fabric_initializer_assigned_key_single_click_literal_chat_v1"
     let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"||key_once||assigned||dual_key
     let start=c.certification=="strict_fabric_start_guarded_literal_chat_v1"
     let multi=c.certification=="strict_fabric_ordered_multi_end_guarded_literal_chat_v1"
     let mixed=c.certification=="strict_fabric_mixed_start_end_guarded_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let admitted=if overlay{stock_overlay_body_certified(code,p,c.converter_statements,overlay_chat)}else if dual_key{stock_dual_key_body_certified(code,p,c.converter_statements,id,dual_first_single,dual_second_single)}else if key{stock_key_body_certified(code,p,c.converter_statements,id,key_once,assigned)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else if multi{stock_multi_end_body_certified(code,p,c.converter_statements)}else if mixed{stock_mixed_phase_body_certified(code,p,c.converter_statements)}else{stock_body_certified(code,p,c.converter_statements,start)}
+    let admitted=if toggle{stock_toggle_overlay_certified(code,p,c.converter_statements,id,c.source_class,toggle_initial)}else if overlay{stock_overlay_body_certified(code,p,c.converter_statements,overlay_chat)}else if dual_key{stock_dual_key_body_certified(code,p,c.converter_statements,id,dual_first_single,dual_second_single)}else if key{stock_key_body_certified(code,p,c.converter_statements,id,key_once,assigned)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else if multi{stock_multi_end_body_certified(code,p,c.converter_statements)}else if mixed{stock_mixed_phase_body_certified(code,p,c.converter_statements)}else{stock_body_certified(code,p,c.converter_statements,start)}
     if !admitted{fail front_error("Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler")}
     StockCandidate{id,files,key,start,multi,mixed,key_once,assigned,dual_key,overlay,overlay_chat}
 }

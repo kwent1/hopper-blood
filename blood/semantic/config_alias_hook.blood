@@ -9,7 +9,7 @@ pub struct ConfigAliasProof{
     pub horizon:Vec<str>,pub sunrise:Vec<str>,pub options:Vec<ConfigAliasOption>,
     pub root:str,pub statements:u64
 }
-priv struct ConfigAliasFrame{root:u64,inner:u64,ownership:u64,binding:u64,options:Vec<ConfigAliasOption>}
+priv struct ConfigAliasFrame{root:u64,ownership:Option<u64>,binding:Option<u64>,holder:Option<u64>=.None,options:Vec<ConfigAliasOption>}
 priv struct ConfigOwnedNested{hud:ClassInfo,ownership:u64}
 priv struct ConfigOwnedSchema{root:u64,nested:Option<ConfigOwnedNested>,get:Option<u64>,save:Option<u64>,direct:bool,options:Vec<ConfigAliasOption>}
 priv fn ca_nested_owner(schema:ConfigOwnedSchema,owner:u64)->bool{
@@ -129,7 +129,14 @@ priv fn ca_option(g:SemanticGraph,f:FieldInfo,nested:bool)->Option<ConfigAliasOp
     .Some(ConfigAliasOption{field:f.id,java:"${g.classes[f.owner].name}.${f.name}",key,label,default_value:value,nested})
 }
 priv fn ca_alias(g:SemanticGraph,r:Ref,ctx:ConfigAliasFrame)->bool{
-    ast_kind(g.files,r)=="identifier"&&visible_binding(g,r,ast_text(g.files,r))==.Some(ctx.binding)
+    ctx.binding is .Some(id)&&ast_kind(g.files,r)=="identifier"&&visible_binding(g,r,ast_text(g.files,r))==.Some(id)
+}
+priv fn ca_holder_local_call(g:SemanticGraph,r:Ref,ctx:ConfigAliasFrame,name:str)->bool{
+    let .Some(id)=ctx.holder else{return false}
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="method_invocation"||named(g,n,"name")!=name||args_of(g,n).len()!=0{return false}
+    let .Some(receiver)=object_of(g,n) else{return false}
+    ast_kind(g.files,receiver)=="identifier"&&visible_binding(g,receiver,ast_text(g.files,receiver))==.Some(id)
 }
 priv fn ca_unwrap(g:SemanticGraph,r:Ref)->Ref{
     let n=r
@@ -144,12 +151,25 @@ priv fn ca_unwrap(g:SemanticGraph,r:Ref)->Ref{
 priv fn ca_access(g:SemanticGraph,r:Ref,ctx:ConfigAliasFrame)->Option<ConfigAliasOption>{
     let n=ca_unwrap(g,r)
     if ast_kind(g.files,n)!="field_access"{return .None}
-    let field=resolved_field(g,n)?
     let o=object_of(g,n)?
+    if ctx.ownership is .None&&ca_holder_local_call(g,o,ctx,"getConfig"){
+        // The exact registered local holder binding supplies the external
+        // generic result type; only an actual source-owned flat option may
+        // be selected by its field identity. Unknown external members,
+        // nested aliases and arbitrary receiver expressions are refused.
+        for p in ctx.options{
+            let f=g.fields[p.field]
+            if p.nested||f.owner!=ctx.root||f.name!=named(g,n,"field")||!f.modifiers.contains("public"){continue}
+            if resolved_field(g,n) is .Some(id)&&id!=p.field{return .None}
+            return .Some(p.clone())
+        }
+        return .None
+    }
+    let field=resolved_field(g,n)?
     for p in ctx.options{
         if p.field!=field||!g.fields[field].modifiers.contains("public"){continue}
         if !p.nested&&ca_alias(g,o,ctx){return .Some(p.clone())}
-        if p.nested&&ast_kind(g.files,o)=="field_access"&&resolved_field(g,o)==.Some(ctx.ownership)&&ca_alias(g,object_of(g,o)?,ctx){return .Some(p.clone())}
+        if p.nested&&ctx.ownership is .Some(owned)&&ast_kind(g.files,o)=="field_access"&&resolved_field(g,o)==.Some(owned)&&ca_alias(g,object_of(g,o)?,ctx){return .Some(p.clone())}
     }
     .None
 }
@@ -363,7 +383,7 @@ priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAlias
         }
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(hud.id)&&g.fields[hud_field].initializer!=.Some(call.at){return .None}
     }
-    let ctx=ConfigAliasFrame{root:root.id,inner:hud.id,ownership:hud_field,binding:alias,options:opts.clone()}
+    let ctx=ConfigAliasFrame{root:root.id,ownership:.Some(hud_field),binding:.Some(alias),options:opts.clone()}
     let horizon:Vec<str>=[];let sunrise:Vec<str>=[];let source:Vec<str>=[];let barriers:Vec<str>=[]
     let count=1u64;let writes=0u64;let unconditional_write=false
     source.push(ast_text(g.files,first))

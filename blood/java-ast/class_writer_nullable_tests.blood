@@ -1,0 +1,47 @@
+namespace java_ast
+
+test "Narrow original nullable String writer admits actual previously missing static classes"{
+    provide {ParserC}{
+        let fixtures=[
+            ("static String f(String a){if(a==null)return \"none\";return a;}","pub fn f(a: &Option<String>) -> Option<String>","Some(a.as_deref().unwrap().to_string())"),
+            ("static String f(int a){String s=a>1?\"b\":null;return s;}","let s: Option<String> = if a > 1 { Some(\"b\".to_string()) } else { None };","s.clone()"),
+            ("static String f(int a){String s=a>1?\"b\":null;if(s==null)return \"none\";return s;}","if s.is_none()","Some(s.as_deref().unwrap().to_string())"),
+            ("static String f(int a){String s=a>1?(a>2?\"b\":null):\"a\";return s;}","if a > 1 { if a > 2 { Some(\"b\".to_string()) } else { None } } else { Some(\"a\".to_string()) }","s.clone()"),
+            ("static String f(int a){String b=null;if(a>1)b=\"x\";return b;}","let mut b: Option<String> = None;","b = Some(\"x\".to_string());"),
+            ("static String f(String a){String b=a;b=null;return b;}","let mut b = Some(a.to_string());","b = None;"),
+            ("static int f(String a){if(a==null)throw new IllegalArgumentException();return a.length();}","if a.is_none()","a.as_deref().unwrap().encode_utf16().count() as i32"),
+            ("static String f(int a){return a>1?(a>2?\"b\":null):\"a\";}","pub fn f(a: i32) -> Option<String>","if a > 1 { if a > 2 { Some(\"b\".to_string()) } else { None } } else { Some(\"a\".to_string()) }")
+        ]
+        for (method,first,second) in fixtures{
+            let source="class Demo{$method}"
+            let .Ok(f)=parse_java("Demo.java",source) else{assert false;return}
+            let rows=original_core_classes([f.clone()])
+            assert rows.len()==1u64
+            assert rows[0].code.contains(first)&&rows[0].code.contains(second)
+        }
+    }
+}
+
+test "Standalone nullable proof does not widen default class writer, foreign calls, aliases or mutable receiver guards"{
+    provide {ParserC}{
+        let .Ok(valid)=parse_java("Demo.java","class Demo{static String f(String a){if(a==null)return \"none\";return a;}}") else{assert false;return}
+        let c=0u64;for n in 0u64..valid.nodes.len(){if valid.nodes[n].kind=="class_declaration"{c=n}}
+        let .Ok(info)=cw_member_info(valid,c,"Demo") else{assert false;return}
+        let method=info.methods[0]
+        let .Err(default_reason)=cw_method(valid,method.node,info,method) else{assert false;return}
+        assert default_reason=="unproved nullable or parse recovery"
+        let cases=[
+            "class Demo{static String f(String a){if(a==null)return other(a);return a;}}",
+            "class Demo{static String f(String a){if(a==null)return \"none\";return a;}static String g(){return \"x\";}}",
+            "class Demo{String f(String a){if(a==null)return \"none\";return a;}}",
+            "class Demo{static String value; static String f(){if(value==null)return \"none\";return value;}}",
+            "class Demo{static String f(String a){if(a==null){a=\"x\";}return a;}}",
+            "class Demo{static String f(String a){if(a==null)return \"none\";}}",
+            "class Demo{static String f(String a){if(a==null)return \"none\";return unknown(a);}}"
+        ]
+        for s in cases{
+            let .Ok(f)=parse_java("Demo.java",s) else{assert false;return}
+            assert original_core_classes([f]).len()==0u64
+        }
+    }
+}

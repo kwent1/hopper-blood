@@ -1,0 +1,53 @@
+namespace converter
+
+test "Execute helper graph actual original expression Runnable current client leaf"{
+    let c=kh_convert(kh_main("client.execute(() -> greet(client));","static void greet(Minecraft client){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"))
+    let lines=sf_test_lines(c)
+    assert c.converted==3&&c.statements==3&&!lines.contains("TODO")
+    assert lines.contains("// greet(client):")&&lines.contains("Text::literal(\"Hi\")")
+    assert kh_lines(c)[0]=="{"
+}
+test "Execute helper graph block immutable capture and helper-local return then outer effect"{
+    let c=sf_test_convert("int n=7;client.execute(() -> { greet(n,client); });client.player.sendSystemMessage(Component.literal(\"after:\"+n));","private void greet(int n,Minecraft mc){if(n==0)return;n++;mc.player.sendSystemMessage(Component.literal(\"inside:\"+n));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("// greet(n,client):")&&lines.contains("wrapping_add(1)")&&lines.contains("break 'hopper_helper_")
+    assert lines.contains("inside:")&&lines.contains("after:")
+}
+test "Execute helper graph direct expression chat and nested Runnable helper scopes"{
+    let direct=sf_test_convert("client.execute(() -> client.player.sendSystemMessage(Component.literal(\"inline\")));","")
+    assert direct.converted==2&&direct.statements==2&&!sf_test_lines(direct).contains("TODO")
+    let c=sf_test_convert("client.execute(() -> {client.execute(() -> outer(client,1));client.player.sendSystemMessage(Component.literal(\"inner-after\"));});client.player.sendSystemMessage(Component.literal(\"outer-after\"));","private void outer(Minecraft mc,int n){leaf(n,mc);mc.player.sendSystemMessage(Component.literal(\"parent:\"+n));}private void leaf(int n,Minecraft mc){if(n==1)return;mc.player.sendSystemMessage(Component.literal(\"leaf\"));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("// outer(client,1):")&&lines.contains("// leaf(n,mc):")&&lines.contains("break 'hopper_helper_")
+    assert lines.contains("inner-after")&&lines.contains("outer-after")
+}
+test "Execute helper graph preserves prior key-backed block helper exact output"{
+    let c=kh_convert(kh_main("client.execute(() -> {greet(client);});","static void greet(Minecraft client){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"))
+    assert c.converted==3&&c.statements==3
+    assert kh_lines(c)==["{","    // greet(client):","    {","        let _ = host.chat_line(Text::literal(\"Hi\"));","    }","}"]
+}
+test "Execute helper graph refuses unproven worker executor mutable capture and unknown expression"{
+    let helper="private void greet(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+n));}"
+    for call in [
+        "worker.execute(() -> greet(1,client));",
+        "client.execute((x) -> greet(1,client));",
+        "client.execute(() -> unknown());",
+        "client.execute(() -> client.stop());",
+        "int n=1;n++;client.execute(() -> greet(n,client));",
+        "int n=1;client.execute(() -> greet(n,client));n++;",
+        "client.execute(() -> {unknown();greet(1,client);});",
+        "client.execute(() -> {int n=1;greet(n,client);});",
+    ]{
+        let c=sf_test_convert(call,helper)
+        let lines=sf_test_lines(c)
+        assert kh_todo(c)&&!lines.contains("hopper_helper_")
+    }
+    let good=sf_test_src("client.execute(() -> greet(1,client));",helper)
+    let wrong=good.replace("import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;","import other.ClientTickEvents;")
+    let c=convert([JavaFile{path:"Main.java",text:wrong}])
+    assert !sf_test_lines(c).contains("hopper_helper_")
+    let shadow=good.replace("import net.minecraft.network.chat.Component;","import other.Component;")
+    assert kh_todo(convert([JavaFile{path:"Main.java",text:shadow}]))
+}

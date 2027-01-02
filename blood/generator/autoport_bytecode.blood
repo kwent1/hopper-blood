@@ -751,3 +751,120 @@ priv fn certify_dual_key_original_class(data:[u8],cert:DualKeyCert) fails {Inval
     }
     if !attrs.contains("BootstrapMethods")||r.at!=r.end{fail Invalid{message:"Missing dual-key bootstrap or trailing class bytes"}}
 }
+
+
+priv fn bc_toggle_state(mut r:BCReader,code:[u8],pool:[BCConst],opcode:u64,c:ToggleOverlayCert) fails {Invalid} {
+    bc_member_op(mut r,code,pool,opcode,9,c.class_path,c.state_name,"Z")?
+}
+priv fn bc_toggle_hud(mut r:BCReader,code:[u8],pool:[BCConst],message:str) fails {Invalid} {
+    r.op(code,0x2a)?
+    bc_member_op(mut r,code,pool,0xb4,9,"net/minecraft/client/Minecraft","gui","Lnet/minecraft/client/gui/Gui;")?
+    bc_member_op(mut r,code,pool,0xb4,9,"net/minecraft/client/gui/Gui","hud","Lnet/minecraft/client/gui/Hud;")?
+    bc_string(mut r,code,pool,message)?
+    bc_member_op(mut r,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
+    r.op(code,0x03)?
+    bc_member_op(mut r,code,pool,0xb6,10,"net/minecraft/client/gui/Hud","setOverlayMessage","(Lnet/minecraft/network/chat/Component;Z)V")?
+}
+priv fn bc_toggle_forward(mut r:BCReader,code:[u8],opcode:u64)->u64 fails {Invalid} {
+    let from=r.at;r.op(code,opcode)?;let relative=r.u2(code)?
+    if relative==0||relative>=32768||from+relative>=code.len(){fail Invalid{message:"Toggle JVM branch must point forward inside the executable body"}}
+    from+relative
+}
+// Exact verifier frames for null guard, negation false edge, one-int
+// stack join, overlay else edge and return. Accept canonical short or
+// extended encodings only if their decoded instruction offsets match.
+priv fn bc_toggle_frames(table:[u8],expected:[u64]) fails {Invalid} {
+    let r=BCReader{end:table.len()}
+    if r.u2(table)?!=5||expected.len()!=5{fail Invalid{message:"Unexpected toggle verifier frame count"}}
+    let prior=0u64
+    for i in 0..5u64 {
+        let typ=r.u1(table)?
+        let delta:u64=0
+        if i==2 {
+            if typ>=64&&typ<=127{delta=typ-64u64}else if typ==247{delta=r.u2(table)?}else{fail Invalid{message:"Expected exact boolean negation stack join frame"}}
+            if r.u1(table)?!=1{fail Invalid{message:"Boolean negation JVM join requires one integer stack item"}}
+        }else{
+            if typ<=63{delta=typ}else if typ==251{delta=r.u2(table)?}else{fail Invalid{message:"Unexpected toggle same frame kind"}}
+        }
+        let offset=if i==0{delta}else{prior+delta+1u64}
+        if offset!=expected[i]{fail Invalid{message:"Unexpected toggle verifier frame offset"}}
+        prior=offset
+    }
+    if r.at!=r.end{fail Invalid{message:"Trailing toggle verifier stackmap bytes"}}
+}
+priv fn bc_toggle_lambda(pool:[BCConst],method:BCMethodData,c:ToggleOverlayCert) fails {Invalid} {
+    let code=method.code.clone();let r=BCReader{end:code.len()}
+    bc_player(mut r,code,pool)?;r.op(code,0xc7)?;if r.u2(code)?!=4{fail Invalid{message:"Unexpected toggle null guard jump"}}
+    r.op(code,0xb1)?;let frames:Vec<u64>=[r.at]
+    bc_key_field_op(mut r,code,pool,0xb2,c.class_path,c.key)?
+    bc_member_op(mut r,code,pool,0xb6,10,"net/minecraft/client/KeyMapping","consumeClick","()Z")?
+    let exit=bc_toggle_forward(mut r,code,0x99)?
+    // Exact Java boolean negation: read same field; 1 when zero, 0 otherwise;
+    // join the one-int stack then write that exact static boolean field.
+    bc_toggle_state(mut r,code,pool,0xb2,c)?
+    let was_true=bc_toggle_forward(mut r,code,0x9a)?
+    r.op(code,0x04)?;let join=bc_toggle_forward(mut r,code,0xa7)?
+    if r.at!=was_true{fail Invalid{message:"Toggle negation true edge mismatch"}}
+    frames.push(r.at);r.op(code,0x03)?
+    if r.at!=join{fail Invalid{message:"Toggle negation join edge mismatch"}}
+    frames.push(r.at);bc_toggle_state(mut r,code,pool,0xb3,c)?
+    bc_toggle_state(mut r,code,pool,0xb2,c)?
+    let off=bc_toggle_forward(mut r,code,0x99)?
+    bc_toggle_hud(mut r,code,pool,c.messages[0])?
+    let after_on=bc_toggle_forward(mut r,code,0xa7)?
+    if r.at!=off{fail Invalid{message:"Toggle false overlay edge mismatch"}}
+    frames.push(r.at);bc_toggle_hud(mut r,code,pool,c.messages[1])?
+    if r.at!=exit||r.at!=after_on{fail Invalid{message:"Toggle callback exit/true overlay skip mismatch"}}
+    frames.push(r.at);r.op(code,0xb1)?
+    if r.at!=r.end{fail Invalid{message:"Extra original toggle callback executable work"}}
+    let .Some(table)=method.stackmap else{fail Invalid{message:"Missing toggle verifier frames"}}
+    bc_toggle_frames(table,frames)?
+}
+priv fn bc_toggle_class_init(code:[u8],pool:[BCConst],c:ToggleOverlayCert) fails {Invalid} {
+    let r=BCReader{end:code.len()}
+    bc_key_construct(mut r,code,pool,c.key)?
+    bc_key_field_op(mut r,code,pool,0xb3,c.class_path,c.key)?
+    r.op(code,if c.initial {0x04u64}else{0x03u64})?
+    bc_toggle_state(mut r,code,pool,0xb3,c)?
+    r.op(code,0xb1)?;if r.at!=r.end{fail Invalid{message:"Extra toggle static initializer executable work"}}
+}
+priv fn certify_toggle_original_class(data:[u8],c:ToggleOverlayCert) fails {Invalid} {
+    if data.len()<10||data.len()>1_048_576||c.messages.len()!=2{fail Invalid{message:"Invalid registered toggle class budget"}}
+    bc_check_class_layout(data,c.class_path,4)?
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64||r.u2(data)?!=0{fail Invalid{message:"Invalid registered toggle class header"}}
+    let major=r.u2(data)?;if major<65||major>69{fail Invalid{message:"Registered toggle requires Java21 through Java25"}}
+    let pool=bc_pool(mut r,data)?
+    if r.u2(data)?!=0x0031||bc_class(pool,r.u2(data)?)?!=c.class_path||bc_class(pool,r.u2(data)?)?!="java/lang/Object"||r.u2(data)?!=1||bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer"||r.u2(data)?!=2{fail Invalid{message:"Unexpected registered toggle class/field inventory"}}
+    if r.u2(data)?!=0x001a||bc_utf(pool,r.u2(data)?)?!=c.key.field_name||bc_utf(pool,r.u2(data)?)?!="Lnet/minecraft/client/KeyMapping;"||r.u2(data)?!=0{fail Invalid{message:"Unexpected registered toggle key field identity"}}
+    if r.u2(data)?!=0x000a||bc_utf(pool,r.u2(data)?)?!=c.state_name||bc_utf(pool,r.u2(data)?)?!="Z"||r.u2(data)?!=0{fail Invalid{message:"Unexpected registered toggle boolean field identity"}}
+    if r.u2(data)?!=4{fail Invalid{message:"Unexpected registered toggle executable method count"}}
+    let seen=Set.new<str>()
+    let registration=JavaCompleteCert{class_name:c.class_name.clone(),class_path:c.class_path.clone(),source_path:c.source_path.clone(),messages:[],key:.Some(c.key.clone()),single_click:true}
+    for _ in 0..4u64 {
+        let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
+        if !seen.insert(name.clone()){fail Invalid{message:"Duplicate registered toggle executable method"}}
+        if name=="<init>"&&flags==1&&desc=="()V"{bc_constructor(bc_method_code(data,pool,mut r,1,1,0)?,pool)?}
+        else if name=="onInitializeClient"&&flags==1&&desc=="()V"{bc_initializer(bc_method_code(data,pool,mut r,2,1,0)?,pool,registration)?}
+        else if name=="lambda$$onInitializeClient$$0"&&flags==0x100a&&desc=="(Lnet/minecraft/client/Minecraft;)V"{bc_toggle_lambda(pool,bc_read_method(data,pool,mut r,3,1)?,c)?}
+        else if name=="<clinit>"&&flags==0x0008&&desc=="()V"{bc_toggle_class_init(bc_method_code(data,pool,mut r,6,0,0)?,pool,c)?}
+        else{fail Invalid{message:"Unaccounted registered toggle executable method $name"}}
+    }
+    let count=r.u2(data)?;if count==0||count>3{fail Invalid{message:"Unexpected registered toggle class metadata"}}
+    let attrs=Set.new<str>()
+    for _ in 0..count{
+        let name=bc_utf(pool,r.u2(data)?)?;let length=r.u4(data)?;let start=r.span(length)?;let a=BCReader{at:start,end:start+length}
+        if !attrs.insert(name.clone()){fail Invalid{message:"Duplicate registered toggle class attribute"}}
+        if name=="BootstrapMethods"{bc_bootstrap(data,pool,mut a,c.class_path)?}
+        else if name=="SourceFile"{let parts=c.class_path.split("/");if bc_utf(pool,a.u2(data)?)?!="${parts[parts.len()-1]}.java"||a.at!=a.end{fail Invalid{message:"Registered toggle source file identity mismatch"}}}
+        else if name=="InnerClasses" {
+            let n=a.u2(data)?;if n==0||n>4||length!=2+8*n{fail Invalid{message:"Invalid registered toggle inner classes"}}
+            let inner_seen=Set.new<str>()
+            for _ in 0..n{
+                let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
+                if !inner_seen.insert(inner.clone())||!(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick"&&outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents"&&short=="EndTick"||inner=="java/lang/invoke/MethodHandles$$Lookup"&&outer=="java/lang/invoke/MethodHandles"&&short=="Lookup"||inner=="com/mojang/blaze3d/platform/InputConstants$$Type"&&outer=="com/mojang/blaze3d/platform/InputConstants"&&short=="Type"||inner=="net/minecraft/client/KeyMapping$$Category"&&outer=="net/minecraft/client/KeyMapping"&&short=="Category"){fail Invalid{message:"Unaccounted registered toggle inner class"}}
+            }
+        }else{fail Invalid{message:"Unaccounted registered toggle class metadata"}}
+    }
+    if !attrs.contains("BootstrapMethods")||r.at!=r.end{fail Invalid{message:"Missing registered toggle bootstrap or trailing class bytes"}}
+}

@@ -3,7 +3,7 @@ namespace converter
 // A fail-closed initial state subset. Only one fully lexed source file, one top-level class,
 // and direct tick-lambda use can establish ownership. No cross-file, instance, reflective,
 // nested-class, multi-declarator or unknown-body state migration is implied.
-priv struct StateField { class:str, java:str, rust:str, kind:str, initial:str, constant:bool=false, refs:Vec<str>=[], order:u64=0 }
+priv struct StateField { class:str, java:str, rust:str, kind:str, initial:str, constant:bool=false, refs:Vec<str>=[], order:u64=0, readonly_snapshot:bool=false }
 priv struct NumberExpr { text:str, kind:str, atom:bool=true }
 priv struct IntegerValue { value:i64, kind:str, text:str, wrapped:bool=false }
 

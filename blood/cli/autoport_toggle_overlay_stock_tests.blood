@@ -1,0 +1,23 @@
+namespace hopper.cli
+priv fn example_toggle_overlay_stock(p:AutoportPin,initial:bool)->str {
+    let control=if p.target=="horizon"{"host.consume_click(ID, \"toggle\")"}else{"host.mod_key_mapping(ID, \"toggle\").and_then(|k| k.consume_click(host)).unwrap_or(false)"}
+    let call_on=if p.target=="sunrise"{"let _ = host.set_overlay_message(Text::literal(\"ON\"), false);"}else{"let _ = host.show_action_bar(Text::literal(\"ON\"));"}
+    let call_off=if p.target=="sunrise"{"let _ = host.set_overlay_message(Text::literal(\"OFF\"), false);"}else{"let _ = host.show_action_bar(Text::literal(\"OFF\"));"}
+    "// Automatically emitted from fully certified registered key Boolean toggle and nonanimated Java Hud overlay via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, KeyRegistration, Registrar, RegistrationContext, Text};\nuse std::sync::atomic::{AtomicBool, Ordering::Relaxed};\n\npub const ID: &str = \"demo\";\n\n/// `Main.enabled` in the original.\nstatic ENABLED: AtomicBool = AtomicBool::new($initial);\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {\n        r.register_key_mapping(KeyRegistration::new(\"toggle\", \"key.keyboard.o\").label(\"key.demo.toggle\").category(\"key.category.minecraft.misc\"));\n    }\n\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        if $control {\n            ENABLED.store(!ENABLED.load(Relaxed), Relaxed);\n            if ENABLED.load(Relaxed) {\n                $call_on\n            } else {\n                $call_off\n            }\n        }\n    }\n}\n"
+}
+test "registered boolean toggle overlay stock exact single click initial field and target effects" {
+    for target in ["horizon","sunrise"] {
+        let p=fixture_pin(target)
+        for initial in [false,true] {
+            let code=example_toggle_overlay_stock(p,initial)
+            assert stock_toggle_overlay_certified(code,p,7u64,"demo","demo.Main",initial)
+            assert !stock_toggle_overlay_certified(code,p,7u64,"demo","demo.Main",!initial)&&!stock_toggle_overlay_certified(code,p,6u64,"demo","demo.Main",initial)
+            for bad in [code.replace("if host.","while host."),code.replace("!ENABLED.load","ENABLED.load"),code.replace("if ENABLED.load","if !ENABLED.load"),code.replace("key.demo.toggle","key.other.toggle"),code.replace("ID, \"toggle\"","ID, \"other\""),code.replace("show_action_bar","set_overlay_message").replace(", false",", true"),code.replace("Text::literal(\"ON\")","Text::literal(\"ON\").clone()")] {
+                assert !stock_toggle_overlay_certified(bad,p,7u64,"demo","demo.Main",initial)
+            }
+            let c=fixture_cert(p);c.certification=if initial {"strict_fabric_single_registered_key_toggle_true_nonanimated_overlay_v1"}else{"strict_fabric_single_registered_key_toggle_false_nonanimated_overlay_v1"};c.converter_statements=7u64;c.converter_converted=7u64
+            assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+            c.converter_statements=8u64;c.converter_converted=8u64;assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        }
+    }
+}

@@ -4,7 +4,7 @@ namespace converter
 // Resolve the declaration before lowering any caller values. Each scalar is
 // evaluated into a fresh frame local in Java argument order, including unused
 // parameters. Frame writes and returns cannot change the caller's locals/flow.
-priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false,overloaded:bool=false,normalized_collision:bool=false}
+priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false,overloaded:bool=false,normalized_collision:bool=false,in_execute:bool=false}
 priv struct ScalarFramePlan{root:ScalarFrameSite,edges:Vec<ScalarFrameSite>=[]}
 priv struct ScalarFrameRender{source:u64,depth:u64,edges:Vec<ScalarFrameSite>}
 priv fn sf_kind(ty:str)->bool{ct_in(["int","long","float","double","boolean","String"],ty)}
@@ -255,6 +255,54 @@ priv fn sf_parent_param(p:ScalarFrameSite,name:str,ctx:Context)->bool{
     }
     false
 }
+// A newly admitted expression Runnable may be exactly one own invocation;
+// a block may contain the same exact leaves, lexical return, and ordinary
+// condition/block scopes. Its actual current-client receiver is proved
+// before any helper plan is published.
+priv fn sf_execute_expr_open(ts:Vec<Token>,a:u64,b:u64)->Option<u64>{
+    if b<=a+2u64||!ident(t(ts,a)){return .None}
+    let open=a+1u64
+    while open+2u64<b&&t(ts,open)=="."&&ident(t(ts,open+1u64)){open+=2u64}
+    if open>=b||t(ts,open)!="("||ts[open].pair!=b-1u64{return .None}
+    .Some(open)
+}
+priv fn sf_execute_chat_leaf(ts:Vec<Token>,a:u64,b:u64,client:str,expression:bool)->bool{
+    if client==""||a+5u64>=b||compact(ts,a,a+5u64)!="$client.player.sendSystemMessage"{return false}
+    let open=a+5u64
+    let close=if expression{b-1u64}else{b-2u64}
+    if t(ts,open)!="("||ts[open].pair!=close||!expression&&t(ts,b-1u64)!=";"{return false}
+    if !owned_text_import(ts,"Component","net.minecraft.network.chat.Component")||kh_type_shadowed(ts,"Component"){return false}
+    let args=split_args(ts,open+1u64,close)
+    if args.len()!=1u64{return false}
+    let r=args[0]
+    r.b>r.a+4u64&&t(ts,r.a)=="Component"&&t(ts,r.a+1u64)=="."&&t(ts,r.a+2u64)=="literal"&&t(ts,r.a+3u64)=="("&&ts[r.a+3u64].pair==r.b-1u64
+}
+priv fn sf_execute_collect(source:EventFile,sources:Vec<EventFile>,outer:Listener,client:str,a:u64,b:u64,depth:u64,mut plans:Vec<ScalarFramePlan>)->bool{
+    if depth>6u64{return false}
+    let ts=source.ts
+    let .Some(runnable)=execute_runnable(ts,a,b,client) else{return false}
+    let expression=t(ts,a+7u64)!="{"
+    let leaves:Vec<Range>=[]
+    if expression{leaves.push(Range{a:runnable.a,b:runnable.b})}
+    else if !sf_graph_leaves(ts,runnable.a,runnable.b,0u64,mut leaves){return false}
+    for leaf in leaves{
+        if !expression&&execute_runnable(ts,leaf.a,leaf.b,client) is .Some(_){
+            if !sf_execute_collect(source,sources,outer,client,leaf.a,leaf.b,depth+1u64,mut plans){return false}
+            continue
+        }
+        if !expression&&leaf.b==leaf.a+2u64&&t(ts,leaf.a)=="return"&&t(ts,leaf.a+1u64)==";"{continue}
+        if sf_execute_chat_leaf(ts,leaf.a,leaf.b,client,expression){continue}
+        let open=if expression{sf_execute_expr_open(ts,leaf.a,leaf.b)}else{sf_call_open(ts,leaf.a,leaf.b)}
+        let .Some(op)=open else{return false}
+        let .Some(p)=sf_plan(source,sources,outer,client,leaf.a,op) else{return false}
+        if p.b!=leaf.b||plans.len()>=8u64{return false}
+        p.in_execute=true
+        let edges:Vec<ScalarFrameSite>=[]
+        if !sf_graph_edges(p,sources,[],0u64,mut edges){return false}
+        plans.push(ScalarFramePlan{root:p.clone(),edges})
+    }
+    true
+}
 priv fn scalar_frame_plans(source:EventFile,sources:Vec<EventFile>,shape:Shape,l:Listener)->Vec<ScalarFramePlan>{
     let result:Vec<ScalarFramePlan>=[]
     if shape.hook!="client_tick_pre"&&shape.hook!="client_tick_post"||shape.kept||shape.state_fields.len()!=0||shape.origin!=""||shape.roles.len()!=1||shape.roles[0]!="client"||l.params.len()!=1||l.b-l.a>2048||sources.len()>64||l.a>=l.b{return result}
@@ -267,6 +315,13 @@ priv fn scalar_frame_plans(source:EventFile,sources:Vec<EventFile>,shape:Shape,l
     while at<l.b{
         let finish=stmt_end(source.ts,at,l.b,0)
         if finish<=at||finish>l.b{return []}
+        if execute_runnable(source.ts,at,finish,l.params[0]) is .Some(_)&&execute_tick_scope(source.ts,shape,l.params[0],at,finish){
+            let scoped:Vec<ScalarFramePlan>=[]
+            if sf_execute_collect(source,sources,l,l.params[0],at,finish,0u64,mut scoped){
+                if result.len()+scoped.len()>8u64{return []}
+                for p in scoped{result.push(p.clone())}
+            }
+        }
         let open=at+1
         while t(source.ts,open)=="."&&ident(t(source.ts,open+1))&&open+2<finish{open+=2}
         if t(source.ts,open)=="("&&open<finish{

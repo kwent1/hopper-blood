@@ -1,0 +1,10 @@
+{
+  "217": {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass A {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> { dispatcher.register(literal(\"a\").then(argument(\"n\", IntegerArgumentType.integer()).then(argument(\"name\", StringArgumentType.word()).executes(context -> { return 1; }))).then(argument(\"name\", StringArgumentType.word()).then(literal(\"b\").executes(context -> { return 1; })))); });\n    }\n}"
+  },
+  "218": {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass A {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> { dispatcher.register(literal(\"a\").then(argument(\"n\", IntegerArgumentType.integer()).then(literal(\"b\").executes(context -> { return 1; }))));dispatcher.register(literal(\"a\").then(argument(\"name\", StringArgumentType.word()).then(argument(\"n\", IntegerArgumentType.integer()).executes(context -> { return 1; }))));dispatcher.register(literal(\"a\").then(argument(\"n\", IntegerArgumentType.integer()).then(argument(\"name\", StringArgumentType.word()).executes(context -> { return 1; })))); });\n    }\n}"
+  }
+}

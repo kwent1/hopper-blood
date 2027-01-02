@@ -1,0 +1,62 @@
+{
+  "scope": "All nine actual original Wave17 full-core Tree-sitter cursor analysis roots, exact source and vendor hashes verified. Actual production class_writer_analysis copied byte-for-byte, original_ast adapters and native C parser unchanged. Native complete original projection equality; VM pure replay. Owned BTreeSet contents and exact original callback order/short-circuit trace compared.",
+  "original_receipt": "blood/tools/port-assistant/proof/translator-wave17-proof-summary.json",
+  "original_receipt_sha256": "8c82478ff59876a2225d9ea954c8b662021fde32437d9f75f8670c813c7444fd",
+  "production_source_sha256": "6e7b74bbf1bbfaad7488289af7aaa5c8b011f8ffd593a292a0ee1f8ea519a805",
+  "vectors_by_function": {
+    "root": 2471,
+    "change": 2471,
+    "changed": 392,
+    "declared": 196,
+    "gives": 2471,
+    "nulls": 2471,
+    "nullable": 196,
+    "gives_null": 784,
+    "leaves": 2471
+  },
+  "comparison_vectors": 13923,
+  "previous_production_vectors": 5530,
+  "new_nullable_vectors": 8393,
+  "native_assertions": 14791,
+  "vm_assertions": 14735,
+  "checks": [
+    {
+      "stdout": "ok: check\n",
+      "stderr": "",
+      "command": [
+        "--all-errors",
+        "check"
+      ],
+      "mode": "vm"
+    },
+    {
+      "stdout": "ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0\n",
+      "stderr": "",
+      "command": [
+        "test",
+        "--engine",
+        "vm"
+      ],
+      "mode": "vm"
+    },
+    {
+      "stdout": "ok: check\n",
+      "stderr": "",
+      "command": [
+        "--all-errors",
+        "check"
+      ],
+      "mode": "native"
+    },
+    {
+      "stdout": "ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0\n",
+      "stderr": "",
+      "command": [
+        "test",
+        "--engine",
+        "native"
+      ],
+      "mode": "native"
+    }
+  ]
+}

@@ -69,3 +69,74 @@ pub fn cw_analysis_declared(f:AstFile,nodes:[u64],src:str)->std.BTreeSet<str>{
     }
     names
 }
+
+// Wave17 exact original nullable-analysis roots. All inputs use the existing
+// production Tree-sitter identity and the original source byte coordinates.
+priv fn cw_analysis_text_view(f:AstFile,n:u64,src:str)->view str from {src}{
+    let a=f.nodes[n].start;let b=f.nodes[n].end
+    if a>b||b>src.len(){return src[..0u64]}
+    if a<src.len()&&(src.byte(a)&192u8)==128u8{return src[..0u64]}
+    if b<src.len()&&(src.byte(b)&192u8)==128u8{return src[..0u64]}
+    src[a..b]
+}
+pub fn cw_analysis_gives(f:AstFile,n:u64)->bool{
+    let pending:Vec<u64>=[n]
+    while pending.len()>0u64{
+        let .Ok(e)=try pending.pop() else{break}
+        if f.nodes[e].kind=="null_literal"{return true}
+        if f.nodes[e].kind=="ternary_expression"{
+            if child_by_field(f,e,"alternative") is .Some(a){pending.push(class_inner(f,a))}
+            if child_by_field(f,e,"consequence") is .Some(c){pending.push(class_inner(f,c))}
+        }
+    }
+    false
+}
+priv fn cw_analysis_null_other(f:AstFile,up:u64,e:u64,name:str)->bool{
+    let .Some(o)=child_by_field(f,up,name) else{return false}
+    o!=e&&cw_analysis_gives(f,class_inner(f,o))
+}
+pub fn cw_analysis_nulls(f:AstFile,e:u64,src:str)->bool{
+    let .Some(up)=f.nodes[e].parent else{return false}
+    let k=f.nodes[up].kind
+    if k=="binary_expression"{
+        let .Some(op)=child_by_field(f,up,"operator") else{return false}
+        let code=cw_analysis_text(f,op,src)
+        return (code=="=="||code=="!=")&&(cw_analysis_null_other(f,up,e,"left")||cw_analysis_null_other(f,up,e,"right"))
+    }
+    if k=="assignment_expression"{return cw_analysis_null_other(f,up,e,"right")}
+    if k=="variable_declarator"{return child_by_field(f,up,"name")==.Some(e)&&cw_analysis_null_other(f,up,e,"value")}
+    false
+}
+pub fn cw_analysis_nullable(f:AstFile,nodes:[u64],src:str)->std.BTreeSet<str>{
+    let out=std.BTreeSet.new<str>()
+    for n in nodes{
+        if f.nodes[n].kind=="identifier"&&cw_analysis_nulls(f,n,src){out.insert(cw_analysis_text(f,n,src))}
+    }
+    out
+}
+pub fn cw_analysis_gives_null(f:AstFile,nodes:[u64],src:str,missing:view str -> bool)->bool{
+    for n in nodes{
+        if f.nodes[n].kind!="return_statement"{continue}
+        for child in class_children(f,n){
+            let e=class_inner(f,child)
+            let k=f.nodes[e].kind
+            if k=="identifier"{
+                if missing(cw_analysis_text_view(f,e,src)){return true}
+            }else if k=="field_access"{
+                let raw=cw_analysis_text_view(f,e,src)
+                if raw.starts_with("this.")&&missing(raw[5u64..]){return true}
+            }else if cw_analysis_gives(f,e){return true}
+        }
+    }
+    false
+}
+pub fn cw_analysis_leaves(f:AstFile,n:u64)->bool{
+    let e=n
+    while f.nodes[e].kind=="block"{
+        let xs=class_children(f,e)
+        if xs.len()==0u64{return false}
+        e=xs[xs.len()-1u64]
+    }
+    let k=f.nodes[e].kind
+    k=="return_statement"||k=="throw_statement"||k=="continue_statement"||k=="break_statement"
+}

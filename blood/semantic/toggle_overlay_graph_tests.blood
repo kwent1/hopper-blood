@@ -1,0 +1,20 @@
+namespace semantic
+priv fn source_toggle_graph(initial:bool=false)->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping KEY=new KeyMapping(\"key.demo.toggle\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static boolean enabled=$initial; @Override public void onInitializeClient(){KeyMappingHelper.registerKeyMapping(KEY);ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.player==null)return;if(KEY.consumeClick()){enabled=!enabled;if(enabled){client.gui.hud.setOverlayMessage(Component.literal(\"ON\"),false);}else{client.gui.hud.setOverlayMessage(Component.literal(\"OFF\"),false);}}});}}"
+}
+test "registered boolean toggle overlay strict semantic graph closed exact field proof" {
+    provide {java_ast.ParserC} {
+        let path="src/main/java/demo/Main.java"
+        for game in ["26.3","26.4.1"]{
+            for initial in [false,true]{
+                let text=source_toggle_graph(initial)
+                let .Some(g)=certify_toggle_overlay_graph([java_ast.SourceFile{path:path.clone(),text:text.clone()}],game) else{assert false;return}
+                assert g.initial==initial&&g.key.id=="toggle"&&g.state.field_name=="enabled"&&g.state.ty=="bool"&&g.messages==["ON","OFF"]&&g.statements==7&&g.original_state.covered&&g.original_state.admitted==[g.state.field_id]
+                assert g.raw[4]=="    ENABLED.store(!ENABLED.load(Relaxed), Relaxed);"&&g.sunrise[6]=="        let _ = host.set_overlay_message(Text::literal(\"ON\"), false);"
+                for bad in [text.replace("if(KEY.consumeClick())","while(KEY.consumeClick())"),text.replace("enabled=!enabled","enabled=true"),text.replace("if(enabled)","if(!enabled)"),text.replace("private static boolean","public static boolean"),text.replace(",false",",true"),text.replace("client.gui.hud","other.gui.hud"),text.replace("enabled=!enabled;","enabled=!enabled;enabled=!enabled;")] {
+                    assert certify_toggle_overlay_graph([java_ast.SourceFile{path:path.clone(),text:bad.clone()}],game) is .None
+                }
+            }
+        }
+    }
+}

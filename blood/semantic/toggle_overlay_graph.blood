@@ -1,0 +1,112 @@
+namespace semantic
+
+// A separate bounded state/key graph projection. The general typed
+// int/boolean-local conveyor is not broadened to arbitrary mutable state.
+@derive(std.Json, Eq)
+pub struct ToggleOverlayGraph {
+    pub source_game:str,pub key:KeyBinding,pub state:StateVariable,pub callback:CallbackBinding,pub initial:bool,
+    pub messages:Vec<str>,pub statements:u64,pub raw:Vec<str>,pub sunrise:Vec<str>,
+    pub write:Ref,pub toggle_read:Ref,pub branch_read:Ref,pub effects:Vec<Ref>,
+    pub original_state:OriginalStateEvidence
+}
+priv fn toggle_state_ref(g:SemanticGraph,r:Ref,field:u64)->bool {
+    ast_kind(g.files,r)=="identifier"&&resolved_field(g,r)==.Some(field)
+}
+priv fn toggle_effect(g:SemanticGraph,r:Ref,env:EmitEnv)->Option<(str,str,Ref)> {
+    if ast_kind(g.files,r)!="block"{return .None}
+    let body=ast_named(g.files,r)
+    if body.len()!=1||ast_kind(g.files,body[0])!="expression_statement"{return .None}
+    let stmt=body[0];let nodes=ast_named(g.files,stmt)
+    if nodes.len()!=1||ast_kind(g.files,nodes[0])!="method_invocation"||named(g,nodes[0],"name")!="setOverlayMessage"{return .None}
+    let call=nodes[0];let args=args_of(g,call)
+    let code=direct_hud_overlay(g,object_of(g,call)?,env,args)?
+    let v=args_of(g,args[0]);if v.len()!=1{return .None}
+    let literal=exact_literal(g,v[0])?
+    if literal.len()<2||literal.len()>258{return .None}
+    for i in 1..literal.len()-1{let b=literal.byte(i);if b<32u8||b>=127u8||b==34u8||b==92u8{return .None}}
+    .Some((literal[1..literal.len()-1].clone(),code,stmt))
+}
+priv fn toggle_graph(g:SemanticGraph,source_game:str)->Option<ToggleOverlayGraph>{
+    if (source_game!="26.3"&&source_game!="26.4.1")||!g.complete_sources||g.files.len()!=1||g.classes.len()!=1||g.methods.len()!=1||g.fields.len()!=2{return .None}
+    let owner=g.classes[0];let installer=g.methods[0]
+    if owner.kind!="class_declaration"||owner.parent is .Some||owner.superclass!=""||!one_of(owner.modifiers,"final")||!one_of(owner.modifiers,"public")||owner.fields.len()!=2||owner.methods.len()!=1||installer.owner!=owner.id||installer.name!="onInitializeClient"||installer.return_text!="void"||installer.params.len()!=0||ast_named(g.files,owner.body).len()!=3{return .None}
+    let install=ast_named(g.files,installer.body?)
+    if install.len()!=2||ast_kind(g.files,install[0])!="expression_statement"||ast_kind(g.files,install[1])!="expression_statement"{return .None}
+    let event=ast_named(g.files,install[1])
+    if event.len()!=1||registry_kind(g,event[0])!="tick"{return .None}
+    let route=route_of(g,event[0],"tick")?
+    if route.hook!="client_tick_post"||route.roles!=["client"]||ast_kind(g.files,route.listener)!="lambda_expression"{return .None}
+    let cb=listener(g,route,source_game)?
+    if cb.method_id is .Some||cb.file!=0{return .None}
+    let keys=route_keys(g,event[0],source_game)?
+    if keys.len()!=1||keys[0].owner!=owner.qualified||keys[0].field_id!=owner.fields[0]{return .None}
+    let key=keys[0];let key_field=g.fields[key.field_id]
+    if key_field.modifiers.len()!=3||!one_of(key_field.modifiers,"private")||!one_of(key_field.modifiers,"static")||!one_of(key_field.modifiers,"final")||key_field.annotations.len()!=0||ast_named(g.files,install[0])!=[key.registration]{return .None}
+    let state_field=g.fields[owner.fields[1]]
+    if state_field.ty.canonical!="boolean"||!state_field.ty.primitive||state_field.ty.dimensions!=0||state_field.owner!=owner.id||state_field.modifiers.len()!=2||!one_of(state_field.modifiers,"private")||!one_of(state_field.modifiers,"static")||state_field.annotations.len()!=0||state_field.name==key.field_name{return .None}
+    let init=ast_kind(g.files,state_field.initializer?)
+    if init!="true"&&init!="false"{return .None}
+    let symbol=atomic_name(state_field.name)?
+    if symbol=="ID"||state_reflective(g,state_field.id){return .None}
+    let state=StateVariable{field_id:state_field.id,owner:owner.qualified.clone(),field_name:state_field.name.clone(),declaration:state_field.at,ty:"bool",initial:if init=="true"{1i64}else{0i64},rust_name:symbol.clone(),rust_declaration:"/// `${owner.name}.${state_field.name}` in the original.\nstatic $symbol: AtomicBool = AtomicBool::new($init);"}
+    cb.env.keys=keys.clone()
+    let root=ast_named(g.files,cb.body)
+    if ast_kind(g.files,cb.body)!="block"||root.len()!=2||ast_kind(g.files,root[0])!="if_statement"||ast_kind(g.files,root[1])!="if_statement"{return .None}
+    let guard=statement(g,root[0],cb.env,0)?
+    let guard_lines:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
+    if guard.lines!=guard_lines||guard.count!=2{return .None}
+    let click=root[1]
+    if ast_field(g.files,click,"alternative") is .Some{return .None}
+    let ck=click_key(g,ast_field(g.files,click,"condition")?,cb.env)?
+    if ck!=key{return .None}
+    let click_body=ast_field(g.files,click,"consequence")?
+    if ast_kind(g.files,click_body)!="block"{return .None}
+    let work=ast_named(g.files,click_body)
+    if work.len()!=2||ast_kind(g.files,work[0])!="expression_statement"||ast_kind(g.files,work[1])!="if_statement"{return .None}
+    let assignment=ast_named(g.files,work[0])
+    if assignment.len()!=1||ast_kind(g.files,assignment[0])!="assignment_expression"||named(g,assignment[0],"operator")!="="{return .None}
+    let write=ast_field(g.files,assignment[0],"left")?;let negate=ast_field(g.files,assignment[0],"right")?
+    if !toggle_state_ref(g,write,state.field_id)||ast_kind(g.files,negate)!="unary_expression"||named(g,negate,"operator")!="!"{return .None}
+    let read=ast_field(g.files,negate,"operand")?;if !toggle_state_ref(g,read,state.field_id){return .None}
+    let branch=work[1];let cond=ast_field(g.files,branch,"condition")?
+    let condition=ast_named(g.files,cond)
+    if ast_kind(g.files,cond)!="parenthesized_expression"||condition.len()!=1||!toggle_state_ref(g,condition[0],state.field_id){return .None}
+    let branch_read=condition[0]
+    let (on,on_raw,on_at)=toggle_effect(g,ast_field(g.files,branch,"consequence")?,cb.env)?
+    let (off,off_raw,off_at)=toggle_effect(g,ast_field(g.files,branch,"alternative")?,cb.env)?
+    // Prove every source use of the only mutable field: one actual write
+    // and two reads in the same registered callback and no other sites.
+    let writes=0u64;let reads=0u64
+    for u in collect_field_uses(g){
+        if u.field!=state.field_id{continue}
+        if u.caller!=.Some(installer.id){return .None}
+        if u.at==write&&u.access=="write"{writes+=1}
+        else if (u.at==read||u.at==branch_read)&&u.access=="read"{reads+=1}
+        else{return .None}
+    }
+    if writes!=1||reads!=2{return .None}
+    // Retain the original state Check proof as well as the above stricter
+    // graph use-site closure; do not replace arbitrary unproved mutable state.
+    let written=StateWritten{converted:[at_of(g,assignment[0])],listeners:[at_of(g,cb.body)],given:[at_of(g,route.listener)]}
+    let checked=state_check_new(g,written,[])
+    if !state_only_converted(g,checked,state.field_id){return .None}
+    let evidence=OriginalStateEvidence{written,covered:true,admitted:[state.field_id],rejected:[]}
+    let raw=guard_lines.clone()
+    raw.push("if host.consume_click(ID, \"${key.id}\") {")
+    raw.push("    $symbol.store(!$symbol.load(Relaxed), Relaxed);")
+    raw.push("    if $symbol.load(Relaxed) {");raw.push("        $on_raw");raw.push("    } else {");raw.push("        $off_raw");raw.push("    }");raw.push("}")
+    let sunrise=sunrise_key_lines(raw,keys)
+    // Only the independently proved exact direct Hud messages are adapted.
+    let on_text=on_raw["let _ = host.show_action_bar(".len..on_raw.len-2u64].clone()
+    let off_text=off_raw["let _ = host.show_action_bar(".len..off_raw.len-2u64].clone()
+    sunrise[6]="        let _ = host.set_overlay_message($on_text, false);"
+    sunrise[8]="        let _ = host.set_overlay_message($off_text, false);"
+    let callback=CallbackBinding{registration:event[0],installer_method:installer.id,installer_owner:owner.qualified.clone(),installer_name:installer.name.clone(),callback_file:g.files[0].path.clone(),callback_method:.None,callback_owner:"",callback_name:"",hook:"client_tick_post",roles:["client"]}
+    .Some(ToggleOverlayGraph{source_game:source_game.clone(),key:key.clone(),state,callback,initial:init=="true",messages:[on,off],statements:7,raw,sunrise,write,toggle_read:read,branch_read,effects:[on_at,off_at],original_state:evidence})
+}
+pub fn certify_toggle_overlay_graph(files:[java_ast.SourceFile],source_game:str)->Option<ToggleOverlayGraph> needs {java_ast.ParserC}{
+    let project=java_ast.parse_project(files)
+    let .Ok(batch)=project else{return .None}
+    let g=build(batch)?
+    toggle_graph(g,source_game)
+}

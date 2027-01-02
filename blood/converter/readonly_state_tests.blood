@@ -1,0 +1,59 @@
+namespace converter
+
+priv fn readonly_state_case(fields:str,code:str,extra:str="")->Converted{
+    event_test("package demo; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; class Main { $fields $extra void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{$code});}}")
+}
+priv fn readonly_capture(imports:bool)->Converted{
+    let extra=if imports{"import net.fabricmc.api.ClientModInitializer; import net.minecraft.client.KeyMapping; import org.lwjgl.glfw.GLFW; import net.minecraft.network.chat.Component; "}else{""}
+    event_test("$extra import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import org.slf4j.Logger; class Main implements ClientModInitializer { static final KeyMapping KEY=new KeyMapping(\"key.a.go\",GLFW.GLFW_KEY_N,\"a\"); static boolean on=true; public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(client->{if(on){client.player.sendSystemMessage(Component.literal(\"a\"));}});}}")
+}
+test "Readonly source closed actual original boolean read condition without invented storage"{
+    let a=readonly_capture(false)
+    assert a.converted==0u64&&a.statements==1u64&&a.variables.len()==0u64
+    let c=readonly_capture(true)
+    assert c.converted==2u64&&c.statements==2u64&&c.variables.len()==0u64&&!c.classes.keeps
+    assert tick_lines(c)==["if true {","    let _ = host.chat_line(Text::literal(\"a\"));","}"]
+}
+test "Readonly source closed primitive defaults width and exact qualified owner"{
+    let c=readonly_state_case("static int small=3;static long large=3000000000L;static boolean empty;",r#"client.player.sendSystemMessage(Component.literal(""+Main.small+"/"+large+"/"+empty));"#)
+    assert c.converted==1u64&&c.statements==1u64&&c.variables.len()==0u64
+    let text=std.text.join(tick_lines(c),"\n")
+    assert text.contains("3000000000i64")&&text.contains("false")&&!text.contains(".load(")
+    let d=readonly_state_case("static int limit=2147483647;static long total;",r#"client.player.sendSystemMessage(Component.literal(""+(limit+1)+"/"+total));"#)
+    assert d.converted==1u64&&d.variables.len()==0u64
+    assert std.text.join(tick_lines(d),"\n").contains("wrapping_add")
+}
+test "Readonly source closed promotion refuses extra owner references and partial body"{
+    for (fields,code,extra) in [
+        ("static boolean on=true;","if(on)unknown();",""),
+        ("static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));","void reset(){on=false;}"),
+        ("private static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));",""),
+        ("public static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));",""),
+        ("static volatile boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));",""),
+        ("static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));","Object x=Main.class;"),
+        ("static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));","void reflect(){unknown(\"on\");}"),
+        ("static int n=3;","client.player.sendSystemMessage(Component.literal(\"\"+n)); n<<=1;",""),
+        ("static boolean on=load();","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));",""),
+        ("static boolean on=true;","if(other.on)client.player.sendSystemMessage(Component.literal(\"a\"));",""),
+        ("static boolean on=true;","other.run(()->{if(on)client.player.sendSystemMessage(Component.literal(\"a\"));});",""),
+        ("static boolean on=true;","client.execute(()->{if(on)client.player.sendSystemMessage(Component.literal(\"a\"));});",""),
+        ("static boolean on=true;","if(on)client.player.sendSystemMessage(Component.literal(\"a\"));client.execute(this::more);","void more(){}")
+    ]{
+        let c=readonly_state_case(fields,code,extra)
+        assert !std.text.join(tick_lines(c),"\n").contains("if true {")
+    }
+}
+
+test "Readonly source closed snapshots compose with actually mutable retained state"{
+    let c=readonly_state_case("static int count;static int limit=2;",r#"count++;if(count>limit)client.player.sendSystemMessage(Component.literal(""+count));"#)
+    assert c.converted==3u64&&c.statements==3u64&&c.variables.len()==1u64&&c.variables[0].0=="COUNT"
+    let lines=std.text.join(tick_lines(c),"\n")
+    assert lines.contains("COUNT.fetch_add(1, Relaxed)")&&lines.contains("COUNT.load(Relaxed) > 2")&&!lines.contains("LIMIT.load")
+}
+test "Readonly source closed all reading listener transactions are required"{
+    let base=r#"import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.minecraft.network.chat.Component; class Main { static boolean on=true;void init(){ClientTickEvents.START_CLIENT_TICK.register(client->{if(on)client.player.sendSystemMessage(Component.literal("pre"));}); ClientTickEvents.END_CLIENT_TICK.register(client->{if(on)client.player.sendSystemMessage(Component.literal("post"));});}}"#
+    let c=event_test(base)
+    assert c.converted==4u64&&c.statements==4u64&&c.variables.len()==0u64
+    let bad=event_test(base.replace("client.player.sendSystemMessage(Component.literal(\"post\"));","unknown();"))
+    assert bad.converted==0u64&&bad.variables.len()==0u64
+}
