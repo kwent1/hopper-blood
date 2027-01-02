@@ -171,3 +171,5 @@ The original native port route supports explicit HOPPER_BLOOD_NATIVE_PORT=local 
 [Port assistant](tools/port-assistant/README.md) extracts original Rust syntax/dependencies, supplies conservative Blood drafts and compiler/differential gates. 15 original function drafts passed 74 actual differential inputs, 25 unsupported/error cases refused; it does not pretend remaining complex functions are translated or silently apply its output.
 
 [Upstream data sync](reports/upstream-sync-22eef516/README.md): exact Git mirror 22eef516, 6,343 mapping definitions, 26,676 lookup queries, 8,107 known classes, 1,073 availability results matched original Rust. Original 338 tests and 53 focused native checks passed; 27 exact native source project fixtures and 27 exact pure WASM fixtures independently reverified on new data.
+
+The foundation review corrections, native checker/source wrappers, and [first-part tested evidence](reports/part1-review/README.md) from PR #447 are preserved in this cumulative branch.
