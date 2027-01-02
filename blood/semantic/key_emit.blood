@@ -22,14 +22,17 @@ priv fn exact_key_field(g:SemanticGraph,r:Ref)->Option<u64>{
     }else if kind!="identifier"{return .None}
     resolved_field(g,r)
 }
-priv fn key_field_decl(g:SemanticGraph,id:u64,registration:Ref)->Option<KeyBinding>{
+priv fn key_field_decl(g:SemanticGraph,id:u64,registration:Ref,assigned_ctor:Option<Ref>=.None)->Option<KeyBinding>{
     let f=g.fields[id]
-    if f.ty.canonical!="net.minecraft.client.KeyMapping"||f.ty.class_id is .Some(_)||f.ty.dimensions!=0||!one_of(f.modifiers,"static")||!one_of(f.modifiers,"final"){return .None}
+    if f.ty.canonical!="net.minecraft.client.KeyMapping"||f.ty.class_id is .Some(_)||f.ty.dimensions!=0||!one_of(f.modifiers,"static"){return .None}
+    if assigned_ctor is .Some(_) {
+        if f.initializer is .Some(_)||f.modifiers.len()!=2||!one_of(f.modifiers,"private")||one_of(f.modifiers,"final"){return .None}
+    }else if !one_of(f.modifiers,"final"){return .None}
     let owner=g.classes[f.owner]
     // No external subclass/initialization or cross-owner static side effects are
     // erased by the current certified route.
     if context(g,registration).class_id!=.Some(f.owner)||owner.superclass!=""||owner.parent is .Some(_){return .None}
-    let ctor=f.initializer?
+    let ctor=if assigned_ctor is .Some(n){n}else{f.initializer?}
     if ast_kind(g.files,ctor)!="object_creation_expression"{return .None}
     let ty=resolve_type(g,ctor.file,.Some(f.owner),ast_text(g.files,ast_field(g.files,ctor,"type")?))
     if ty.canonical!="net.minecraft.client.KeyMapping"||ty.class_id is .Some(_){return .None}
@@ -55,6 +58,35 @@ priv fn registration_candidate(g:SemanticGraph,r:Ref)->bool{
     let o=object_of(g,r)
     o is .Some(obj)&&canonical_qualifier(g,obj,"net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper")
 }
+// The initializer-assigned key is mutable in Java. Admit only one exact
+// write storing the *returned* registered mapping before installation, no
+// aliases, other uses, methods, fields or initializers in this whole class.
+priv fn assigned_key_route(g:SemanticGraph,registration:Ref,mid:u64,st:Ref,assignment:Ref,game:str)->Option<KeyBinding>{
+    if game!="26.3"&&game!="26.4.1" {return .None}
+    if !g.complete_sources||g.files.len()!=1||g.classes.len()!=1||g.methods.len()!=1||g.fields.len()!=1{return .None}
+    let method=g.methods[mid];let owner=g.classes[method.owner]
+    if method.name!="onInitializeClient"||method.params.len()!=0||method.return_text!="void"||!one_of(owner.modifiers,"final")||owner.superclass!=""||owner.parent is .Some(_)||owner.fields.len()!=1||owner.methods.len()!=1||ast_named(g.files,owner.body).len()!=2{return .None}
+    let body=ast_named(g.files,method.body?)
+    if body.len()!=2||body[0]!=st||ast_kind(g.files,body[1])!="expression_statement"||ast_named(g.files,body[1])!=[registration]{return .None}
+    if ast_kind(g.files,assignment)!="assignment_expression"||named(g,assignment,"operator")!="="{return .None}
+    let lhs=ast_field(g.files,assignment,"left")?;let call=ast_field(g.files,assignment,"right")?
+    if ast_kind(g.files,lhs)!="identifier"||!registration_candidate(g,call)||named(g,call,"name")!="registerKeyMapping"||ast_start(g.files,call)>=ast_start(g.files,registration){return .None}
+    let args=args_of(g,call);if args.len()!=1{return .None}
+    let id=exact_key_field(g,lhs)?
+    let key=key_field_decl(g,id,call,.Some(args[0]))?
+    let writes=0u64;let reads=0u64
+    for use in collect_field_uses(g){
+        if use.field!=id{continue}
+        if use.caller!=.Some(mid){return .None}
+        if use.access=="write"&&use.at==lhs{writes+=1;continue}
+        if use.access!="possible_receiver_effect"||ast_kind(g.files,use.at)!="identifier"{return .None}
+        let receiver_call=ast_parent(g.files,use.at)?
+        if ast_kind(g.files,receiver_call)!="method_invocation"||object_of(g,receiver_call)!=.Some(use.at)||named(g,receiver_call,"name")!="consumeClick"||args_of(g,receiver_call).len()!=0||ast_start(g.files,receiver_call)<=ast_start(g.files,registration)||ast_end(g.files,receiver_call)>=ast_end(g.files,registration){return .None}
+        reads+=1
+    }
+    if writes!=1||reads!=1{return .None}
+    .Some(key)
+}
 priv fn route_keys(g:SemanticGraph,r:Ref,game:str)->Option<Vec<KeyBinding>>{
     let ctx=context(g,r);let mid=ctx.method_id?
     let method=g.methods[mid]
@@ -65,7 +97,15 @@ priv fn route_keys(g:SemanticGraph,r:Ref,game:str)->Option<Vec<KeyBinding>>{
     for st in ast_named(g.files,block){
         if ast_kind(g.files,st)!="expression_statement"{continue}
         let expr=ast_named(g.files,st)
-        if expr.len()!=1||!registration_candidate(g,expr[0]){continue}
+        if expr.len()!=1{continue}
+        if ast_kind(g.files,expr[0])=="assignment_expression" {
+            let right=ast_field(g.files,expr[0],"right")
+            if right is .Some(candidate)&&registration_candidate(g,candidate) {
+                if keys.len()!=0{return .None}
+                keys.push(assigned_key_route(g,r,mid,st,expr[0],game)?);continue
+            }
+        }
+        if !registration_candidate(g,expr[0]){continue}
         let call=expr[0]
         if game!="26.3"&&game!="26.4.1"{return .None}
         if named(g,call,"name")!="registerKeyMapping"||ast_start(g.files,call)>=ast_start(g.files,r){return .None}

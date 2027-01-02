@@ -1,0 +1,89 @@
+namespace converter
+
+// Effectful primitive helpers are not callable from general expressions.
+// The exact source call must be the whole condition of an if (optional
+// one negation), so the ordered prefix can be emitted once at that point.
+priv fn retained_effect_if_call(ts:Vec<Token>,a:u64,b:u64)->bool{
+    if a<2u64||b>=ts.len()||t(ts,b)!=")"{return false}
+    let p=if t(ts,a-1u64)=="!"{a-2u64}else{a-1u64}
+    p>=1u64&&t(ts,p)=="("&&t(ts,p-1u64)=="if"&&ts[p].pair==b
+}
+priv fn retained_effect_target(ts:Vec<Token>,r:Range,m:RetainedGetter)->bool{
+    if r.a>=r.b||!ident(t(ts,r.b-1u64)){return false}
+    if r.b==r.a+1u64{return true}
+    if r.b<r.a+3u64||t(ts,r.b-2u64)!="."{return false}
+    let owner=compact(ts,r.a,r.b-2u64)
+    (owner==m.site.name||owner==m.site.full)&&!receiver_shadowed(ts,owner)
+}
+priv fn retained_effect_write_shape(ts:Vec<Token>,r:Range,m:RetainedGetter)->bool{
+    if r.b<=r.a+1u64{return false}
+    if t(ts,r.a)=="++"||t(ts,r.a)=="--"{return retained_effect_target(ts,Range{a:r.a+1u64,b:r.b},m)}
+    if t(ts,r.b-1u64)=="++"||t(ts,r.b-1u64)=="--"{return retained_effect_target(ts,Range{a:r.a,b:r.b-1u64},m)}
+    let i=r.a+1u64
+    while i<r.b{
+        let op=t(ts,i)
+        if op=="("||op=="["||op=="{"{return false}
+        let compound=(op=="+"||op=="-"||op=="*"||op=="&"||op=="|"||op=="^")&&t(ts,i+1u64)=="="
+        if op=="="||compound{
+            if !retained_effect_target(ts,Range{a:r.a,b:i},m){return false}
+            let rhs=Range{a:i+if compound{2u64}else{1u64},b:r.b}
+            // An effectful prefix cannot call anything (including itself,
+            // another method, or a getter), create a local, or evaluate a
+            // receiver. The existing typed state renderer is a second gate.
+            return getter_return_shape(ts,rhs,m,[])
+        }
+        i+=1u64
+    }
+    false
+}
+priv fn retained_getter_body_shape(ts:Vec<Token>,m:RetainedGetter,ready:Vec<RetainedGetter>)->bool{
+    if m.writes.len()==0u64{return getter_return_shape(ts,m.body,m,ready)}
+    if !m.static_||m.ty!="boolean"||m.params.len()!=0u64||m.writes.len()>8u64{return false}
+    for r in m.writes{if !retained_effect_write_shape(ts,r,m){return false}}
+    getter_return_shape(ts,m.body,m,[])
+}
+priv struct RetainedEffectCondition {prefix:Vec<str>,condition:str}
+priv fn retained_effect_condition(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<RetainedEffectCondition>{
+    if read_only(ctx)||ctx.loop_depth!=0u64||ctx.execute_depth!=0u64||ctx.shape.origin!=""||a>=b||ctx.shape.state_fields.len()==0u64||
+        !(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post"){return .None}
+    let neg=t(ts,a)=="!";let r=Range{a:a+if neg{1u64}else{0u64},b}
+    if !retained_effect_if_call(ts,r.a,r.b){return .None}
+    let m=(getter_call(ts,r,ctx.shape.retained_getters)?).method
+    if m.writes.len()==0u64||!retained_getter_body_shape(ts,m,[]){return .None}
+    // No caller locals, other getters, host queries, aliases, callbacks or
+    // configuration fields may enter the independent method's frame.
+    let scope=Context{shape:ctx.shape.clone(),sunrise:ctx.sunrise}
+    scope.shape.retained_getters=[]
+    let prefix:Vec<str>=[]
+    for w in m.writes{prefix.push(state_write(ts,w.a,w.b,scope)?)}
+    let v=hook_expression(ts,m.body,scope)?
+    if v.kind!="boolean"||v.owned||!v.repeatable{return .None}
+    .Some(RetainedEffectCondition{prefix,condition:if neg{"!${hwrap(v,7u64)}"}else{v.rust.clone()}})
+}
+// This is an ordinary if with an explicitly evaluated condition prefix. We
+// emit standalone state writes, not an opaque string containing writes, so
+// the existing ownership preflight must still observe and verify each write.
+// If either branch cannot be rendered, the entire source group stays Java.
+priv fn retained_effect_if(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:bool)->Option<Output>{
+    if t(ts,a)!="if"||t(ts,a+1u64)!="("||depth>64u64{return .None}
+    let close=ts[a+1u64].pair
+    if close+1u64>=b{return .None}
+    let proof=retained_effect_condition(ts,a+2u64,close,ctx)?
+    let start=close+1u64
+    let end=stmt_end(ts,start,b,depth+1u64)
+    if end<=start||end>b{return .None}
+    let left=statement(s,ts,start,end,ctx,depth+1u64,tail)
+    if left.unsafe_flow||left.seen!=left.done{return .None}
+    let out=Output{lines:proof.prefix.clone(),seen:1u64,done:1u64}
+    out.lines.push("if ${proof.condition} {")
+    append_lines(mut out,left,"    ")
+    if end<b{
+        if t(ts,end)!="else"||end+1u64>=b{return .None}
+        let right=statement(s,ts,end+1u64,b,ctx,depth+1u64,tail)
+        if right.unsafe_flow||right.seen!=right.done{return .None}
+        out.lines.push("} else {")
+        append_lines(mut out,right,"    ")
+    }
+    out.lines.push("}")
+    .Some(out)
+}

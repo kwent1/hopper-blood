@@ -3,7 +3,7 @@ namespace converter
 // A small structural Brigadier translator. The parser must consume the entire registration
 // and every action before emitting runnable Rust. Unknown branches are not executed.
 priv struct CmdPart {name:str, kind:str="",java_type:str="",lo:Option<str>=.None,hi:Option<str>=.None,bound_source:str="",trusted:bool=false}
-priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0,method_ref:Option<Range>=.None}
+priv struct Usage {parts:Vec<CmdPart>, exec:Listener, original:Range, requires_player:Option<Range>=.None,requires_true:u64=0,method_ref:Option<Range>=.None,superseded:u64=0,superseded_seen:u64=0}
 priv struct CmdCode {register:Vec<str>=[],run:Vec<str>=[],sunrise:Vec<str>=[],seen:u64=0,done:u64=0}
 priv fn valid_word(w:str)->bool{
     if w.len()==0{return false}
@@ -423,6 +423,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         else{return .None}
     }
     if found.len()==0{return .None}
+    let found=cmd_duplicate_paths(ts,found)
     let typed=command_typed_routes(ts,found)
     let (blocked,sunrise_overlap)=command_blocked(ts,found,typed)
     let sunrise_case_roots=command_sunrise_case_roots(found)
@@ -449,7 +450,9 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
         let action=if blocked[index]{Option<Action>.None}else{actions(ts,u)}
         out.seen+=1
         if action is .None{
+            out.seen+=u.superseded_seen
             let lines:Vec<str>=["// TODO: port /$usage with its original Brigadier parsing."]
+            if u.superseded>0u64{lines.push("// TODO: retain ${u.superseded} earlier identical Java registration(s) with this unresolved root.")}
             for line in raw(s,ts,u.original.a,u.original.b).lines(){lines.push("// TODO (Java): ${line.trim()}")}
             for line in lines{out.register.push(line.clone())}
             if sunrise_case{command_sunrise_case_todo(s,ts,u,usage,mut out.sunrise)}

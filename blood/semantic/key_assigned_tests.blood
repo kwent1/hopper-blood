@@ -1,0 +1,25 @@
+namespace semantic
+priv fn assigned_registration_text()->str{"OPEN=KeyMappingHelper.registerKeyMapping(new KeyMapping(\"key.demo.open\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC));"}
+test "initializer-assigned key semantic graph resolves one exact returned mapping write before callback" {
+    provide {java_ast.ParserC} {
+        let body="if(client.player==null)return;while(OPEN.consumeClick()){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"
+        let field="private static KeyMapping OPEN;"
+        let reg=assigned_registration_text()
+        for once in [false,true]{
+            let code=if once{body.replace("while(","if(")}else{body.clone()}
+            let .Ok(e)=emit_sources_for_game(key_source(code,reg,field),"26.4.1") else{assert false;return}
+            assert e.converted==4&&e.kept==0&&e.key_bindings.len()==1&&e.gaps.len()==0
+            assert e.key_bindings[0].default_key=="key.keyboard.o"&&e.key_bindings[0].id=="open"
+            let h=e.hooks.get_cloned("client_tick_post")??[];let s=e.sunrise.get_cloned("client_tick_post")??[]
+            let flow=if once{"if"}else{"while"}
+            assert h[0].lines[3]=="$flow host.consume_click(ID, \"open\") {"
+            assert s[0].lines[3]=="$flow host.mod_key_mapping(ID, \"open\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+        }
+        for bad in ["${reg}OPEN=null;","${reg}KeyMapping alias=OPEN;","$reg$reg","if(true){$reg}"] {
+            let .Ok(e)=emit_sources_for_game(key_source(body,bad,field),"26.4.1") else{assert false;return}
+            assert e.hooks.len()==0&&e.key_bindings.len()==0&&e.gaps.len()!=0
+        }
+        let .Ok(other)=emit_sources_for_game(key_source("${body}OPEN=null;",reg,field),"26.4.1") else{assert false;return}
+        assert other.hooks.len()==0&&other.key_bindings.len()==0
+    }
+}

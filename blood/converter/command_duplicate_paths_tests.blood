@@ -1,0 +1,80 @@
+namespace converter
+
+priv fn cdp_source(reg:str,helpers:str="")->str{
+    "import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback; import net.fabricmc.fabric.api.client.command.v2.ClientCommands; import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource; import com.mojang.brigadier.context.CommandContext; import com.mojang.brigadier.arguments.IntegerArgumentType; import com.mojang.brigadier.arguments.StringArgumentType; import net.minecraft.network.chat.Component; class Demo {void init(){ClientCommandRegistrationCallback.EVENT.register((d,a)->{$reg});} $helpers}"
+}
+priv fn cdp_run(reg:str,helpers:str="")->Converted{convert([JavaFile{path:"Demo.java",text:cdp_source(reg,helpers)}])}
+priv fn cdp_literal()->str{
+    r#"d.register(ClientCommands.literal("root").executes(ctx->{ctx.getSource().sendFeedback(Component.literal("first-root"));return 1;})
+       .then(ClientCommands.literal("child").executes(ctx->{ctx.getSource().sendFeedback(Component.literal("child"));return 1;})));
+       d.register(ClientCommands.literal("root").executes(ctx->{ctx.getSource().sendFeedback(Component.literal("last-root"));return 1;})
+       .then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(ctx->{ctx.getSource().sendFeedback(Component.literal("n="+IntegerArgumentType.getInteger(ctx,"n")));return 1;})));"#
+}
+priv fn cdp_arguments()->str{
+    r#"d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",IntegerArgumentType.integer(1,9)).executes(ctx->{ctx.getSource().sendFeedback(Component.literal("old="+IntegerArgumentType.getInteger(ctx,"value")));return 1;})));
+       d.register(ClientCommands.literal("set").then(ClientCommands.literal("list").executes(ctx->{ctx.getSource().sendFeedback(Component.literal("list"));return 1;})));
+       d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",IntegerArgumentType.integer(1,9)).executes(ctx->{ctx.getSource().sendFeedback(Component.literal("new="+IntegerArgumentType.getInteger(ctx,"value")));return 1;})));"#
+}
+priv fn cdp_ref_registration()->str{
+    r#"d.register(ClientCommands.literal("ref").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(this::first)));
+       d.register(ClientCommands.literal("ref").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(Demo::last)));"#
+}
+priv fn cdp_ref_helpers()->str{
+    r#"private int first(CommandContext<FabricClientCommandSource> c){c.getSource().sendFeedback(Component.literal("first="+IntegerArgumentType.getInteger(c,"n")));return 1;}
+       private static int last(CommandContext<FabricClientCommandSource> c){c.getSource().sendFeedback(Component.literal("last="+IntegerArgumentType.getInteger(c,"n")));return 1;}"#
+}
+test "duplicate command exact root last executor preserves earlier child and typed argument"{
+    let c=cdp_run(cdp_literal());let h=typed_cmd_hook(c,"command");let reg=typed_cmd_hook(c,"register_client_commands");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==12u64&&c.statements==12u64
+    assert h.contains("client_command_invocation(event.command)")&&h.contains("last-root")&&!h.contains("first-root")&&h.contains("child")&&h.contains("n=")
+    assert reg.split("Command::new(\"root\")").len()==2&&reg.contains("1 earlier identical path registration")&&reg.contains("root child")
+    assert s.split("Command::new(\"root\")").len()==2&&!s.contains("first-root")&&s.contains("last-root")&&!s.contains("TODO")
+}
+test "duplicate command exact bounded argument path last executor and literal priority"{
+    let c=cdp_run(cdp_arguments());let h=typed_cmd_hook(c,"command");let reg=typed_cmd_hook(c,"register_client_commands");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==11u64&&c.statements==11u64&&h.contains("client_command_invocation(event.command)")
+    assert !h.contains("old=")&&h.contains("new=")&&h.contains("list")
+    assert reg.split("Command::new(\"set <value:integer(1,9)>\")").len()==2&&s.split("Command::new(\"set <value:integer(1,9)>\")").len()==2&&!s.contains("TODO")
+}
+test "duplicate command exact private and static references retain only last callback"{
+    let c=cdp_run(cdp_ref_registration(),cdp_ref_helpers());let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==c.statements&&c.converted>0&&h.contains("Java Demo::last")&&!h.contains("Java this::first")&&!h.contains("first=")
+    assert h.contains("last=")&&s.contains("last=")&&!s.contains("first=")
+}
+priv fn cdp_refused(bad:str){
+    let c=cdp_run(bad);let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert !h.contains("client_command_invocation(event.command)")&&!h.contains("last executor wins")&&!s.contains("overwritten")
+    assert !h.contains("old=")&&!h.contains("new=")
+}
+test "duplicate command unknown earlier or later callback and foreign receiver remain inert"{
+    let known=cdp_arguments()
+    for bad in [
+        known.replace("ctx.getSource().sendFeedback(Component.literal(\"new=\"+IntegerArgumentType.getInteger(ctx,\"value\")));","unknown(ctx);"),
+        known.replace("ctx.getSource().sendFeedback(Component.literal(\"old=\"+IntegerArgumentType.getInteger(ctx,\"value\")));","unknown(ctx);"),
+        r#"d.register(ClientCommands.literal("set").executes(ctx->{return 1;}));d.register(ClientCommands.literal("set").executes(other::unknown));"#,
+    ]{cdp_refused(bad)}
+}
+test "duplicate command conflicting bounds parser and normalized name remain distinct unknown paths"{
+    for bad in [
+        r#"d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",IntegerArgumentType.integer(1,9)).executes(ctx->{return 1;})));d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",IntegerArgumentType.integer(0,9)).executes(ctx->{return 1;})));"#,
+        r#"d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",StringArgumentType.word()).executes(ctx->{return 1;})));d.register(ClientCommands.literal("set").then(ClientCommands.argument("value",IntegerArgumentType.integer()).executes(ctx->{return 1;})));"#,
+        r#"d.register(ClientCommands.literal("set").then(ClientCommands.argument("camelCase",StringArgumentType.word()).executes(ctx->{return 1;})));d.register(ClientCommands.literal("set").then(ClientCommands.argument("camel_case",StringArgumentType.word()).executes(ctx->{return 1;})));"#,
+    ]{cdp_refused(bad)}
+}
+test "duplicate command dynamic permission predicate does not merge"{
+    cdp_refused(r#"d.register(ClientCommands.literal("set").requires(s->s.getPlayer()!=null).executes(ctx->{return 1;}));d.register(ClientCommands.literal("set").executes(ctx->{return 1;}));"#)
+}
+test "duplicate command typed root never exposes merged handler with unknown descendant"{
+    let reg=r#"d.register(ClientCommands.literal("root").executes(c->{c.getSource().sendFeedback(Component.literal("first"));return 1;}).then(ClientCommands.literal("bad").executes(c->{unknown(c);return 1;})));
+       d.register(ClientCommands.literal("root").executes(c->{c.getSource().sendFeedback(Component.literal("last"));return 1;}).then(ClientCommands.literal("safe").executes(c->{return 1;})));"#
+    let c=cdp_run(reg);let h=typed_cmd_hook(c,"command")
+    assert !h.contains("last executor wins")&&!h.contains("first")&&!h.contains("last")&&!h.contains("client_command_invocation(event.command)")
+    assert h.contains("/root safe")
+}
+test "duplicate command uppercase target omission and many identical registrations"{
+    let reg=""
+    for i in 0u64..6u64{reg.push("d.register(ClientCommands.literal(\"Repeated\").executes(ctx->{ctx.getSource().sendFeedback(Component.literal(\"message$i\"));return 1;}));")}
+    let c=cdp_run(reg);let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==18u64&&c.statements==18u64&&h.contains("message5")&&!h.contains("message0")&&!h.contains("message4")
+    assert s.contains("uppercase literals")&&!s.contains("executes_client(")
+}

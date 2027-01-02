@@ -1,11 +1,12 @@
 namespace converter
 
 // One actual same-class primitive method declaration and its sole return
-// expression. All call sites and the acyclic pure return graph are verified
+// expression (or a closed static Boolean write prefix). All call sites and
+// the acyclic pure return graph are verified
 // against the supplied complete source set before the ownership transaction
 // receives these ranges. Nothing is resolved from a name alone.
 priv struct RetainedGetterParam {java:str,kind:str,at:u64}
-priv struct RetainedGetter {name:str,decl:u64,body:Range,ty:str,static_:bool,params:Vec<RetainedGetterParam>,site:ClassSite}
+priv struct RetainedGetter {name:str,decl:u64,body:Range,ty:str,static_:bool,params:Vec<RetainedGetterParam>,site:ClassSite,writes:Vec<Range>=[]}
 priv struct RetainedGetterCall {method:RetainedGetter,args:Vec<Range>}
 priv fn getter_primitive(kind:str)->bool{kind=="int"||kind=="long"||kind=="boolean"||kind=="float"||kind=="double"}
 priv fn getter_declaration(ts:Vec<Token>,site:ClassSite,name:str)->Option<RetainedGetter>{
@@ -16,7 +17,15 @@ priv fn getter_declaration(ts:Vec<Token>,site:ClassSite,name:str)->Option<Retain
     let close=m.listener.a-2u64;let open=ts[close].pair
     if open<2u64||t(ts,open-1u64)!=name{return .None}
     let decl=open-1u64;let ty=t(ts,decl-1u64)
-    if !getter_primitive(ty)||t(ts,m.listener.a)!="return"||t(ts,m.listener.b-1u64)!=";"||stmt_end(ts,m.listener.a,m.listener.b,0u64)!=m.listener.b{return .None}
+    if !getter_primitive(ty)||t(ts,m.listener.b-1u64)!=";"{return .None}
+    let writes:Vec<Range>=[];let at=m.listener.a
+    while at<m.listener.b&&t(ts,at)!="return"{
+        if !m.static_method||ty!="boolean"||m.listener.params.len()!=0u64||writes.len()>=8u64{return .None}
+        let end=stmt_end(ts,at,m.listener.b,0u64)
+        if end<=at+1u64||end>=m.listener.b||t(ts,end-1u64)!=";"{return .None}
+        writes.push(Range{a:at,b:end-1u64});at=end
+    }
+    if at>=m.listener.b||t(ts,at)!="return"||stmt_end(ts,at,m.listener.b,0u64)!=m.listener.b||at+1u64>=m.listener.b-1u64{return .None}
     let start=decl-1u64
     while start>site.a&&t(ts,start-1u64)!=";"&&t(ts,start-1u64)!="{"&&t(ts,start-1u64)!="}"{start-=1u64}
     for j in start..decl-1u64{if !(t(ts,j)=="private"||t(ts,j)=="static"||t(ts,j)=="final"){return .None}}
@@ -26,7 +35,7 @@ priv fn getter_declaration(ts:Vec<Token>,site:ClassSite,name:str)->Option<Retain
         if !getter_primitive(m.types[j])||!ident(m.listener.params[j]){return .None}
         params.push(RetainedGetterParam{java:m.listener.params[j].clone(),kind:m.types[j].clone(),at:args[j].b-1u64})
     }
-    .Some(RetainedGetter{name:name.clone(),decl,body:Range{a:m.listener.a+1u64,b:m.listener.b-1u64},ty,static_:m.static_method,params,site:site.clone()})
+    .Some(RetainedGetter{name:name.clone(),decl,body:Range{a:at+1u64,b:m.listener.b-1u64},ty,static_:m.static_method,params,site:site.clone(),writes})
 }
 priv fn getter_literal(ts:Vec<Token>,r:Range)->Option<HookValue>{
     if r.a>=r.b||r.b-r.a>8u64{return .None}
@@ -69,7 +78,7 @@ priv fn getter_return_shape(ts:Vec<Token>,r:Range,g:RetainedGetter,done:Vec<Reta
     if getter_literal(ts,r) is .Some(_){return true}
     if r.b==r.a+1u64&&ident(t(ts,r.a))&&t(ts,r.a)!="null"&&t(ts,r.a)!="this"&&t(ts,r.a)!="super"{return true}
     if t(ts,r.a)=="("&&ts[r.a].pair==r.b-1u64{return getter_return_shape(ts,Range{a:r.a+1u64,b:r.b-1u64},g,done,depth+1u64)}
-    if getter_call(ts,r,done) is .Some(_){return true}
+    if getter_call(ts,r,done) is .Some(call){return call.method.writes.len()==0u64}
     // Only an exact owner-qualified field read. Actual field/source identity
     // must still be established by own_uses + the typed renderer.
     if r.b>=r.a+3u64&&t(ts,r.b-2u64)=="."&&ident(t(ts,r.b-1u64)){
@@ -128,6 +137,7 @@ priv fn getter_calls_closed(sources:Vec<EventFile>,src:EventFile,l:Listener,g:Re
             if call.method.decl!=g.decl{return false}
             let in_listener=from>=l.a&&end<=l.b
             let in_getter=for other in all{if from>=other.body.a&&end<=other.body.b{break true}}else{false}
+            if g.writes.len()>0u64&&(!in_listener||!retained_effect_if_call(ts,from,end)){return false}
             if !in_listener&&!in_getter{return false}
             if in_listener{for j in l.a..l.b{if t(ts,j)=="->"||t(ts,j)=="::"{return false}}}
             calls+=1u64;if calls>32u64{return false}
@@ -139,12 +149,19 @@ priv fn retained_getter_plans(sources:Vec<EventFile>,src:EventFile,l:Listener,sh
     if !(shape.hook=="client_tick_post"||shape.hook=="client_tick_pre")||shape.origin!=""||src.ts.len()>20000u64||l.b-l.a>4096u64{return []}
     let .Some(owner)=enclosing_class(src.ts,l.a) else{return []}
     if !getter_owner_closed(sources,src,owner){return []}
-    let candidates:Vec<RetainedGetter>=[]
+    let candidates:Vec<RetainedGetter>=[];let effects:Vec<RetainedGetter>=[];let excess_effects=false
     for i in owner.a..owner.b{
         if src.ts[i].braces==1u64&&i>0u64&&getter_primitive(t(src.ts,i-1u64))&&ident(t(src.ts,i))&&t(src.ts,i+1u64)=="("{
-            if getter_declaration(src.ts,owner,t(src.ts,i)) is .Some(g){if candidates.len()>=32u64{return []};candidates.push(g)}
+            if getter_declaration(src.ts,owner,t(src.ts,i)) is .Some(g){
+                if g.writes.len()==0u64{if candidates.len()>=32u64{return []};candidates.push(g)}
+                else if retained_getter_body_shape(src.ts,g,[]){
+                    if effects.len()>=8u64{excess_effects=true}else{effects.push(g)}
+                }
+            }
         }
     }
+    // Effect candidates cannot displace the earlier pure getter capacity.
+    if !excess_effects{for g in effects{candidates.push(g.clone())}}
     // Acyclic topological proof. A recursive/unknown-call body never becomes
     // ready merely because its signature is known.
     let admitted:Vec<RetainedGetter>=[]
@@ -152,7 +169,7 @@ priv fn retained_getter_plans(sources:Vec<EventFile>,src:EventFile,l:Listener,sh
         let changed=false
         for g in candidates{
             let exists=for old in admitted{if old.decl==g.decl{break true}}else{false}
-            if !exists&&getter_return_shape(src.ts,g.body,g,admitted){admitted.push(g.clone());changed=true}
+            if !exists&&retained_getter_body_shape(src.ts,g,admitted){admitted.push(g.clone());changed=true}
         }
         if !changed{break}
     }
@@ -160,7 +177,7 @@ priv fn retained_getter_plans(sources:Vec<EventFile>,src:EventFile,l:Listener,sh
     // transitively remove declarations depending on such a helper.
     for _ in 0u64..32u64{
         let safe:Vec<RetainedGetter>=[]
-        for g in admitted{if getter_return_shape(src.ts,g.body,g,admitted)&&getter_calls_closed(sources,src,l,g,admitted){safe.push(g.clone())}}
+        for g in admitted{if retained_getter_body_shape(src.ts,g,admitted)&&getter_calls_closed(sources,src,l,g,admitted){safe.push(g.clone())}}
         if safe.len()==admitted.len(){return safe}
         admitted=safe
     }
@@ -171,6 +188,7 @@ priv fn retained_getter_value(ts:Vec<Token>,r:Range,ctx:Context,depth:u64)->Opti
     let mutable=for f in ctx.shape.state_fields{if !f.constant{break true}}else{false}
     if !mutable{return .None}
     let call=getter_call(ts,r,ctx.shape.retained_getters)?;let m=call.method
+    if m.writes.len()!=0u64{return .None}
     let scope=ctx.clone()
     // A method sees only its own parameters and independently owned fields.
     // Caller locals, aliases, role values, keys and collections cannot leak.

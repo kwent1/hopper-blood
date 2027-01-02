@@ -312,12 +312,17 @@ priv fn own_uses(sources:Vec<EventFile>,listeners:Vec<OwnListener>,slot:OwnSlot,
                 if l.source!=src.index{continue}
                 if start<l.listener.a||k>=l.listener.b{
                     let in_helper=for r in l.helper_bodies{if start>=r.a&&k<r.b{break true}}else{false}
-                    // A closed read-only return graph may share exact static
-                    // package state with the callback. A private mutable field
-                    // still belongs to the separate class-state policy; never
-                    // introduce a second retained representation for it here.
-                    let in_getter=!write&&slot.static_field&&(slot.field.constant||!slot.private_field&&!slot.public_field)&&
-                        (for g in l.getters{if g.site.full==slot.site.full&&src.index==slot.source&&start>=g.body.a&&k<g.body.b{break true}}else{false})
+                    // A closed return graph shares only exact package static
+                    // state (or immutable constants). A private mutable field
+                    // belongs to the separate class-state policy; never admit
+                    // a second storage representation. Effect writes are
+                    // permitted only in the source-proved straight prefix.
+                    let in_getter=slot.static_field&&(slot.field.constant||!slot.private_field&&!slot.public_field)&&
+                        (for g in l.getters{
+                            if g.site.full!=slot.site.full||src.index!=slot.source{continue}
+                            if !write&&start>=g.body.a&&k<g.body.b{break true}
+                            if g.writes.len()>0u64&&(for r in g.writes{if start>=r.a&&k<r.b{break true}}else{false}){break true}
+                        }else{false})
                     if !in_helper&&!in_getter{continue}
                 }
                 reached=true

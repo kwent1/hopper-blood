@@ -1,0 +1,49 @@
+namespace converter
+
+test "retained write-return actual original prefix executes then branch condition"{
+    for imports in [false,true]{
+        let c=retained_getter_capture("both()",imports)
+        assert c.converted==3u64&&c.statements==3u64&&c.variables.len()==2u64
+        assert tick_lines(c)==["OFF.store(false, Relaxed);","if OFF.load(Relaxed) {","    return;","}","ON.store(!ON.load(Relaxed), Relaxed);"]
+        assert c.variables[0].0=="OFF"&&c.variables[1].0=="ON"
+        assert !c.classes.keeps
+    }
+}
+test "retained write-return typed ordering covers boolean integer and long state"{
+    let c=retained_getter_case("static int n;static long total;static boolean ready;static boolean step(){n++;total+=n;ready=n>0;return ready&&total>0;}","if(!step()){n+=2;}else{total+=3L;}client.player.sendSystemMessage(Component.literal(\"\"+n+\"/\"+total+\"/\"+ready));")
+    assert c.converted==c.statements&&c.converted==4u64&&c.variables.len()==3u64
+    let lines=tick_lines(c)
+    assert lines[0]=="N.fetch_add(1, Relaxed);"
+    assert lines[1].contains("TOTAL.fetch_add(")&&lines[1].contains("N.load(Relaxed)")
+    assert lines[2].contains("READY.store(")&&lines[2].contains("N.load(Relaxed) > 0")
+    assert lines[3].contains("if !(")&&lines[3].contains("READY.load(Relaxed)")&&lines[3].contains("TOTAL.load(Relaxed)")
+}
+test "retained write-return direct owner calls once at each selected if"{
+    let c=retained_getter_case("static boolean on;static boolean get(){on=true;return on;}","if(get())return;on=!on;")
+    assert c.converted==3u64&&c.statements==3u64&&tick_lines(c)[0]=="ON.store(true, Relaxed);"
+    let d=retained_getter_case("static int n;static boolean go(){n++;return n>0;}","if(Main.go()){n+=2;}if(!Main.go()){n+=4;}")
+    assert d.converted==d.statements&&d.converted==4u64
+    let lines=tick_lines(d)
+    assert lines[0]=="N.fetch_add(1, Relaxed);"&&lines[4]=="N.fetch_add(1, Relaxed);"
+}
+test "retained write-return refuses recursive escaped ambiguous or non-direct calls"{
+    for (members,code) in [
+        ("static boolean on;static boolean f(){on=true;return f();}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return g();}static boolean g(){return f();}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;unknown();return on;}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}","if(false&&f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}","boolean x=f();if(x)return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}","while(f()){on=!on;}"),
+        ("static boolean on;static boolean f(){on=true;return on;}void escape(){unknown(Main::f);}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}static boolean f(int n){return false;}","if(f())return;on=!on;"),
+        ("private static boolean on;static boolean f(){on=true;return on;}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}void leak(){on=false;}","if(f())return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}","if(other.f())return;on=!on;"),
+        ("static boolean on;static boolean f(boolean x){on=x;return on;}","if(f(true))return;on=!on;"),
+        ("static boolean on;static boolean f(){on=true;return on;}","if(f()){unknown();}on=!on;")
+    ]{
+        let c=retained_getter_case(members,code)
+        assert c.variables.len()==0u64
+        assert !std.text.join(tick_lines(c),"\n").contains("ON.store")
+    }
+}

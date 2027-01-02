@@ -139,3 +139,30 @@ independently of the unfinished actual parser executable build. The
 external parser proof resolves semver-compatible registry dependencies;
 its own executable checks Map ordering again and records its binary hash
 when available. It is not a rebuild of the entire pinned game workspace.
+
+The bounded one-job, no-debug, nonincremental Horizon retry also reached
+the actual `horizon-world` dependency and was killed by SIGKILL during
+Rust codegen. Thus independent Horizon parser execution remains unverified
+even after the build-resource mitigation. The source-order proof, exact JDK
+oracle, emitted Rust recording, actual SDK source checks and guard tests
+are unaffected. Independent Sunrise command-crate compilation may be
+attempted separately; neither target's actual parser is claimed to have
+run unless its executable proof completes.
+
+The exact low-memory retry command was
+`CARGO_BUILD_JOBS=1 cargo build --offline --quiet` from the independent
+Horizon parser crate with its official `libmimalloc-sys` path patch and
+`[profile.dev] debug=0, incremental=false, codegen-units=256`. The Cargo
+error named `horizon-world (lib)`, whose rustc invocation had
+`-C codegen-units=256 -C strip=debuginfo`, and exited
+`(signal: 9, SIGKILL: kill)` (Cargo status 101). Sunrise's independent
+official allocator-patched build is still pending; no parser behavior
+result exists for either target at this checkpoint.
+
+The separate Sunrise low-memory retry used the same
+`CARGO_BUILD_JOBS=1 cargo build --offline --quiet` and the Sunrise
+official allocator patch. It was interrupted (status 130) during its
+dependency build to release host resources under severe memory pressure.
+There was no Sunrise parser executable, and no semantic failure or
+success to report. This closes the bounded build attempt, not the
+unverified parser proof.

@@ -1,0 +1,2599 @@
+{
+  "scope": "Official JDK25 source/JVM initializer-assigned key registration return and if versus while queue recording traces, exact original Rust hook body and actual emitted native Rust. Recording doubles only, stock fit separately.",
+  "positive": [
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "assigned-a-drain",
+      "single_click": false,
+      "initializer_assigned_key": true,
+      "letter": "A",
+      "sdl_scancode": 4,
+      "messages": [
+        "assigned drain"
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "0916cd66bceb1e5a489bcedabc9dcb09a8074cb2f58c9580f5139c3464896d49ee58f260e606d5bd34e8f097498f709b66b9a8088195514d0024388a7a0c88a1",
+      "source_text_sha512": "2553ff537897399dd892c2d4a89553bff9f02e7500236bb02ee02b9a05e24e3c6b883ae2aff793c9fc5a3fbc88f239d1339d1c9d1388dd65c541be99be9b5179",
+      "jar_sha512": "e2773551eaa771fff2cb097e68dfddf1784092c7e1e16a68401c66ce4cb94512b0c51d76fe653d96f35b9b670df9cba5a99a847f937b03c6ec7d812e5e706b35",
+      "source_sha512": "7d932ffb3883a739462ce8962946d1323ab73a7cf527f8a4aa7b17b361c8a683e63e5a31584eb92c467f410d18fdf5b20c887cf4cf31772966a92007015656bc",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "92f2f548b85499f9bd5ff4e45d13cbbf2dfb7c02972e5436e7ddfdbe79ecd3d9e271e062a43b230a23819e90f97f68c3fb4ca0b4c8123bea53f887cd15cc06c4",
+      "candidate_sha256": "f67ca05818de79b7671b04154128b8054c7747ed9f9b408fb1e1a1f60b7d306d",
+      "candidate_bytes": 10421,
+      "certificate": "strict_fabric_initializer_assigned_key_drain_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:4",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned drain",
+        "message:assigned drain",
+        "message:assigned drain",
+        "queued:0",
+        "tick:2:true:0",
+        "queued:0",
+        "tick:3:true:0",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned drain",
+        "message:assigned drain",
+        "queued:0",
+        "tick:7:true:1",
+        "message:assigned drain",
+        "queued:0"
+      ],
+      "queue_after_each_tick": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "recording_trace_events": 25,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "assigned-o-once",
+      "single_click": true,
+      "initializer_assigned_key": true,
+      "letter": "O",
+      "sdl_scancode": 18,
+      "messages": [
+        "assigned first",
+        "assigned second",
+        ""
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "b5b12abfa74c5c28e7e6b8e8ba87d6d4b9ea73a72a1099c743e52fea3e35d11deb5ebee7df3fafd120d4d518b6988eb48f59fb4eb688e2026abf8514b0e57ac7",
+      "source_text_sha512": "71e4e2c4e5917dab0bf7c520344ce2828089044324e312a91b0c0acc68b3c1280c76c21680c76aac7a3b71ca45b3cb74cd9c619e29a2b0c06f0f8571c441268e",
+      "jar_sha512": "d0c503a75122a6373a3d79c24868589bca85f3a990421a5d13370dc807c3148c2ead9ac0fd517a72a8baa46dc5831e7666fc967ec7294e116b0242673881ea0e",
+      "source_sha512": "16a132d96cfd777d6340d407c15b6a68b79e4bde155e426631c40e3d4e925aa492e0e8bcef5594fdd5322c68662b2b169f72aabe8dfda4d1bdb845c641129dfe",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "1f9ff61fe04f6cda8315c265121b0163fb92d384c2058beaa0908acd97d351e51e5d640bb14a9c017fa97d0140d0003449bf5de0967c72f7b91eacea0c208716",
+      "candidate_sha256": "9c9e8991d53654c87064030205d45442af1a7202bdb27159d853cc07b39efdbd",
+      "candidate_bytes": 10658,
+      "certificate": "strict_fabric_initializer_assigned_key_single_click_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:18",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:2",
+        "tick:2:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1",
+        "tick:3:true:1",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1",
+        "tick:7:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1"
+      ],
+      "queue_after_each_tick": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        2,
+        1,
+        1
+      ],
+      "recording_trace_events": 34,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "assigned-z-drain-max",
+      "single_click": false,
+      "initializer_assigned_key": true,
+      "letter": "Z",
+      "sdl_scancode": 29,
+      "messages": [
+        "assigned drain 0",
+        "assigned drain 1",
+        "assigned drain 2",
+        "assigned drain 3",
+        "assigned drain 4",
+        "assigned drain 5",
+        "assigned drain 6",
+        "assigned drain 7",
+        "assigned drain 8",
+        "assigned drain 9",
+        "assigned drain 10",
+        "assigned drain 11",
+        "assigned drain 12",
+        "assigned drain 13",
+        "assigned drain 14",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "30cfbd3521323fb861d7a7632dc138cc3300bff03244c98fb48c407aad707378b913ea01d664b25cbc408b50ef27e72bbb7b997cb16a36dbdbc54988ed2b8acd",
+      "source_text_sha512": "e3799f896d006c2e3ca9064cc007494dc9267702fb244a8301d4bc376d5a12bf3675cd6554443955ae31190ee6e98ff5f634a7b4040dbc10761a317fa0b2b572",
+      "jar_sha512": "a63f90121bac649f6ed6fd793b9c36486bc96b423ea764c6ddb0e32577a5511d0c13e07fc7d98ac86e4d2cc2ea3eb271319b157e33ccf7b9803622b5aad695d2",
+      "source_sha512": "73e05bdaf9bb28d3ea3b24f7d68887a8f0c72a6ad8a604503f25e43956ca44fea1ba39f61441d6a88ad314aa3eb72860b3028710528e49b7dcd747c21cddafd4",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "c24f65bd9d6a6604a42e60940714f05c1762c9e2a767cf73318f467d66e6fe75d983e68522a0ba87cd5df93f97f3a64b5f667e9295c07abfb53c00dad538a8a8",
+      "candidate_sha256": "ee5289fb1c0dfe83544b259e49fbcb35ebec4c3ca489382bda3ff77f717f8390",
+      "candidate_bytes": 11736,
+      "certificate": "strict_fabric_initializer_assigned_key_drain_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:29",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0",
+        "tick:2:true:0",
+        "queued:0",
+        "tick:3:true:0",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0",
+        "tick:7:true:1",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0"
+      ],
+      "queue_after_each_tick": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "recording_trace_events": 115,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "horizon",
+      "game": "26.4.1",
+      "fixture": "assigned-z-once-max",
+      "single_click": true,
+      "initializer_assigned_key": true,
+      "letter": "Z",
+      "sdl_scancode": 29,
+      "messages": [
+        "assigned once 0",
+        "assigned once 1",
+        "assigned once 2",
+        "assigned once 3",
+        "assigned once 4",
+        "assigned once 5",
+        "assigned once 6",
+        "assigned once 7",
+        "assigned once 8",
+        "assigned once 9",
+        "assigned once 10",
+        "assigned once 11",
+        "assigned once 12",
+        "assigned once 13",
+        "assigned once 14",
+        ""
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "32a48281531d930e37901a7dda4bfa945f4ad92cbd3bd00308bfcc63a52809a1"
+        ],
+        [
+          "fabric-api-base-2.2.0+d014d2f6ed.jar",
+          "2a3fad00ca623efd9637cf37a4aceb08d4d73b45c460993f1530e97529fad1cb"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.5+d014d2f6ed.jar",
+          "77a0a300070c5d84693160cba53fa29b5fc64cbec6d8656889c3d753f0f78209"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.16+d014d2f6ed.jar",
+          "ad64709ca8139daa49b439fafdd76a54486588d2b221d9d1cf42641b7b1dd05b"
+        ],
+        [
+          "fabric-rendering-v1-30.0.4+d014d2f6ed.jar",
+          "4f3b949c4efc030122a732f5cce6cbeaeb1d0dee0e6bc3f65dc762191e2c16cd"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.15.0.jar",
+          "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+        ],
+        [
+          "guava-33.8.0-jre.jar",
+          "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-11.0.22.jar",
+          "64f8da47cad7238108239785eaf15368db9e621ce78b2add3eb0a9adb7cd101e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.19.jar",
+          "c767a6bdcb7cb52fe1315ca1f4891389a75e63b2a15a6629865d7740dd3a8cf2"
+        ],
+        [
+          "lwjgl-3.4.3-mojang.jar",
+          "5ded9391e6116e10dc8fbd1b50ba91473a98fea026f50722d7b26cb592405814"
+        ],
+        [
+          "slf4j-api-2.0.20.jar",
+          "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+        ]
+      ],
+      "class_sha512": "95fdd9b8ecebac82338fe3320ebeed20e1770c825e3e4e3546f929ba2cfdd7afd9160d5bfc5d80be7ae303e40dc5729443c34df82a44e99fa6c0ba93561a31ff",
+      "source_text_sha512": "cc09f11d26598ba9f35de71207aff5f39531ef73caa90a9036b89d269f8ad2e25ac7f89b88ae07b1d6c3f391559a77f7b4b1fcd26b3741b4540a70e060a6f821",
+      "jar_sha512": "76bf299dc776b99504d0dc6ef129e705749edb19d3a0ff00e67fb6cfaa85f82ff55740f8533708ad198d3e38fc400df604f7e74044be5a1a3f0f7353cd912faa",
+      "source_sha512": "c5be666b14470bf11349efce931f18d75d0025cb8e4742496990e0d960fc91bf3a0e3af6968dc29801fc7a089e00e3cdb4191e5d5490c51f54a6eaaf36d5cfbd",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "1d4a765d3409ab189c4057f4a9ae30c90e6287c92f599cbb52261f9732d6841d915602cf436ccd83fa0b8973ac5eee533609b81f0d5740a2332fd47e27a33c54",
+      "candidate_sha256": "574ac6a611a7790e850aaee91b2feb6a978ddee26acea53c15d64f0757af7958",
+      "candidate_bytes": 11576,
+      "certificate": "strict_fabric_initializer_assigned_key_single_click_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:29",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:2",
+        "tick:2:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1",
+        "tick:3:true:1",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1",
+        "tick:7:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1"
+      ],
+      "queue_after_each_tick": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        2,
+        1,
+        1
+      ],
+      "recording_trace_events": 99,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "assigned-a-drain",
+      "single_click": false,
+      "initializer_assigned_key": true,
+      "letter": "A",
+      "sdl_scancode": 4,
+      "messages": [
+        "assigned drain"
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "0916cd66bceb1e5a489bcedabc9dcb09a8074cb2f58c9580f5139c3464896d49ee58f260e606d5bd34e8f097498f709b66b9a8088195514d0024388a7a0c88a1",
+      "source_text_sha512": "2553ff537897399dd892c2d4a89553bff9f02e7500236bb02ee02b9a05e24e3c6b883ae2aff793c9fc5a3fbc88f239d1339d1c9d1388dd65c541be99be9b5179",
+      "jar_sha512": "e2773551eaa771fff2cb097e68dfddf1784092c7e1e16a68401c66ce4cb94512b0c51d76fe653d96f35b9b670df9cba5a99a847f937b03c6ec7d812e5e706b35",
+      "source_sha512": "7d932ffb3883a739462ce8962946d1323ab73a7cf527f8a4aa7b17b361c8a683e63e5a31584eb92c467f410d18fdf5b20c887cf4cf31772966a92007015656bc",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "4f1b1516e63539288087ed7c1e5c85158e3867e97488cc6eaa816a5def2f719ca66665898b2d45f044589c75945384df2c63c28c0b87f049f0fe85424516d73b",
+      "candidate_sha256": "287c047be362ba671ab099413073214b7fb75b8e79ad91e6f811d45baf8723ce",
+      "candidate_bytes": 10472,
+      "certificate": "strict_fabric_initializer_assigned_key_drain_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:4",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned drain",
+        "message:assigned drain",
+        "message:assigned drain",
+        "queued:0",
+        "tick:2:true:0",
+        "queued:0",
+        "tick:3:true:0",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned drain",
+        "message:assigned drain",
+        "queued:0",
+        "tick:7:true:1",
+        "message:assigned drain",
+        "queued:0"
+      ],
+      "queue_after_each_tick": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "recording_trace_events": 25,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "assigned-o-once",
+      "single_click": true,
+      "initializer_assigned_key": true,
+      "letter": "O",
+      "sdl_scancode": 18,
+      "messages": [
+        "assigned first",
+        "assigned second",
+        ""
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "b5b12abfa74c5c28e7e6b8e8ba87d6d4b9ea73a72a1099c743e52fea3e35d11deb5ebee7df3fafd120d4d518b6988eb48f59fb4eb688e2026abf8514b0e57ac7",
+      "source_text_sha512": "71e4e2c4e5917dab0bf7c520344ce2828089044324e312a91b0c0acc68b3c1280c76c21680c76aac7a3b71ca45b3cb74cd9c619e29a2b0c06f0f8571c441268e",
+      "jar_sha512": "d0c503a75122a6373a3d79c24868589bca85f3a990421a5d13370dc807c3148c2ead9ac0fd517a72a8baa46dc5831e7666fc967ec7294e116b0242673881ea0e",
+      "source_sha512": "16a132d96cfd777d6340d407c15b6a68b79e4bde155e426631c40e3d4e925aa492e0e8bcef5594fdd5322c68662b2b169f72aabe8dfda4d1bdb845c641129dfe",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "f5895f6f7da446631c3474914be0d1f2a1fc981d812f84023ee6e0d96e8fc25d0ac31ef331855117ea7392a6a3de2756f39f24eba9363e89a3d76d7ee39a58ab",
+      "candidate_sha256": "d6b2e8f61778f6611696d93d7fec9e7f8cab58601ef03c1ac590937ff607bbd3",
+      "candidate_bytes": 10709,
+      "certificate": "strict_fabric_initializer_assigned_key_single_click_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:18",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:2",
+        "tick:2:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1",
+        "tick:3:true:1",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1",
+        "tick:7:true:2",
+        "message:assigned first",
+        "message:assigned second",
+        "message:",
+        "queued:1"
+      ],
+      "queue_after_each_tick": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        2,
+        1,
+        1
+      ],
+      "recording_trace_events": 34,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "assigned-z-drain-max",
+      "single_click": false,
+      "initializer_assigned_key": true,
+      "letter": "Z",
+      "sdl_scancode": 29,
+      "messages": [
+        "assigned drain 0",
+        "assigned drain 1",
+        "assigned drain 2",
+        "assigned drain 3",
+        "assigned drain 4",
+        "assigned drain 5",
+        "assigned drain 6",
+        "assigned drain 7",
+        "assigned drain 8",
+        "assigned drain 9",
+        "assigned drain 10",
+        "assigned drain 11",
+        "assigned drain 12",
+        "assigned drain 13",
+        "assigned drain 14",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "30cfbd3521323fb861d7a7632dc138cc3300bff03244c98fb48c407aad707378b913ea01d664b25cbc408b50ef27e72bbb7b997cb16a36dbdbc54988ed2b8acd",
+      "source_text_sha512": "e3799f896d006c2e3ca9064cc007494dc9267702fb244a8301d4bc376d5a12bf3675cd6554443955ae31190ee6e98ff5f634a7b4040dbc10761a317fa0b2b572",
+      "jar_sha512": "a63f90121bac649f6ed6fd793b9c36486bc96b423ea764c6ddb0e32577a5511d0c13e07fc7d98ac86e4d2cc2ea3eb271319b157e33ccf7b9803622b5aad695d2",
+      "source_sha512": "73e05bdaf9bb28d3ea3b24f7d68887a8f0c72a6ad8a604503f25e43956ca44fea1ba39f61441d6a88ad314aa3eb72860b3028710528e49b7dcd747c21cddafd4",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "ffcbecd8d6ff31878892ae0de1efb84ff982551e5d5112048481a42bd06e4ec4e23ee25390fa6490c2367f3db48a603eef41909e748da76b532f9335a82e1636",
+      "candidate_sha256": "aaa9f45c8f9588aacc4802b03b36ae475c5c9ae51d4224c1e3b1887bb49e7817",
+      "candidate_bytes": 11787,
+      "certificate": "strict_fabric_initializer_assigned_key_drain_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:29",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0",
+        "tick:2:true:0",
+        "queued:0",
+        "tick:3:true:0",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0",
+        "tick:7:true:1",
+        "message:assigned drain 0",
+        "message:assigned drain 1",
+        "message:assigned drain 2",
+        "message:assigned drain 3",
+        "message:assigned drain 4",
+        "message:assigned drain 5",
+        "message:assigned drain 6",
+        "message:assigned drain 7",
+        "message:assigned drain 8",
+        "message:assigned drain 9",
+        "message:assigned drain 10",
+        "message:assigned drain 11",
+        "message:assigned drain 12",
+        "message:assigned drain 13",
+        "message:assigned drain 14",
+        "message:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "queued:0"
+      ],
+      "queue_after_each_tick": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      "recording_trace_events": 115,
+      "no_overwrite": true,
+      "stock_verified": false
+    },
+    {
+      "target": "sunrise",
+      "game": "26.3",
+      "fixture": "assigned-z-once-max",
+      "single_click": true,
+      "initializer_assigned_key": true,
+      "letter": "Z",
+      "sdl_scancode": 29,
+      "messages": [
+        "assigned once 0",
+        "assigned once 1",
+        "assigned once 2",
+        "assigned once 3",
+        "assigned once 4",
+        "assigned once 5",
+        "assigned once 6",
+        "assigned once 7",
+        "assigned once 8",
+        "assigned once 9",
+        "assigned once 10",
+        "assigned once 11",
+        "assigned once 12",
+        "assigned once 13",
+        "assigned once 14",
+        ""
+      ],
+      "official_classpath": [
+        [
+          "minecraft-client.jar",
+          "4508d006323f24fa02876310c192d739af56516eb259000ac50f0909a68c9a2d"
+        ],
+        [
+          "fabric-api-base-2.2.0+f7acb1155d.jar",
+          "df44ef37eff4dc0bc01bfa043e45794c8b8940387f407bc79802d1ee924490ce"
+        ],
+        [
+          "fabric-key-mapping-api-v1-2.1.3+eef706a05d.jar",
+          "7a9cef0cf43f6c3bf7cdcc2bf97c453ed4c2d6527f639abd6c510d637f31de0c"
+        ],
+        [
+          "fabric-lifecycle-events-v1-4.1.13+12f409e25d.jar",
+          "18d9b530c2c15f3fb64e4272112fbc1c428b460be97391d033225a71ecf5ae95"
+        ],
+        [
+          "fabric-rendering-v1-27.3.5+12f409e25d.jar",
+          "6acb5f1c4b4960442f10e57266892f08bee1b7a7f52f033ce76e9b973c05aa87"
+        ],
+        [
+          "fabric-loader-0.20.1.jar",
+          "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+        ],
+        [
+          "gson-2.14.0.jar",
+          "2cbd119bf1961c28788310963dc80ba65f58cdeec1dd139c8bdb1240faa2c36f"
+        ],
+        [
+          "guava-33.6.0-jre.jar",
+          "dc573e1fca4fd5454f4a5fd3d7da2df03002876a4175bafc14a95980dd7713b3"
+        ],
+        [
+          "brigadier-1.3.11.jar",
+          "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d"
+        ],
+        [
+          "datafixerupper-10.0.21.jar",
+          "3547cb1da8993fb7ebd42494d0e78997d2cfbe90c421f5efd022863e6909941e"
+        ],
+        [
+          "logging-1.7.12.jar",
+          "3c7ac9742fa98c773275379eb1046c048b5d2ee989152a8c69e7ba696c3f8538"
+        ],
+        [
+          "fastutil-8.5.18.jar",
+          "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a"
+        ],
+        [
+          "lwjgl-3.4.3.jar",
+          "46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751"
+        ],
+        [
+          "slf4j-api-2.0.17.jar",
+          "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+        ]
+      ],
+      "class_sha512": "95fdd9b8ecebac82338fe3320ebeed20e1770c825e3e4e3546f929ba2cfdd7afd9160d5bfc5d80be7ae303e40dc5729443c34df82a44e99fa6c0ba93561a31ff",
+      "source_text_sha512": "cc09f11d26598ba9f35de71207aff5f39531ef73caa90a9036b89d269f8ad2e25ac7f89b88ae07b1d6c3f391559a77f7b4b1fcd26b3741b4540a70e060a6f821",
+      "jar_sha512": "76bf299dc776b99504d0dc6ef129e705749edb19d3a0ff00e67fb6cfaa85f82ff55740f8533708ad198d3e38fc400df604f7e74044be5a1a3f0f7353cd912faa",
+      "source_sha512": "c5be666b14470bf11349efce931f18d75d0025cb8e4742496990e0d960fc91bf3a0e3af6968dc29801fc7a089e00e3cdb4191e5d5490c51f54a6eaaf36d5cfbd",
+      "class_major": 69,
+      "java_version": "openjdk version \"25.0.2\" 2026-01-20\nOpenJDK Runtime Environment (build 25.0.2+10-69)\nOpenJDK 64-Bit Server VM (build 25.0.2+10-69, mixed mode, sharing)",
+      "javac_warnings": "",
+      "stub_warnings": "",
+      "runtime_recording_doubles_only": true,
+      "exact_target_scan_rows": [
+        {
+          "entry": "draw/player-send-system-message",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end",
+          "status": "direct"
+        },
+        {
+          "entry": "events/client-tick-end-callback",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-category",
+          "status": "direct"
+        },
+        {
+          "entry": "keys/key-mapping-consume-click",
+          "status": "direct"
+        },
+        {
+          "entry": "types/component-literal",
+          "status": "direct"
+        },
+        {
+          "entry": "draw/local-player",
+          "status": "partial"
+        },
+        {
+          "entry": "events/fabric-event-register",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/input-constants-type",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/key-mapping-new",
+          "status": "partial"
+        },
+        {
+          "entry": "keys/register-key-mapping",
+          "status": "partial"
+        }
+      ],
+      "capture_sha512": "4bc6f16de78c404bc2a12ea0c2ce4845c7d87605d0d9217ced03ae28ab592ec62b4b0136e46bbadaa608e7b886fbf36243b5e48d77e6a85a062c85072f3501a7",
+      "candidate_sha256": "b70ae54e80cd6542835843e55f893208f76b6e7384e00a06cf6410d7028ae8ad",
+      "candidate_bytes": 11627,
+      "certificate": "strict_fabric_initializer_assigned_key_single_click_literal_chat_v1",
+      "original_rust_target_adapted_exact": true,
+      "native_frontend_and_generator_bytes_equal": true,
+      "prior_producer_refused": true,
+      "trace": [
+        "registrations:1",
+        "keys:1",
+        "key:key.autoport_assigned_key.open:29",
+        "tick:0:false:3",
+        "queued:3",
+        "tick:1:true:3",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:2",
+        "tick:2:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1",
+        "tick:3:true:1",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:0",
+        "tick:4:true:0",
+        "queued:0",
+        "tick:5:false:2",
+        "queued:2",
+        "tick:6:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1",
+        "tick:7:true:2",
+        "message:assigned once 0",
+        "message:assigned once 1",
+        "message:assigned once 2",
+        "message:assigned once 3",
+        "message:assigned once 4",
+        "message:assigned once 5",
+        "message:assigned once 6",
+        "message:assigned once 7",
+        "message:assigned once 8",
+        "message:assigned once 9",
+        "message:assigned once 10",
+        "message:assigned once 11",
+        "message:assigned once 12",
+        "message:assigned once 13",
+        "message:assigned once 14",
+        "message:",
+        "queued:1"
+      ],
+      "queue_after_each_tick": [
+        3,
+        2,
+        1,
+        0,
+        0,
+        2,
+        1,
+        1
+      ],
+      "recording_trace_events": 99,
+      "no_overwrite": true,
+      "stock_verified": false
+    }
+  ],
+  "negative": [
+    {
+      "target": "horizon",
+      "case": "source-drain-loop",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-other-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-public-field",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected private; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-extra-field-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-ignored-registration-result",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-wrong-field",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-inverted-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported Java token in whole-source certificate; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "source-extra-effect",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-first-message",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-key-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-field-flags",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected key field count, modifiers, name, type or attributes\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-store-replaced",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "horizon",
+      "case": "jvm-stack-frame",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected verifier stack map in certified two-branch method\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-drain-loop",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-other-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-public-field",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected private; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-extra-field-write",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-ignored-registration-result",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-wrong-field",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-inverted-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported Java token in whole-source certificate; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "source-extra-effect",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnsupported whole-source Java shape; expected final; typed static counter profile refused: Additional or missing Java AST children; expected 5; typed local/boolean profile refused: General typed tick source requires exact two API imports plus optional Component\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-first-message",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal class message differs from independently verified Java source (or key language constant differs)\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-key-default",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nOriginal JVM key default differs from certified SDL scancode\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-field-flags",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected key field count, modifiers, name, type or attributes\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-store-replaced",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-guard",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected executable JVM instruction in certified class\nblood failure: generator.Invalid",
+      "no_output": true
+    },
+    {
+      "target": "sunrise",
+      "case": "jvm-stack-frame",
+      "diagnostic": "hopper-blood: explicitly delegating via HOPPER_BLOOD_GENERATOR_BIN\nUnexpected verifier stack map in certified two-branch method\nblood failure: generator.Invalid",
+      "no_output": true
+    }
+  ],
+  "stock_precompiler_refusals": [
+    {
+      "target": "horizon",
+      "case": "old-static-key-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "assigned-drain-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "old-static-source-header",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "draining-while",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-key-id",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "unknown-key-default",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-category",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-count",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "horizon",
+      "case": "wrong-source-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    },
+    {
+      "target": "sunrise",
+      "case": "old-static-key-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "assigned-drain-label",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "old-static-source-header",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "draining-while",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-key-id",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "unknown-key-default",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-category",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-count",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler"
+    },
+    {
+      "target": "sunrise",
+      "case": "wrong-source-owner",
+      "compiler_invoked": false,
+      "no_output": true,
+      "diagnostic": "Missing or invalid strict source provenance certificate"
+    }
+  ],
+  "summary": {
+    "raw_candidates": 8,
+    "assigned_single_click": 4,
+    "assigned_drain": 4,
+    "prior_producer_refusals": 8,
+    "source_jvm_refusals": 28,
+    "stock_precompiler_refusals": 20,
+    "trace_events": 546,
+    "stock_packages": 0,
+    "prior_candidate_exact": 54
+  },
+  "legacy_candidate_regression": [
+    {
+      "fixture": "start-one",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "75f2a17f4540241e863aa5f7d3f6e81ab8b09d4a20cd9f670a5b9815cf671ae4",
+      "bytes": 9010,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-one",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "175f06d4441e591b7b989a2bdb8c90586336259689427c27faafcfbfb28b6d3e",
+      "bytes": 9006,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-multi",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "e69583b32140a3dc824d9a64c782a83668b5d2497adc3c0ac0643059ff7ee2a0",
+      "bytes": 9125,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-multi",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "a9a3406590cbf6152a05da6e69419ea5e53ef03988d81794320cb9843a79054e",
+      "bytes": 9121,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-max",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "aa4a4e0c012e833745a61fe006fc99cc919cd91f1d4abc22f16a5a00a5637214",
+      "bytes": 10133,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "start-max",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "05fddd0c9d545cfa86a742201e94f50368cab73872cc6a51fc3f02185be8d997",
+      "bytes": 10129,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-one",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "3316542eed34723f823399dd41a9b1b6b66550906aa09a56c91431e660b19618",
+      "bytes": 8550,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-one",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "b0313482728114650c2a4a9059e4101c5c39aa86e193ed58cca2104ee9c39c4e",
+      "bytes": 8546,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-multi",
+      "target": "horizon",
+      "prior_wave": 12,
+      "candidate_sha256": "20b475c01850323a7eac2598432c1620e3054d5228caa208c4c9c24c48942950",
+      "bytes": 8665,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-end-multi",
+      "target": "sunrise",
+      "prior_wave": 12,
+      "candidate_sha256": "4c0eb8bc96f42b77ce2cc49cbab1fb846f999aeb518828231c9120ecedc25f4e",
+      "bytes": 8661,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "471dbcd712808d3768f65d550b8377205d39958d723c8b998206e917f2a96d73",
+      "bytes": 9657,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "feaf054cb4c40576d819c39b865bd19a1b57af40148c9152eb8785aee634e86c",
+      "bytes": 9653,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "6fe0ed71614373818632a15783472c5b7d88037b76672cdf66a2baa3e7dd5465",
+      "bytes": 9754,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "54abcb21755dd08f56bfad3aaf9dd2ebc18e7d891550398f1335959d7a9137fd",
+      "bytes": 9750,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "b16acafa0796cc6b67592725df661a8cf59ddc1a1b433bca0cdcbc8f78dc5ec3",
+      "bytes": 9650,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "a6b56c77e2a03353acc856c574ace9f54f12453b794e3f9485c988982d7d9959",
+      "bytes": 9646,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "ba2edcbfc17fcf1ded87c877eb1931494b8360653c108776d206ac6053630a55",
+      "bytes": 9744,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "greater-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "3f4c0230c86638decf1e13e34e7d18b93f47cbeaaf3d4a52a10e787f8e3fba1a",
+      "bytes": 9740,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-max",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "8a8565e04c182de492fa84a09aeee2a5d7950d1b973441149fd5f4a4adc7a6f6",
+      "bytes": 9714,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "at-least-max",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "f4a4ded8ba2230339cb8f109de2fa566885a6ba922d6c8f1acb61ded2e96c05c",
+      "bytes": 9710,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-unit",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "bb867e71311a3b143a18accd0c23056ec7f945d595f042d77844fddf66dcdcd0",
+      "bytes": 9624,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-unit",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "da6d25ee96d18e59c074631029eb8fdaa55cb904bc2bb956712d30fc5cd08ce7",
+      "bytes": 9620,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-stride",
+      "target": "horizon",
+      "prior_wave": 11,
+      "candidate_sha256": "0affc8accbf3808995d024a496bdf68116ac589458fb8cc9d4f355fa40512090",
+      "bytes": 9658,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-stride",
+      "target": "sunrise",
+      "prior_wave": 11,
+      "candidate_sha256": "7d3429262cdbcf2ce222f7f41f779c2351e83c14d26fcd805e536df48a24cb19",
+      "bytes": 9654,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-two",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "4a8af4a25ec26bd0035468fea8235a107a698afe3618f4869e643ce7239347af",
+      "bytes": 9568,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-two",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "198f03c3d5f801cfa48ed0a9b8b65e5cdcc4c721cf7c57745b91bfda06a8d3d9",
+      "bytes": 9564,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-128",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "80948f65a3dc614ca52b9d920d007831a4ec10a208a0852d0238d9cc4563bc22",
+      "bytes": 9644,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-128",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "a345a70c7e5ccca80f5f66984f3e21e34aad79d2f4bbd0d5159407b6cbc16980",
+      "bytes": 9640,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-32768",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "6ffa7f048a56f3c7f3e5a8e5931e36e7c37499d248636cfb0471539360eedca0",
+      "bytes": 9587,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-32768",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "4cba2a842076e85e7fc3d905a929d1451f0ce816d7944256add9c310c5905dba",
+      "bytes": 9583,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-max",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "d18f21c86c64933f3be4f9df34f9a9a300adf386b0bf4e0e57c000de0714e28d",
+      "bytes": 9606,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "stride-max",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "2a7b5f5e91c9f0e0a08f21e6fbd4216f29fc154b7b1ce7b41796f6140816c58a",
+      "bytes": 9602,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy",
+      "target": "horizon",
+      "prior_wave": 10,
+      "candidate_sha256": "6c3c8d12fd0ef4a08375e0a836da1d5e29b2bc59e639d98967ff442dc23aee09",
+      "bytes": 9534,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy",
+      "target": "sunrise",
+      "prior_wave": 10,
+      "candidate_sha256": "e3866dea3d7ffdae914c246b3203e4998be5023df5e6146478d545409992a782",
+      "bytes": 9530,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-two",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "0ddca85420d52bd3150245e56d5c9421ec50e7929ffedee736f40f7094da8505",
+      "bytes": 9152,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-two",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "68f347188763ddb211d1a15964096aa414ef2eb47400b039324af7f9498782b5",
+      "bytes": 9148,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-three",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "5be473622f69b03406dcd44d16de44bb54e5796b6b05787bc28fb7ad17e81ea7",
+      "bytes": 9399,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-three",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "210c7d92ecfc181a4d92b57bf8c11f4efce8283b53f83ac9d8426eb793ffe133",
+      "bytes": 9395,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-four",
+      "target": "horizon",
+      "prior_wave": 13,
+      "candidate_sha256": "e4374e239a1dad73ecff22348cda3d333f4a3e6ff6051fd2963eb6c9dd35468c",
+      "bytes": 10367,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "multi-four",
+      "target": "sunrise",
+      "prior_wave": 13,
+      "candidate_sha256": "4983b51de1bc4e2305ccf4e28f289d023f1ce1a9594d6f4f028d6d204c5052e3",
+      "bytes": 10363,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "pre-then-post",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "7bc616c6079ca36ce2600685f47ebe6100cdd004cd2631cecfae4df756aa2766",
+      "bytes": 9137,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "pre-then-post",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "03cab1a31be07b3f62298ca1feb2894c8f8508e77ff6c4348cb121767992d6d4",
+      "bytes": 9133,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "post-then-pre",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "a66792ebd5ba8a1511874446a87260f23448e122ed386a362b6af7eb181ddce6",
+      "bytes": 9189,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "post-then-pre",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "79f1a85a999762f19953255b2987031c56f11631e859b69c676a75dba4112b84",
+      "bytes": 9185,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-max",
+      "target": "horizon",
+      "prior_wave": 14,
+      "candidate_sha256": "f3d7475a2020b8b1a850159052e5696bb00bd731bbe55e31ce02f83e0ba38fc4",
+      "bytes": 11022,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "mixed-max",
+      "target": "sunrise",
+      "prior_wave": 14,
+      "candidate_sha256": "17231ad93e6efdf4ed799474af4e2c87bd728da69878d94a49a3b42b9f3fe37d",
+      "bytes": 11018,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-a",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "69e6cbf15f185a06c952669ad2782f94060d853f627b7aa4fe8afd90405ffc99",
+      "bytes": 9843,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-a",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "b46cb863d78e8331329d6440035b837b624a9cdfd5bb0d558e9015515e4c6eeb",
+      "bytes": 9894,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-o",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "b414e8042adddb1a19729e704dcf69a04686d4f3365a14f6d81d0729de9c0ca3",
+      "bytes": 9966,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-o",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "9e929218ed8f89d59e6c51359352dd4292968fae94f0c103686e06b94a4d2a27",
+      "bytes": 10017,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-z",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "a45135da0ef1fba0c6681499c1e92781e227f3317a5c438e365049829cb9055d",
+      "bytes": 11029,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "once-z",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "d8788fa876ee34ac9843edc1e7e751f77653905028ac4da52c1451271fc4f288",
+      "bytes": 11080,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-drain",
+      "target": "horizon",
+      "prior_wave": 15,
+      "candidate_sha256": "f5381a6d0b03b9a7402f9f36f55047adab812c7c20ba02c7c45da80114fb9bed",
+      "bytes": 9849,
+      "exact_bytes": true
+    },
+    {
+      "fixture": "legacy-drain",
+      "target": "sunrise",
+      "prior_wave": 15,
+      "candidate_sha256": "dd9ad2721168fb799346eb643048dcab00b731e44d7ed1a94b72a72c865d0c15",
+      "bytes": 9900,
+      "exact_bytes": true
+    }
+  ],
+  "native_blood_toolchain": "Blood 0.0.29",
+  "native_proof_binaries_sha256": {
+    "generator": "34e7ba814925a8d9e76be5dcad7251277ba73884d53b4b96768283e6907f2ebe",
+    "integrated_cli": "2afe0799672a156d20fefa9034267c39b7ec076ed13ab1e2e5a58ac4265830a3",
+    "exporter_prior_verified_release": "9a0484410e86041871623ef0aad81ae5450631fee82ad982c4913149ce6e7694"
+  },
+  "original_rust_oracle_sha256": "716b6beb5ddc68560991183f778acf358226890771b33fb5eb7c54692962b8f9",
+  "target_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "event_contract_receipt": "autoport-assigned-key-event-contract.json",
+  "official_receipts": [
+    "../../qa/autoport-wave2/jdk25-receipt.json",
+    "../../qa/autoport-wave2/mojang-receipts.json",
+    "../../qa/autoport-wave2/fabric-api-receipts.json"
+  ],
+  "native_regression_checks": {
+    "isolated_full_package_compiler_check": true,
+    "native_focused_tests": 4,
+    "integrated_release_producer_and_front_used": true
+  }
+}

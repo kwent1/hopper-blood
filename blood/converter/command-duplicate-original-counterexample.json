@@ -1,0 +1,130 @@
+{
+  "original_binary_sha256": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+  "official_brigadier_sha256": "9d09cf4819de83dfcd38bcb212d5f2227131791cef3abbfca3321d6fb2b9a64d",
+  "actual_runtime_rows": 10,
+  "matched": 3,
+  "diverged": 7,
+  "rows": [
+    {
+      "fixture": "literal",
+      "query": "root",
+      "java_messages": [
+        "last-root"
+      ],
+      "original_messages": [
+        "first-root"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "literal",
+      "query": "root child",
+      "java_messages": [
+        "child"
+      ],
+      "original_messages": [
+        "child"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "literal",
+      "query": "root 2",
+      "java_messages": [
+        "n=2"
+      ],
+      "original_messages": [
+        "n=2"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "arguments",
+      "query": "set 1",
+      "java_messages": [
+        "new=1"
+      ],
+      "original_messages": [
+        "old=1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "arguments",
+      "query": "set 5",
+      "java_messages": [
+        "new=5"
+      ],
+      "original_messages": [
+        "old=5"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "arguments",
+      "query": "set list",
+      "java_messages": [
+        "list"
+      ],
+      "original_messages": [
+        "list"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "reference",
+      "query": "ref 1",
+      "java_messages": [
+        "last=1"
+      ],
+      "original_messages": [
+        "first=1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "reference",
+      "query": "ref -1",
+      "java_messages": [
+        "last=-1"
+      ],
+      "original_messages": [
+        "first=-1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "repeated",
+      "query": "again 0",
+      "java_messages": [
+        "message23=0"
+      ],
+      "original_messages": [
+        "message0=0"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "repeated",
+      "query": "again -1",
+      "java_messages": [
+        "message23=-1"
+      ],
+      "original_messages": [
+        "message0=-1"
+      ],
+      "original_executed": true,
+      "matched": false
+    }
+  ],
+  "scope": "Actual original Hopper emitted Rust executed with recording host; actual official Brigadier JDK executes valid source. Earliest duplicate executor incorrectly wins in original generated raw hook; unaffected literal/child paths still match. Deliberate correction to Java semantics is not original exact parity."
+}

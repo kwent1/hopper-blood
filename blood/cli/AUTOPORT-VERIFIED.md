@@ -79,3 +79,8 @@ stock built. See [source-only stock artifacts](../artifacts/autoport-mixed-phase
 The [single-click key certificate](../generator/AUTOPORT-KEY-ONCE.md) checks
 exact registered-key source/bytecode and independent if-only Rust stock grammar,
 not the legacy click-draining while profile. See the [real source-only artifacts](../artifacts/autoport-key-once/README.md).
+
+The [initializer-assigned key certificates](../generator/AUTOPORT-ASSIGNED-KEY.md)
+cover one exact stored registered mapping identity before on-tick action,
+with separate source/JVM drain and single-click variants and distinct stock
+source header/grammar. See [real source-only artifacts](../artifacts/autoport-assigned-key/README.md).

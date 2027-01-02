@@ -1,0 +1,3365 @@
+{
+  "cases": 127,
+  "positive": 7,
+  "prior_unchanged": 103,
+  "refusal_guards": 17,
+  "default_cli_replays": 127,
+  "original_capture_sha256": "b2e1c89adeadc6d961d855550cf79c1fb09028f48b556b9d345ccd09a6bc4b67",
+  "original_proper_import_sha256": "bbed976c0245a26aac657fa7eebd3443acb10e02e248385dd78a8bbaa7bb905d",
+  "original_kept_recording_model": {
+    "source_sha256": "7999f022dbfaa4d40df73136068728d8f5c62dc97cf3aca8626ef4023994fc40",
+    "recording_trace": [
+      "S:false/false",
+      "S:false/true",
+      "S:false/false",
+      "S:false/true",
+      "S:false/false",
+      "S:false/true",
+      "S:false/true",
+      "S:false/false",
+      "S:false/true"
+    ],
+    "debug_passed": true,
+    "optimized_passed": true,
+    "output": {
+      "debug": "running 1 test\ntest run ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "optimized": "running 1 test\ntest run ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+    }
+  },
+  "sdk": {
+    "horizon": {
+      "cases": 7,
+      "actual_sdk_host_typecheck": "passed",
+      "recording_rust_runtime": "passed",
+      "optimized_rust_runtime": "passed",
+      "sdk_linked_runtime": "not-run",
+      "test_output": "running 7 tests\ntest case_0::run ... ok\ntest case_1::run ... ok\ntest case_2::run ... ok\ntest case_3::run ... ok\ntest case_6::run ... ok\ntest case_5::run ... ok\ntest case_4::run ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "optimized_test_output": "running 7 tests\ntest case_2::run ... ok\ntest case_5::run ... ok\ntest case_4::run ... ok\ntest case_0::run ... ok\ntest case_1::run ... ok\ntest case_3::run ... ok\ntest case_6::run ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "sdk_manifest_sha256": "431f5da622332e2c85e92b2c5f84403da13fe3281891d066adc88cfb389b400d",
+      "host_source_sha256": "b11e9514f1701f166a5cb49e10951e565e71aedc172297ca948021bd4a186912"
+    },
+    "sunrise": {
+      "cases": 7,
+      "actual_sdk_host_typecheck": "passed",
+      "recording_rust_runtime": "passed",
+      "optimized_rust_runtime": "passed",
+      "sdk_linked_runtime": "not-run",
+      "test_output": "running 7 tests\ntest case_0::run ... ok\ntest case_1::run ... ok\ntest case_2::run ... ok\ntest case_3::run ... ok\ntest case_4::run ... ok\ntest case_5::run ... ok\ntest case_6::run ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "optimized_test_output": "running 7 tests\ntest case_0::run ... ok\ntest case_5::run ... ok\ntest case_3::run ... ok\ntest case_4::run ... ok\ntest case_6::run ... ok\ntest case_2::run ... ok\ntest case_1::run ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "sdk_manifest_sha256": "5f3d1d83c7def75c93b0ca4b77f58e46506fe066514d288c7762ea32e0327c59",
+      "host_source_sha256": "b11e9514f1701f166a5cb49e10951e565e71aedc172297ca948021bd4a186912"
+    }
+  },
+  "reused_sdk_verified_source_hashes": false,
+  "binary_sha256": {
+    "baseline": "b3d5a1ca71a5928b8c3c024981fb7583556fea3be59c0e05caf63ee097337508",
+    "baseline_backend": "539101ed13683c71bfb91aeafc87f2791996639c7993ba8e96a30131f48d54e2",
+    "backend": "a789ef75733d845243d35f7d9861d4f781669f2e5206194464c17b89c43e908b",
+    "reference": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+    "oracle": "716b6beb5ddc68560991183f778acf358226890771b33fb5eb7c54692962b8f9",
+    "front": "2afe0799672a156d20fefa9034267c39b7ec076ed13ab1e2e5a58ac4265830a3"
+  },
+  "rows": [
+    {
+      "case": "previous-effectful-getter-guard",
+      "mode": "positive",
+      "original_capture_row": null,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "beecfe56c59178df6d861cd6acb4923b47b201cfa0a3c8dd1ac561f097314190",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true",
+        "S:true"
+      ]
+    },
+    {
+      "case": "ordered-write-width-and-conditional-branches",
+      "mode": "positive",
+      "original_capture_row": null,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "0bd4b3d9cf967d6e41bd5c6a1a18bdbc85176922ae8f87c6bd9f36f8408cd78e",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "C:1/4/true",
+        "S:1/4/true",
+        "C:2/9/true",
+        "S:2/9/true",
+        "C:3/15/true",
+        "S:3/15/true",
+        "C:-2147483646/9223372034707292159/false",
+        "S:-2147483646/9223372034707292159/false",
+        "C:-2147483643/9223372032559808514/false",
+        "S:-2147483643/9223372032559808514/false",
+        "C:-2147483640/9223372030412324872/false",
+        "S:-2147483640/9223372030412324872/false",
+        "C:-2147483645/9223372034707292161/false",
+        "S:-2147483645/9223372034707292161/false",
+        "C:-2147483642/9223372032559808517/false",
+        "S:-2147483642/9223372032559808517/false",
+        "C:-2147483639/9223372030412324876/false",
+        "S:-2147483639/9223372030412324876/false"
+      ]
+    },
+    {
+      "case": "two-qualified-condition-calls",
+      "mode": "positive",
+      "original_capture_row": null,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "f81038a299b6e7d1c02bff752abff798f96750b11d0a2c140598847d15453e36",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "S:4",
+        "S:8",
+        "S:12",
+        "S:-2147483643",
+        "S:-2147483637",
+        "S:-2147483631",
+        "S:-2147483642",
+        "S:-2147483636",
+        "S:-2147483630"
+      ]
+    },
+    {
+      "case": "constant-false-after-write",
+      "mode": "positive",
+      "original_capture_row": null,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "7c2f9b391154223e74f8522123cec26ab27a42da58134fd2abf71f306fda4e81",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "S:4",
+        "S:8",
+        "S:12",
+        "S:-2147483645",
+        "S:-2147483641",
+        "S:-2147483637",
+        "S:-2147483644",
+        "S:-2147483640",
+        "S:-2147483636"
+      ]
+    },
+    {
+      "case": "repeat-arm-ordered-condition",
+      "mode": "positive",
+      "original_capture_row": null,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "5d4d2192d30c0abf487ff33c5f81057ee81bbcbfcd105f67e5b2ed47728ad64d",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        5,
+        5
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "C:4/true",
+        "S:4/true",
+        "C:7/true",
+        "S:7/true",
+        "C:10/true",
+        "S:10/true",
+        "C:-2147483647/false",
+        "S:-2147483647/false",
+        "C:-2147483645/false",
+        "S:-2147483645/false",
+        "C:-2147483643/false",
+        "S:-2147483643/false",
+        "C:-2147483646/false",
+        "S:-2147483646/false",
+        "C:-2147483644/false",
+        "S:-2147483644/false",
+        "C:-2147483642/false",
+        "S:-2147483642/false"
+      ]
+    },
+    {
+      "case": "actual-161-raw",
+      "mode": "positive",
+      "original_capture_row": 161,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "b2e1c89adeadc6d961d855550cf79c1fb09028f48b556b9d345ccd09a6bc4b67",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "S:false/false",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true"
+      ]
+    },
+    {
+      "case": "actual-161-proper-import",
+      "mode": "positive",
+      "original_capture_row": 161,
+      "baseline_exact": false,
+      "baseline_core_exact": false,
+      "source_sha256": "bbed976c0245a26aac657fa7eebd3443acb10e02e248385dd78a8bbaa7bb905d",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": [
+        "S:false/false",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true",
+        "S:false/true",
+        "S:false/false",
+        "S:false/true"
+      ]
+    },
+    {
+      "case": "qualified-write-target-and-return-unproved",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "1023c8990050e5f74e10d91aab9ac174c0cbb5006cc2bdfc2591771222e71b18",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-self-recursion",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "44c465c4681b06f768f5fdcd70e549d30af287ea2aa00991576e5301a60b61a4",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-mutual-recursion",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "94105ea39dd26585a2df8155732118b63677ee854d5b3167bd451713a646d325",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-unknown-prefix-call",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "400635c4cc7884e221f25f37c757fdf132ae55d15f2af1c307b8516751ca0660",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-short-circuit",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c17bd615a345cbfa1ba890d56f5537f1fa0b9218fd5f86cf9ee740468f8d33d8",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-value-local",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "a1ab01b46a51c9d0381261a64e267425b942d6fb4ec6aa46e083642636879cd3",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-loop-condition",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "70ed6c3634fd51cccfefd6558e2bd99dcc5c95494aacc16bf913337de227b801",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-reference-escape",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "0724b33c05ecdc26375fb55f8c94d507fc500a584db468671f703f7b27e7287e",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-overload",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "074355fd8fe415e21e771dff108fe636fcc9687b0ac6a9aa46ad3e0934238752",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-private-kept-owner",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "8ec87a92451f2c2aeee8a1f857e84e666f0c420d8164f332ecba291cbacd5a99",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-other-method-owner",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "324cbd6577e5a22813dac05243ae7b1b0ddc4621f7bb818ae9b9bbb593a1413c",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-other-receiver",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "999a9e68e51a46b432a632348419d8181309ac58f7427316099a83fa10b938e4",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-argument",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7b46167ba9fb4d01bf2dadbd09b333995b4ba868576d7b021a8b4f347ec986d4",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-partial-branch",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "e98098de5f6485c14fdf7945a154797e32e7008522a57714ba1a383aef7f5e66",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-captured-condition",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ed7602abd2e95600141c09be432800d3c61e16c2343047d1c91a1ccef17dd467",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-unknown-prefix-rhs",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "6a113f612939bd9531d963b5c7df82232e0b0159bca6f2428fab5fd860d91388",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "effect-reflective-owner",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "0f191c07250cc1131e04e0244a395b031b4dcba419b99f4750985f2095bb2e0f",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-mixed-local-overflow",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "74d9ee8c33f04776b3434bdab875f031fc0f97204046e4308cf36c136a997f1a",
+      "baseline": [
+        10,
+        10
+      ],
+      "blood": [
+        10,
+        10
+      ],
+      "rust": [
+        0,
+        10
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-eager-boolean-compounds",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "47db8de1af0989f6aa1207997845c8bc3910ef88fba0acfd32f11aa77d35ab11",
+      "baseline": [
+        9,
+        9
+      ],
+      "blood": [
+        9,
+        9
+      ],
+      "rust": [
+        0,
+        8
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-local-ternary-explicit-narrowing",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "be0a1cc91cda3516228c8d61c291a820aa695f35eb5d4c7931b7c4e1507c1ef3",
+      "baseline": [
+        8,
+        8
+      ],
+      "blood": [
+        8,
+        8
+      ],
+      "rust": [
+        1,
+        8
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-mutable-widened-local-observed-after-write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "6e1db829d30c317f5b683afb80b6713c1dd34eec48a96891ec53158bc0cfe4ec",
+      "baseline": [
+        8,
+        8
+      ],
+      "blood": [
+        8,
+        8
+      ],
+      "rust": [
+        0,
+        7
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-mixed-retained-arithmetic-and-bitwise",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "0c812e72c7e4f8693dced2fb2fd88431faf89118f3d0921e8c72ccf26be53a9c",
+      "baseline": [
+        10,
+        10
+      ],
+      "blood": [
+        10,
+        10
+      ],
+      "rust": [
+        0,
+        10
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-retained-boolean-snapshot-order",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "50ee677a6c6f07e09e805535ba8f70bc49f9d24ab9e4d54720b11d53a9a23ce8",
+      "baseline": [
+        8,
+        8
+      ],
+      "blood": [
+        8,
+        8
+      ],
+      "rust": [
+        5,
+        8
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-original-mixed-width-capture",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7d2b21afb6455b8cb5d6fb042cd0c341816e4e41da09f218f9cc3d9a852588f8",
+      "baseline": [
+        11,
+        11
+      ],
+      "blood": [
+        11,
+        11
+      ],
+      "rust": [
+        11,
+        11
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-original-constant-wrap-capture",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "0ec9809f68732ee246db2979998519743fd1198f3329ab91eb36909af43d5a8a",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-capture-owner",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "984a3f2ca758dcb64599f6ad5f5e2385999537a102489d2eb1f7c763d2e95a45",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unknown-local-value",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c45a98d5b9e04fe2695b1bf336609cc8a1d6cd79af092f5a5974d8249cf54bea",
+      "baseline": [
+        0,
+        4
+      ],
+      "blood": [
+        0,
+        4
+      ],
+      "rust": [
+        1,
+        4
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unknown-call-rhs",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7919ac7786b4a9c109d7625548c6cda36d4be4e4bdbdac543220b89814b41df6",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-illegal-implicit-narrowing",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "9bbe7c8ab8afa8994cb124ff5453ce557675f17159e1e2dfda58b3ffc8a68a2c",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-postfix-rhs-effect",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "68571690a552bac1834f23015e761909c78f47deed90a3bf92096e48cd04c763",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-state-postfix-in-declaration",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "4f784b54206a1b827a7864bb2b069860b84144b6d777a6123b61dd20a041fb63",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unknown-repeat",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "36b1ff313e9582efd3f2d1aa6cc99a7a7cfad60671c1e87fb462d6d278277386",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-repeated-mutable-scope",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "537a70d8ef001bf856fe9c2b988fb9ce24c791cf71cfa00f48a928c2111d3df4",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unknown-division",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "181874456d0f97f92126587bf606f8a2641f3f4fecf2b1db5608bc985da03cfa",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unsupported-mixed-divide-compound",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "9d96f0d689b57b58e186efefa4f804e0902462c08ca03dabc6329733db08ccfd",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        5,
+        5
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-other-method-owner",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "26b695649bbacd1c15f122abf7558aed93e12b1b2a6c7a2e2e2300321ee830d8",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-public-mutable-owner",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "688fe2872f78d07b2ef97c8eb052587149bbefbf8db5b550ca4fa61d39671d97",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-reflection-owner",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "bfc1912ed7910e180bcc8f3273624a18fc92f3a566374e8d3c8954f315d950a1",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-unknown-bool-rhs",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "921ff7c1070bdce3bc3239cdb752e907ed1f43e8f151c2f13bc9c3ae03b4df35",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-escaped-retained-use",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "de346026205e0f36e6e831d3c268c72e88de1abb0a65a69d96060955c7d0c0f5",
+      "baseline": [
+        0,
+        4
+      ],
+      "blood": [
+        0,
+        4
+      ],
+      "rust": [
+        3,
+        4
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-atomic_toggle_count_and_guard",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "a6c675a233b2ad5c2b855de8d78f719188b99a1a3f3d3da6280968fa50e93eaa",
+      "baseline": [
+        6,
+        6
+      ],
+      "blood": [
+        6,
+        6
+      ],
+      "rust": [
+        6,
+        6
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-atomic_assign_and_long_widen",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "18a27d50d62f911a1b29bb244432a3863f9df19ebc6aa4005680903c64258044",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-atomic_compound",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2e1146f12423ddc4418839bc8a4e0706b116cc13dee3ee54106ca5ad82ab2564",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-atomic_constant_fold",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "6bf94cd7d2707917174ed262ffeb916d2aab376787a37310f360a1124fab872e",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-atomic_constant_wrap",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c35a3b6605d3a8a878d3ff25a4fa8c4099137f31785563462bd2372f922e43fc",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-constant_string_and_int",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "01c96e4e25fcb7c69b4f844b2ea11d5fad9043ac628eb5d39b7c4cd6994a79e8",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-another_method_writes_field",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2ef8516b4df2d89c3b39c0f2a20ee87aacccf586f6c7c4a7a4d7ff9e89c5041b",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-unknown_nested_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "3f8768729646e8c0f0c7c69a84d737703e9d79b3fba65e37a3f9a5c613498280",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-unknown_guard_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "474d359874f75d8a0ae7c4fb83500b2b1b84fc145afc4aa7ca58bb1ce22b60aa",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-never_mutable_field",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "9aa7bb546cb6ba7ba8c28b32aba8f2c42e9f6c8b390b42aa7f1c33ac44f61bef",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-reflection_field_access",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "5c7dbae12ab4bc35feb7acb69c4ff6e80ff362739faae451b888bd70008ca9ca",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-nonliteral_initializer",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "adefa4e14e4abb6fea08b52c76a44648474937fd518ee4677afbbf3906e132f3",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-instance_field_ambiguous",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "81088a07b15902daba13c4fb3ff2a1e7d5eb8ed5d893528dfff3fc33eb2e900c",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-local_shadow",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "90102560a5250a41b39de828eec34f3dc91405c7c4dc1c4dba710f54bcdec573",
+      "baseline": [
+        2,
+        2
+      ],
+      "blood": [
+        2,
+        2
+      ],
+      "rust": [
+        2,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-strict_local_decrement_loop",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "bf20d178b52f433c46f4ef00781e4fa545bb8f7307347d6126ec9f0c0640de12",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-strict_local_increment_loop",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "35976bf9e761fe9619583fda5a2430b15b95e2c07a7112a5871e93d9002b0de9",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-unknown_loop_remains_java",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "d608eed7607230d8c5e682006c785347791938e59238929dcdf7fa9fe35af9d2",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-local_numeric_comparison",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2ea5c0732b9e24c294556c8083fb5bf794b197a118a3800bf4de9e8420da07bd",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_and_list_local_mutations",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "dc39e64fa7b74aff790c03f5e3b4e3075b64969762be6c9e81fbd7d86893e07a",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_read_and_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "60985469471c1f23906f911bed2089ad52d758471fae4cfc922ebc0dd50d7ff9",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_length",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "3d8eb6d01db5e763a854fe31eb8831c628ba53e1728b893641bbe7d906350d78",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-list_add_and_empty",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "52913523d2bf4ef62385544dc591c0712b0126b44ad2a603dec45320b54706a2",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-list_add_and_size",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "9222e0077717b7b9b3b0942e8c1a0d2563b568e202920182aa4fa25e779cf2e5",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_alias_escape",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "b124bf6b2adaf53f9146a5f2639f61f281873725f0751d7b1d5d407d0f07a187",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        2,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_dynamic_index",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "314e628244d42aadf0ba107752f87ec389005a2b1d3b2bebb954579bc448f8e3",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-array_out_of_bounds",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "48dbe6b94918a625073399ec35a663a9586a9b33f8d3ba4008553dec6fda2437",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        2,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-list_escape",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "d8ace30304479c4ece1561660cdf1cad991619a535e306a23ea887f6459dd0d0",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        2,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-list_return_in_lambda",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "f1d62b9ea72159d0e029524e88c61491930d1c2a7a8515b2f90b88d268576b8f",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-state-list_unknown_implementation",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ea30ab819e726231f5c50f849aaaa9a2b84bc3d0041e96389b8df0b818a46a2a",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-private_with_other_class",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "949d4f0eb50548471e5c0ca11a5d18a95af124b2d44afc41da03205a178937f0",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-shared_two_ticks",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "27cd6df0afb305485c63a1cee640d1d25e8d27b188aa719eef0fd40a4a1f90b2",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-shared_readonly_second_tick",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "63a7bf3e003b2ad0bf401b61f9649c6fc7db4098f957ec196cc2b407f40a9268",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-qualified_package_state",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "725762e0219358747058a660b82b70ef73ec4553835e296d05d2ea470121b4fc",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-static_import_package_state",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "e4db01f559b689d873ac9d8787798e64c779ea5297819bf32e2899f485639dbb",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-qualified_public_constant",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "77e2367747fc31cc4de5ddc05daa59418994dd0bde4c542234b1556669218be7",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-static_import_public_constant",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "704bda182fe71c22ee58b5a342ba7bc53ac88391e7db9b3e3dcb08edfa5e2a53",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-cross_file_qualified_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "65ef57ff8f4a5b7b0cff259b534831b326fd9d8ec503d9bbf5798b93486207bd",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-cross_file_static_import_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "d35cd01f09e14554bfd5dd9a76083c7e32ee9f278e1e60259dcb5178f131cf73",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-cross_file_wildcard_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "4f266379fb299f6b5bc440953c3957420834c01134122165d2e283a807963e22",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-cross_file_instance_style_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "f2f7a94c5ef918e7b5f0b2de73f3d6d9b1e5f4b6c757a97de9e52ca0760c2521",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-transaction_across_two_ticks",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2dea1e9efa4788819d3ebd713f8a8c89b577a1682b5bac09acad3250bebd51f2",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-singleton_instance",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "e1eb3798f5e5dcdeb59c1beac5a84a355b87b748e97e786d00225e8cb78e940c",
+      "baseline": [
+        2,
+        2
+      ],
+      "blood": [
+        2,
+        2
+      ],
+      "rust": [
+        2,
+        2
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-singleton_constructed_elsewhere",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "fceaf348cfd9a835cf4a6f8badcd59abec17b11ff2dd30ad05fd34f1eae88158",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-duplicate_and_ID_names",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ee38e29ce6082fdd82b14a49192e51c3f94f71e36cf7d1a654d6495f6394568b",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-logger_literal",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7dc08d78ef0a9e6acd101f77c953d917ea17f5bcaaf131445783158da033e73f",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-reflection_other_file",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "052c486e9faba9adcb6cb7dc9aa43a112fbd31479ee05a1f8282f61e66c65f25",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-unreachable_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "b2f58754e7287b78ce22da24228b91f227dfdc414b6a2e8006c23b089cb30c7f",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-mutable_class_not_initializer",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "34c754aef544a7b2e8020d3fcdce52a8fc2972ca915bf598281ca4c1b3e9f237",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-private_ref_multi_file",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "f804f16e2122dd2b563d9291927dc4a5a1657195bc9f933904310d983a627bdc",
+      "baseline": [
+        1,
+        1
+      ],
+      "blood": [
+        1,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-public_mutable_not_admitted",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "a6a6af1fbda1d60f3f84fb08b7f1a4fe16cffc800794e61e71a62c6b078a7b9b",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-prior-own-incomplete_lexical_source",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "fe9966465678ac16d01ae0938fc8df9bb667ff538b09a32a83103715cbcfbd70",
+      "baseline": [
+        0,
+        1
+      ],
+      "blood": [
+        0,
+        1
+      ],
+      "rust": [
+        1,
+        1
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-positive-retained-widened-return-rhs",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "e3d35b10734dcc92c987585e2563afa98da61a66275c5f646eabab2d860f1375",
+      "baseline": [
+        5,
+        5
+      ],
+      "blood": [
+        5,
+        5
+      ],
+      "rust": [
+        5,
+        5
+      ],
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-positive-literal-long-argument-and-fresh-field-read",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2c9a9dd1ba76efe02816c29d331f0e45d22990a21dde49178b18ab3753289d93",
+      "baseline": [
+        5,
+        5
+      ],
+      "blood": [
+        5,
+        5
+      ],
+      "rust": [
+        5,
+        5
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-positive-literal-boolean-argument-and-zero-arg-return",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "392161d9a89f9dca31e6878a4270ec5e1fa4fd66415bcb87ad0ccb0c1fa1a9ab",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-positive-literal-overflow-and-read-after-store",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "010bed8026c473c37b2271fa746fd7774ad7306d5e034c5e13354ebe51433ceb",
+      "baseline": [
+        4,
+        4
+      ],
+      "blood": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-unbraced-else-owner-boundary",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "735a8db456cf7037ade9e9417b3e4fad89f0ccbfad730f8e753d89fe8e322c96",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-overloaded-name",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "3c2a5285fa1ff4baa95b471856bfce8d1555c95263d898139c6affc99b9035f6",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-method-reference-escape",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "f974b12ac6a5facf1d612938a0cfbe968610102988564a5bb8ab811cec8983be",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-unknown-receiver",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "48d39dd5cc25dd4519ea40f2ef087d6033d10de7f38b4a1952ce9f17ec82fc4c",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-other-method-writes-owner",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "208e02abe40db42e94ac440c873b4cfd03586cb2beff2c50065559f00731cea9",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-mutual-recursion",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "e5b2c3dfb6ce3b444e44592befbc84c5f84b7f8bfd3ffe648cec550c5bf83d82",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-unknown-argument",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c2e283e3da59af3784e8d07622e233da0abe1a79f5ad619d4754f40a0c538112",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-nonliteral-local-argument",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "354d7b4bbd77840db171168b46ec0872bb8f0b9c957b6de8fd5d2473d9dd69b8",
+      "baseline": [
+        0,
+        3
+      ],
+      "blood": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-reflection-escape",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "37dbaaa84e113bfbdc10f652855281b12b3c2b5d980411400f97d10d25d2d54d",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "original_core_differences": [
+        "hooks"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-private-mutable-kept-boundary",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "5a687046b41b218eb710cb8b60470e6b5ff67d0d11db1c6df798ca9c56be9b18",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-public-getter-open",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c324aa8d5ced2c05f800c3f003f48bbadeb81930a1506a424ff6635e4ac4d5d7",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-external-caller",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7e63c2e1017ede6553341badd6ce5c21c61abbc9b42386ab6c0e8d1c8714b3dc",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-guard-subclass-dynamic-dispatch",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "b4efa0695da79b641d1cefe5226e3ebcf0c9520d232c2e379979e234051b7ed5",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-157-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "4bafb310948dc4092b85049548d75025c3be4b5f5e89cfb74d04660ed0766891",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-157-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "7155d82b7ab25bde59c6fb7a1a9502be16e7a766c8244f874333eb1c96a8417a",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-158-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "d66f6dce88b7450b47fd07bc208a37f9a0cba7906a9bec69df73e0b3dad74f85",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-158-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "5a2235bb81d00c985de61c52e2c5dd94f4d13768a416575e6ca6d1d75c59d9e3",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-159-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "2327b25e6c19cb86c78f388e4e8356f72d294bd7df1cf8b4993e38a26341b9a6",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-159-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ee479be4362dc843e1cfb8c987691a632a52d4fd5a52296a6049bc4ac545eb9d",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-160-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "9aae775d2aff68eaa46e1fb3c452c54aa91ef3f99f64674fec833e40b56b932b",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-160-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c8b55047fb1ae063c030dbfa7170a93383f4ffec394878e7a87fd89dd2ad4ab7",
+      "baseline": [
+        3,
+        3
+      ],
+      "blood": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-162-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "c4ebc1eef8b53e25cdcdca685e8db8b6a111eb9257557aa601febe5d323cd1cd",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-162-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "1d2fae126c13298ab53c09c59b2f3dffbceec79eea726e29622a6c10ebe596e2",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-163-raw",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ad3e47174a288910b6352d8581a73a53f6a2f09d0fe2cfdb0312ed6213b357c9",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    },
+    {
+      "case": "previous-getter-original-163-proper",
+      "mode": "prior",
+      "original_capture_row": null,
+      "baseline_exact": true,
+      "baseline_core_exact": true,
+      "source_sha256": "ed74ef66ab9daaab58e858f4310fd9d1dd7753067df0140ed855f7a42b6421d5",
+      "baseline": [
+        0,
+        2
+      ],
+      "blood": [
+        0,
+        2
+      ],
+      "rust": [
+        1,
+        2
+      ],
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "java_rust_expected_trace": null
+    }
+  ]
+}

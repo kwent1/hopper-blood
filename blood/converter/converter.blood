@@ -728,6 +728,7 @@ priv fn statement(s:str,ts:Vec<Token>,a:u64,b:u64,ctx:Context,depth:u64,tail:boo
         todo(mut out,raw(s,ts,a,b));out.unsafe_flow=!local_recovery_non_escape(ts,a,b,ctx);return out
     }
     if depth<=64&&first=="if"&&t(ts,a+1)=="("{
+        if retained_effect_if(s,ts,a,b,ctx,depth,tail) is .Some(proved){return proved}
         let close=ts[a+1].pair
         let start=close+1
         let condition:Option<str>=if close<b&&start<b{if first=="if"&&state_update_condition(ts,a+2,close,ctx) is .Some(value){Option.Some(value)}else{cond(ts,a+2,close,ctx)}}else{.None}

@@ -1,0 +1,73 @@
+namespace hopper.native_converter
+
+priv fn config_write_source(body:str="",init:str="config=ModConfig.get();")->str{
+    let default_body="if(config.hideCrosshair){config.hideCrosshair=false;} config.hud.shown=!config.hud.shown; ModConfig.save();"
+    config_screen_main(if body==""{default_body}else{body.clone()},init)
+}
+test "Native retained configuration writes prove registered slot root nested and terminal save paths"{
+    provide {java_ast.ParserC}{
+        let bodies=[
+            ("if(config.hideCrosshair){config.hideCrosshair=false;} config.hud.shown=!config.hud.shown; ModConfig.save();","config=ModConfig.get();",4u64),
+            ("if(Main.config.hideCrosshair){Main.config.hideCrosshair=false;} Main.config.hud.shown=!Main.config.hud.shown; ModConfig.save();","config=ModConfig.get();",4u64),
+            ("config.hideCrosshair=true; ModConfig.save();","config=ModConfig.get();",2u64),
+            ("if(client.player==null)return; if(config.hideCrosshair){config.hideCrosshair=false;} config.hud.shown=!config.hud.shown; ModConfig.save();","config=ModConfig.get();",6u64),
+            ("if(config.hideCrosshair)return; config.hud.shown = true; ModConfig.save();","config=ModConfig.get();",4u64),
+            ("if(config.hideCrosshair){config.hud.shown=true;ModConfig.save();}","config=ModConfig.get();",3u64),
+            ("ModConfig.get().hud.shown=!ModConfig.get().hud.shown; ModConfig.save();","config=ModConfig.get();",2u64),
+            ("ModConfig.get().hud.shown=!ModConfig.get().hud.shown; ModConfig.save();","",2u64)
+        ]
+        for (body,init,count) in bodies{
+            let files=config_alias_files(config_write_source(body,init))
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let ps=semantic.config_write_proofs(g)
+            assert ps.len()==1u64
+            assert ps[0].body.statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==5u64&&!c.complete
+            let h=(c.hooks.get_cloned("client_tick_post")??[])[0].lines
+            let sun=(c.sunrise.get_cloned("client_tick_post")??[])[0].lines
+            assert h==ps[0].body.horizon&&sun==ps[0].body.sunrise
+            for line in h{assert !line.contains("TODO")}
+            for line in sun{assert !line.contains("host.set_setting")&&!line.contains("host.setting_bool")}
+        }
+    }
+}
+test "Native retained config write graph refuses unproved aliases unpersisted mutations and unrelated effects"{
+    provide {java_ast.ParserC}{
+        let m=config_write_source();let cfg=config_alias_config()
+        for fs in [
+            config_alias_files(config_write_source("config.hud.shown=true;")),
+            config_alias_files(config_write_source("config.hud.shown=true; if(config.hideCrosshair)return; ModConfig.save();")),
+            config_alias_files(config_write_source("if(config.hideCrosshair){config.hud.shown=true;} ModConfig.save();")),
+            config_alias_files(config_write_source("if(config.hideCrosshair){config.hud.shown=true;ModConfig.save();} config.hud.shown=false;")),
+            config_alias_files(config_write_source("config.hud.shown=true; ModConfig.save(); ModConfig.save();")),
+            config_alias_files(config_write_source("config.hud.shown=true; ModConfig.save(); foreign();")),
+            config_alias_files(config_write_source("config.hud.shown=true; foreign(); ModConfig.save();")),
+            config_alias_files(config_write_source("config.hud.shown=other(); ModConfig.save();")),
+            config_alias_files(config_write_source("config.secret=true; ModConfig.save();")),
+            config_alias_files(config_write_source("config.size=7; ModConfig.save();")),
+            config_alias_files(config_write_source("config.mode=ModConfig.Mode.LEFT; ModConfig.save();")),
+            config_alias_files(config_write_source("config.hud=new ModConfig.Hud(); ModConfig.save();")),
+            config_alias_files(config_write_source("config=new ModConfig(); config.hud.shown=true; ModConfig.save();")),
+            config_alias_files(config_write_source("foreignConfig.hud.shown=true; ModConfig.save();")),
+            config_alias_files(config_write_source("if(config.hideCrosshair){config.hud.shown=true;}else{config.hud.shown=false;} ModConfig.save();")),
+            config_alias_files(config_write_source("config.hud.shown=true; ModConfig.save();","")),
+            config_alias_files(m.replace("config=ModConfig.get();","return config=ModConfig.get();")),
+            config_alias_files(m.replace("ClientTickEvents.END_CLIENT_TICK.register(client ->","return ClientTickEvents.END_CLIENT_TICK.register(client ->")),
+            config_alias_files(m.replace("config=ModConfig.get();","config=new ModConfig();")),
+            config_alias_files(m.replace("config=ModConfig.get();","config=ModConfig.get();config=ModConfig.get();")),
+            config_alias_files(m.replace("private static ModConfig config;","private static volatile ModConfig config;")),
+            config_alias_files(m.replace("GsonConfigSerializer::new","CustomSerializer::new")),
+            config_alias_files(m.replace("import me.shedaniel.autoconfig.AutoConfig;","import fake.AutoConfig;")),
+            config_alias_files(m,cfg.replace("public Hud hud=new Hud();","public Hud hud=null;")),
+            config_alias_files(m,cfg.replace("AutoConfig.getConfigHolder(ModConfig.class).save();","foreign();AutoConfig.getConfigHolder(ModConfig.class).save();")),
+            config_alias_files(m,cfg.replace("public boolean shown;","private boolean shown;"))
+        ]{
+            let req=converter.ParsedRequest{files:fs.clone()}
+            let legacy=converter.convert(fs);let enc=std.json.encode(legacy);let cache=NativeSourceCache{}
+            assert std.json.encode(augment_config_write_hooks_cached(legacy,req,mut cache))==enc
+        }
+    }
+}

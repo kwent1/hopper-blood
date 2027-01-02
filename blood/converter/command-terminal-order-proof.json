@@ -8,7 +8,11 @@
   "original_valid_runtime_checks": 14,
   "actual_sdk_parser": {
     "executed": false,
-    "reason": "Actual SDK command parser execution pending. Exact crate build first required official separate allocator patches; patched Horizon horizon-world codegen with external full debug was terminated SIGKILL. Retrying exact pinned source with one job, no debug info and nonincremental profile. No target-parser parity claim."
+    "reason": "Actual SDK command parser execution unverified. Horizon horizon-world rustc SIGKILL on full-debug and bounded one-job debug=0 retries with official allocator patch. Independent Sunrise retry interrupted at dependency build under severe host memory pressure; no executable produced. No parser semantic result.",
+    "horizon_build": "blocked: horizon-world rustc SIGKILL even on bounded low-memory retry",
+    "sunrise_build": "bounded independent one-job debug=0 nonincremental retry interrupted (status 130) while dependencies built to release memory pressure for production integration; executable not produced",
+    "horizon_retry_command": "CARGO_BUILD_JOBS=1 cargo build --offline --quiet; independent official Horizon allocator path patch; [profile.dev] debug=0, incremental=false, codegen-units=256",
+    "horizon_retry_error": "could not compile horizon-world (lib): rustc (signal: 9, SIGKILL: kill); Cargo status 101"
   },
   "parser_inputs": [
     {

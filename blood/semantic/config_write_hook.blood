@@ -1,0 +1,160 @@
+namespace semantic
+
+// Retained static configuration fields are not ordinary mutable game
+// aliases. Bind each read/write to the actual registered root and single
+// owned nested settings object; a save is consumed only on paths with a
+// proved write. No unknown or externally visible save effects are erased.
+pub struct ConfigWriteProof{
+    pub body:ConfigAliasProof,pub extras:Vec<ConfigReadExtra>,pub prefix:Vec<str>,pub prefix_count:u64
+}
+priv struct ConfigWriteInstaller{
+    owner:u64,slot:Option<u64>=.None,left:Option<Ref>=.None,right:Option<Ref>=.None,callback:Listener
+}
+priv struct ConfigWriteLine{left:Ref,line:str}
+priv fn cwrite_installer(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route:Route)->Option<ConfigWriteInstaller>{
+    if ast_kind(g.files,ast_parent(g.files,route.node)?)!="expression_statement"{return .None}
+    if cr_install(g,root,schema,route) is .Some(p){
+        return .Some(ConfigWriteInstaller{owner:p.owner,slot:.Some(p.slot),left:.Some(p.left),right:.Some(p.right),callback:p.callback.clone()})
+    }
+    let reg=cr_registered(g,root,schema,route,2u64)?
+    .Some(ConfigWriteInstaller{owner:reg.owner,callback:reg.callback.clone()})
+}
+priv fn cwrite_line(g:SemanticGraph,s:Ref,ctx:ConfigReadFrame)->Option<ConfigWriteLine>{
+    if ast_kind(g.files,s)!="expression_statement"{return .None}
+    let ns=ast_named(g.files,s)
+    if ns.len()!=1||ast_kind(g.files,ns[0])!="assignment_expression"||named(g,ns[0],"operator")!="="{return .None}
+    let left=ast_field(g.files,ns[0],"left")?
+    // A read may use the standard getter, but a write requires an actual
+    // resolved public source option field, never a getter result or alias.
+    if ast_kind(g.files,left)!="field_access"{return .None}
+    let id=resolved_field(g,left)?
+    if cr_field(g,left,ctx)!=.Some(id){return .None}
+    let option:Option<ConfigAliasOption>=.None
+    for p in ctx.schema.options{if p.field==id{option=.Some(p.clone())}}
+    let p=option?
+    let right=ca_unwrap(g,ast_field(g.files,ns[0],"right")?)
+    let kind=ast_kind(g.files,right)
+    let value=if one_of(["true","false"],kind){kind}else{cr_bool(g,right,ctx)?}
+    let text=if value=="true"||value=="false"{"\"$value\""}else{"if $value { \"true\" } else { \"false\" }"}
+    .Some(ConfigWriteLine{left,line:"host.set_setting(ID, \"${p.key}\", $text);"})
+}
+priv fn cwrite_save(g:SemanticGraph,s:Ref,schema:ConfigOwnedSchema)->bool{
+    if ast_kind(g.files,s)!="expression_statement"{return false}
+    let ns=ast_named(g.files,s)
+    ns.len()==1&&ca_static_call(g,ns[0],schema.save)
+}
+priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteInstaller,writes:Vec<Ref>)->bool{
+    let init_writes=0u64;let actual_writes=0u64
+    for u in collect_field_uses(g){
+        let f=g.fields[u.field]
+        if f.owner==inst.owner{
+            if inst.slot!=.Some(u.field){return false}
+            if inst.left==.Some(u.at)&&u.access=="write"{init_writes+=1;continue}
+            if u.access!="read"||!node_inside(g,u.at,inst.callback.body){return false}
+        }else if f.owner==schema.root||f.owner==schema.hud.id{
+            if node_inside(g,u.at,inst.callback.body){
+                if u.access=="write"{
+                    if !writes.contains(u.at){return false}
+                    actual_writes+=1;continue
+                }
+                if one_of(["read","possible_receiver_effect"],u.access){continue}
+                return false
+            }
+            if f.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+            return false
+        }
+    }
+    if (inst.slot is .Some(_)&&init_writes!=1u64)||(inst.slot is .None&&init_writes!=0u64)||actual_writes!=writes.len(){return false}
+    let saves=0u64
+    for call in collect_calls(g){
+        if call.method==.Some(schema.get)&&inst.right!=.Some(call.at)&&!node_inside(g,call.at,inst.callback.body){return false}
+        if call.method==.Some(schema.save){
+            if !node_inside(g,call.at,inst.callback.body){return false}
+            saves+=1
+        }
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+    }
+    saves==1u64
+}
+priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigWriteProof>{
+    let schema=ca_schema(g,root)?
+    let inst=cwrite_installer(g,root,schema,route)?
+    let cb=inst.callback.clone();let extras=cr_extras(g,schema)?
+    // An uninitialized slot cannot match a real field ID. Registration-only
+    // mode can therefore use only the exact standard holder/getter route.
+    let ctx=ConfigReadFrame{schema:schema.clone(),owner:inst.owner,slot:inst.slot??g.fields.len(),extras:extras.clone()}
+    let body=ast_named(g.files,cb.body)
+    if body.len()==0||body.len()>32{return .None}
+    let prefix:Vec<str>=[];let prefix_count=0u64;let start=0u64
+    let first=body[0]
+    if ast_kind(g.files,first)=="if_statement"&&ast_field(g.files,first,"alternative") is .None{
+        if ast_field(g.files,first,"condition") is .Some(c)&&condition(g,c,cb.env)==.Some("host.local_player().is_none()"){
+            if !simple_return(g,ast_field(g.files,first,"consequence")?){return .None}
+            prefix.push("if host.local_player().is_none() {");prefix.push("    return;");prefix.push("}")
+            prefix_count=2;start=1
+        }
+    }
+    if start>=body.len(){return .None}
+    let horizon=prefix.clone();let sunrise=prefix.clone()
+    let source:Vec<str>=[];let barriers:Vec<str>=[]
+    let writes:Vec<Ref>=[];let count=prefix_count
+    let unconditional=false;let saved=false
+    for i in start..body.len(){
+        let s=body[i];let last=i+1==body.len()
+        source.push(ast_text(g.files,s))
+        for l in prefix_todo(ast_text(g.files,s)){sunrise.push(l.clone())}
+        if cwrite_save(g,s,schema){
+            if !last||!unconditional||writes.len()==0||saved{return .None}
+            count+=1;saved=true;continue
+        }
+        if ast_kind(g.files,s)=="if_statement"{
+            if ast_field(g.files,s,"alternative") is .Some(_){return .None}
+            let cond=cr_bool(g,ast_field(g.files,s,"condition")?,ctx)?
+            let branch=ast_field(g.files,s,"consequence")?
+            if simple_return(g,branch){
+                // Returning after a mutation could omit its Java save.
+                // Never reorder or persist such a source path.
+                if last||writes.len()!=0||saved{return .None}
+                horizon.push("if $cond {");horizon.push("    return;");horizon.push("}")
+                count+=2;barriers.push(no_space(std.text.join(source,"")));continue
+            }
+            let ss:Vec<Ref>=if ast_kind(g.files,branch)=="block"{ast_named(g.files,branch)}else{[branch]}
+            if ss.len()==0||ss.len()>2{return .None}
+            let w=cwrite_line(g,ss[0],ctx)?
+            if ss.len()==2{
+                // An isolated branch can save precisely the branch write.
+                // There must be no earlier write or later callback action.
+                if !last||writes.len()!=0||!cwrite_save(g,ss[1],schema){return .None}
+                saved=true;count+=1
+            }else if last{return .None}
+            writes.push(w.left)
+            horizon.push("if $cond {");horizon.push("    ${w.line}");horizon.push("}")
+            count+=2
+            if !last{barriers.push(no_space(std.text.join(source,"")))}
+            continue
+        }
+        if last||saved{return .None}
+        let w=cwrite_line(g,s,ctx)?
+        horizon.push(w.line.clone());writes.push(w.left);count+=1;unconditional=true
+    }
+    if !saved||writes.len()==0||!cwrite_uses(g,schema,inst,writes){return .None}
+    let p=ConfigAliasProof{file:g.files[cb.body.file].path.clone(),hook:route.hook.clone(),source,barriers,horizon,sunrise,
+        options:schema.options.clone(),root:root.name.clone(),statements:count}
+    .Some(ConfigWriteProof{body:p,extras,prefix,prefix_count})
+}
+pub fn config_write_proofs(g:SemanticGraph)->Vec<ConfigWriteProof>{
+    let out:Vec<ConfigWriteProof>=[]
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<3u64||g.classes.len()>5u64{return out}
+    for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ClientTickEvents"],c.name){return out}}
+    for f in 0..g.files.len(){
+        for n in 0..g.files[f].nodes.len(){
+            let r=Ref{file:f,node:n}
+            if registry_kind(g,r)!="tick"{continue}
+            let .Some(route)=route_of(g,r,"tick") else{continue}
+            if ast_kind(g.files,route.listener)!="lambda_expression"{continue}
+            for c in g.classes{if cwrite_proof(g,c,route) is .Some(p){out.push(p)}}
+        }
+    }
+    out
+}

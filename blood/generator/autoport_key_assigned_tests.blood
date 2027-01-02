@@ -1,0 +1,21 @@
+namespace generator
+test "initializer-assigned strict key lexical and independent AST node ids cover both drain and single click" {
+    provide {java_ast.ParserC} {
+        let path="src/main/java/demo/Main.java"
+        let old=key_java("OPEN","key.moddemo.open","KEY_O","client.player.sendSystemMessage(Component.literal(\"Click\"));")
+        let text=old.replace("private static final KeyMapping OPEN = new KeyMapping(\"key.moddemo.open\", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, KeyMapping.Category.MISC);","private static KeyMapping OPEN;").replace("KeyMappingHelper.registerKeyMapping(OPEN);","OPEN = KeyMappingHelper.registerKeyMapping(new KeyMapping(\"key.moddemo.open\", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, KeyMapping.Category.MISC));")
+        for once in [false,true] {
+            let source=if once{text.replace("while (","if (")}else{text.clone()}
+            let c=certify_java_source(path,source,false,once,true)?
+            assert c.assigned_key&&c.single_click==once&&c.messages==["Click"]
+            assert (try certify_java_source(path,source,false,once)) is .Err
+            let .Some(nodes)=check_native_ast(c,source)? else{assert false;return}
+            let (decl,reg)=nodes;assert reg>decl
+            let converted=converter.convert([converter.JavaFile{path:path.clone(),text:source.clone()}])
+            let .Ok(graph)=semantic.emit_sources_for_game([java_ast.SourceFile{path:path.clone(),text:source.clone()}],"26.4.1") else{assert false;return}
+            let a=verified_semantic_lines(graph,converted,c,autoport_target("horizon")?,.Some((decl,reg)))?
+            let flow=if once{"if"}else{"while"}
+            assert a[3]=="$flow host.consume_click(ID, \"open\") {"
+        }
+    }
+}

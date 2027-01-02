@@ -35,15 +35,15 @@ test "retained getter typed width exact owner and repeated source evaluation"{
     let lines=std.text.join(tick_lines(c),"\n")
     assert lines.contains("TICKS.load(Relaxed)")&&lines.contains("wrapping_add")
 }
-test "retained getter actual original effectful recursive unknown device guards"{
-    for cond in ["both()","loops()","twice(client.fps())"]{
+test "retained getter actual original recursive unknown device guards"{
+    for cond in ["loops()","twice(client.fps())"]{
         let c=retained_getter_capture(cond,true)
         assert c.converted==0u64&&c.variables.len()==0u64
     }
 }
 test "retained getter refuses overload escapes dynamic dispatch and unproved writes"{
     for (members,code) in [
-        ("static boolean on;static boolean get(){on=true;return on;}","if(get())return;on=!on;"),
+        ("static boolean on;static boolean get(){on=true;return on;}","boolean x=get();if(x)return;on=!on;"),
         ("static boolean on;static boolean get(){return on;}static boolean get(int n){return true;}","if(get())return;on=!on;"),
         ("static boolean on;static boolean get(){return on;}void leak(){other.run(Main::get);}","if(get())return;on=!on;"),
         ("static boolean on;boolean get(){return on;}","if(other.get())return;on=!on;"),

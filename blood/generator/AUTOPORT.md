@@ -166,3 +166,9 @@ The [single-click key certificate](AUTOPORT-KEY-ONCE.md) additionally preserves
 registered keyboard `if (KEY.consumeClick())` (at most one pending click per tick),
 separate from the existing while/drain certificate. Exact original JVM, source,
 key identity, target mapping and stock grammar control admission.
+
+The [initializer-assigned key profiles](AUTOPORT-ASSIGNED-KEY.md) certify the
+common official Fabric pattern storing the returned registered mapping into
+one private static field before callback installation. Distinct drain and
+single-click cases use independent exact source/JVM/field-use verification,
+and matching target native key registration/consumption stock grammar.

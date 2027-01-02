@@ -1,0 +1,15 @@
+namespace hopper.cli
+test "initializer assigned key stock certificate requires distinct header and exact click control" {
+    for t in ["horizon","sunrise"]{
+        let p=fixture_pin(t);let old=example_key_code(p,"demo","open")
+        let assigned=old.replace("Java client-tick source","Java initializer-assigned key source")
+        let once=assigned.replace("while host.","if host.")
+        assert stock_key_body_certified(assigned,p,4u64,"demo",false,true)&&stock_key_body_certified(once,p,4u64,"demo",true,true)
+        assert !stock_key_body_certified(old,p,4u64,"demo",false,true)&&!stock_key_body_certified(assigned,p,4u64,"demo")
+        assert !stock_key_body_certified(assigned,p,4u64,"demo",true,true)&&!stock_key_body_certified(once,p,4u64,"demo",false,true)
+        let c=fixture_cert(p);c.certification="strict_fabric_initializer_assigned_key_drain_literal_chat_v1";c.converter_statements=4u64;c.converter_converted=4u64
+        assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.certification="strict_fabric_initializer_assigned_key_single_click_literal_chat_v1";assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.converter_statements=20u64;c.converter_converted=20u64;assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+    }
+}

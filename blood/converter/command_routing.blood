@@ -61,7 +61,7 @@ priv fn command_blocked(ts:Vec<Token>,found:Vec<Usage>,typed:Vec<bool>)->(Vec<bo
         // Rich actions and direct method references depend on an actual
         // parsed invocation. Never silently expose them via the legacy raw
         // matcher when their complete root cannot use the typed route.
-        let executable=if actions(ts,u) is .Some(action){!action.typed_route||typed[index]}else{false}
+        let executable=if actions(ts,u) is .Some(action){(!action.typed_route&&u.superseded==0u64)||typed[index]}else{false}
         ready.push(executable)
         blocked.push(command_has_quoted(u.parts)||text&&!plain||!executable)
         sunrise.push(false)

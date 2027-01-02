@@ -1,0 +1,794 @@
+{
+  "base": "wave15",
+  "converter_sha256": "a789ef75733d845243d35f7d9861d4f781669f2e5206194464c17b89c43e908b",
+  "prior_sha256": "539101ed13683c71bfb91aeafc87f2791996639c7993ba8e96a30131f48d54e2",
+  "original_sha256": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+  "actual_brigadier_queries": 44,
+  "horizon_native_runtime_checks": 52,
+  "sunrise_native_runtime_checks": 48,
+  "sunrise_uppercase_omission_checks": 4,
+  "original_valid_projection_results": [
+    {
+      "fixture": "literal",
+      "query": "root",
+      "java_messages": [
+        "last-root"
+      ],
+      "original_messages": [
+        "first-root"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "literal",
+      "query": "root child",
+      "java_messages": [
+        "child"
+      ],
+      "original_messages": [
+        "child"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "literal",
+      "query": "root 2",
+      "java_messages": [
+        "n=2"
+      ],
+      "original_messages": [
+        "n=2"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "arguments",
+      "query": "set 1",
+      "java_messages": [
+        "new=1"
+      ],
+      "original_messages": [
+        "old=1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "arguments",
+      "query": "set 5",
+      "java_messages": [
+        "new=5"
+      ],
+      "original_messages": [
+        "old=5"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "arguments",
+      "query": "set list",
+      "java_messages": [
+        "list"
+      ],
+      "original_messages": [
+        "list"
+      ],
+      "original_executed": true,
+      "matched": true
+    },
+    {
+      "fixture": "reference",
+      "query": "ref 1",
+      "java_messages": [
+        "last=1"
+      ],
+      "original_messages": [
+        "first=1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "reference",
+      "query": "ref -1",
+      "java_messages": [
+        "last=-1"
+      ],
+      "original_messages": [
+        "first=-1"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "repeated",
+      "query": "again 0",
+      "java_messages": [
+        "message23=0"
+      ],
+      "original_messages": [
+        "message0=0"
+      ],
+      "original_executed": true,
+      "matched": false
+    },
+    {
+      "fixture": "repeated",
+      "query": "again -1",
+      "java_messages": [
+        "message23=-1"
+      ],
+      "original_messages": [
+        "message0=-1"
+      ],
+      "original_executed": true,
+      "matched": false
+    }
+  ],
+  "original_matched": 3,
+  "original_diverged": 7,
+  "fixtures": {
+    "literal": {
+      "native": [
+        12,
+        12
+      ],
+      "prior": [
+        6,
+        8
+      ],
+      "original": [
+        12,
+        12
+      ],
+      "horizon_registration": "// Java: 1 earlier identical path registration(s) overwritten; final executor only.\nevent.commands.push(Command::new(\"root\"));\nevent.commands.push(Command::new(\"root child\"));\nevent.commands.push(Command::new(\"root <n:integer>\"));",
+      "java_queries": [
+        {
+          "input": "root",
+          "ok": true,
+          "literals": [
+            "root"
+          ],
+          "args": [],
+          "messages": [
+            "last-root"
+          ]
+        },
+        {
+          "input": "root child",
+          "ok": true,
+          "literals": [
+            "root",
+            "child"
+          ],
+          "args": [],
+          "messages": [
+            "child"
+          ]
+        },
+        {
+          "input": "root 2",
+          "ok": true,
+          "literals": [
+            "root"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2"
+            ]
+          ],
+          "messages": [
+            "n=2"
+          ]
+        },
+        {
+          "input": "root -2147483648",
+          "ok": true,
+          "literals": [
+            "root"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "n=-2147483648"
+          ]
+        },
+        {
+          "input": "root 2147483647",
+          "ok": true,
+          "literals": [
+            "root"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "n=2147483647"
+          ]
+        },
+        {
+          "input": "root 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "root child extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "root  2",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "root +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "root nope",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "arguments": {
+      "native": [
+        11,
+        11
+      ],
+      "prior": [
+        3,
+        5
+      ],
+      "original": [
+        9,
+        11
+      ],
+      "horizon_registration": "// Java: 1 earlier identical path registration(s) overwritten; final executor only.\nevent.commands.push(Command::new(\"set <value:integer(1,9)>\"));\nevent.commands.push(Command::new(\"set list\"));",
+      "java_queries": [
+        {
+          "input": "set 1",
+          "ok": true,
+          "literals": [
+            "set"
+          ],
+          "args": [
+            [
+              "value",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "new=1"
+          ]
+        },
+        {
+          "input": "set 5",
+          "ok": true,
+          "literals": [
+            "set"
+          ],
+          "args": [
+            [
+              "value",
+              "int",
+              "5"
+            ]
+          ],
+          "messages": [
+            "new=5"
+          ]
+        },
+        {
+          "input": "set 9",
+          "ok": true,
+          "literals": [
+            "set"
+          ],
+          "args": [
+            [
+              "value",
+              "int",
+              "9"
+            ]
+          ],
+          "messages": [
+            "new=9"
+          ]
+        },
+        {
+          "input": "set 01",
+          "ok": true,
+          "literals": [
+            "set"
+          ],
+          "args": [
+            [
+              "value",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "new=1"
+          ]
+        },
+        {
+          "input": "set list",
+          "ok": true,
+          "literals": [
+            "set",
+            "list"
+          ],
+          "args": [],
+          "messages": [
+            "list"
+          ]
+        },
+        {
+          "input": "set 0",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set 10",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set -1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "set 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "reference": {
+      "native": [
+        6,
+        6
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        6,
+        6
+      ],
+      "horizon_registration": "// Java: 1 earlier identical path registration(s) overwritten; final executor only.\nevent.commands.push(Command::new(\"ref <n:integer>\"));",
+      "java_queries": [
+        {
+          "input": "ref 1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "last=1"
+          ]
+        },
+        {
+          "input": "ref -1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "last=-1"
+          ]
+        },
+        {
+          "input": "ref -2147483648",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "last=-2147483648"
+          ]
+        },
+        {
+          "input": "ref 2147483647",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "last=2147483647"
+          ]
+        },
+        {
+          "input": "ref 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "repeated": {
+      "native": [
+        72,
+        72
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        72,
+        72
+      ],
+      "horizon_registration": "// Java: 23 earlier identical path registration(s) overwritten; final executor only.\nevent.commands.push(Command::new(\"again <n:integer>\"));",
+      "java_queries": [
+        {
+          "input": "again 0",
+          "ok": true,
+          "literals": [
+            "again"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "message23=0"
+          ]
+        },
+        {
+          "input": "again -1",
+          "ok": true,
+          "literals": [
+            "again"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "message23=-1"
+          ]
+        },
+        {
+          "input": "again 123",
+          "ok": true,
+          "literals": [
+            "again"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "123"
+            ]
+          ],
+          "messages": [
+            "message23=123"
+          ]
+        },
+        {
+          "input": "again 2147483647",
+          "ok": true,
+          "literals": [
+            "again"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "message23=2147483647"
+          ]
+        },
+        {
+          "input": "again -2147483648",
+          "ok": true,
+          "literals": [
+            "again"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "message23=-2147483648"
+          ]
+        },
+        {
+          "input": "again 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "again +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "again x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "again  2",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "again",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    }
+  },
+  "uppercase": {
+    "native": [
+      9,
+      9
+    ],
+    "java_queries": [
+      {
+        "input": "Again 1",
+        "ok": true,
+        "literals": [
+          "Again"
+        ],
+        "args": [
+          [
+            "n",
+            "int",
+            "1"
+          ]
+        ],
+        "messages": [
+          "message2=1"
+        ]
+      },
+      {
+        "input": "Again -1",
+        "ok": true,
+        "literals": [
+          "Again"
+        ],
+        "args": [
+          [
+            "n",
+            "int",
+            "-1"
+          ]
+        ],
+        "messages": [
+          "message2=-1"
+        ]
+      },
+      {
+        "input": "again 1",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "Again nope",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "sunrise": "whole root omitted"
+  },
+  "guards": {
+    "unknown_last": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 3,
+      "prior_legacy_converted": 3,
+      "typed_route": false
+    },
+    "unknown_first": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 3,
+      "prior_legacy_converted": 3,
+      "typed_route": false
+    },
+    "conflicting_bounds": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 0,
+      "prior_legacy_converted": 0,
+      "typed_route": false
+    },
+    "conflicting_parser": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 0,
+      "prior_legacy_converted": 0,
+      "typed_route": false
+    },
+    "normalized_name_collision": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 4,
+      "prior_legacy_converted": 4,
+      "typed_route": false
+    },
+    "predicate": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 0,
+      "prior_legacy_converted": 0,
+      "typed_route": false
+    },
+    "unknown_receiver": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 0,
+      "prior_legacy_converted": 0,
+      "typed_route": false
+    },
+    "unknown_descendant": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 2,
+      "prior_legacy_converted": 2,
+      "typed_route": false
+    },
+    "same_builder_duplicate_executes": {
+      "duplicate_merge_refused": true,
+      "legacy_converted": 0,
+      "prior_legacy_converted": 0,
+      "typed_route": false
+    }
+  },
+  "raw_original_capture_227": {
+    "source_sha256": "c017307056fad54aab83fb85d63b0f1bc4253aae004f35fa4ae6c6bae6ccdf69",
+    "native_converted": 0,
+    "prior_converted": 0,
+    "original": [
+      104,
+      156132
+    ],
+    "status": "raw missing-import/unknown-body stress fixture remains inert"
+  },
+  "sdk": {
+    "horizon": {
+      "source_typecheck": "passed",
+      "fixture_modules": 5,
+      "pinned_commit": "b7fad5b4222906033b3a3621924169e9256b1eee"
+    },
+    "sunrise": {
+      "source_typecheck": "passed",
+      "fixture_modules": 5,
+      "pinned_commit": "814d486a73389a36d02a4e5b1e04e43edd13a439"
+    }
+  },
+  "scope": "Real Brigadier JDK proves late exact duplicate executor overrides earlier callback; actual emitted native Rust matches recorded typed invocation. Original valid source projection is run explicitly, detected early-vs-late executor divergence is reported, not counted equivalent. SDK host tree source identity and source typechecks, not live game dispatcher or stock packaging. Actual Wave15 parser build is independent and not claimed."
+}

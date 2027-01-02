@@ -697,3 +697,34 @@ missing-import/undeclared-name captures stay unchanged; independently valid
 corrected sources are evaluated against original Rust only where the entire
 original hook converts, and otherwise against the JVM as an explicitly labeled
 native extension. The pinned target SDK typechecks are not in-game playtests.
+
+### Bounded acyclic callback helper graphs
+
+The scalar callback frame path now resolves whole helper calls inside supported
+helper blocks and if/else branches. Each edge carries its original file index,
+source call span, exact lexical owner and target declaration. The active method
+identity stack rejects direct, mutual and conditionally hidden cycles; depth,
+expanded edges and emitted statements are bounded. An imported static target
+must still have an exact named import, public method and inert class
+initialization. An instance target must retain the closed nonvirtual owner
+proof. A formal client/name binding, generic or array local receiver, or
+nested/anonymous class boundary cannot be substituted with a top-level class.
+
+The child receives only its own declared scalar/String values and exact
+forwarded client role. Its argument evaluation order, parameter mutations and
+helper-local early returns are independent of the parent. Hierarchical
+source-span labels and argument names keep repeated or diamond-shaped call
+paths separate. The folder CLI's canonical sorted file order yields stable
+output; a differently ordered direct app input can change source-index labels
+without changing runtime behavior (verified for the three-file branch graph).
+Existing one-level frame output is unchanged; client-only
+root methods additionally require an actual nonempty child graph. Both
+branches are checked before emitting a root, even if one condition is false.
+Unknown, recursive, virtual, dynamically evaluated receiver, object-state,
+and unsupported statement families remain explicit Java TODOs.
+
+See scalar-callback-graph-differential-results.json and
+scalar-callback-graph-original-class-regression-results.json for the raw
+original source capture 145, its independently valid acyclic derivative,
+exact JVM/original Rust/target proofs, prior frame/guard preservation, and
+bounded-refusal cases. Pinned SDK typechecks do not constitute live gameplay.

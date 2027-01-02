@@ -1,0 +1,80 @@
+namespace converter
+
+test "Scalar callback graph actual acyclic client-only helper with separate return scopes"{
+    let c=kh_convert(kh_main("a(client);","void a(Minecraft client){if(client.player==null)return;b(client);}void b(Minecraft client){if(client.player==null){return;}client.player.sendSystemMessage(Component.literal(\"Hi\"));return;}"))
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&c.converted>=8
+    assert !lines.contains("TODO")&&lines.contains("// a(client):")&&lines.contains("// b(client):")
+    assert lines.contains("host.local_player().is_none()")&&lines.contains("Text::literal(\"Hi\")")
+    let labels:Vec<str>=[]
+    for line in kh_lines(c){let row=line.trim();if row.starts_with("'")&&row.ends_with(": {"){labels.push(row.clone())}}
+    assert labels.len()==2&&labels[0]!=labels[1]
+}
+test "Scalar callback graph copies reversed child argument values and return leaves only child"{
+    let c=sf_test_convert("outer(client,2,\"hi\");client.player.sendSystemMessage(Component.literal(\"after\"));","private void outer(Minecraft mc,int n,String text){if(mc.player==null)return;inner(n,text,mc);mc.player.sendSystemMessage(Component.literal(text+n));}private void inner(int n,String text,Minecraft mc){n++;if(n>2)return;mc.player.sendSystemMessage(Component.literal(text+n));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&c.converted>=10
+    assert !lines.contains("TODO")&&lines.contains("// inner(n,text,mc):")
+    assert lines.contains("wrapping_add(1)")&&lines.contains(": i32 = hopper_helper_")
+    assert lines.contains(": String = (hopper_helper_")
+    assert lines.contains("Text::literal(\"after\")")
+}
+test "Scalar callback graph exact imported static chain and repeated branch children"{
+    let main=sf_test_src("Helper.outer(client,1,\"hi\");","").replace("package demo;","package demo;import example.Helper;")
+    let helper="package example;import other.Leaf;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;public class Helper{public static void outer(Minecraft mc,int n,String text){if(n==1){Leaf.say(n,text,mc);Leaf.say(n+1,text,mc);}else Leaf.say(n,text,mc);}}"
+    let leaf="package other;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;public class Leaf{public static void say(int n,String text,Minecraft mc){n++;mc.player.sendSystemMessage(Component.literal(text+n));}}"
+    let c=convert([JavaFile{path:"Main.java",text:main.clone()},JavaFile{path:"Helper.java",text:helper.clone()},JavaFile{path:"Leaf.java",text:leaf.clone()}])
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("from Helper.java")&&lines.contains("from Leaf.java")&&lines.contains("} else {")
+    let labels:Vec<str>=[]
+    for line in kh_lines(c){let row=line.trim();if row.starts_with("'")&&row.ends_with(": {"){assert !labels.contains(row);labels.push(row.clone())}}
+    assert labels.len()==4
+}
+test "Scalar callback graph refuses direct mutual or hidden recursive child and unknown targets"{
+    let good="private void outer(int n,Minecraft mc){inner(n,mc);}private void inner(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+n));}"
+    for bad in [
+        good.replace("inner(n,mc);","outer(n,mc);"),
+        good.replace("mc.player.sendSystemMessage","outer(n,mc);mc.player.sendSystemMessage"),
+        good.replace("mc.player.sendSystemMessage","if(false)outer(n,mc);mc.player.sendSystemMessage"),
+        good.replace("inner(n,mc);","unknown(n,mc);"),
+        good.replace("inner(n,mc);","inner(unknown(),mc);"),
+        good.replace("inner(n,mc);","inner(n,null);"),
+        good.replace("private void inner","private void inner(long n,Minecraft mc){}private void inner"),
+        good.replace("mc.player.sendSystemMessage","mc=unknown();mc.player.sendSystemMessage"),
+        good.replace("inner(n,mc);","unknown().inner(n,mc);"),
+    ]{
+        let c=sf_test_convert("outer(1,client);",bad.clone())
+        assert kh_todo(c)&&!sf_test_lines(c).contains("hopper_helper_")
+    }
+}
+test "Scalar callback graph depth and repeated edge expansion bounds refuse whole root"{
+    let depth=""
+    for i in 0u64..9u64{depth="${depth}private void m$i(int n,Minecraft mc){m${i+1u64}(n,mc);}"}
+    depth="${depth}private void m9(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"last\"));}"
+    let d=sf_test_convert("m0(1,client);",depth)
+    assert kh_todo(d)&&!sf_test_lines(d).contains("hopper_helper_")
+    let fan=""
+    for i in 0u64..4u64{fan="${fan}private void f$i(int n,Minecraft mc){f${i+1u64}(n,mc);f${i+1u64}(n,mc);f${i+1u64}(n,mc);}"}
+    fan="${fan}private void f4(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"last\"));}"
+    let f=sf_test_convert("f0(1,client);",fan)
+    assert kh_todo(f)&&!sf_test_lines(f).contains("hopper_helper_")
+}
+test "Scalar callback graph does not confuse shadowed class receiver or anonymous owner"{
+    let provider="package other;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;public class Helper{public static void isPaused(){leaf();}private static void leaf(){Minecraft.getInstance().player.sendSystemMessage(Component.literal(\"WRONG\"));}public static void outer(int n,Minecraft mc){inner(n,mc);}private static void inner(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"WRONG\"));}}"
+    let lambda=sf_test_src("Helper.isPaused();","").replace("package demo;","package demo;import other.Helper;").replace("client->{","Helper->{")
+    let c=convert([JavaFile{path:"Main.java",text:lambda},JavaFile{path:"Helper.java",text:provider.clone()}])
+    assert !sf_test_lines(c).contains("WRONG")
+    let generic=sf_test_src("Helper.outer(1,client);","").replace("package demo;","package demo;import other.Helper;").replace("void init(){","void init(){Other<Integer> Helper=new Other<>();")
+    let actual="package demo;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;class Other<T>{void outer(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"REAL\"));}}"
+    let g=convert([JavaFile{path:"Main.java",text:generic},JavaFile{path:"Helper.java",text:provider.clone()},JavaFile{path:"Other.java",text:actual}])
+    assert !sf_test_lines(g).contains("WRONG")
+    let anon="package demo;import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;class Main{void init(){Runnable r=new Runnable(){public void run(){ClientTickEvents.END_CLIENT_TICK.register(client->{outer(1,client);});}void outer(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"REAL\"));}};r.run();}private void outer(int n,Minecraft mc){inner(n,mc);}private void inner(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"WRONG\"));}}"
+    let h=convert([JavaFile{path:"Main.java",text:anon}])
+    assert !sf_test_lines(h).contains("WRONG")
+}
+
+test "Scalar callback graph qualified key receiver cannot be formal shadow"{
+    let bad=kh_convert(kh_main("outer(client);","private void outer(Minecraft Main){leaf(Main.KEY.consumeClick(),Main);}private void leaf(boolean ok,Minecraft mc){if(ok)mc.player.sendSystemMessage(Component.literal(\"WRONG\"));}"))
+    assert kh_todo(bad)&&!sf_test_lines(bad).contains("hopper_helper_")
+}

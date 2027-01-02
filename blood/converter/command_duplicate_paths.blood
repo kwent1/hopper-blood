@@ -1,0 +1,78 @@
+namespace converter
+
+// Brigade CommandNode.addChild keeps an existing child and replaces its
+// executor with the later accepted command. The stock SDK host trees also
+// implement that exact same-node merge. We may coalesce only an entire
+// identical, trusted path group whose earlier and final callbacks are all
+// resolved and fully proved. No mismatched parser, normalized-name
+// collision, permission predicate, receiver computation or unknown action
+// is treated as an equivalent duplicate.
+priv fn cmd_duplicate_exact(a:Usage,b:Usage)->bool{
+    if a.parts.len()!=b.parts.len()||a.requires_player is .Some||b.requires_player is .Some||a.requires_true!=0u64||b.requires_true!=0u64{return false}
+    for i in 0u64..a.parts.len(){
+        let x=a.parts[i];let y=b.parts[i]
+        if !x.trusted||!y.trusted||x.name!=y.name||x.kind!=y.kind||x.java_type!=y.java_type||x.lo!=y.lo||x.hi!=y.hi||x.bound_source!=y.bound_source{return false}
+    }
+    true
+}
+priv fn cmd_duplicate_action(ts:Vec<Token>,u:Usage)->Option<Action>{
+    // Same positive authority as the typed route, but obtain Action once
+    // rather than running full recursive proof twice per repeated path.
+    if u.parts.is_empty()||u.requires_player is .Some||!helper_body_types(ts,u.exec){return .None}
+    for p in u.parts{if !p.trusted||p.kind=="number"||!valid_word(cmd_typed_name(p)){return .None}}
+    actions(ts,u)
+}
+priv fn cmd_duplicate_statements(u:Usage,action:Action)->u64{
+    let n=1u64+action.seen
+    for p in u.parts{if p.lo is .Some||p.hi is .Some{n+=1u64}}
+    n
+}
+priv fn cmd_duplicate_paths(ts:Vec<Token>,found:Vec<Usage>)->Vec<Usage>{
+    if found.len()<2u64||found.len()>128u64||ts.len()>24000u64{return found.clone()}
+    // Raw/unresolved stress registrations cannot be merged. Avoid building
+    // signatures for the whole callback unless two paths at least have
+    // exact builder/type authority and no permission predicate.
+    let eligible=0u64
+    for u in found{
+        if u.requires_player is .Some||u.requires_true!=0u64{continue}
+        let trusted=for p in u.parts{if !p.trusted{break false}}else{true}
+        if trusted{eligible+=1u64;if eligible>=2u64{break}}
+    }
+    if eligible<2u64{return found.clone()}
+    let sig:Vec<(Vec<str>,Vec<str>)>=[]
+    let skipped:Vec<bool>=[];let refused:Vec<bool>=[]
+    for u in found{sig.push(cmd_typed_signature(u.parts));skipped.push(false);refused.push(false)}
+    let merged:Vec<Usage>=[]
+    for i in 0u64..found.len(){
+        if skipped[i]{continue}
+        if refused[i]{merged.push(found[i].clone());continue}
+        let group:Vec<u64>=[]
+        for j in i..found.len(){if sig[i]==sig[j]{group.push(j)}}
+        if group.len()<2u64{merged.push(found[i].clone());continue}
+        // Validate the whole equal-signature group before any optimization
+        // can expose a later or earlier uncertain handler. Single-source
+        // tree order is maintained by replacing the earliest slot only.
+        let proved=true
+        let overwritten:u64=0
+        let final=group[group.len()-1u64]
+        for j in group{if !cmd_duplicate_exact(found[i],found[j]){proved=false;break}}
+        if proved{
+            for j in group{
+                let u=found[j]
+                let .Some(action)=cmd_duplicate_action(ts,u) else{proved=false;break}
+                if j!=final{overwritten+=cmd_duplicate_statements(u,action)}
+                if overwritten>4096u64{proved=false;break}
+            }
+        }
+        if !proved{
+            for j in group{refused[j]=true}
+            merged.push(found[i].clone());continue
+        }
+        let chosen=found[final].clone()
+        chosen.superseded=group.len()-1u64
+        chosen.superseded_seen=overwritten
+        merged.push(chosen)
+        for j in group{if j!=i{skipped[j]=true}}
+    }
+    merged
+}

@@ -1,0 +1,23 @@
+namespace java_coverage
+priv fn assigned_key_example()->str {
+    let old=key_example()
+    old.replace("private static final KeyMapping OPEN=new KeyMapping(\"key.autoport_fixture.open\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC);","private static KeyMapping OPEN;").replace("KeyMappingHelper.registerKeyMapping(OPEN);","OPEN=KeyMappingHelper.registerKeyMapping(new KeyMapping(\"key.autoport_fixture.open\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC));")
+}
+test "initializer assigned key AST source complete with distinct exact declaration and register return storage" {
+    provide {java_ast.ParserC} {
+        let old=assigned_key_example()
+        for once in [false,true] {
+            let text=if once {old.replace("while(OPEN.consumeClick())","if(OPEN.consumeClick())")}else{old.clone()}
+            let input=key_files(text)
+            let .Ok(c)=certify_fabric_assigned_key(input,once) else{assert false;return}
+            let .Ok(ast)=java_ast.parse_project(input) else{assert false;return}
+            assert c.source.key.field_name=="OPEN"&&c.source.key.lang_key=="key.autoport_fixture.open"&&c.source.key.sdl_scancode==18&&c.source.messages==["Autoport key"]
+            assert c.source.coverage.source_complete&&c.source.coverage.claims.len()==ast.files[0].nodes.len()
+            assert ast.files[0].nodes[c.declaration.node].kind=="variable_declarator"&&ast.files[0].nodes[c.registration.node].kind=="method_invocation"
+            assert c.declaration.node<c.registration.node
+            assert certify_fabric_key(input) is .Err(_) && certify_fabric_key_once(input) is .Err(_)
+            assert certify_fabric_assigned_key(input,!once) is .Err(_)
+            for bad in [text.replace("private static KeyMapping","public static KeyMapping"),text.replace("OPEN=KeyMappingHelper","OTHER=KeyMappingHelper"),text.replace("OPEN=KeyMappingHelper","OPEN+=KeyMappingHelper"),text.replace("OPEN=KeyMappingHelper","KeyMappingHelper"),text.replace("OPEN.consumeClick()","OTHER.consumeClick()")] {assert certify_fabric_assigned_key(key_files(bad),once) is .Err(_)}
+        }
+    }
+}

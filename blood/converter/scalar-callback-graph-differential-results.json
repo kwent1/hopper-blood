@@ -1,0 +1,410 @@
+{
+  "native_binary_sha256": "a789ef75733d845243d35f7d9861d4f781669f2e5206194464c17b89c43e908b",
+  "previous_binary_sha256": "539101ed13683c71bfb91aeafc87f2791996639c7993ba8e96a30131f48d54e2",
+  "original_binary_sha256": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+  "cases": {
+    "acyclic_capture145": {
+      "canonical_source_order": [
+        "Main.java",
+        "util/Helper.java"
+      ],
+      "before": 0,
+      "original": 8,
+      "original_statements": 8,
+      "after": 8,
+      "statements": 8,
+      "jvm_native_observations_per_target": 6,
+      "original_runtime_match": true,
+      "trace_sha256": "61e5de9b2b41a377fa1b53eae145572d5d2ffa9a8da4803b5eb545cdb9b735c0",
+      "trace": [
+        "tick:0",
+        "tick:1",
+        "chat:Hi",
+        "tick:2",
+        "tick:3",
+        "chat:Hi"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    },
+    "typed_same": {
+      "canonical_source_order": [
+        "Main.java"
+      ],
+      "before": 1,
+      "original": 19,
+      "original_statements": 19,
+      "after": 19,
+      "statements": 19,
+      "jvm_native_observations_per_target": 20,
+      "original_runtime_match": true,
+      "trace_sha256": "597458ab66623571371a7fa7043670bbc5b1aa89cd1ef06e76c42d2765891206",
+      "trace": [
+        "tick:0",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:1",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:2",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:3",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    },
+    "typed_imported": {
+      "canonical_source_order": [
+        "Helper.java",
+        "Main.java"
+      ],
+      "before": 1,
+      "original": 19,
+      "original_statements": 19,
+      "after": 19,
+      "statements": 19,
+      "jvm_native_observations_per_target": 20,
+      "original_runtime_match": true,
+      "trace_sha256": "597458ab66623571371a7fa7043670bbc5b1aa89cd1ef06e76c42d2765891206",
+      "trace": [
+        "tick:0",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:1",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:2",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after",
+        "tick:3",
+        "chat:lo2",
+        "chat:lo1",
+        "chat:hi2",
+        "chat:after"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    },
+    "cross_three_way_branch": {
+      "canonical_source_order": [
+        "Helper.java",
+        "Leaf.java",
+        "Main.java"
+      ],
+      "before": 0,
+      "original": 22,
+      "original_statements": 22,
+      "after": 22,
+      "statements": 22,
+      "jvm_native_observations_per_target": 16,
+      "original_runtime_match": true,
+      "trace_sha256": "76fe46b2d725a1ab48c9ecec7fea3bc78a1820200cf8d894fd96bc788088dc80",
+      "trace": [
+        "tick:0",
+        "chat:go2",
+        "chat:go3",
+        "chat:stop3",
+        "tick:1",
+        "chat:go2",
+        "chat:go3",
+        "chat:stop3",
+        "tick:2",
+        "chat:go2",
+        "chat:go3",
+        "chat:stop3",
+        "tick:3",
+        "chat:go2",
+        "chat:go3",
+        "chat:stop3"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true,
+      "permuted_source_order_runtime_match": true,
+      "permuted_source_order_hook_text_exact": false,
+      "permuted_source_order_observations_per_target": 16
+    },
+    "repeated_diamond": {
+      "canonical_source_order": [
+        "Main.java"
+      ],
+      "before": 0,
+      "original": 12,
+      "original_statements": 12,
+      "after": 12,
+      "statements": 12,
+      "jvm_native_observations_per_target": 16,
+      "original_runtime_match": true,
+      "trace_sha256": "2e3c87d03a51fe1a6f2ac5002142bc48787ce73ff4622be1cb5384be2e5937e1",
+      "trace": [
+        "tick:0",
+        "chat:a!2",
+        "chat:a!3",
+        "chat:a1",
+        "tick:1",
+        "chat:a!2",
+        "chat:a!3",
+        "chat:a1",
+        "tick:2",
+        "chat:a!2",
+        "chat:a!3",
+        "chat:a1",
+        "tick:3",
+        "chat:a!2",
+        "chat:a!3",
+        "chat:a1"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    },
+    "key_frame_forward": {
+      "canonical_source_order": [
+        "Main.java"
+      ],
+      "before": 0,
+      "original": 0,
+      "original_statements": 1,
+      "after": 8,
+      "statements": 8,
+      "jvm_native_observations_per_target": 14,
+      "original_runtime_match": false,
+      "trace_sha256": "9af50b13754d8daa3403472d1801afbe13cb1fbacba246c55532a6505ade5dde",
+      "trace": [
+        "tick:0",
+        "click:go:false",
+        "click:go:false",
+        "tick:1",
+        "click:go:true",
+        "click:go:false",
+        "tick:2",
+        "click:go:true",
+        "click:go:true",
+        "chat:both",
+        "tick:3",
+        "click:go:true",
+        "click:go:true",
+        "chat:both"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    },
+    "nested_reversed_mutable": {
+      "canonical_source_order": [
+        "Main.java"
+      ],
+      "before": 0,
+      "original": 6,
+      "original_statements": 6,
+      "after": 6,
+      "statements": 6,
+      "jvm_native_observations_per_target": 12,
+      "original_runtime_match": true,
+      "trace_sha256": "4a9e627c7ac4d7edb399b5b7ecd7033397a337dd4434fc0190af6ec7f8ed49d0",
+      "trace": [
+        "tick:0",
+        "chat:3:2",
+        "chat:1:3",
+        "tick:1",
+        "chat:3:2",
+        "chat:1:3",
+        "tick:2",
+        "chat:3:2",
+        "chat:1:3",
+        "tick:3",
+        "chat:3:2",
+        "chat:1:3"
+      ],
+      "default_cli_horizon_and_sunrise_hooks_exact": true
+    }
+  },
+  "refusals": [
+    "direct_cycle",
+    "mutual_cycle",
+    "hidden_false_cycle",
+    "unknown_child",
+    "unknown_arg",
+    "nullable_client",
+    "overloaded_child",
+    "mutable_client",
+    "dynamic_receiver",
+    "depth_bound",
+    "edge_fan_bound",
+    "external_initializer",
+    "external_private",
+    "wrong_child_import",
+    "duplicate_target",
+    "parameter_key_shadow",
+    "qualified_parameter_key_shadow"
+  ],
+  "prior_frames_exact": [
+    {
+      "case": "capture134",
+      "report_sha256": "741e864b9fed560bf274c84346ad9752d829944c5a100fab6d02b52bd840e1a5"
+    },
+    {
+      "case": "capture136",
+      "report_sha256": "e9fe12e7fa5fdfc39c8e3f7a10045cf9c347455821397e6235aabfc3b85f0fbf"
+    },
+    {
+      "case": "capture138_separate",
+      "report_sha256": "3ba71861d499773fe857c134be06bcb20e0572e9aa05b601679ac4506099cfdc"
+    },
+    {
+      "case": "capture137_key",
+      "report_sha256": "01c3ccc84abce46cc209cf2cf757e5be357fb8a18627b0a65d8ebb4f1b91432a"
+    },
+    {
+      "case": "reversed_mutation",
+      "report_sha256": "a01ca3403debc11ac803535e277ddd7deceee2732f8fb91f09d7de655089396b"
+    },
+    {
+      "case": "early_return",
+      "report_sha256": "69a82e111c9b69a52cd49fb791c9e24dbb4470d52bcd6d14af7ab4d799a73a4e"
+    },
+    {
+      "case": "wrapping_and_unused",
+      "report_sha256": "0b84734bb7ca01724b65752a4ccc546d5bc6db50a808389ac5d0525f5f1c1947"
+    },
+    {
+      "case": "cross_copy",
+      "report_sha256": "9557966d652efb5929bda1336d78cde64f2b2deac518e676a4295e434be702c2"
+    },
+    {
+      "case": "key_arg_order",
+      "report_sha256": "8adeca022e50655720169ebd43db756f233e1e6ec0b4ac98084529f0ecb55cca"
+    }
+  ],
+  "prior_guards_exact": [
+    {
+      "case": "unimported",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "shadow_component",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "unknown_argument",
+      "report_sha256": "67546c15c4e3a236fdfb809e3875dbabf9f6e740231298a3b7b79d7e7dc6e0c5"
+    },
+    {
+      "case": "nullable",
+      "report_sha256": "ce3f89a19b09aaeac671c83872aac01336e447327214a3084e341d03fdd7768c"
+    },
+    {
+      "case": "virtual",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "overload",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "field_write",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "recursive",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "normalized_collision",
+      "report_sha256": "dd87a4029ef23216d3586d27fa60219ec9e238c1413d5c9f05fbccff45a9cf73"
+    },
+    {
+      "case": "caller_string_shadow",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "final_write",
+      "report_sha256": "5c7566a4a0ac333e5f7b13585be365909892baf8a58a34a787cda3cfb25a7a91"
+    },
+    {
+      "case": "conflicting_string_import",
+      "report_sha256": "999fae5fac7dca895eaa29da079f57caf62517e92ddc02ceeb4068a557a9ebe0"
+    },
+    {
+      "case": "nullable_string",
+      "report_sha256": "2a0328ca6cc8fe215751eab3d7b37bdfa9739feb2c6fc92dafa2d04d1ba1dfc5"
+    }
+  ],
+  "default_cli_binary_sha256": "2afe0799672a156d20fefa9034267c39b7ec076ed13ab1e2e5a58ac4265830a3",
+  "raw_original_capture145": {
+    "input_sha256": "d8ee6d845cac162d9caed85439aad3bbbcee6c7968bcad0967eead9ff93554d2",
+    "report_sha256": "0f7d5bb4ba9efbb2cb36f180f571f77b7f5d63585eb09a98ce3b536e6c2175e6",
+    "entire_report_unchanged": true
+  },
+  "valid_recursive_capture145": {
+    "native_entire_report_unchanged": true,
+    "native_converted": 0,
+    "original_converted": 8,
+    "original_statements": 9,
+    "runtime": "not-executed-recursion"
+  },
+  "valid_shadow_receivers_unchanged": [
+    {
+      "case": "callback_class_name_parameter",
+      "report_sha256": "685af98ed2930822d8694ba42f8b3ef4d5955e5cb00ac87a07981bd13724021b",
+      "actual_jvm_trace": [
+        "tick:0",
+        "tick:1",
+        "tick:2",
+        "tick:3"
+      ]
+    },
+    {
+      "case": "generic_local_class_receiver",
+      "report_sha256": "ea77d44fe7192933c0cf8731de5f5b2cb7fa83758918e72e5a8aa7b28e6a8b73",
+      "actual_jvm_trace": [
+        "tick:0",
+        "chat:REAL",
+        "tick:1",
+        "chat:REAL",
+        "tick:2",
+        "chat:REAL",
+        "tick:3",
+        "chat:REAL"
+      ]
+    },
+    {
+      "case": "anonymous_lexical_owner",
+      "report_sha256": "e6d55865f5c9de97e1844b2ae16a6d2e85f7488cc3322a0ed845c95493f4a313",
+      "actual_jvm_trace": [
+        "tick:0",
+        "chat:REAL",
+        "tick:1",
+        "chat:REAL",
+        "tick:2",
+        "chat:REAL",
+        "tick:3",
+        "chat:REAL"
+      ]
+    }
+  ],
+  "sdk": {
+    "horizon": {
+      "actual_sdk_typecheck": "passed",
+      "native_hooks": 7,
+      "sdk_manifest_sha256": "431f5da622332e2c85e92b2c5f84403da13fe3281891d066adc88cfb389b400d",
+      "generated_source_sha256": "774aa2c5e680dfd23699a1ae9633117e6187523fa87f9645f0589435922b908e",
+      "sdk_runtime": "not-run"
+    },
+    "sunrise": {
+      "actual_sdk_typecheck": "passed",
+      "native_hooks": 7,
+      "sdk_manifest_sha256": "5f3d1d83c7def75c93b0ca4b77f58e46506fe066514d288c7762ea32e0327c59",
+      "generated_source_sha256": "2710c29494514f891174203904fa13d5a04165d473a9c22f5be413c69a484c39",
+      "sdk_runtime": "not-run"
+    }
+  }
+}

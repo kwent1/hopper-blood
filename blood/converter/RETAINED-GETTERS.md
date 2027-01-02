@@ -121,3 +121,9 @@ python3 blood/converter/retained_getter_replay.py \
   --sunrise-lock /path/to/pinned/sunrise-probe/Cargo.lock \
   --target /path/to/cargo-target
 ```
+
+Subsequent checkpoint: [closed retained write-return conditions](RETAINED-EFFECT-CONDITIONS.md)
+adds only source-proven ordered static Boolean helper effects in a direct
+if condition. The original effectful-request refusal is superseded for
+that bounded profile; recursive, escaped, non-direct and unknown calls
+remain refused, and this checkpoint's receipt stays pinned.

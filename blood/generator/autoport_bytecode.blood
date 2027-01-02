@@ -115,9 +115,9 @@ priv fn bc_key_field_op(mut c:BCReader,code:[u8],pool:[BCConst],opcode:u64,class
 priv fn bc_initializer(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {Invalid} {
     let c=BCReader{end:code.len()}
     if cert.key is .Some(key) {
-        bc_key_field_op(mut c,code,pool,0xb2,cert.class_path,key)?
+        if cert.assigned_key {bc_key_construct(mut c,code,pool,key)?}else{bc_key_field_op(mut c,code,pool,0xb2,cert.class_path,key)?}
         bc_member_op(mut c,code,pool,0xb8,10,"net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper","registerKeyMapping","(Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;")?
-        c.op(code,0x57)? // the Java method's returned mapping is intentionally discarded
+        if cert.assigned_key {bc_key_field_op(mut c,code,pool,0xb3,cert.class_path,key)?}else{c.op(code,0x57)?} // old route intentionally discards returned mapping
     }
     let event=if cert.start {"START_CLIENT_TICK"}else{"END_CLIENT_TICK"}
     let method=if cert.start {"onStartTick"}else{"onEndTick"}
@@ -136,8 +136,7 @@ priv fn bc_string(mut c:BCReader,code:[u8],pool:[BCConst],expected:str) fails {I
     let string=bc_get(pool,index,8)?
     if bc_utf(pool,string.a)?!=expected {fail Invalid{message:"Original class message differs from independently verified Java source (or key language constant differs)"}}
 }
-priv fn bc_key_static_initializer(code:[u8],pool:[BCConst],class_path:str,key:CertifiedKey) fails {Invalid} {
-    let c=BCReader{end:code.len()}
+priv fn bc_key_construct(mut c:BCReader,code:[u8],pool:[BCConst],key:CertifiedKey) fails {Invalid} {
     c.op(code,0xbb)? // new KeyMapping
     if bc_class(pool,c.u2(code)?)?!="net/minecraft/client/KeyMapping" {fail Invalid{message:"Key initializer constructs unexpected class"}}
     c.op(code,0x59)? // dup for constructor and assigned reference
@@ -150,6 +149,10 @@ priv fn bc_key_static_initializer(code:[u8],pool:[BCConst],class_path:str,key:Ce
     if value!=key.default_code {fail Invalid{message:"Original JVM key default differs from certified SDL scancode"}}
     bc_member_op(mut c,code,pool,0xb2,9,"net/minecraft/client/KeyMapping$$Category",key.category,"Lnet/minecraft/client/KeyMapping$$Category;")?
     bc_member_op(mut c,code,pool,0xb7,10,"net/minecraft/client/KeyMapping","<init>","(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$$Type;ILnet/minecraft/client/KeyMapping$$Category;)V")?
+}
+priv fn bc_key_static_initializer(code:[u8],pool:[BCConst],class_path:str,key:CertifiedKey) fails {Invalid} {
+    let c=BCReader{end:code.len()}
+    bc_key_construct(mut c,code,pool,key)?
     bc_key_field_op(mut c,code,pool,0xb3,class_path,key)?
     c.op(code,0xb1)?
     if c.at!=c.end {fail Invalid{message:"Extra executable key static initializer behavior"}}
@@ -201,9 +204,9 @@ priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fai
 /// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
 pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     if cert.start && cert.key is .Some {fail Invalid{message:"START tick key profile is not certified"}}
-    if cert.single_click&&!(cert.key is .Some){fail Invalid{message:"Single click requires certified key"}}
+    if (cert.single_click||cert.assigned_key)&&!(cert.key is .Some){fail Invalid{message:"Single click requires certified key"}}
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
-    bc_check_class_layout(data,cert.class_path,if cert.key is .Some {4u64}else{3u64})?
+    bc_check_class_layout(data,cert.class_path,if (cert.key is .Some)&&!cert.assigned_key {4u64}else{3u64})?
     let r=BCReader{end:data.len()}
     if r.u4(data)?!=0xcafebabeu64 || r.u2(data)?!=0 {fail Invalid{message:"Invalid JVM header or preview class version"}}
     let major=r.u2(data)?
@@ -213,8 +216,8 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     if r.u2(data)?!=1 || bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer" {fail Invalid{message:"Unexpected certified class interfaces"}}
     let fields=r.u2(data)?
     let expected_methods=if cert.key is .Some(key) {
-        if fields!=1 || r.u2(data)?!=0x001a || bc_utf(pool,r.u2(data)?)?!=key.field_name || bc_utf(pool,r.u2(data)?)?!="Lnet/minecraft/client/KeyMapping;" || r.u2(data)?!=0 {fail Invalid{message:"Unexpected key field count, modifiers, name, type or attributes"}}
-        4u64
+        if fields!=1 || r.u2(data)?!=(if cert.assigned_key {0x000au64}else{0x001au64}) || bc_utf(pool,r.u2(data)?)?!=key.field_name || bc_utf(pool,r.u2(data)?)?!="Lnet/minecraft/client/KeyMapping;" || r.u2(data)?!=0 {fail Invalid{message:"Unexpected key field count, modifiers, name, type or attributes"}}
+        if cert.assigned_key {3u64}else{4u64}
     }else{
         if fields!=0 {fail Invalid{message:"Unexpected fields in guarded chat class"}}
         3u64
@@ -227,10 +230,10 @@ pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
         if name=="<init>" && flags==1 && desc=="()V" {
             let code=bc_method_code(data,pool,mut r,1,1,0)?;bc_constructor(code,pool)?
         }else if name=="onInitializeClient" && flags==1 && desc=="()V" {
-            let code=bc_method_code(data,pool,mut r,2,1,0)?;bc_initializer(code,pool,cert)?
+            let code=bc_method_code(data,pool,mut r,if cert.assigned_key {6u64}else{2u64},1,0)?;bc_initializer(code,pool,cert)?
         }else if name=="lambda$$onInitializeClient$$0" && flags==0x100a && desc=="(Lnet/minecraft/client/Minecraft;)V" {
             let code=bc_method_code(data,pool,mut r,2,1,if cert.key is .Some {2u64}else{1u64})?;bc_lambda(code,pool,cert)?
-        }else if name=="<clinit>" && flags==0x0008 && desc=="()V" && cert.key is .Some(key) {
+        }else if name=="<clinit>" && flags==0x0008 && desc=="()V" && !cert.assigned_key && cert.key is .Some(key) {
             let code=bc_method_code(data,pool,mut r,6,0,0)?;bc_key_static_initializer(code,pool,cert.class_path,key)?
         }else{fail Invalid{message:"Unaccounted executable JVM method: $name"}}
     }

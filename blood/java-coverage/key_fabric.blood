@@ -56,8 +56,12 @@ priv fn key_field(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,class_name:str)-
     let field_name=ident(f,mut slots,d[0],"identifier",.Some("name"),.None,"binding",r)?
     if field_name==class_name || key_api_name(field_name) {fail node_error(f,d[0],"Certified key field shadows a class or API name")}
     token(f,mut slots,d[1],"=",.None,r)?
-    let ctor=shape(f,mut slots,d[2],"object_creation_expression",.Some("value"),"invocation",r)?
-    arity(f,d[2],ctor,3)?
+    let key=key_constructor_ast(f,mut slots,d[2],.Some("value"),field_name,r)?
+    token(f,mut slots,c[3],";",.None,r)?;key
+}
+priv fn key_constructor_ast(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,field:Option<str>,field_name:str,r:str)->KeySpec fails {CoverageError} {
+    let ctor=shape(f,mut slots,id,"object_creation_expression",field,"invocation",r)?
+    arity(f,id,ctor,3)?
     token(f,mut slots,ctor[0],"new",.None,r)?
     let _=ident(f,mut slots,ctor[1],"type_identifier",.Some("type"),.Some("KeyMapping"),"type",r)?
     let args=shape(f,mut slots,ctor[2],"argument_list",.Some("arguments"),"invocation",r)?
@@ -86,8 +90,35 @@ priv fn key_field(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,class_name:str)-
     token(f,mut slots,args[6],",",.None,r)?
     double_member(f,mut slots,args[7],MemberChain{object:"KeyMapping",center:"Category",name:"MISC"},r)?
     token(f,mut slots,args[8],")",.None,r)?
+    KeySpec{field_name:field_name.clone(),lang_key,default_key:"key.keyboard.$low",category:"MISC",sdl_scancode:code,key_id}
+}
+priv fn assigned_key_field(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,class_name:str)->(str,SourceNode) fails {CoverageError} {
+    let r="fabric.key.assigned-static-field.v1"
+    let c=shape(f,mut slots,id,"field_declaration",.None,"declaration",r)?;arity(f,id,c,4)?
+    let mods=shape(f,mut slots,c[0],"modifiers",.None,"declaration",r)?;arity(f,c[0],mods,2)?
+    token(f,mut slots,mods[0],"private",.None,r)?;token(f,mut slots,mods[1],"static",.None,r)?
+    let _=ident(f,mut slots,c[1],"type_identifier",.Some("type"),.Some("KeyMapping"),"type",r)?
+    let decl=shape(f,mut slots,c[2],"variable_declarator",.Some("declarator"),"declaration",r)?;arity(f,c[2],decl,1)?
+    let field_name=ident(f,mut slots,decl[0],"identifier",.Some("name"),.None,"binding",r)?
+    if field_name==class_name||key_api_name(field_name){fail node_error(f,decl[0],"Assigned key field shadows class or API")}
     token(f,mut slots,c[3],";",.None,r)?
-    KeySpec{field_name,lang_key,default_key:"key.keyboard.$low",category:"MISC",sdl_scancode:code,key_id}
+    (field_name,SourceNode{file:0,node:c[2]})
+}
+priv fn assigned_register_mapping(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,field_name:str)->(KeySpec,SourceNode) fails {CoverageError} {
+    let r="fabric.key.assigned-register-mapping.v1"
+    let c=shape(f,mut slots,id,"expression_statement",.None,"invocation",r)?;arity(f,id,c,2)?
+    let assignment=shape(f,mut slots,c[0],"assignment_expression",.None,"mutation",r)?;arity(f,c[0],assignment,3)?
+    let _=ident(f,mut slots,assignment[0],"identifier",.Some("left"),.Some(field_name.clone()),"reference",r)?
+    token(f,mut slots,assignment[1],"=",.Some("operator"),r)?
+    let call=shape(f,mut slots,assignment[2],"method_invocation",.Some("right"),"invocation",r)?;arity(f,assignment[2],call,4)?
+    let _=ident(f,mut slots,call[0],"identifier",.Some("object"),.Some("KeyMappingHelper"),"reference",r)?
+    token(f,mut slots,call[1],".",.None,r)?
+    let _=ident(f,mut slots,call[2],"identifier",.Some("name"),.Some("registerKeyMapping"),"reference",r)?
+    let a=shape(f,mut slots,call[3],"argument_list",.Some("arguments"),"invocation",r)?;arity(f,call[3],a,3)?
+    token(f,mut slots,a[0],"(",.None,r)?
+    let key=key_constructor_ast(f,mut slots,a[1],.None,field_name,r)?
+    token(f,mut slots,a[2],")",.None,r)?;token(f,mut slots,c[1],";",.None,r)?
+    (key,SourceNode{file:0,node:assignment[2]})
 }
 priv fn register_mapping(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec) fails {CoverageError} {
     let r="fabric.key.register-mapping.v1"
@@ -158,7 +189,7 @@ priv fn register_key_tick(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeyS
     token(f,mut slots,a[2],")",.None,r)?
     messages
 }
-priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec,single_click:bool=false)->Vec<str> fails {CoverageError} {
+priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,old_key:Option<KeySpec>,single_click:bool=false,assigned_name:str="")->(KeySpec,Vec<str>,Option<SourceNode>) fails {CoverageError} {
     let r="fabric.key.client-initializer.v1"
     let c=shape(f,mut slots,id,"method_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -178,13 +209,21 @@ priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpe
     let b=shape(f,mut slots,c[4],"block",.Some("body"),"structure",r)?
     arity(f,c[4],b,4)?
     token(f,mut slots,b[0],"{",.None,r)?
-    register_mapping(f,mut slots,b[1],key)?
-    let messages=register_key_tick(f,mut slots,b[2],key,single_click)?
+    let key:Option<KeySpec>=old_key.clone();let registration:Option<SourceNode>=.None
+    if assigned_name!="" {
+        let (spec,node)=assigned_register_mapping(f,mut slots,b[1],assigned_name)?
+        key=.Some(spec);registration=.Some(node)
+    }else {
+        let .Some(spec)=old_key else{fail node_error(f,b[1],"Missing certified key declaration")}
+        register_mapping(f,mut slots,b[1],spec)?
+    }
+    let .Some(spec)=key else{fail node_error(f,b[1],"Missing certified key mapping")}
+    let messages=register_key_tick(f,mut slots,b[2],spec,single_click)?
     token(f,mut slots,b[3],"}",.None,r)?
-    messages
+    (spec,messages,registration)
 }
-struct KeyClass {name:str,key:KeySpec,messages:Vec<str>}
-priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,single_click:bool=false)->KeyClass fails {CoverageError} {
+struct KeyClass {name:str,key:KeySpec,messages:Vec<str>,assigned_field:Option<SourceNode>=.None,assigned_registration:Option<SourceNode>=.None}
+priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,single_click:bool=false,assigned:bool=false)->KeyClass fails {CoverageError} {
     let r="fabric.key.final-client-class.v1"
     let c=shape(f,mut slots,id,"class_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -204,17 +243,19 @@ priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,single_cli
     let b=shape(f,mut slots,c[4],"class_body",.Some("body"),"structure",r)?
     arity(f,c[4],b,4)?
     token(f,mut slots,b[0],"{",.None,r)?
-    let key=key_field(f,mut slots,b[1],name)?
-    let messages=key_initializer(f,mut slots,b[2],key,single_click)?
+    let initial:Option<KeySpec>=.None;let field_name="";let assigned_field:Option<SourceNode>=.None
+    if assigned {let (field,node)=assigned_key_field(f,mut slots,b[1],name)?;field_name=field;assigned_field=.Some(node)}
+    else{initial=.Some(key_field(f,mut slots,b[1],name)?)}
+    let (key,messages,assigned_registration)=key_initializer(f,mut slots,b[2],initial,single_click,field_name)?
     token(f,mut slots,b[3],"}",.None,r)?
-    KeyClass{name,key,messages}
+    KeyClass{name,key,messages,assigned_field,assigned_registration}
 }
-priv fn fabric_key_ast(project:java_ast.AstProject,single_click:bool=false)->KeyFabricCertificate fails {CoverageError} {
+priv fn fabric_key_ast(project:java_ast.AstProject,single_click:bool=false,assigned:bool=false)->(KeyFabricCertificate,Option<SourceNode>,Option<SourceNode>) fails {CoverageError} {
     if project.files.len()!=1 {fail source_error("","Key-click certified client initializer requires exactly one Java source file")}
     let f=project.files[0]
     if f.text.len()>16384 || f.nodes.len()>8192 {fail source_error(f.path,"Certified Java source exceeds strict profile budget")}
     let slots=start_slots(f)?
-    let profile=if single_click {"fabric.guarded-key-single-click-literal-chat.v1"}else{"fabric.guarded-key-click-literal-chat.v1"}
+    let profile=if assigned {if single_click {"fabric.assigned-key-single-click-literal-chat.v1"}else{"fabric.assigned-key-drain-literal-chat.v1"}}else if single_click {"fabric.guarded-key-single-click-literal-chat.v1"}else{"fabric.guarded-key-click-literal-chat.v1"}
     let children=shape(f,mut slots,0,"program",.None,"structure",profile)?
     arity(f,0,children,8)?
     let package=package_name(f,mut slots,children[0])?
@@ -231,19 +272,19 @@ priv fn fabric_key_ast(project:java_ast.AstProject,single_click:bool=false)->Key
         }
         seen.insert(imp.clone())
     }
-    let class=key_class_shape(f,mut slots,children[7],single_click)?
+    let class=key_class_shape(f,mut slots,children[7],single_click,assigned)?
     let class_path="${package.replace(".","/")}/${class.name}"
     if f.path!="src/main/java/$class_path.java" {fail source_error(f.path,"Source path does not exactly match certified Java type")}
     let claims=output_claims(f,slots,0)?
     let fp=SourceFingerprint{path:f.path.clone(),sha256:std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(f.text)))}
     let checked=verify_claims(project,profile,claims,[fp])
     let coverage=match move checked {.Ok(p)=>p,.Err(e)=>fail e}
-    KeyFabricCertificate{class_name:"$package.${class.name}",class_path,source_path:f.path.clone(),messages:class.messages.clone(),key:class.key.clone(),coverage}
+    (KeyFabricCertificate{class_name:"$package.${class.name}",class_path,source_path:f.path.clone(),messages:class.messages.clone(),key:class.key.clone(),coverage},class.assigned_field,class.assigned_registration)
 }
 /// A separate guarded key-click source certificate. Never substitutes for
 /// the original classfile and target-specific SDK verification.
 pub fn certify_fabric_key_ast(project:java_ast.AstProject)->Result<KeyFabricCertificate,CoverageError> {
-    try fabric_key_ast(project)
+    match try fabric_key_ast(project) {.Ok(v)=>{let (cert,_,_)=v;.Ok(cert.clone())},.Err(e)=>.Err(e)}
 }
 pub fn certify_fabric_key(files:[java_ast.SourceFile])->Result<KeyFabricCertificate,CoverageError> needs {java_ast.ParserC} {
     match java_ast.parse_project(files) {
@@ -253,7 +294,25 @@ pub fn certify_fabric_key(files:[java_ast.SourceFile])->Result<KeyFabricCertific
 }
 pub fn certify_fabric_key_once(files:[java_ast.SourceFile])->Result<KeyFabricCertificate,CoverageError> needs {java_ast.ParserC} {
     match java_ast.parse_project(files) {
-        .Ok(project)=>try fabric_key_ast(project,true),
+        .Ok(project)=>{match try fabric_key_ast(project,true) {.Ok(v)=>{let (cert,_,_)=v;.Ok(cert.clone())},.Err(e)=>.Err(e)}},
+        .Err(e)=>.Err(source_error("",e)),
+    }
+}
+@derive(std.Json, Eq)
+pub struct AssignedKeyFabricCertificate {
+    pub source:KeyFabricCertificate
+    pub declaration:SourceNode
+    pub registration:SourceNode
+}
+priv fn assigned_fabric_ast(project:java_ast.AstProject,single_click:bool)->AssignedKeyFabricCertificate fails {CoverageError} {
+    let (source,field,reg)=fabric_key_ast(project,single_click,true)?
+    let .Some(declaration)=field else{fail source_error(source.source_path,"Missing assigned key declaration node")}
+    let .Some(registration)=reg else{fail source_error(source.source_path,"Missing assigned key registration node")}
+    AssignedKeyFabricCertificate{source,declaration,registration}
+}
+pub fn certify_fabric_assigned_key(files:[java_ast.SourceFile],single_click:bool=false)->Result<AssignedKeyFabricCertificate,CoverageError> needs {java_ast.ParserC} {
+    match java_ast.parse_project(files){
+        .Ok(project)=>try assigned_fabric_ast(project,single_click),
         .Err(e)=>.Err(source_error("",e)),
     }
 }

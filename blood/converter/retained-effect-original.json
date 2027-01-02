@@ -1,0 +1,10 @@
+[
+  {
+    "path": "Main.java",
+    "text": "\npackage demo;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport demo.util.Helper;\nclass Main {\n    static final KeyMapping KEY = new KeyMapping(\"key.demo.go\", GLFW.GLFW_KEY_G, \"demo\");\n    void init() { ClientTickEvents.END_CLIENT_TICK.register(client -> { if (both()) return; on = !on; }); }\n    \n    static boolean on = true;\n    static boolean isOn() { return on; }\n    boolean isOff() { /* the other way */ return !isOn(); }\n    static int twice(int n) { return n * 2; }\n    static double half() { return 1; }\n    static boolean off;\n    static boolean both() { off = false; return off; }\n    static boolean loops() { return loops(); }\n    static final int LIMIT = 3;\n}"
+  },
+  {
+    "path": "util/Helper.java",
+    "text": "package demo.util;\npublic class Helper {  }"
+  }
+]
