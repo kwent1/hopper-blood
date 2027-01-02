@@ -1240,3 +1240,98 @@ Final hardening passed 44/44 Rust unit tests (including 13 new
 shape/alias guard refusal cases) and all 54 prior regression checks.
 All 98 previously verified original draft bodies and all four new
 compiled draft bodies re-emitted byte-for-byte.
+
+### Original class-writer AST analysis graph (wave 17)
+
+The new independent `ast_writer` lowerer connects the nine
+original free functions
+`nullable`, `nulls`, `gives`, `gives_null`, `root`,
+`change`, `changed`, `declared` and `leaves` to the
+actual existing `java_ast.AstFile` parser projection. It uses
+numeric preorder node identities, not source-text matching;
+a node belongs to its original parsed file, including its
+anonymous, missing, recovery, and extra children.
+
+The exact original signatures, bodies, relevant imports and
+local dependency graph must match the parsed reference ASTs.
+The cross-file `classes::{children,inner}` and
+`convert::text` helpers are source-proven, including the
+original filtering of **extra** named children and the
+empty fallback on invalid UTF-8 slice boundaries. The exact
+`CHANGE` constant determines mutation-method names. The
+existing Blood AST projection and the pinned Tree-sitter
+runtime/Java grammar versions in the original lockfile are
+explicit evidence, not inferred foreign layouts.
+
+**Integration boundary:** provide the genuine parser
+`java_ast.AstFile`, valid preorder node IDs belonging to it,
+and the original source string. `root` and `change` return
+the original node identity as an index; do not substitute byte
+positions or node kinds. The source-name set functions retain
+the input lender with **`Vec<view str> from {src}`**, ordered
+and unique like Rust's `BTreeSet<&str>`. Current Blood rejects
+nested views escaping a generic `BTreeSet`, so an internal
+ordered map of copied keys to original source ranges
+materializes the public borrowed vector. Treat the returned
+vector as sorted unique contents, not insertion-order names;
+adapt set lookups at callers without extending the input
+lifetime. These internal allocations are not a speed claim.
+
+`gives_null` takes an inline `view str -> bool` callback,
+not an invented set-membership predicate. It preserves the
+original evaluation order and short-circuit behavior;
+callers receive source-lender views. Recursive pure AST
+traversals are lowered to explicit loops/stacks over the
+original children, avoiding extra guessed semantic rules.
+The draft contract is valid parsed tree data, not arbitrary
+corrupted/forged AstFile records. No production parity
+status is promoted by the tool.
+
+**Proof:** the original full Hopper core executed the genuine
+Tree-sitter parser and all nine original private helper
+functions on 28 complete, malformed/recovery, Unicode,
+nested-array, nested-call, declaration and control-flow Java
+trees. The differential includes 2,471 real preorder nodes,
+every original mutation-method constant branch, reversed,
+duplicated and empty selections, and four callback behaviors
+(including a stateful second-call predicate). The actual
+production Blood C parser exactly matched the entire original
+Rust cursor projection on every tree before the native
+comparison. The VM cannot execute the C host parser; the pure
+VM proof replays those exact original cursor projections in the
+real `java_ast.AstFile` layout, not fabricated node records.
+
+All **13,923 vectors** pass 28/28 VM groups and 28/28 native
+groups (17,516 VM and 17,572 native assertions, including
+complete parser-projection equality in native). The compiler
+refuses all three deliberately escaping source-name lender
+returns. 46/46 Rust unit tests pass, including eight
+new altered-source/projection/import/version guards.
+All 54 reference/compiler regressions pass: the formerly
+refused actual `root` case is explicitly changed to a
+source-proven positive transition, while the other 53
+regression expectations remain unchanged.
+
+Reproduce with the pinned Rust/Blood/LLVM toolchains and
+cached original Rust dependencies:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+BLOOD_JOBS=1 CARGO_BUILD_JOBS=1 python3 "$DIR/proof/ast_writer_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/ast-writer-proof-new
+```
+
+The proof copies the actual Blood AST bridge, parser shim and
+pinned vendor sources from the selected checkout. Use
+`--target` to reuse a trusted Cargo cache. See
+[proof/translator-wave17-proof-summary.json](proof/translator-wave17-proof-summary.json)
+for the complete source evidence, exact original projections,
+returns, callback traces and compiler receipts.
+
+All 102 prior verified draft bodies and the nine new proof-tested
+bodies re-emitted byte-for-byte after final guard hardening (111
+total actual original drafts).

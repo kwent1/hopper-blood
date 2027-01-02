@@ -1,0 +1,129 @@
+pub(super) fn nullable<'s>(nodes: &[Node], src: &'s str) -> BTreeSet<&'s str> {
+    nodes.iter().filter(|n| n.kind() == "identifier" && nulls(**n, src)).map(|n| text(*n, src)).collect()
+}
+
+pub(super) fn nulls(e: Node, src: &str) -> bool {
+    let Some(up) = e.parent() else { return false };
+    let other = |name: &str| up.child_by_field_name(name).filter(|o| *o != e).is_some_and(|o| gives(inner(o)));
+    match up.kind() {
+        "binary_expression" => {
+            let op = up.child_by_field_name("operator").map_or("", |o| text(o, src));
+            matches!(op, "==" | "!=") && (other("left") || other("right"))
+        }
+        "assignment_expression" => other("right"),
+        "variable_declarator" => up.child_by_field_name("name") == Some(e) && other("value"),
+        _ => false,
+    }
+}
+
+fn gives(e: Node) -> bool {
+    match e.kind() {
+        "null_literal" => true,
+        "ternary_expression" => {
+            ["consequence", "alternative"].iter().any(|side| e.child_by_field_name(side).is_some_and(|s| gives(inner(s))))
+        }
+        _ => false,
+    }
+}
+
+pub(super) fn gives_null(nodes: &[Node], src: &str, missing: &dyn Fn(&str) -> bool) -> bool {
+    let null = |e: Node| match e.kind() {
+        "identifier" => missing(text(e, src)),
+        "field_access" => text(e, src).strip_prefix("this.").is_some_and(missing),
+        _ => gives(e),
+    };
+    nodes.iter().any(|n| n.kind() == "return_statement" && children(*n).into_iter().any(|e| null(inner(e))))
+}
+
+fn root(mut e: Node) -> Node {
+    loop {
+        e = inner(e);
+        e = match (e.child_by_field_name("array"), e.kind()) {
+            (Some(array), "array_access") => array,
+            _ => return e,
+        };
+    }
+}
+
+fn change<'t>(n: Node<'t>, src: &str) -> Option<(Node<'t>, bool)> {
+    let to = match n.kind() {
+        "assignment_expression" => n.child_by_field_name("left")?,
+        "update_expression" => children(n).into_iter().next()?,
+        "method_invocation" => {
+            let mut object = inner(n.child_by_field_name("object")?);
+            if !CHANGE.contains(&text(n.child_by_field_name("name")?, src)) {
+                return None;
+            }
+            while object.kind() == "method_invocation" {
+                object = inner(object.child_by_field_name("object")?);
+            }
+            return Some((root(object), false));
+        }
+        _ => return None,
+    };
+    let to = inner(to);
+    Some((root(to), to.kind() != "array_access"))
+}
+
+fn changed<'s>(nodes: &[Node], src: &'s str, whole: bool) -> BTreeSet<&'s str> {
+    let changes = nodes.iter().filter_map(|n| change(*n, src)).filter(|(to, all)| *all == whole && to.kind() == "identifier");
+    changes.map(|(to, _)| text(to, src)).collect()
+}
+
+fn declared<'s>(nodes: &[Node], src: &'s str) -> BTreeSet<&'s str> {
+    let kinds = ["variable_declarator", "enhanced_for_statement", "formal_parameter", "catch_formal_parameter"];
+    let names = nodes.iter().filter(|n| kinds.contains(&n.kind())).filter_map(|n| n.child_by_field_name("name"));
+    names.map(|n| text(n, src)).collect()
+}
+
+fn leaves(code: Node) -> bool {
+    match code.kind() {
+        "block" => children(code).last().is_some_and(|last| leaves(*last)),
+        kind => matches!(kind, "return_statement" | "throw_statement" | "continue_statement" | "break_statement"),
+    }
+}
+
+fn children<'t>(node: Node<'t>) -> Vec<Node<'t>> {
+    node.named_children(&mut node.walk()).filter(|n| !n.is_extra()).collect()
+}
+
+fn inner(mut e: Node) -> Node {
+    while e.kind() == "parenthesized_expression" {
+        let Some(next) = children(e).into_iter().next() else { break };
+        e = next;
+    }
+    e
+}
+
+fn text<'a>(node: Node, src: &'a str) -> &'a str {
+    src.get(node.byte_range()).unwrap_or("")
+}
+
+const CHANGE: &[&str] = &[
+    "add",
+    "addAll",
+    "addFirst",
+    "addLast",
+    "append",
+    "clear",
+    "compute",
+    "computeIfAbsent",
+    "delete",
+    "deleteCharAt",
+    "insert",
+    "merge",
+    "put",
+    "putAll",
+    "putIfAbsent",
+    "remove",
+    "removeAll",
+    "removeFirst",
+    "removeIf",
+    "removeLast",
+    "replaceAll",
+    "retainAll",
+    "reverse",
+    "set",
+    "setLength",
+    "sort",
+];

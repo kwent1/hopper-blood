@@ -5,7 +5,13 @@ p=argparse.ArgumentParser();p.add_argument('--assistant',type=pathlib.Path,requi
 def run(*args):return subprocess.run([str(a.assistant),*map(str,args)],capture_output=True,text=True,timeout=240)
 actual=[('core/src/modrinth.rs','get'),('core/src/modrinth.rs','project_of'),('core/src/modrinth.rs','github_repo'),('core/src/jars.rs','write_whole'),('core/src/convert/classes/writer.rs','root'),('core/src/builds.rs','Target::hooks'),('core/src/original.rs','can_name'),('core/src/limits.rs','entry_name'),('core/src/convert/config.rs','number'),('core/src/mod_page.rs','license_file')]
 for path,symbol in actual:
- q=run('draft',a.upstream,path,symbol,'proof.refusal');assert q.returncode==0,q.stderr;x=json.loads(q.stdout);d=x['draft'];assert d['status']=='refused' and d['blood'] is None and d['issues'];rows.append({'kind':'real_rust_refusal','ledger_id':x['ledger_id'],'status':d['status'],'issues':d['issues']})
+ q=run('draft',a.upstream,path,symbol,'proof.refusal');assert q.returncode==0,q.stderr;x=json.loads(q.stdout);d=x['draft']
+ if path=='core/src/convert/classes/writer.rs' and symbol=='root':
+  # Wave17 proves this previously refused real Tree-sitter root, not arbitrary Node lowering.
+  assert d['status']=='draft' and d['blood'] and 'java_ast.AstFile' in d['blood'] and any(e['symbol']=='inner' for e in d['aggregate_evidence']) and any(e['symbol']=='children' for e in d['aggregate_evidence'])
+  rows.append({'kind':'real_rust_verified_transition','ledger_id':x['ledger_id'],'status':d['status'],'proof':'translator-wave17-proof-summary.json'})
+ else:
+  assert d['status']=='refused' and d['blood'] is None and d['issues'];rows.append({'kind':'real_rust_refusal','ledger_id':x['ledger_id'],'status':d['status'],'issues':d['issues']})
 repo=a.out/'private-git';(repo/'core/src').mkdir(parents=True)
 file=repo/'core/src/demo.rs'
 base=r'''pub fn unchanged(s: &str) -> bool { s.starts_with("λ") }

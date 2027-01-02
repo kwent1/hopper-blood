@@ -197,3 +197,13 @@ all-input serde equivalence, or a production browser deployment claim.
 ## Latest independent published-checkpoint replay
 
 Fresh native release WASM built from published `c4da298` with Blood 0.0.29 and LLVM wasm-ld 19.1.7. [Actual Node smoke](wasm-wave12-regression.json) passed with **zero imports**, 2,328,258 bytes and all 6,343 mappings fetched from an actual unchanged original Rust server. The [private/public starter regression](private-starter-wave12-regression.json), using a freshly compiled original Rust web starter oracle and actual release WASM, again matched every member in 16 successful packages plus all four license/refusal cases. This is the original pure browser workflow, not Java-source conversion, game or launcher verification.
+
+On January 2, the [wave16 replay](wave16-unchanged-replay.json) reran that exact
+release WASM in Node against all 6,343 original mappings and the actual original
+web starter oracle: 16 ZIPs (136 member bytes exact) and four matching
+refusals again. The browser source, package lock, workspace, listed transitive
+helper packages, vendor, original core data and library paths have no code/data
+changes from `c4da298` to published `2d44a99`; only the browser README and
+earlier receipts changed. The receipt records the cached WASM SHA and mapping
+SHA. This is a fresh runtime replay of the old verified byte-identical-input
+module, **not** a fresh wave16 compile or a Java-source/gameplay claim.

@@ -1,0 +1,169 @@
+{
+  "scope": "Fresh real Node execution and original Rust private/open starter differential using byte-exact previously built wave12 WASM and mapping data. Browser code and listed dependency/data paths unchanged through published wave16; no claim of a fresh wave16 WASM compile or Java source/game parity.",
+  "wasm_built_from": "c4da298856a46c92ae5ff20b8198442878ecf3ea",
+  "unchanged_through": "2d44a9938db1aa165ae70e80d73df194876423f8",
+  "wasm_sha256": "97ec8e5b59f91bbb47b00014048f7250bb48bde53c8dd78e3d215f788bfd8adf",
+  "mappings_sha256": "e156d17139190558724083f7d056d24503049a5e1e1a41a53b0c5c86ba5c0dce",
+  "dependency_paths_checked": [
+    "blood/browser",
+    "blood/package.lock",
+    "blood/workspace.blood",
+    "blood/vendor",
+    "blood/source",
+    "blood/network",
+    "blood/checker",
+    "blood/projectgen",
+    "blood/metadata",
+    "blood/modrinth",
+    "blood/classfile",
+    "core/data",
+    "library"
+  ],
+  "only_noncode_changes": [
+    "M\tblood/browser/README.md",
+    "A\tblood/browser/private-starter-wave12-regression.json",
+    "A\tblood/browser/wasm-wave12-regression.json"
+  ],
+  "smoke": {
+    "passed": true,
+    "imports": 0,
+    "wasm_bytes": 2328258,
+    "library_entries": 6343
+  },
+  "private_public": {
+    "actual_wasm_vs_original_rust": true,
+    "positive": 16,
+    "negative": 4,
+    "cases": [
+      {
+        "case": "horizon-private_custom",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "horizon-private_empty",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "horizon-public_empty",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "horizon-public_opt_in",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "horizon-public_comments",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "horizon-private_comments",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "horizon-apache_no_notice",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "horizon-gpl_no_notice",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-horizon.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "horizon-custom_without_opt_in",
+        "both_refused": true
+      },
+      {
+        "case": "horizon-all_rights_reserved",
+        "both_refused": true
+      },
+      {
+        "case": "sunrise-private_custom",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "sunrise-private_empty",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "sunrise-public_empty",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "sunrise-public_opt_in",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "sunrise-public_comments",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "sunrise-private_comments",
+        "exact_entries_and_bytes": true,
+        "entries": 8,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": true
+      },
+      {
+        "case": "sunrise-apache_no_notice",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "sunrise-gpl_no_notice",
+        "exact_entries_and_bytes": true,
+        "entries": 9,
+        "file_name": "demo-sunrise.zip",
+        "private_no_copy": false
+      },
+      {
+        "case": "sunrise-custom_without_opt_in",
+        "both_refused": true
+      },
+      {
+        "case": "sunrise-all_rights_reserved",
+        "both_refused": true
+      }
+    ]
+  },
+  "exact_zip_members": 136
+}

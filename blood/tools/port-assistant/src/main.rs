@@ -1,6 +1,7 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
 mod aggregate;
+mod ast_writer;
 mod retained_text;
 mod collection_fields;
 mod enum_queries;
@@ -2193,6 +2194,14 @@ fn draft(f: &Found, namespace: &str) -> Draft {
                 "Opaque value types must be mapped to reviewed Blood payloads with equivalent value/drop/clone semantics. No unresolved field layout is guessed.".into(),
                 "Borrowed accessors carry lender provenance; do not replace view results with ownership-changing copies.".into(),
                 "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+            ]};
+        }
+    }
+    if code.is_none() && !conditional.0 {
+        if let Some((blood,aggregate_evidence))=ast_writer::emit(f,namespace){
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,aggregate_evidence,assumptions:vec![
+                "Requires the exact pinned java_ast.AstFile parser projection and valid preorder node IDs. Rust borrowed BTreeSet names become sorted unique Vec<view str> from the original source lender; preserve set semantics at callsites.".into(),
+                "Callback is an inline Blood closure, with actual original call order and short-circuit, not an invented membership predicate. Developer-only draft; no production promotion.".into()
             ]};
         }
     }
