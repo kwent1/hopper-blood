@@ -1,0 +1,121 @@
+{
+  "scope": "Exact new generated lines asserted by five actual native converter tests. Stock rustc and real JVM execute those exact fragments on deterministic local callback stub; old historical direct-index output where available. No game, SDK or whole converter parity claimed.",
+  "native_targeted_tests": 5,
+  "runtime_cases": 3,
+  "tests_sha256": "1d0a3b70ac3f8ef0e09fb68a58b24fa2a55d413db2ae114afc4e5ef367b1e365",
+  "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "java_version": "openjdk version \"21.0.13.1\" 2026-11-17",
+  "rows": [
+    {
+      "case": "historical_dynamic_index",
+      "java_source": "int n = 1; int[] items = new int[3]; items[n] = 1;",
+      "new_test_asserted_exact_lines": [
+        "let n = 1;",
+        "let mut items = vec![0; 3];",
+        "{\n    let at = n as usize;\n    items[at] = 1;\n}"
+      ],
+      "old_lines": [
+        "let n = 1;",
+        "let mut items = vec![0; 3];",
+        "items[n as usize] = 1;"
+      ],
+      "old_scope": "exact previous native generated report from historical proof",
+      "java": {
+        "ok": true,
+        "stdout": "value=0\nvalue=1\nvalue=0\npaused=false calls=0\nvalue=0\nvalue=1\nvalue=0\npaused=true calls=0\n"
+      },
+      "new_rust": {
+        "ok": true,
+        "stdout": "value=0\nvalue=1\nvalue=0\npaused=false calls=0\nvalue=0\nvalue=1\nvalue=0\npaused=true calls=0\n"
+      },
+      "old_rust": {
+        "ok": true,
+        "stdout": "value=0\nvalue=1\nvalue=0\npaused=false calls=0\nvalue=0\nvalue=1\nvalue=0\npaused=true calls=0\n"
+      },
+      "new_equals_java": true,
+      "old_equals_java": true
+    },
+    {
+      "case": "dynamic_length_condition",
+      "java_source": "int size=3; int n=1; int[] items=new int[size]; items[n]=4; items[n]+=2; items[n]++; if(items[n]==7 && client.isPaused()) return;",
+      "new_test_asserted_exact_lines": [
+        "let size = 3;",
+        "let n = 1;",
+        "let mut items = vec![0; size as usize];",
+        "{\n    let at = n as usize;\n    items[at] = 4;\n}",
+        "items[n as usize] += 2;",
+        "items[n as usize] += 1;",
+        "if items[n as usize] == 7 && host.is_paused() {",
+        "    return;",
+        "}"
+      ],
+      "old_lines": [
+        "let size = 3;",
+        "let n = 1;",
+        "let mut items = vec![0; size as usize];",
+        "items[n as usize] = 4;",
+        "items[n as usize] += 2;",
+        "items[n as usize] += 1;",
+        "if items[n as usize] == 7 && host.is_paused() {",
+        "    return;",
+        "}"
+      ],
+      "old_scope": "previous direct-index assignment shape for the dynamic-length plus conditional fixture; not claimed as an independently captured old report",
+      "java": {
+        "ok": true,
+        "stdout": "value=0\nvalue=7\nvalue=0\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "new_rust": {
+        "ok": true,
+        "stdout": "value=0\nvalue=7\nvalue=0\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "old_rust": {
+        "ok": true,
+        "stdout": "value=0\nvalue=7\nvalue=0\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "new_equals_java": true,
+      "old_equals_java": true
+    },
+    {
+      "case": "boolean_elements",
+      "java_source": "int n=1; boolean[] flags=new boolean[2]; flags[n]=true; if(flags[n] && client.isPaused()) return;",
+      "new_test_asserted_exact_lines": [
+        "let n = 1;",
+        "let mut flags = vec![false; 2];",
+        "{\n    let at = n as usize;\n    flags[at] = true;\n}",
+        "if flags[n as usize] && host.is_paused() {",
+        "    return;",
+        "}"
+      ],
+      "old_lines": [
+        "let n = 1;",
+        "let mut flags = vec![false; 2];",
+        "flags[n as usize] = true;",
+        "if flags[n as usize] && host.is_paused() {",
+        "    return;",
+        "}"
+      ],
+      "old_scope": "exact previous native generated report from historical proof",
+      "java": {
+        "ok": true,
+        "stdout": "value=false\nvalue=true\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "new_rust": {
+        "ok": true,
+        "stdout": "value=false\nvalue=true\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "old_rust": {
+        "ok": true,
+        "stdout": "value=false\nvalue=true\npaused=false calls=1\npaused=true calls=1\n"
+      },
+      "new_equals_java": true,
+      "old_equals_java": true
+    }
+  ],
+  "side_effect_control": {
+    "scope": "Retained part1 actual generated class fixture and Java runtime; replaced only the captured-index block with old direct-index emission pattern to demonstrate evaluation-order failure. This is diagnostic, not a separately captured old generated binary.",
+    "java": "7",
+    "new": "7",
+    "old_direct_pattern": "0"
+  }
+}
