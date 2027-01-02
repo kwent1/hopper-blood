@@ -1,0 +1,287 @@
+namespace converter
+
+// Source-resolved void helpers with bounded scalar/String value parameters.
+// Resolve the declaration before lowering any caller values. Each scalar is
+// evaluated into a fresh frame local in Java argument order, including unused
+// parameters. Frame writes and returns cannot change the caller's locals/flow.
+priv struct ScalarFramePlan{a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[]}
+priv fn sf_kind(ty:str)->bool{ct_in(["int","long","float","double","boolean","String"],ty)}
+priv fn sf_type(ty:str)->str{match ty{"int"=>"i32","long"=>"i64","float"=>"f32","double"=>"f64","boolean"=>"bool","String"=>"String",_=>""}}
+priv fn sf_shadow_types(ts:Vec<Token>)->bool{
+    for name in ["Minecraft","Component","String","ClientTickEvents","KeyMapping","GLFW","InputConstants"]{
+        if name=="String"{
+            // java.lang.String is implicit, but an explicit conflicting
+            // simple-name import must not be hidden by a later map entry.
+            let count=0u64
+            for i in 0..ts.len(){
+                if t(ts,i)!="import"||ts[i].braces!=0{continue}
+                let end=i+1
+                while end<ts.len()&&t(ts,end)!=";"{end+=1}
+                if end>=ts.len(){return true}
+                let path=compact(ts,i+1,end)
+                if last_part(path,".")=="String"{
+                    if path!="java.lang.String"{return true}
+                    count+=1;if count>1{return true}
+                }
+            }
+        }
+        for i in 0..ts.len(){
+            if ct_in(["class","record","enum","interface"],t(ts,i))&&t(ts,i+1)==name{return true}
+        }
+    }
+    false
+}
+priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,shape:Shape,l:Listener,a:u64,open:u64)->Option<ScalarFramePlan>{
+    let ts=source.ts
+    let close=ts[open].pair
+    if close>=l.b||!ident(t(ts,open-1)){return .None}
+    let end=if close+1<l.b&&t(ts,close+1)==";"{close+2}else{close+1}
+    let receiver=if open==a+1{""}else{compact(ts,a,open-2)}
+    if open!=a+1&&t(ts,open-2)!="."{return .None}
+    let enclosing=kh_class(ts,enclosing_class(ts,a)?)?
+    let owner=enclosing.clone();let target=source.clone()
+    let same=receiver==""||receiver=="this"||receiver==enclosing.site.name
+    if !same{
+        if receiver_shadowed(ts,receiver){return .None}
+        let full=if receiver.contains("."){receiver.clone()}else{imports(ts).get_cloned(receiver)?}
+        if !receiver.contains(".")&&!owned_text_import(ts,receiver,full){return .None}
+        let found:Option<(EventFile,KHClass)>=.None
+        for src in sources{for site in class_sites(src.ts){if site.full==full{
+            if found is .Some(_){return .None}
+            let c=kh_class(src.ts,site)?
+            if !c.public_{return .None}
+            found=.Some((src.clone(),c))
+        }}}
+        let pair=found?;target=pair.0;owner=pair.1
+        if !kh_external_init(target.ts,owner){return .None}
+    }else if receiver==enclosing.site.name{
+        if receiver_shadowed(ts,receiver){return .None}
+        if imports(ts).get_cloned(receiver) is .Some(conflict)&&conflict!=enclosing.site.full{return .None}
+    }
+    let count=0u64
+    for f in sources{for c in class_sites(f.ts){if c.full==owner.site.full{count+=1}}}
+    if count!=1{return .None}
+    if target.ts.len()>20000{return .None}
+    let m=kh_method(target.ts,owner,t(ts,open-1))?
+    if !same&&(!m.site.static_method||!m.site.public_method){return .None}
+    if same{
+        if receiver=="this"&&m.site.static_method||receiver==enclosing.site.name&&!m.site.static_method{return .None}
+        if !m.site.static_method&&(!helper_instance_context(ts,enclosing.site,a)||!m.site.private_method&&!m.final_&&!kh_closed_instance(sources,owner)){return .None}
+    }
+    if !owned_text_import(target.ts,"Minecraft","net.minecraft.client.Minecraft")||kh_type_shadowed(target.ts,"Minecraft")||!owned_text_import(target.ts,"Component","net.minecraft.network.chat.Component")||kh_type_shadowed(target.ts,"Component"){return .None}
+    let args=split_args(ts,open+1,close)
+    if args.len()!=m.site.types.len()||args.len()>8{return .None}
+    let client=""
+    let names:Vec<str>=[]
+    let scalar=0u64
+    let keys:Vec<str>=[]
+    let decl_close=m.site.listener.a-2u64
+    let decl=split_args(target.ts,target.ts[decl_close].pair+1,decl_close)
+    if decl.len()!=args.len(){return .None}
+    for i in 0..args.len(){
+        let name=m.site.listener.params[i]
+        let rust=variable(name)
+        if names.contains(rust)||ct_in(["Minecraft","Component","String","ClientTickEvents"],name){return .None}
+        names.push(rust)
+        let ty=m.site.types[i]
+        if kh_type(target.ts,ty,"net.minecraft.client.Minecraft"){
+            if client!=""||compact(ts,args[i].a,args[i].b)!=l.params[0]||name_changed(target.ts,m.site.listener.a,m.site.listener.b,name){return .None}
+            client=name.clone()
+        }else if sf_kind(ty){
+            scalar+=1
+            if t(target.ts,decl[i].a)=="final"&&ct_writes(target.ts,m.site.listener.a,m.site.listener.b,name,true){return .None}
+        }else{return .None}
+        // Registered-key argument is separately certified, never inferred
+        // from method spelling or an arbitrary object receiver.
+        let key=""
+        if ty=="boolean"{
+            let r=args[i]
+            if r.b>=r.a+5&&t(ts,r.b-1)==")"&&ts[r.b-1].pair==r.b-2&&t(ts,r.b-4)== "."&&ct_in(["consumeClick","isDown"],t(ts,r.b-3)){
+                let id=kh_key_argument(source,enclosing.site,l,Range{a:r.a,b:r.b-4},kh_keys(sources))?
+                key=if t(ts,r.b-3)=="consumeClick"{"host.consume_click(ID, \"$id\")"}else{"host.is_down(ID, \"$id\")"}
+            }
+        }
+        keys.push(key)
+    }
+    // Preserve the existing dedicated object-only helper path.
+    if args.len()>0&&scalar==0{return .None}
+    let shown=raw(source.file.text,ts,a,close+1)
+    let comment=if same{"// $shown:"}else{"// $shown, from ${target.file.path}:"}
+    .Some(ScalarFramePlan{a,b:end,args,target,method:m,client,caller:l.clone(),comment,keys})
+}
+priv fn scalar_frame_plans(source:EventFile,sources:Vec<EventFile>,shape:Shape,l:Listener)->Vec<ScalarFramePlan>{
+    let result:Vec<ScalarFramePlan>=[]
+    if shape.hook!="client_tick_pre"&&shape.hook!="client_tick_post"||shape.kept||shape.state_fields.len()!=0||shape.origin!=""||shape.roles.len()!=1||shape.roles[0]!="client"||l.params.len()!=1||l.b-l.a>2048||sources.len()>64||l.a>=l.b{return result}
+    if !owned_text_import(source.ts,"ClientTickEvents","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents")||name_changed(source.ts,l.a,l.b,l.params[0]){return result}
+    let total=0u64
+    for src in sources{total+=src.ts.len();if total>200000||sf_shadow_types(src.ts){return result}}
+    // Only top-level whole callback statements, not arbitrary nested calls
+    // or invocation expressions whose value could be consumed elsewhere.
+    let at=l.a
+    while at<l.b{
+        let finish=stmt_end(source.ts,at,l.b,0)
+        if finish<=at||finish>l.b{return []}
+        let open=at+1
+        while t(source.ts,open)=="."&&ident(t(source.ts,open+1))&&open+2<finish{open+=2}
+        if t(source.ts,open)=="("&&open<finish{
+            if sf_plan(source,sources,shape,l,at,open) is .Some(p)&&p.b==finish{
+                if result.len()>=8{return []};result.push(p)
+            }
+        }
+        at=finish
+    }
+    result
+}
+priv fn sf_caller_name(ts:Vec<Token>,plan:ScalarFramePlan,name:str,ctx:Context)->bool{
+    if ctx.local_blocked.contains(name){return false}
+    let found=false;let cursor=plan.caller.a
+    while cursor<plan.a{
+        let finish=stmt_end(ts,cursor,plan.a,0)
+        if finish<=cursor||finish>plan.a{return false}
+        if sf_kind(t(ts,cursor))&&t(ts,cursor+1)==name&&t(ts,cursor+2)=="="{
+            if found{return false}
+            // Local candidate carries the exact declaration position. The
+            // legacy int/bool map is accepted only after this lexical check.
+            let proved=false
+            for l in ctx.hook_locals{if l.java==name&&l.at==cursor+1&&sf_kind(l.kind){proved=true}}
+            if !proved{
+                let ty=t(ts,cursor)
+                if ty=="int"&&ctx.ints.contains(name)||ty=="boolean"&&ctx.bools.contains(name){proved=true}
+            }
+            if !proved{return false};found=true
+        }
+        cursor=finish
+    }
+    found
+}
+priv fn sf_expr_safe(ts:Vec<Token>,r:Range,names:Vec<str>)->bool{
+    if r.a>=r.b||r.b-r.a>192{return false}
+    for i in r.a..r.b{
+        let token=t(ts,i)
+        if ident(token){
+            if !names.contains(token)&&!ct_in(["true","false","int","long","float","double","boolean"],token){return false}
+            if t(ts,i+1)=="("{return false}
+        }
+        if token=="="&&(i==r.a||!ct_in(["<",">"],t(ts,i-1))||ts[i-1].end!=ts[i].start){return false}
+        if ct_in(["++","--","new","this","super","[","]","{","}",":","?","->","::"],token){return false}
+    }
+    true
+}
+priv fn sf_value(ts:Vec<Token>,r:Range,ctx:Context,names:Vec<str>)->Option<HookValue>{
+    if !sf_expr_safe(ts,r,names){return .None}
+    let value=hook_expression(ts,r,ctx)?
+    if !sf_kind(value.kind)||!value.repeatable{return .None}
+    .Some(value)
+}
+priv fn sf_condition(ts:Vec<Token>,r:Range,ctx:Context,names:Vec<str>)->Option<str>{
+    let text=compact(ts,r.a,r.b)
+    if ctx.client!=""&&ct_in(["${ctx.client}.player==null","${ctx.client}.player!=null","null==${ctx.client}.player","null!=${ctx.client}.player"],text){return cond(ts,r.a,r.b,ctx)}
+    let v=sf_value(ts,r,ctx,names)?
+    if v.kind!="boolean"{return .None}
+    .Some(v.rust)
+}
+priv fn sf_body(ts:Vec<Token>,a:u64,b:u64,ctx:Context,names:Vec<str>,depth:u64)->Option<Output>{
+    if depth>12||b<a||b-a>2048{return .None}
+    let out=Output{}
+    let i=a
+    while i<b{
+        let end=stmt_end(ts,i,b,0)
+        if end<=i||end>b{return .None}
+        let first=t(ts,i)
+        if first=="{"{
+            if ts[i].pair!=end-1{return .None}
+            let inner=sf_body(ts,i+1,end-1,ctx,names,depth+1)?
+            out.lines.push("{");append_lines(mut out,inner,"    ");out.lines.push("}")
+        }else if first=="if"{
+            if t(ts,i+1)!="("{return .None}
+            let close=ts[i+1].pair
+            if close+1>=end{return .None}
+            let condition=sf_condition(ts,Range{a:i+2,b:close},ctx,names)?
+            let start=close+1;let finish=stmt_end(ts,start,end,0)
+            if finish<=start||finish>end{return .None}
+            let left=if t(ts,start)=="{"&&ts[start].pair==finish-1{sf_body(ts,start+1,finish-1,ctx,names,depth+1)?}else{sf_body(ts,start,finish,ctx,names,depth+1)?}
+            out.lines.push("if $condition {");append_lines(mut out,left,"    ")
+            if finish<end{
+                if t(ts,finish)!="else"||finish+1>=end{return .None}
+                let right=if t(ts,finish+1)=="{"&&ts[finish+1].pair==end-1{sf_body(ts,finish+2,end-1,ctx,names,depth+1)?}else{sf_body(ts,finish+1,end,ctx,names,depth+1)?}
+                out.lines.push("} else {");append_lines(mut out,right,"    ")
+            }
+            out.lines.push("}");out.seen+=1;out.done+=1
+        }else if first=="return"{
+            if end!=i+2||t(ts,i+1)!=";"{return .None}
+            out.lines.push("break '${ctx.execute_label};");out.seen+=1;out.done+=1
+        }else{
+            if t(ts,end-1)!=";"{return .None}
+            if names.contains(first){
+                let op=t(ts,i+1)
+                if op=="++"||op=="--"{if end!=i+3{return .None}}
+                else{
+                    let start=if op=="="{i+2}else if t(ts,i+2)=="="{i+3}else{return .None}
+                    if sf_value(ts,Range{a:start,b:end-1},ctx,names) is .None{return .None}
+                }
+                let line=hook_local_mutation(ts,i,end-1,ctx)?
+                out.lines.push(line)
+            }else{
+                let open=if ctx.client!=""&&first==ctx.client&&compact(ts,i,i+5)=="${ctx.client}.player.sendSystemMessage"{i+5}
+                    else if compact(ts,i,i+9)=="Minecraft.getInstance().player.sendSystemMessage"{i+9}else{return .None}
+                if t(ts,open)!="("||ts[open].pair!=end-2{return .None}
+                let args=split_args(ts,open+1,end-2)
+                if args.len()!=1{return .None}
+                let r=args[0]
+                if r.b<=r.a+4||t(ts,r.a)!="Component"||t(ts,r.a+1)!="."||t(ts,r.a+2)!="literal"||t(ts,r.a+3)!="("||ts[r.a+3].pair!=r.b-1{return .None}
+                let v=sf_value(ts,Range{a:r.a+4,b:r.b-1},ctx,names)?
+                if v.kind!="String"{return .None}
+                let line=call_stmt(ts,i,end-1,ctx)?
+                out.lines.push(line)
+            }
+            out.seen+=1;out.done+=1
+        }
+        i=end
+        if out.seen>128{return .None}
+    }
+    .Some(out)
+}
+priv fn sf_render(ts:Vec<Token>,p:ScalarFramePlan,ctx:Context)->Option<Output>{
+    let target=p.target.ts
+    let l=p.method.site.listener
+    let frame=Context{shape:Shape{hook:ctx.shape.hook.clone(),roles:["client"]},client:p.client.clone(),minecraft_known:true,hook_minecraft:true,sunrise:ctx.sunrise,execute_label:"hopper_helper_${p.a}"}
+    frame.rich=rich_policy(target,l)
+    let names:Vec<str>=[]
+    let lines:Vec<str>=[]
+    for i in 0..p.args.len(){
+        let ty=p.method.site.types[i];let name=l.params[i];let r=p.args[i]
+        if name==p.client{
+            if compact(ts,r.a,r.b)!=ctx.client{return .None}
+            continue
+        }
+        let known:Vec<str>=[]
+        for j in r.a..r.b{
+            let tok=t(ts,j)
+            if !ident(tok)||ct_in(["true","false","int","long","float","double","boolean"],tok){continue}
+            if !sf_caller_name(ts,p,tok,ctx)&&p.keys[i]==""{return .None}
+            if !known.contains(tok){known.push(tok)}
+        }
+        let value=if p.keys[i]!=""{hvalue(p.keys[i],"boolean")}else{sf_value(ts,r,ctx,known)?}
+        let v=hook_decl_kind(ty,value)?
+        // A binding name is disjoint from *all* actual source identifiers,
+        // so a staged argument can never accidentally shadow a later input.
+        let rust="hopper_helper_${p.a}_arg_$i"
+        for j in 0..ts.len(){if ident(t(ts,j))&&variable(t(ts,j))==rust{return .None}}
+        let mutable=ct_writes(target,l.a,l.b,name,true)
+        let code=if ty=="String"{"(${v.rust}).to_string()"}else{v.rust.clone()}
+        lines.push("let ${if mutable{"mut "}else{""}}$rust: ${sf_type(ty)} = $code;")
+        frame.hook_locals.push(HookLocal{java:name.clone(),rust,kind:ty.clone(),owned:ty=="String",whole:.None,at:l.a-1,read_again:true,mutable})
+        names.push(name.clone())
+    }
+    let inner=sf_body(target,l.a,l.b,frame,names,0)?
+    if inner.seen==0||inner.seen!=inner.done||inner.unsafe_flow{return .None}
+    let out=Output{lines:[p.comment.clone(),"'${frame.execute_label}: {"],seen:inner.seen+1,done:inner.done+1}
+    for line in lines{out.lines.push("    $line")}
+    for line in inner.lines{out.lines.push("    $line")}
+    out.lines.push("}")
+    .Some(out)
+}
+priv fn scalar_frame_effect(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<Output>{
+    for p in ctx.shape.scalar_frames{if p.a==a&&p.b==b{return sf_render(ts,p,ctx)}}
+    .None
+}

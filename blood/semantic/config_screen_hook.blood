@@ -1,0 +1,134 @@
+namespace semantic
+
+// The actual Horizon WorldOnly API opens only this mod's settings page.
+// Admit an AutoConfig screen supplier only under an exact null-screen guard
+// for the very same callback receiver. No arbitrary screen/parent or alias.
+pub struct ConfigScreenProof{
+    pub file:str,pub hook:str,pub root:str,pub options:Vec<ConfigAliasOption>,pub extras:Vec<ConfigReadExtra>,
+    pub before:Vec<str>,pub after:Vec<str>,pub statements:u64
+}
+
+priv fn cs_client(g:SemanticGraph,r:Ref,env:EmitEnv)->bool{
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="identifier"{return false}
+    if value_of(g,n,env,0) is .Some(v){return v.kind=="client"}
+    false
+}
+priv fn cs_screen(g:SemanticGraph,r:Ref,env:EmitEnv)->bool{
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="field_access"||named(g,n,"field")!="screen"{return false}
+    if object_of(g,n) is .Some(o){return cs_client(g,o,env)}
+    false
+}
+priv fn cs_null(g:SemanticGraph,r:Ref)->bool{ast_kind(g.files,ca_unwrap(g,r))=="null_literal"}
+priv fn cs_screen_test(g:SemanticGraph,r:Ref,env:EmitEnv)->str{
+    let n=ca_unwrap(g,r)
+    if ast_kind(g.files,n)!="binary_expression"{return ""}
+    let .Some(a)=ast_field(g.files,n,"left") else{return ""}
+    let .Some(b)=ast_field(g.files,n,"right") else{return ""}
+    if !(cs_screen(g,a,env)&&cs_null(g,b))&&!(cs_null(g,a)&&cs_screen(g,b,env)){return ""}
+    named(g,n,"operator")
+}
+priv fn cs_action(g:SemanticGraph,s:Ref,root:ClassInfo,env:EmitEnv)->bool{
+    if ast_kind(g.files,s)!="expression_statement"{return false}
+    let expr=ast_named(g.files,s)
+    if expr.len()!=1{return false}
+    let n=expr[0]
+    if ast_kind(g.files,n)!="method_invocation"||named(g,n,"name")!="setScreen"{return false}
+    let .Some(client)=object_of(g,n) else{return false}
+    if !cs_client(g,client,env){return false}
+    let args=args_of(g,n)
+    if args.len()!=1{return false}
+    let getter=ca_unwrap(g,args[0])
+    if ast_kind(g.files,getter)!="method_invocation"||named(g,getter,"name")!="get"||args_of(g,getter).len()!=0{return false}
+    let .Some(raw)=object_of(g,getter) else{return false}
+    let supplier=ca_unwrap(g,raw)
+    if ast_kind(g.files,supplier)!="method_invocation"||named(g,supplier,"name")!="getConfigScreen"{return false}
+    let .Some(holder)=object_of(g,supplier) else{return false}
+    if !canonical_qualifier(g,holder,"me.shedaniel.autoconfig.AutoConfig")||
+        !ca_import(g,s.file,"AutoConfig","me.shedaniel.autoconfig.AutoConfig"){return false}
+    let a=args_of(g,supplier)
+    a.len()==2&&ca_class_literal(g,a[0],root)&&(cs_null(g,a[1])||cs_screen(g,a[1],env))
+}
+priv fn cs_registered_uses(g:SemanticGraph,schema:ConfigOwnedSchema,reg:ConfigRegisteredInstaller)->bool{
+    // Registration alone needs no stored configuration instance. Unused
+    // fields remain inert; any access to a source-owned state slot is refused.
+    for u in collect_field_uses(g){
+        let f=g.fields[u.field]
+        if f.owner==reg.owner{return false}
+        if f.owner==schema.root||f.owner==schema.hud.id{
+            if f.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+            return false
+        }
+    }
+    for call in collect_calls(g){
+        if call.method==.Some(schema.get)||call.method==.Some(schema.save){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+    }
+    true
+}
+priv fn cs_listener(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route:Route)->Option<Listener>{
+    if cr_install(g,root,schema,route) is .Some(p){
+        if cr_installed_uses(g,schema,p){return .Some(p.callback.clone())}
+        return .None
+    }
+    let reg=cr_registered(g,root,schema,route,2u64)?
+    if !cs_registered_uses(g,schema,reg){return .None}
+    .Some(reg.callback.clone())
+}
+priv fn cs_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigScreenProof>{
+    let schema=ca_schema(g,root)?
+    let cb=cs_listener(g,root,schema,route)?
+    let extras=cr_extras(g,schema)?
+    let body=ast_named(g.files,cb.body)
+    if body.len()==0||body.len()>3{return .None}
+    let before:Vec<str>=[];let after:Vec<str>=[]
+    let at=0u64
+    let count=0u64
+    // Optional first player absence return, already precisely translated.
+    let first=body[0]
+    if ast_kind(g.files,first)=="if_statement"&&ast_field(g.files,first,"alternative") is .None{
+        if ast_field(g.files,first,"condition") is .Some(c)&&condition(g,c,cb.env)==.Some("host.local_player().is_none()"){
+            if !simple_return(g,ast_field(g.files,first,"consequence")?){return .None}
+            for l in ["if host.local_player().is_none() {","    return;","}"]{before.push(l.clone());after.push(l.clone())}
+            at+=1;count+=2
+        }
+    }
+    if at>=body.len(){return .None}
+    let guard=body[at]
+    if ast_kind(g.files,guard)!="if_statement"||ast_field(g.files,guard,"alternative") is .Some(_){return .None}
+    let op=cs_screen_test(g,ast_field(g.files,guard,"condition")?,cb.env)
+    let branch=ast_field(g.files,guard,"consequence")?
+    if op=="=="&&body.len()==at+1{
+        let ss:Vec<Ref>=if ast_kind(g.files,branch)=="block"{ast_named(g.files,branch)}else{[branch]}
+        if ss.len()!=1||!cs_action(g,ss[0],root,cb.env){return .None}
+        before.push("if host.playing() {")
+        for l in indent_lines(prefix_todo(ast_text(g.files,ss[0]))){before.push(l.clone())}
+        before.push("}")
+        after.push("if host.playing() {");after.push("    host.open_mod_settings(ID);");after.push("}")
+        count+=2
+    }else if op=="!="&&body.len()==at+2&&simple_return(g,branch)&&cs_action(g,body[at+1],root,cb.env){
+        for l in ["if !host.playing() {","    return;","}"]{before.push(l.clone());after.push(l.clone())}
+        for l in prefix_todo(ast_text(g.files,body[at+1])){before.push(l.clone())}
+        after.push("host.open_mod_settings(ID);")
+        count+=3
+    }else{return .None}
+    .Some(ConfigScreenProof{file:g.files[cb.body.file].path.clone(),hook:route.hook.clone(),root:root.name.clone(),
+        options:schema.options.clone(),extras,before,after,statements:count})
+}
+pub fn config_screen_proofs(g:SemanticGraph)->Vec<ConfigScreenProof>{
+    let out:Vec<ConfigScreenProof>=[]
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<3u64||g.classes.len()>5u64{return out}
+    for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ClientTickEvents","Minecraft","MinecraftClient","Screen"],c.name){return out}}
+    for f in 0..g.files.len(){
+        for n in 0..g.files[f].nodes.len(){
+            let r=Ref{file:f,node:n}
+            if registry_kind(g,r)!="tick"{continue}
+            let .Some(route)=route_of(g,r,"tick") else{continue}
+            if ast_kind(g.files,route.listener)!="lambda_expression"{continue}
+            for c in g.classes{if cs_proof(g,c,route) is .Some(p){out.push(p)}}
+        }
+    }
+    out
+}

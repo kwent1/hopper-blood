@@ -1,0 +1,10 @@
+namespace java_coverage
+test "single registered key click whole AST certificate distinguishes if from while" {
+    provide {java_ast.ParserC} {
+        let old=key_example();let text=old.replace("while(OPEN.consumeClick())","if(OPEN.consumeClick())")
+        let .Ok(c)=certify_fabric_key_once(key_files(text)) else {assert false;return}
+        assert c.coverage.source_complete && c.coverage.profile=="fabric.guarded-key-single-click-literal-chat.v1" && c.messages==["Autoport key"] && c.key.sdl_scancode==18
+        assert certify_fabric_key(key_files(text)) is .Err(_) && certify_fabric_key_once(key_files(old)) is .Err(_)
+        for bad in [text.replace("if(OPEN.consumeClick())","if(OPEN.consumeClick() == true)"),text.replace("if(OPEN.consumeClick())","if(OPEN.isDown())"),text.replace(";} });",";} else {} });"),text.replace("KeyMappingHelper.registerKeyMapping(OPEN);","")] {assert certify_fabric_key_once(key_files(bad)) is .Err(_)}
+    }
+}

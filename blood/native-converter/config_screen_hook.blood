@@ -1,0 +1,25 @@
+namespace hopper.native_converter
+
+priv fn augment_config_screen_hooks_cached(legacy:converter.Converted,request:converter.ParsedRequest,mut cache:NativeSourceCache)->converter.Converted needs {java_ast.ParserC}{
+    if request.files.len()!=2u64||request.event_hooks.len()!=0||request.selected_resources.len()!=0||legacy.complete||
+        legacy.settings.len()==0||legacy.converted+1u64!=legacy.statements||legacy.kept!=0||legacy.warnings.len()!=0||
+        legacy.variables.len()!=0||legacy.classes.files.len()!=0||legacy.classes.left!=0||legacy.classes.keeps||legacy.classes.draws||
+        legacy.keys.len()!=0||legacy.key_defaults.keys_cloned().len()!=0||legacy.key_ids.keys_cloned().len()!=0||
+        legacy.resource_fragments.len()!=0||legacy.hooks.keys_cloned().len()!=1||legacy.sunrise.keys_cloned().len()!=0{return legacy.clone()}
+    let hook=legacy.hooks.keys_cloned()[0]
+    let blocks=legacy.hooks.get_cloned(hook)??[]
+    if blocks.len()!=1||!has_todo(blocks[0])||!ensure_native_graph(mut cache,request.files){return legacy.clone()}
+    let .Some(g)=cache.graph else{return legacy.clone()}
+    let proofs=semantic.config_screen_proofs(g)
+    if proofs.len()!=1{return legacy.clone()}
+    let p=proofs[0];let b=blocks[0]
+    if p.file!=b.file||p.hook!=hook||p.statements!=legacy.statements||p.before!=b.lines||!cr_metadata(legacy.settings,p.extras){return legacy.clone()}
+    let .Some(metadata)=ca_settings(legacy.settings,p.root,p.options) else{return legacy.clone()}
+    let out=legacy.clone()
+    out.settings=metadata
+    out.hooks.insert(hook.clone(),[converter.Block{file:b.file.clone(),lines:p.after.clone()}])
+    out.statements=p.statements;out.converted=p.statements
+    // Original core keeps a shared hook. projectgen up_for_build performs
+    // the exact Sunrise no-API TODO substitution; never fabricate that API.
+    out
+}

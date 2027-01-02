@@ -105,11 +105,11 @@ priv fn register_mapping(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySp
     token(f,mut slots,a[2],")",.None,r)?
     token(f,mut slots,c[1],";",.None,r)?
 }
-priv fn click_loop(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str,key:KeySpec)->Vec<str> fails {CoverageError} {
-    let r="fabric.key.consume-click.v1"
-    let c=shape(f,mut slots,id,"while_statement",.None,"control",r)?
+priv fn click_loop(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str,key:KeySpec,single_click:bool=false)->Vec<str> fails {CoverageError} {
+    let r=if single_click {"fabric.key.consume-single-click.v1"}else{"fabric.key.consume-click.v1"}
+    let c=shape(f,mut slots,id,if single_click {"if_statement"}else{"while_statement"},.None,"control",r)?
     arity(f,id,c,3)?
-    token(f,mut slots,c[0],"while",.None,r)?
+    token(f,mut slots,c[0],if single_click {"if"}else{"while"},.None,r)?
     let condition=shape(f,mut slots,c[1],"parenthesized_expression",.Some("condition"),"control",r)?
     arity(f,c[1],condition,3)?
     token(f,mut slots,condition[0],"(",.None,r)?
@@ -123,7 +123,7 @@ priv fn click_loop(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str,key:
     token(f,mut slots,args[0],"(",.None,r)?
     token(f,mut slots,args[1],")",.None,r)?
     token(f,mut slots,condition[2],")",.None,r)?
-    let body=shape(f,mut slots,c[2],"block",.Some("body"),"structure",r)?
+    let body=shape(f,mut slots,c[2],"block",.Some(if single_click {"consequence"}else{"body"}),"structure",r)?
     if body.len()<3 || body.len()>18 {fail node_error(f,c[2],"Certified key loop requires 1..16 literal chat statements")}
     token(f,mut slots,body[0],"{",.None,r)?
     let messages:Vec<str>=[]
@@ -131,7 +131,7 @@ priv fn click_loop(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,client:str,key:
     token(f,mut slots,body[body.len()-1],"}",.None,r)?
     messages
 }
-priv fn register_key_tick(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec)->Vec<str> fails {CoverageError} {
+priv fn register_key_tick(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec,single_click:bool=false)->Vec<str> fails {CoverageError} {
     let r="fabric.tick.register-key-lambda.v1"
     let c=shape(f,mut slots,id,"expression_statement",.None,"invocation",r)?
     arity(f,id,c,2)?
@@ -153,12 +153,12 @@ priv fn register_key_tick(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeyS
     arity(f,l[2],body,4)?
     token(f,mut slots,body[0],"{",.None,r)?
     null_guard(f,mut slots,body[1],client)?
-    let messages=click_loop(f,mut slots,body[2],client,key)?
+    let messages=click_loop(f,mut slots,body[2],client,key,single_click)?
     token(f,mut slots,body[3],"}",.None,r)?
     token(f,mut slots,a[2],")",.None,r)?
     messages
 }
-priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec)->Vec<str> fails {CoverageError} {
+priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpec,single_click:bool=false)->Vec<str> fails {CoverageError} {
     let r="fabric.key.client-initializer.v1"
     let c=shape(f,mut slots,id,"method_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -179,12 +179,12 @@ priv fn key_initializer(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,key:KeySpe
     arity(f,c[4],b,4)?
     token(f,mut slots,b[0],"{",.None,r)?
     register_mapping(f,mut slots,b[1],key)?
-    let messages=register_key_tick(f,mut slots,b[2],key)?
+    let messages=register_key_tick(f,mut slots,b[2],key,single_click)?
     token(f,mut slots,b[3],"}",.None,r)?
     messages
 }
 struct KeyClass {name:str,key:KeySpec,messages:Vec<str>}
-priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->KeyClass fails {CoverageError} {
+priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64,single_click:bool=false)->KeyClass fails {CoverageError} {
     let r="fabric.key.final-client-class.v1"
     let c=shape(f,mut slots,id,"class_declaration",.None,"declaration",r)?
     arity(f,id,c,5)?
@@ -205,16 +205,16 @@ priv fn key_class_shape(f:java_ast.AstFile,mut slots:Vec<Slot>,id:u64)->KeyClass
     arity(f,c[4],b,4)?
     token(f,mut slots,b[0],"{",.None,r)?
     let key=key_field(f,mut slots,b[1],name)?
-    let messages=key_initializer(f,mut slots,b[2],key)?
+    let messages=key_initializer(f,mut slots,b[2],key,single_click)?
     token(f,mut slots,b[3],"}",.None,r)?
     KeyClass{name,key,messages}
 }
-priv fn fabric_key_ast(project:java_ast.AstProject)->KeyFabricCertificate fails {CoverageError} {
+priv fn fabric_key_ast(project:java_ast.AstProject,single_click:bool=false)->KeyFabricCertificate fails {CoverageError} {
     if project.files.len()!=1 {fail source_error("","Key-click certified client initializer requires exactly one Java source file")}
     let f=project.files[0]
     if f.text.len()>16384 || f.nodes.len()>8192 {fail source_error(f.path,"Certified Java source exceeds strict profile budget")}
     let slots=start_slots(f)?
-    let profile="fabric.guarded-key-click-literal-chat.v1"
+    let profile=if single_click {"fabric.guarded-key-single-click-literal-chat.v1"}else{"fabric.guarded-key-click-literal-chat.v1"}
     let children=shape(f,mut slots,0,"program",.None,"structure",profile)?
     arity(f,0,children,8)?
     let package=package_name(f,mut slots,children[0])?
@@ -231,7 +231,7 @@ priv fn fabric_key_ast(project:java_ast.AstProject)->KeyFabricCertificate fails 
         }
         seen.insert(imp.clone())
     }
-    let class=key_class_shape(f,mut slots,children[7])?
+    let class=key_class_shape(f,mut slots,children[7],single_click)?
     let class_path="${package.replace(".","/")}/${class.name}"
     if f.path!="src/main/java/$class_path.java" {fail source_error(f.path,"Source path does not exactly match certified Java type")}
     let claims=output_claims(f,slots,0)?
@@ -248,6 +248,12 @@ pub fn certify_fabric_key_ast(project:java_ast.AstProject)->Result<KeyFabricCert
 pub fn certify_fabric_key(files:[java_ast.SourceFile])->Result<KeyFabricCertificate,CoverageError> needs {java_ast.ParserC} {
     match java_ast.parse_project(files) {
         .Ok(project)=>certify_fabric_key_ast(project),
+        .Err(e)=>.Err(source_error("",e)),
+    }
+}
+pub fn certify_fabric_key_once(files:[java_ast.SourceFile])->Result<KeyFabricCertificate,CoverageError> needs {java_ast.ParserC} {
+    match java_ast.parse_project(files) {
+        .Ok(project)=>try fabric_key_ast(project,true),
         .Err(e)=>.Err(source_error("",e)),
     }
 }

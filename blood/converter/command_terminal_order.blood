@@ -1,0 +1,59 @@
+namespace converter
+
+// Native H/S hosts build their report children as serde_json::Map, then
+// register the resulting sibling keys into the actual Dispatcher. This
+// performs a lexicographic argument-node ordering, unlike Java Brigadier's
+// insertion order. A new ordered overlap must prove that those orders
+// already agree; never rename visible arguments or guess a winner.
+priv fn cmd_ascii_before(a:str,b:str)->bool{
+    for i in 0u64..std.num.min(a.len(),b.len()){
+        let x=a.byte(i);let y=b.byte(i)
+        if x!=y{return x<y}
+    }
+    a.len()<b.len()
+}
+priv fn cmd_terminal_exact_prefix(a:Usage,b:Usage)->bool{
+    if a.parts.len()!=b.parts.len()||a.parts.len()<2u64{return false}
+    let last=a.parts.len()-1u64
+    for i in 0u64..last{
+        let x=a.parts[i];let y=b.parts[i]
+        if !x.trusted||!y.trusted||x.name!=y.name||x.kind!=y.kind||x.java_type!=y.java_type||x.lo!=y.lo||x.hi!=y.hi||x.bound_source!=y.bound_source||x.kind=="text"||x.kind=="quoted"{return false}
+    }
+    let x=a.parts[last];let y=b.parts[last]
+    x.trusted&&y.trusted&&x.kind!=""&&y.kind!=""&&cmd_typed_name(x)!=cmd_typed_name(y)
+}
+priv fn cmd_numeric_domain(p:CmdPart)->Option<(i64,i64)>{
+    if p.kind!="integer"||!(p.java_type=="int"||p.java_type=="long")||p.bound_source!=""{return .None}
+    let lo=if p.java_type=="int"{-2147483648i64}else{-9223372036854775808i64}
+    let hi=if p.java_type=="int"{2147483647i64}else{9223372036854775807i64}
+    if p.lo is .Some(value){
+        let n:Option<i64>=try std.num.parse_i64(value)
+        let bound=n?
+        if bound<lo||bound>hi{return .None}
+        lo=bound
+    }
+    if p.hi is .Some(value){
+        let n:Option<i64>=try std.num.parse_i64(value)
+        let bound=n?
+        if bound<lo||bound>hi{return .None}
+        hi=bound
+    }
+    if lo>hi{return .None}
+    .Some((lo,hi))
+}
+priv fn cmd_terminal_new_pair(a:Usage,b:Usage)->bool{
+    if !cmd_terminal_exact_prefix(a,b){return false}
+    let last=a.parts.len()-1u64
+    let x=a.parts[last];let y=b.parts[last]
+    if cmd_numeric_domain(x) is .Some((xl,xh))&&cmd_numeric_domain(y) is .Some((yl,yh)){
+        // Distinct inclusive ranges cannot compete for a parsed token.
+        return xh<yl||yh<xl
+    }
+    if x.kind=="word"&&y.kind=="integer"||x.kind=="integer"&&y.kind=="word"{
+        // Caller provides source discovery order; only order-aligned
+        // terminal token readers may overlap. Greedy/quotable, divergent
+        // deeper branches and unknown/mismatched roots are not admitted.
+        return cmd_ascii_before(cmd_typed_name(x),cmd_typed_name(y))
+    }
+    false
+}

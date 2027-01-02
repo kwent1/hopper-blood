@@ -1,0 +1,15 @@
+namespace generator
+test "single click strict lexical cert and converter preserve conditional not drain loop" {
+    let path="src/main/java/demo/Main.java"
+    let old=key_java("OPEN","key.moddemo.open","KEY_O","client.player.sendSystemMessage(Component.literal(\"Click\"));")
+    let text=old.replace("while (OPEN.consumeClick())","if (OPEN.consumeClick())")
+    let cert=certify_java_source(path,text,false,true)?
+    assert cert.single_click && cert.messages==["Click"]
+    assert (try certify_java_source(path,text)) is .Err
+    assert (try certify_java_source(path,old,false,true)) is .Err
+    let converted=converter.convert([converter.JavaFile{path:path.clone(),text}])
+    let a=verified_converter_lines(converted,cert,autoport_target("horizon")?)?
+    let b=verified_converter_lines(converted,cert,autoport_target("sunrise")?)?
+    assert a[3]=="if host.consume_click(ID, \"open\") {"
+    assert b[3]=="if host.mod_key_mapping(ID, \"open\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+}

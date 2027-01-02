@@ -432,6 +432,18 @@ priv fn statement(g:SemanticGraph,r:Ref,env:EmitEnv,depth:u64)->Option<Body>{
         return .Some(Body{lines,count:body.count+1})
     }
     if kind=="if_statement"{
+        // Distinct single-click semantics: consume at most one pending click
+        // on the selected tick, never turn this condition into a drain loop.
+        if (env.hook=="client_tick_post"||env.hook=="client_tick_pre")&&!(ast_field(g.files,r,"alternative") is .Some) {
+            if click_key(g,ast_field(g.files,r,"condition")?,env) is .Some(key) {
+                let body=statement(g,ast_field(g.files,r,"consequence")?,env,depth+1)?
+                if body.lines.len()==0||body.leaves{return .None}
+                let lines:Vec<str>=["if host.consume_click(ID, \"${key.id}\") {"]
+                for line in indent_lines(body.lines){lines.push(line.clone())}
+                lines.push("}")
+                return .Some(Body{lines,count:body.count+1})
+            }
+        }
         let cond=condition(g,ast_field(g.files,r,"condition")?,env)?
         let yes=statement(g,ast_field(g.files,r,"consequence")?,env,depth+1)?
         let lines:Vec<str>=["if $cond {"]

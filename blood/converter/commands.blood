@@ -247,7 +247,9 @@ priv fn get_arg(ts:Vec<Token>,r:Range,contexts:Vec<str>,parts:Vec<CmdPart>)->Opt
     let q=literal(ts,args[1])?
     let name=q[1..q.len()-1]
     for part in parts{
-        if part.name!=name{continue}
+        // A literal and an argument may share a name at different trie
+        // levels. Only actual argument nodes bind a Brigadier getter.
+        if part.name!=name||part.kind==""{continue}
         let (class,method)=match part.java_type{
             "String"=>("StringArgumentType","getString"),"int"=>("IntegerArgumentType","getInteger"),
             "long"=>("LongArgumentType","getLong"),"boolean"=>("BoolArgumentType","getBool"),

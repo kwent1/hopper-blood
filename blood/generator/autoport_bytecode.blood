@@ -174,7 +174,7 @@ priv fn bc_lambda(code:[u8],pool:[BCConst],cert:JavaCompleteCert) fails {Invalid
         bc_member_op(mut c,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
         bc_member_op(mut c,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
     }
-    if cert.key is .Some {
+    if cert.key is .Some&&!cert.single_click {
         let branch=c.at
         c.op(code,0xa7)? // goto exact loop head, relative signed 16-bit offset
         if branch<=loop_start || branch-loop_start>=32768 || c.u2(code)?!=65536u64-(branch-loop_start) {fail Invalid{message:"Unexpected certified key-loop back edge"}}
@@ -201,6 +201,7 @@ priv fn bc_bootstrap(data:[u8],pool:[BCConst],mut r:BCReader,class_path:str) fai
 /// class/path identity. Accept only the real Fabric Event/Minecraft symbolic ABI.
 pub fn certify_original_class(data:[u8],cert:JavaCompleteCert) fails {Invalid} {
     if cert.start && cert.key is .Some {fail Invalid{message:"START tick key profile is not certified"}}
+    if cert.single_click&&!(cert.key is .Some){fail Invalid{message:"Single click requires certified key"}}
     if data.len()<10 || data.len()>1_048_576 {fail Invalid{message:"Original class outside certified size"}}
     bc_check_class_layout(data,cert.class_path,if cert.key is .Some {4u64}else{3u64})?
     let r=BCReader{end:data.len()}

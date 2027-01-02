@@ -1,0 +1,64 @@
+namespace converter
+priv fn sf_test_src(call:str,helpers:str)->str{
+    "package demo;import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;class Main{void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{ $call });}$helpers}"
+}
+priv fn sf_test_lines(c:Converted)->str{let out="";for line in kh_lines(c){out="$out$line\n"};out}
+priv fn sf_test_convert(call:str,helper:str)->Converted{convert([JavaFile{path:"Main.java",text:sf_test_src(call,helper)}])}
+test "Scalar callback helper uses typed copy frame and helper-only return"{
+    let c=sf_test_convert("greet(client,\"Hi\");client.player.sendSystemMessage(Component.literal(\"after\"));","private void greet(Minecraft mc,String text){if(mc.player==null)return;mc.player.sendSystemMessage(Component.literal(text));}")
+    let lines=sf_test_lines(c)
+    assert !lines.contains("TODO")
+    assert lines.contains(": String = (\"Hi\").to_string();")
+    assert lines.contains("break 'hopper_helper_")
+    assert lines.contains("host.local_player().is_none()")
+    assert lines.contains("Text::literal(\"after\")")
+    assert c.converted==c.statements
+}
+test "Scalar callback helper reverse argument frame before mutable parameter write"{
+    let c=sf_test_convert("int n=1;int times=2;say(times,n,\"x\");client.player.sendSystemMessage(Component.literal(\"\"+n+times));","void say(int n,int times,String text){times++;if(n>=times)Minecraft.getInstance().player.sendSystemMessage(Component.literal(text));}")
+    let lines=sf_test_lines(c)
+    assert !lines.contains("TODO")
+    assert lines.contains("let n = 1;")&&lines.contains("let times = 2;")
+    assert lines.contains(": i32 = times;")&&lines.contains(": i32 = n;")
+    assert lines.contains("wrapping_add(1)")
+    assert c.converted==c.statements
+}
+test "Scalar callback helper exact external ownership and string copy"{
+    let main=sf_test_src("String s=\"hello\";Helper.say(s,client);client.player.sendSystemMessage(Component.literal(s));","")
+    let main=main.replace("package demo;","package demo;import example.Helper;")
+    let helper="package example;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;public class Helper{public static void say(String s,Minecraft mc){s+=\"!\";mc.player.sendSystemMessage(Component.literal(s));}}"
+    let c=convert([JavaFile{path:"Main.java",text:main},JavaFile{path:"Helper.java",text:helper}])
+    let lines=sf_test_lines(c)
+    assert !lines.contains("TODO")
+    assert lines.contains("from Helper.java")
+    assert lines.contains(": String = (s).to_string();")
+    assert c.converted==c.statements
+}
+test "Scalar callback helper guards missing imports unsafe state arguments and names"{
+    let good=sf_test_src("int a=2;say(a,client);","void say(int a,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+a));}")
+    for bad in [
+        good.replace("import net.minecraft.client.Minecraft;",""),
+        good.replace("import net.minecraft.network.chat.Component;","import other.Component;"),
+        good.replace("say(a,client)","say(unknown(),client)"),
+        good.replace("say(a,client)","say(null,client)"),
+        good.replace("class Main{","public class Main{"),
+        good.replace("int a,Minecraft mc","int a,Minecraft mc,boolean unused"),
+        good.replace("void say(int a","void say(long a,Minecraft mc){}void say(int a"),
+        good.replace("mc.player.sendSystemMessage","this.count++;mc.player.sendSystemMessage"),
+        good.replace("mc.player.sendSystemMessage","say(a,mc);mc.player.sendSystemMessage"),
+    ]{assert kh_todo(convert([JavaFile{path:"Main.java",text:bad.clone()}]))}
+    let collision=sf_test_convert("say(1,2,client);","void say(int maxFPS,int max_f_p_s,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"\"+maxFPS+max_f_p_s));}")
+    assert kh_todo(collision)
+    let strings=sf_test_src("say(\"x\",client);","void say(String text,Minecraft mc){mc.player.sendSystemMessage(Component.literal(text));}")
+    for imp in ["import other.String;import java.lang.String;","import java.lang.String;import other.String;"]{
+        assert kh_todo(convert([JavaFile{path:"Main.java",text:strings.replace("package demo;","package demo;$imp")}]))
+    }
+}
+test "Scalar callback helper registered key argument is consumed once in source order"{
+    let c=kh_convert(kh_main("say(KEY.consumeClick(), KEY.consumeClick(), client);","static void say(boolean ignored,boolean second,Minecraft mc){if(second)mc.player.sendSystemMessage(Component.literal(\"two\"));}"))
+    let lines=sf_test_lines(c)
+    assert !lines.contains("TODO")&&c.converted==c.statements
+    let hits=0u64
+    for line in kh_lines(c){if line.contains("host.consume_click(ID, \"go\")"){hits+=1}}
+    assert hits==2
+}

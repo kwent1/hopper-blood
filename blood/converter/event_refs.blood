@@ -138,7 +138,7 @@ priv fn record_resolved(mut out:Converted,sources:Vec<EventFile>,shape:Shape,res
     let sh=shape.clone()
     sh.state_fields=own_binding_fields(bindings,resolved.source,l,sh.hook)
     sh.retained_getters=own_binding_getters(bindings,resolved.source,l,sh.hook)
-    if out.warnings.len()==0{sh.key_helpers=key_class_helper_plans(source,sources,sh,l)}
+    if out.warnings.len()==0{sh.key_helpers=key_class_helper_plans(source,sources,sh,l);sh.scalar_frames=scalar_frame_plans(source,sources,sh,l)}
 
     record(mut out,source.file,source.ts,sh,l,source.keys,source.toggles)
 }

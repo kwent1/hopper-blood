@@ -4,7 +4,7 @@ namespace converter
 // No arbitrary method/cast, reference equality, boxing, Java text blocks, unresolved
 // names or mutable new locals are inferred. A failed expression leaves the statement Java.
 priv struct HookValue {rust:str,kind:str,owned:bool=false,whole:Option<i64>=.None,level:u64=8u64,repeatable:bool=true,text_fresh:bool=false}
-priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false,unique_text:bool=false,nullable_reads:Vec<u64>=[],nullable_checks:Vec<Range>=[]}
+priv struct HookLocal {java:str,rust:str,kind:str,owned:bool,whole:Option<i64>,at:u64,read_again:bool,mutable:bool=false,unique_text:bool=false,text_last:u64=0u64,text_fluent:u64=0u64,nullable_reads:Vec<u64>=[],nullable_checks:Vec<Range>=[]}
 priv fn hvalue(rust:str,kind:str)->HookValue{HookValue{rust:rust.clone(),kind:kind.clone()}}
 priv fn hnumeric(v:HookValue)->bool{v.kind=="int"||v.kind=="long"||v.kind=="double"||v.kind=="float"}
 priv fn hwrap(v:HookValue,level:u64)->str{if v.level<level{"(${v.rust})"}else{v.rust.clone()}}
@@ -85,7 +85,7 @@ priv fn howned_transfer(ts:Vec<Token>,r:Range,ctx:Context,v:HookValue)->str {
     if !(v.kind=="String"||v.kind=="Text")||!v.owned{return v.rust.clone()}
     let inner=r;let wraps:u64=0u64
     while inner.b>inner.a+2u64&&t(ts,inner.a)=="("&&ts[inner.a].pair==inner.b-1u64{inner.a+=1u64;inner.b-=1u64;wraps+=1u64}
-    if hlocal(ts,inner,ctx) is .Some(l)&&l.owned&&(l.read_again||ctx.loop_depth>0u64){
+    if hlocal(ts,inner,ctx) is .Some(l)&&l.owned&&(l.read_again||ctx.loop_depth>0u64||l.unique_text&&l.text_fluent!=0u64&&inner.a!=l.text_last){
         let code="${l.rust}.clone()"
         for _ in 0u64..wraps{code="($code)"}
         return code
@@ -557,9 +557,12 @@ priv fn hook_local_candidates(ts:Vec<Token>,l:Listener,ctx:Context)->Vec<HookLoc
         if hook_expression(ts,r,active) is .Some(v)&&hook_decl_kind(ty,v) is .Some(value){
             active.sunrise=true
             if hook_expression(ts,r,active) is .Some(sv)&&hook_decl_kind(ty,sv) is .Some(sun)&&sun.kind==value.kind&&sun.owned==value.owned{
-                let unique=value.kind=="Text"&&owned_text_local(ts,l,i,e,ty,name,active,value)
+                let plan:Option<OwnedTextPlan>=if value.kind=="Text"{owned_text_local(ts,l,i,e,ty,name,active,value)}else{.None}
+                let unique=plan is .Some
                 if text_else&&!unique{i=e;continue}
-                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64&&!unique,mutable:changed||unique,unique_text:unique})
+                let last=if plan is .Some(p){p.last}else{0u64}
+                let fluent=if plan is .Some(p){p.fluent}else{0u64}
+                locals.push(HookLocal{java:name.clone(),rust,kind:value.kind.clone(),owned:value.owned||changed&&value.kind=="String",whole:value.whole,at:i+1u64,read_again:uses>1u64&&!unique,mutable:changed||unique,unique_text:unique,text_last:last,text_fluent:fluent})
             }
         }
         i=e

@@ -1,0 +1,1416 @@
+{
+  "base": "wave14",
+  "converter_sha256": "539101ed13683c71bfb91aeafc87f2791996639c7993ba8e96a30131f48d54e2",
+  "prior_sha256": "dc62b316d0980ebec8412fb30bbf8f1ef2bdebe72e8c8fa38ad6018ae53f09a0",
+  "original_sha256": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+  "actual_brigadier_queries": 77,
+  "native_runtime_checks_per_target": 87,
+  "original_valid_runtime_checks": 14,
+  "actual_sdk_parser": {
+    "executed": false,
+    "reason": "Actual SDK command parser execution pending. Exact crate build first required official separate allocator patches; patched Horizon horizon-world codegen with external full debug was terminated SIGKILL. Retrying exact pinned source with one job, no debug info and nonincremental profile. No target-parser parity claim."
+  },
+  "parser_inputs": [
+    {
+      "name": "int_first",
+      "usages": [
+        "home <n:integer(1,9)>",
+        "home <name:word>",
+        "home list"
+      ],
+      "inputs": [
+        "home 1",
+        "home 9",
+        "home 0",
+        "home 10",
+        "home -1",
+        "home +1",
+        "home 01",
+        "home 1.2",
+        "home abc",
+        "home list",
+        "home List",
+        "home list extra",
+        "home",
+        "home  1",
+        "home 1 extra",
+        "home \"abc\"",
+        "home -",
+        "home 2147483648",
+        "home a+b",
+        "home 1 "
+      ]
+    },
+    {
+      "name": "word_first",
+      "usages": [
+        "alias <name:word>",
+        "alias <num:integer(1,9)>",
+        "alias list"
+      ],
+      "inputs": [
+        "alias 1",
+        "alias 9",
+        "alias 0",
+        "alias 10",
+        "alias -1",
+        "alias +1",
+        "alias 01",
+        "alias 1.2",
+        "alias abc",
+        "alias list",
+        "alias List",
+        "alias list extra",
+        "alias",
+        "alias  1",
+        "alias 1 extra",
+        "alias \"abc\"",
+        "alias 2147483648",
+        "alias a+b"
+      ]
+    },
+    {
+      "name": "ranges",
+      "usages": [
+        "range <low:integer(-10,-1)>",
+        "range <high:integer(0,10)>"
+      ],
+      "inputs": [
+        "range -10",
+        "range -1",
+        "range 0",
+        "range 10",
+        "range -11",
+        "range 11",
+        "range +1",
+        "range -0",
+        "range 0001",
+        "range 1.2",
+        "range",
+        "range abc",
+        "range 1 extra",
+        "range  1"
+      ]
+    },
+    {
+      "name": "wide",
+      "usages": [
+        "wide <wide:long(2147483648,9223372036854775807)>",
+        "wide <small:integer>"
+      ],
+      "inputs": [
+        "wide -2147483648",
+        "wide -2147483649",
+        "wide 2147483647",
+        "wide 2147483648",
+        "wide 9223372036854775807",
+        "wide 9223372036854775808",
+        "wide 0002147483648",
+        "wide 0",
+        "wide +1",
+        "wide 1.2",
+        "wide",
+        "wide  1"
+      ]
+    },
+    {
+      "name": "prefix",
+      "usages": [
+        "zone <where:word> <n:integer(1,9)>",
+        "zone <where:word> <name:word>"
+      ],
+      "inputs": [
+        "zone city 1",
+        "zone city 9",
+        "zone city 0",
+        "zone city 10",
+        "zone city +1",
+        "zone city 01",
+        "zone city abc",
+        "zone city 1.2",
+        "zone city",
+        "zone city  1",
+        "zone city \"abc\"",
+        "zone \"city\" 1",
+        "zone city 1 extra"
+      ]
+    },
+    {
+      "name": "mismatch_counterfactual",
+      "usages": [
+        "home <name:word>",
+        "home <n:integer(1,9)>",
+        "home list"
+      ],
+      "inputs": [
+        "home 1",
+        "home 01",
+        "home 10",
+        "home list"
+      ]
+    }
+  ],
+  "raw_original_capture_356": {
+    "source_sha256": "456e24b5aaa4dffec35bcc8543be11035fdf23fc2498697c1069df28b30f0508",
+    "raw_native": 0,
+    "raw_original": 6,
+    "corrected_native": [
+      7,
+      7
+    ],
+    "corrected_original": [
+      6,
+      7
+    ],
+    "corrected_prior_exact": true,
+    "corrected_sunrise": "TODO (report-map order differs)",
+    "java_queries": [
+      {
+        "input": "home 1",
+        "ok": true,
+        "literals": [
+          "home"
+        ],
+        "args": [
+          [
+            "name",
+            "str",
+            "1"
+          ]
+        ],
+        "messages": []
+      },
+      {
+        "input": "home 01",
+        "ok": true,
+        "literals": [
+          "home"
+        ],
+        "args": [
+          [
+            "name",
+            "str",
+            "01"
+          ]
+        ],
+        "messages": []
+      },
+      {
+        "input": "home 10",
+        "ok": true,
+        "literals": [
+          "home"
+        ],
+        "args": [
+          [
+            "name",
+            "str",
+            "10"
+          ]
+        ],
+        "messages": []
+      },
+      {
+        "input": "home list",
+        "ok": true,
+        "literals": [
+          "home",
+          "list"
+        ],
+        "args": [],
+        "messages": []
+      }
+    ]
+  },
+  "fixtures": {
+    "int_first": {
+      "native": [
+        10,
+        10
+      ],
+      "prior": [
+        10,
+        10
+      ],
+      "prior_sunrise_executable": false,
+      "original": [
+        9,
+        10
+      ],
+      "original_valid_runtime_checks": 5,
+      "usages": [
+        "home <n:integer(1,9)>",
+        "home <name:word>",
+        "home list"
+      ],
+      "java_queries": [
+        {
+          "input": "home 1",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "int=1"
+          ]
+        },
+        {
+          "input": "home 9",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "9"
+            ]
+          ],
+          "messages": [
+            "int=9"
+          ]
+        },
+        {
+          "input": "home 0",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "0"
+            ]
+          ],
+          "messages": [
+            "word=0"
+          ]
+        },
+        {
+          "input": "home 10",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "10"
+            ]
+          ],
+          "messages": [
+            "word=10"
+          ]
+        },
+        {
+          "input": "home -1",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "word=-1"
+          ]
+        },
+        {
+          "input": "home +1",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "+1"
+            ]
+          ],
+          "messages": [
+            "word=+1"
+          ]
+        },
+        {
+          "input": "home 01",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "int=1"
+          ]
+        },
+        {
+          "input": "home 1.2",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "1.2"
+            ]
+          ],
+          "messages": [
+            "word=1.2"
+          ]
+        },
+        {
+          "input": "home abc",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "abc"
+            ]
+          ],
+          "messages": [
+            "word=abc"
+          ]
+        },
+        {
+          "input": "home list",
+          "ok": true,
+          "literals": [
+            "home",
+            "list"
+          ],
+          "args": [],
+          "messages": [
+            "list"
+          ]
+        },
+        {
+          "input": "home List",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "List"
+            ]
+          ],
+          "messages": [
+            "word=List"
+          ]
+        },
+        {
+          "input": "home list extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "home",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "home  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "home 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "home \"abc\"",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "home -",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "-"
+            ]
+          ],
+          "messages": [
+            "word=-"
+          ]
+        },
+        {
+          "input": "home 2147483648",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "2147483648"
+            ]
+          ],
+          "messages": [
+            "word=2147483648"
+          ]
+        },
+        {
+          "input": "home a+b",
+          "ok": true,
+          "literals": [
+            "home"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "a+b"
+            ]
+          ],
+          "messages": [
+            "word=a+b"
+          ]
+        },
+        {
+          "input": "home 1 ",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "word_first": {
+      "native": [
+        10,
+        10
+      ],
+      "prior": [
+        10,
+        10
+      ],
+      "prior_sunrise_executable": false,
+      "original": [
+        9,
+        10
+      ],
+      "original_valid_runtime_checks": 5,
+      "usages": [
+        "alias <name:word>",
+        "alias <num:integer(1,9)>",
+        "alias list"
+      ],
+      "java_queries": [
+        {
+          "input": "alias 1",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "1"
+            ]
+          ],
+          "messages": [
+            "word=1"
+          ]
+        },
+        {
+          "input": "alias 9",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "9"
+            ]
+          ],
+          "messages": [
+            "word=9"
+          ]
+        },
+        {
+          "input": "alias 0",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "0"
+            ]
+          ],
+          "messages": [
+            "word=0"
+          ]
+        },
+        {
+          "input": "alias 10",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "10"
+            ]
+          ],
+          "messages": [
+            "word=10"
+          ]
+        },
+        {
+          "input": "alias -1",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "word=-1"
+          ]
+        },
+        {
+          "input": "alias +1",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "+1"
+            ]
+          ],
+          "messages": [
+            "word=+1"
+          ]
+        },
+        {
+          "input": "alias 01",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "01"
+            ]
+          ],
+          "messages": [
+            "word=01"
+          ]
+        },
+        {
+          "input": "alias 1.2",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "1.2"
+            ]
+          ],
+          "messages": [
+            "word=1.2"
+          ]
+        },
+        {
+          "input": "alias abc",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "abc"
+            ]
+          ],
+          "messages": [
+            "word=abc"
+          ]
+        },
+        {
+          "input": "alias list",
+          "ok": true,
+          "literals": [
+            "alias",
+            "list"
+          ],
+          "args": [],
+          "messages": [
+            "list"
+          ]
+        },
+        {
+          "input": "alias List",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "List"
+            ]
+          ],
+          "messages": [
+            "word=List"
+          ]
+        },
+        {
+          "input": "alias list extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "alias",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "alias  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "alias 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "alias \"abc\"",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "alias 2147483648",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "2147483648"
+            ]
+          ],
+          "messages": [
+            "word=2147483648"
+          ]
+        },
+        {
+          "input": "alias a+b",
+          "ok": true,
+          "literals": [
+            "alias"
+          ],
+          "args": [
+            [
+              "name",
+              "str",
+              "a+b"
+            ]
+          ],
+          "messages": [
+            "word=a+b"
+          ]
+        }
+      ]
+    },
+    "ranges": {
+      "native": [
+        8,
+        8
+      ],
+      "prior": [
+        8,
+        8
+      ],
+      "prior_sunrise_executable": false,
+      "original": [
+        6,
+        8
+      ],
+      "original_valid_runtime_checks": 2,
+      "usages": [
+        "range <low:integer(-10,-1)>",
+        "range <high:integer(0,10)>"
+      ],
+      "java_queries": [
+        {
+          "input": "range -10",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "low",
+              "int",
+              "-10"
+            ]
+          ],
+          "messages": [
+            "low=-10"
+          ]
+        },
+        {
+          "input": "range -1",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "low",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "low=-1"
+          ]
+        },
+        {
+          "input": "range 0",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "high",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "high=0"
+          ]
+        },
+        {
+          "input": "range 10",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "high",
+              "int",
+              "10"
+            ]
+          ],
+          "messages": [
+            "high=10"
+          ]
+        },
+        {
+          "input": "range -11",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range 11",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range -0",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "high",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "high=0"
+          ]
+        },
+        {
+          "input": "range 0001",
+          "ok": true,
+          "literals": [
+            "range"
+          ],
+          "args": [
+            [
+              "high",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "high=1"
+          ]
+        },
+        {
+          "input": "range 1.2",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range abc",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "range  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "wide": {
+      "native": [
+        7,
+        7
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "prior_sunrise_executable": false,
+      "original": [
+        6,
+        7
+      ],
+      "original_valid_runtime_checks": 2,
+      "usages": [
+        "wide <wide:long(2147483648,9223372036854775807)>",
+        "wide <small:integer>"
+      ],
+      "java_queries": [
+        {
+          "input": "wide -2147483648",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "small",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "small=-2147483648"
+          ]
+        },
+        {
+          "input": "wide -2147483649",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "wide 2147483647",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "small",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "small=2147483647"
+          ]
+        },
+        {
+          "input": "wide 2147483648",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "wide",
+              "long",
+              "2147483648"
+            ]
+          ],
+          "messages": [
+            "wide=2147483648"
+          ]
+        },
+        {
+          "input": "wide 9223372036854775807",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "wide",
+              "long",
+              "9223372036854775807"
+            ]
+          ],
+          "messages": [
+            "wide=9223372036854775807"
+          ]
+        },
+        {
+          "input": "wide 9223372036854775808",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "wide 0002147483648",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "wide",
+              "long",
+              "2147483648"
+            ]
+          ],
+          "messages": [
+            "wide=2147483648"
+          ]
+        },
+        {
+          "input": "wide 0",
+          "ok": true,
+          "literals": [
+            "wide"
+          ],
+          "args": [
+            [
+              "small",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "small=0"
+          ]
+        },
+        {
+          "input": "wide +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "wide 1.2",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "wide",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "wide  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "prefix": {
+      "native": [
+        7,
+        7
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "prior_sunrise_executable": false,
+      "original": [
+        6,
+        7
+      ],
+      "original_valid_runtime_checks": 0,
+      "usages": [
+        "zone <where:word> <n:integer(1,9)>",
+        "zone <where:word> <name:word>"
+      ],
+      "java_queries": [
+        {
+          "input": "zone city 1",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "int"
+          ]
+        },
+        {
+          "input": "zone city 9",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "n",
+              "int",
+              "9"
+            ]
+          ],
+          "messages": [
+            "int"
+          ]
+        },
+        {
+          "input": "zone city 0",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "name",
+              "str",
+              "0"
+            ]
+          ],
+          "messages": [
+            "word"
+          ]
+        },
+        {
+          "input": "zone city 10",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "name",
+              "str",
+              "10"
+            ]
+          ],
+          "messages": [
+            "word"
+          ]
+        },
+        {
+          "input": "zone city +1",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "name",
+              "str",
+              "+1"
+            ]
+          ],
+          "messages": [
+            "word"
+          ]
+        },
+        {
+          "input": "zone city 01",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "int"
+          ]
+        },
+        {
+          "input": "zone city abc",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "name",
+              "str",
+              "abc"
+            ]
+          ],
+          "messages": [
+            "word"
+          ]
+        },
+        {
+          "input": "zone city 1.2",
+          "ok": true,
+          "literals": [
+            "zone"
+          ],
+          "args": [
+            [
+              "where",
+              "str",
+              "city"
+            ],
+            [
+              "name",
+              "str",
+              "1.2"
+            ]
+          ],
+          "messages": [
+            "word"
+          ]
+        },
+        {
+          "input": "zone city",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "zone city  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "zone city \"abc\"",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "zone \"city\" 1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "zone city 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    }
+  },
+  "guards": {
+    "mismatched": {
+      "legacy_converted": 10,
+      "typed_inert": true,
+      "sunrise_active": false
+    },
+    "intersect": {
+      "legacy_converted": 8,
+      "typed_inert": true,
+      "sunrise_active": false
+    },
+    "greedy": {
+      "legacy_converted": 10,
+      "typed_inert": true,
+      "sunrise_active": false
+    },
+    "deeper": {
+      "legacy_converted": 0,
+      "typed_inert": true,
+      "sunrise_active": false
+    },
+    "unknown": {
+      "legacy_converted": 3,
+      "typed_inert": true,
+      "sunrise_active": true
+    }
+  },
+  "sdk": {
+    "horizon": {
+      "pinned_source_typecheck": "passed",
+      "fixture_modules": 5
+    },
+    "sunrise": {
+      "pinned_source_typecheck": "passed",
+      "fixture_modules": 5
+    }
+  },
+  "scope": "Actual official Brigadier JDK parser/actions; emitted Rust consumes same typed invocation. If supplied, actual pinned SDK dispatcher independently checks parsed paths/arguments with report-map insertion order. SDK source typecheck is not live game, stock packaging or Fabric loading. Original executable compared on valid overlapping-domain controls only."
+}

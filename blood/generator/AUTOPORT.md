@@ -161,3 +161,8 @@ source order, with exact two-hook JVM/source identities and pre/post
 dispatch. Each phase's early return remains local to its own target method.
 Both required stock hook use IDs are checked; other mixed event groups and
 JVM-deduplicated aliases remain conservatively refused.
+
+The [single-click key certificate](AUTOPORT-KEY-ONCE.md) additionally preserves
+registered keyboard `if (KEY.consumeClick())` (at most one pending click per tick),
+separate from the existing while/drain certificate. Exact original JVM, source,
+key identity, target mapping and stock grammar control admission.

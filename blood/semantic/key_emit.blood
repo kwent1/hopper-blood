@@ -92,17 +92,19 @@ priv fn click_key_at(g:SemanticGraph,r:Ref,env:EmitEnv,depth:u64)->Option<KeyBin
 }
 priv fn click_key(g:SemanticGraph,r:Ref,env:EmitEnv)->Option<KeyBinding>{click_key_at(g,r,env,0)}
 priv fn sunrise_key_lines(lines:Vec<str>,keys:Vec<KeyBinding>)->Vec<str>{
-    // Exact typed generated while-line projection. Never search/replace arbitrary
-    // Rust source, string literals, comments or unsupported conditionals.
+    // Exact typed generated while/if projection. Never search/replace arbitrary
+    // Rust source, string literals, comments or unsupported conditions.
     let out:Vec<str>=[]
     for line in lines{
         let adapted=line.clone()
         for key in keys{
-            let horizon="while host.consume_click(ID, \"${key.id}\") {"
-            if line.trim()==horizon{
-                let prefix=line[..line.len()-horizon.len()].clone()
-                adapted="${prefix}while host.mod_key_mapping(ID, \"${key.id}\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
-                break
+            for flow in ["while","if"]{
+                let horizon="$flow host.consume_click(ID, \"${key.id}\") {"
+                if line.trim()==horizon{
+                    let prefix=line[..line.len()-horizon.len()].clone()
+                    adapted="${prefix}$flow host.mod_key_mapping(ID, \"${key.id}\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+                    break
+                }
             }
         }
         out.push(adapted)

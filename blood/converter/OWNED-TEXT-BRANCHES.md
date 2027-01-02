@@ -61,3 +61,9 @@ python3 blood/converter/owned_text_branches_replay.py \
   --sunrise-lock /path/to/pinned/sunrise-probe/Cargo.lock \
   --target /path/to/cargo-target
 ```
+
+Subsequent checkpoint: [closed fluent chat observation](OWNED-TEXT-FLUENT.md)
+handles the original mixed local's fluent mutation at its first direct
+observation and a consecutive immutable observation suffix. The historical
+wave 9 result and general repeated-observation refusal remain pinned to
+the earlier implementation.

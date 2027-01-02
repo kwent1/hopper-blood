@@ -197,8 +197,9 @@ priv fn cr_condition(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->Option<str>{
     cr_compare(g,b,a,op,ctx,true)
 }
 
-priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadProof>{
-    let schema=ca_schema(g,root)?
+priv struct ConfigInstalled{owner:u64,slot:u64,left:Ref,right:Ref,callback:Listener}
+priv struct ConfigRegisteredInstaller{owner:u64,steps:Vec<Ref>,callback:Listener}
+priv fn cr_registered(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route:Route,count:u64)->Option<ConfigRegisteredInstaller>{
     let oid=context(g,route.node).class_id?
     let owner=g.classes[oid]
     if owner.id==root.id||owner.at.file==root.at.file||owner.parent is .Some(_)||owner.kind!="class_declaration"||owner.open||owner.mixin||owner.superclass!=""||
@@ -211,8 +212,8 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
         m.modifiers.contains("native")||!scalar_override(g,m)||context(g,route.node).method_id!=.Some(m.id){return .None}
     let b=m.body?
     let stmts=ast_named(g.files,b)
-    if stmts.len()!=3||ast_parent(g.files,route.node)!=.Some(stmts[2])||
-        ast_kind(g.files,stmts[0])!="expression_statement"||ast_kind(g.files,stmts[1])!="expression_statement"{return .None}
+    if (count!=2u64&&count!=3u64)||stmts.len()!=count||ast_parent(g.files,route.node)!=.Some(stmts[count-1])||
+        ast_kind(g.files,stmts[0])!="expression_statement"{return .None}
     let reg=ast_named(g.files,stmts[0])
     if reg.len()!=1||ast_kind(g.files,reg[0])!="method_invocation"||named(g,reg[0],"name")!="register"||
         !canonical_qualifier(g,object_of(g,reg[0])?,"me.shedaniel.autoconfig.AutoConfig")||
@@ -220,21 +221,6 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
         !ca_import(g,b.file,"GsonConfigSerializer","me.shedaniel.autoconfig.serializer.GsonConfigSerializer"){return .None}
     let args=args_of(g,reg[0])
     if args.len()!=2||!ca_class_literal(g,args[0],root)||ca_compact(g,args[1])!="GsonConfigSerializer::new"{return .None}
-    // Exactly one initialized private static config slot. The ordinary
-    // source singleton is initialized after the verified standard register
-    // and before the actual callback registration. No alias or setter.
-    let assign=ast_named(g.files,stmts[1])
-    if assign.len()!=1||ast_kind(g.files,assign[0])!="assignment_expression"||named(g,assign[0],"operator")!="="{return .None}
-    let left=ast_field(g.files,assign[0],"left")?
-    let right=ast_field(g.files,assign[0],"right")?
-    let slot=resolved_field(g,left)?
-    let f=g.fields[slot]
-    if f.owner!=owner.id||f.ty.class_id!=.Some(root.id)||f.ty.dimensions!=0||
-        !f.modifiers.contains("private")||!f.modifiers.contains("static")||f.modifiers.contains("final")||
-        f.modifiers.contains("volatile")||f.modifiers.contains("transient")||f.annotations.len()!=0||!ca_static_call(g,right,schema.get){return .None}
-    if ast_kind(g.files,left)!="identifier"{
-        if ast_kind(g.files,left)!="field_access"||receiver_class_name(g,object_of(g,left)?)!=.Some(owner.id){return .None}
-    }
     for r in ast_named(g.files,owner.body){if !one_of(["field_declaration","method_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
     for id in owner.fields{
         let fld=g.fields[id]
@@ -242,18 +228,80 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
         if fld.initializer is .Some(n)&&ast_kind(g.files,n)!="null_literal"{return .None}
     }
     if !ca_closed_classes(g,schema,owner.id){return .None}
+    let cb=lambda_listener(g,route)?
+    if ast_kind(g.files,cb.body)!="block"{return .None}
+    .Some(ConfigRegisteredInstaller{owner:owner.id,steps:stmts,callback:cb})
+}
+
+priv fn cr_install(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,route:Route)->Option<ConfigInstalled>{
+    let reg=cr_registered(g,root,schema,route,3u64)?
+    // Exactly one initialized private static config slot. The ordinary
+    // source singleton is initialized after the verified standard register
+    // and before the actual callback registration. No alias or setter.
+    if ast_kind(g.files,reg.steps[1])!="expression_statement"{return .None}
+    let assign=ast_named(g.files,reg.steps[1])
+    if assign.len()!=1||ast_kind(g.files,assign[0])!="assignment_expression"||named(g,assign[0],"operator")!="="{return .None}
+    let left=ast_field(g.files,assign[0],"left")?
+    let right=ast_field(g.files,assign[0],"right")?
+    let slot=resolved_field(g,left)?
+    let f=g.fields[slot]
+    if f.owner!=reg.owner||f.ty.class_id!=.Some(root.id)||f.ty.dimensions!=0||
+        !f.modifiers.contains("private")||!f.modifiers.contains("static")||f.modifiers.contains("final")||
+        f.modifiers.contains("volatile")||f.modifiers.contains("transient")||f.annotations.len()!=0||!ca_static_call(g,right,schema.get){return .None}
+    if ast_kind(g.files,left)!="identifier"{
+        if ast_kind(g.files,left)!="field_access"||receiver_class_name(g,object_of(g,left)?)!=.Some(reg.owner){return .None}
+    }
+    .Some(ConfigInstalled{owner:reg.owner,slot,left,right,callback:reg.callback.clone()})
+}
+
+priv fn cr_extras(g:SemanticGraph,schema:ConfigOwnedSchema)->Option<Vec<ConfigReadExtra>>{
     let extras:Vec<ConfigReadExtra>=[]
     let keys=Set.new<str>()
     for o in schema.options{keys.insert(o.key.clone())}
-    for id in root.fields{
+    for id in g.classes[schema.root].fields{
         if cr_root_extra(g,g.fields[id]) is .Some(e){
             if keys.contains(e.key){return .None}
             keys.insert(e.key.clone());extras.push(e)
         }
     }
-    let ctx=ConfigReadFrame{schema:schema.clone(),owner:owner.id,slot,extras:extras.clone()}
-    let cb=lambda_listener(g,route)?
-    if ast_kind(g.files,cb.body)!="block"{return .None}
+    .Some(extras)
+}
+
+priv fn cr_installed_uses(g:SemanticGraph,schema:ConfigOwnedSchema,installed:ConfigInstalled)->bool{
+    let owner=installed.owner;let slot=installed.slot;let left=installed.left;let right=installed.right
+    let cb=installed.callback
+    // The source field slot is assigned exactly once and all accesses are
+    // inside this closed read-only condition. All retained metadata uses
+    // outside the callback must be verified trivial nested getters.
+    let writes=0u64
+    for u in collect_field_uses(g){
+        let fid=g.fields[u.field]
+        if fid.owner==owner{
+            if u.field!=slot{return false}
+            if u.at==left&&u.access=="write"{writes+=1;continue}
+            if u.access!="read"||!node_inside(g,u.at,cb.body){return false}
+        }else if fid.owner==schema.root||fid.owner==schema.hud.id{
+            if node_inside(g,u.at,cb.body)&&one_of(["read","possible_receiver_effect"],u.access){continue}
+            if fid.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+            return false
+        }
+    }
+    if writes!=1{return false}
+    for call in collect_calls(g){
+        if call.method==.Some(schema.get)&&call.at!=right&&!node_inside(g,call.at,cb.body){return false}
+        if call.method==.Some(schema.save){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
+        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+    }
+    true
+}
+
+priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadProof>{
+    let schema=ca_schema(g,root)?
+    let installed=cr_install(g,root,schema,route)?
+    let extras=cr_extras(g,schema)?
+    let cb=installed.callback.clone()
+    let ctx=ConfigReadFrame{schema:schema.clone(),owner:installed.owner,slot:installed.slot,extras:extras.clone()}
     let body=ast_named(g.files,cb.body)
     if body.len()!=2{return .None}
     // Preserve the actual already-typed player presence guard, and only
@@ -276,29 +324,7 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
     let literal=args_of(g,callargs[0])
     if literal.len()!=1||exact_literal(g,literal[0]) is .None{return .None}
     let chat=game_statement(g,expr[0],cb.env)?
-    // The source field slot is assigned exactly once and all accesses are
-    // inside this closed read-only condition. All retained metadata uses
-    // outside the callback must be verified trivial nested getters.
-    let writes=0u64
-    for u in collect_field_uses(g){
-        let fid=g.fields[u.field]
-        if fid.owner==owner.id{
-            if u.field!=slot{return .None}
-            if u.at==left&&u.access=="write"{writes+=1;continue}
-            if u.access!="read"||!node_inside(g,u.at,cb.body){return .None}
-        }else if fid.owner==root.id||fid.owner==schema.hud.id{
-            if node_inside(g,u.at,cb.body)&&one_of(["read","possible_receiver_effect"],u.access){continue}
-            if fid.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
-            return .None
-        }
-    }
-    if writes!=1{return .None}
-    for call in collect_calls(g){
-        if call.method==.Some(schema.get)&&call.at!=right&&!node_inside(g,call.at,cb.body){return .None}
-        if call.method==.Some(schema.save){return .None}
-        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(root.id){return .None}
-        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return .None}
-    }
+    if !cr_installed_uses(g,schema,installed){return .None}
     let prefix:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
     let todo=prefix_todo(ast_text(g.files,branch))
     let horizon=prefix.clone();horizon.push("if $cond {");horizon.push("    $chat");horizon.push("}")

@@ -1,0 +1,43 @@
+namespace converter
+
+test "owned text fluent first chat commits mutation and clones only nonfinal direct observations"{
+    let c=owned_text_test(r#"MutableComponent a=Component.literal("a"); a.append("b"); client.player.sendSystemMessage(a); MutableComponent b=Component.literal("b"); client.player.sendSystemMessage(b.withStyle(ChatFormatting.RED)); client.player.sendSystemMessage(b);"#)
+    assert c.converted==6u64&&c.statements==6u64
+    let lines=tick_lines(c)
+    assert lines[0]=="let mut a = Text::literal(\"a\");"
+    assert lines[2]=="let _ = host.chat_line(a);"
+    assert lines[3]=="let mut b = Text::literal(\"b\");"
+    assert lines[4].contains("b = { let mut t = b;")&&lines[4].contains("t.style.color = Some(\"red\".into())")
+    assert lines[5]=="let _ = host.chat_line(b.clone());"&&lines[6]=="let _ = host.chat_line(b);"
+    let repeated=owned_text_test(r#"MutableComponent t=Component.literal("x"); client.player.sendSystemMessage(t.append("y").withStyle(ChatFormatting.BOLD)); client.player.sendSystemMessage(t); client.player.sendSystemMessage(t);"#)
+    assert repeated.converted==4u64&&repeated.statements==4u64
+    let out=tick_lines(repeated)
+    assert out[1].contains("t = { let mut t = t.append(Text::literal(\"y\"));")&&out[2]=="let _ = host.chat_line(t.clone());"&&out[3]=="let _ = host.chat_line(t.clone());"&&out[4]=="let _ = host.chat_line(t);"
+}
+test "owned text fluent mutation additionally supports Yarn and prior branch ownership"{
+    let yarn=rich_tick(r#"MutableText x=Text.literal("a"); x.append("b"); client.player.sendMessage(x.formatted(Formatting.ITALIC),false); client.player.sendMessage(x,false);"#,"import net.minecraft.text.Text; import net.minecraft.text.MutableText; import net.minecraft.util.Formatting;")
+    assert yarn.converted==4u64&&yarn.statements==4u64&&rich_lines(yarn).contains("x.clone()")
+    let single=owned_text_test(r#"MutableComponent t=Component.empty(); client.player.sendSystemMessage(t.append(Component.literal("b")));"#)
+    assert single.converted==2u64&&single.statements==2u64&&!rich_lines(single).contains(".clone()")
+    let branches=owned_text_test(r#"MutableComponent t=Component.literal("a"); if(client.isPaused())t.append("b");else t.append("c"); client.player.sendSystemMessage(t.withStyle(ChatFormatting.RED)); client.player.sendSystemMessage(t);"#)
+    assert branches.converted==6u64&&branches.statements==6u64
+}
+test "owned text fluent first chat refuses alias escapes mutation after observation and unknown source"{
+    for code in [
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append("b")); t.append("c"); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append("b")); client.player.sendSystemMessage(t.withStyle(ChatFormatting.RED));"#,
+        r#"MutableComponent t=Component.literal("a"); MutableComponent alias=t; client.player.sendSystemMessage(t.append("b")); client.player.sendSystemMessage(alias);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append(other)); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.withStyle(ChatFormatting.RESET)); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); unknown(t.append("b")); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); if(client.isPaused())client.player.sendSystemMessage(t.append("b")); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append("b")); unknown(t); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append("b")); unknown(); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); other.player.sendSystemMessage(t.append("b")); client.player.sendSystemMessage(t);"#,
+        r#"MutableComponent t=Component.literal("a"); client.player.sendSystemMessage(t.append(t)); client.player.sendSystemMessage(t);"#
+    ]{
+        let c=owned_text_test(code)
+        let lines=rich_lines(c)
+        assert !lines.contains("let mut t =")&&!lines.contains("t = t.append")&&lines.contains("// TODO (Java):")
+    }
+}

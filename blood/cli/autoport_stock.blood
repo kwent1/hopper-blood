@@ -2,7 +2,7 @@ namespace hopper.cli
 
 pub const AUTOPORT_BUILD_USAGE:str="Usage: hopper autoport-build horizon|sunrise SOURCE_CANDIDATE TRUSTED_CANDIDATE_SHA256 OUTPUT_BASE --stock-tool ABSOLUTE_CARGO_MOD_TOOL TRUSTED_TOOL_SHA256"
 priv struct StockSourceFile {name:str,bytes:Vec<u8>}
-priv struct StockCandidate {id:str,files:Vec<StockSourceFile>,key:bool=false,start:bool=false,multi:bool=false,mixed:bool=false}
+priv struct StockCandidate {id:str,files:Vec<StockSourceFile>,key:bool=false,start:bool=false,multi:bool=false,mixed:bool=false,key_once:bool=false}
 @derive(std.Json)
 priv struct StockUse {id:str}
 @derive(std.Json)
@@ -153,7 +153,7 @@ priv fn stock_key_id(name:str)->bool{
     for i in 1u64..name.len{let b=name.byte(i);if !(std.text.is_ascii_lower(b)||std.text.is_ascii_digit(b)||b==95u8){return false}}
     true
 }
-pub fn stock_key_body_certified(code:str,p:AutoportPin,count:u64,id:str)->bool{
+pub fn stock_key_body_certified(code:str,p:AutoportPin,count:u64,id:str,single_click:bool=false)->bool{
     let prefix=stock_key_prefix(p,id)
     if !code.starts_with(prefix){return false}
     let rest=code[prefix.len..]
@@ -168,7 +168,8 @@ pub fn stock_key_body_certified(code:str,p:AutoportPin,count:u64,id:str)->bool{
     if !std.text.is_ascii_lower(b){return false}
     let letter=after[default_prefix.len..default_prefix.len+1u64].clone()
     let control=if p.target=="horizon"{"host.consume_click(ID, \"$key\")"}else{"host.mod_key_mapping(ID, \"$key\").and_then(|k| k.consume_click(host)).unwrap_or(false)"}
-    let start="$prefix$key\", \"key.keyboard.$letter\").label(\"key.$id.$key\").category(\"key.category.minecraft.misc\"));\n    }\n\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        while $control {\n"
+    let flow=if single_click {"if"}else{"while"}
+    let start="$prefix$key\", \"key.keyboard.$letter\").label(\"key.$id.$key\").category(\"key.category.minecraft.misc\"));\n    }\n\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        $flow $control {\n"
     let tail="        }\n    }\n}\n"
     if !code.starts_with(start)||!code.ends_with(tail)||code.len<=start.len+tail.len{return false}
     let middle=code[start.len..code.len-tail.len].clone()
@@ -181,7 +182,7 @@ pub fn stock_key_body_certified(code:str,p:AutoportPin,count:u64,id:str)->bool{
         if literal.len>256u64{return false}
         for i in 0u64..literal.len{let c=literal.byte(i);if c<32u8||c>=127u8||c==34u8||c==92u8{return false}}
         messages+=1u64
-        if messages>64u64{return false}
+        if messages>(if single_click{16u64}else{64u64}){return false}
     }
     messages>0u64&&count==messages+3u64
 }
@@ -353,14 +354,15 @@ priv fn parse_stock_candidate(data:[u8],p:AutoportPin)->StockCandidate
     let (id,name,version)=stock_manifest_id(stock_text(files,"${p.target}-mod.toml")?,p,state,window)?
     if !stock_cargo_exact(stock_text(files,"Cargo.toml")?,p,id,name,version){fail front_error("Cargo.toml is not the exact generated source-only project (no extra build script or dependencies allowed)")}
     let code=stock_text(files,"src/lib.rs")?
-    let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"
+    let key_once=c.certification=="strict_fabric_guarded_key_single_click_literal_chat_v1"
+    let key=c.certification=="strict_fabric_guarded_key_literal_chat_v1"||key_once
     let start=c.certification=="strict_fabric_start_guarded_literal_chat_v1"
     let multi=c.certification=="strict_fabric_ordered_multi_end_guarded_literal_chat_v1"
     let mixed=c.certification=="strict_fabric_mixed_start_end_guarded_literal_chat_v1"
     let cross=c.certification=="strict_fabric_static_methodref_guarded_literal_chat_v1"
-    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else if multi{stock_multi_end_body_certified(code,p,c.converter_statements)}else if mixed{stock_mixed_phase_body_certified(code,p,c.converter_statements)}else{stock_body_certified(code,p,c.converter_statements,start)}
+    let admitted=if key{stock_key_body_certified(code,p,c.converter_statements,id,key_once)}else if cross{stock_cross_body_certified(code,p,c.converter_statements)}else if state{stock_counter_body_certified(code,p,c.converter_statements,c.source_class,stride,comparison)}else if window{stock_window_body_certified(code,p,c.converter_statements,c.source_class)}else if multi{stock_multi_end_body_certified(code,p,c.converter_statements)}else if mixed{stock_mixed_phase_body_certified(code,p,c.converter_statements)}else{stock_body_certified(code,p,c.converter_statements,start)}
     if !admitted{fail front_error("Source Rust is outside its independently checked certified literal-chat grammar; refusing to execute a compiler")}
-    StockCandidate{id,files,key,start,multi,mixed}
+    StockCandidate{id,files,key,start,multi,mixed,key_once}
 }
 priv fn verify_stock_package(data:[u8],p:AutoportPin,source:StockCandidate,stock_lock:Vec<u8>)->bool
     fails {hopper.limits.LimitError,zip.Error,std.Malformed,std.json.Bad}{
@@ -384,7 +386,7 @@ priv fn verify_stock_package(data:[u8],p:AutoportPin,source:StockCandidate,stock
     let uses=std.json.decode<StockUses>(hopper.limits.extract(a,i,mut l,4u64<<20)?.to_str()?)?
     if uses.schema!=if p.target=="sunrise"{3u64}else{1u64}||uses.made_for!=p.sdk||uses.entries.is_empty(){return false}
     let ids=Set.new<str>()
-    for e in uses.entries{if source.multi&&e.id.starts_with("hook:")&&e.id!="hook:client_tick_post"{return false};if source.mixed&&e.id.starts_with("hook:")&&e.id!="hook:client_tick_post"&&e.id!="hook:client_tick_pre"{return false};let _=ids.insert(e.id.clone())}
+    for e in uses.entries{if (source.multi||source.key_once)&&e.id.starts_with("hook:")&&e.id!="hook:client_tick_post"{return false};if source.mixed&&e.id.starts_with("hook:")&&e.id!="hook:client_tick_post"&&e.id!="hook:client_tick_pre"{return false};let _=ids.insert(e.id.clone())}
     let expected_hook=if source.start {"hook:client_tick_pre"}else{"hook:client_tick_post"}
     if !ids.contains_str(expected_hook)||(source.start&&ids.contains_str("hook:client_tick_post"))||!ids.contains_str("macro:${p.target}_mod"){return false}
     if source.mixed&&!ids.contains_str("hook:client_tick_pre"){return false}

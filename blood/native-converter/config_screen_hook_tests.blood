@@ -1,0 +1,66 @@
+namespace hopper.native_converter
+
+priv fn config_screen_action(parent:str="client.screen")->str{"client.setScreen(AutoConfig.getConfigScreen(ModConfig.class,$parent).get());"}
+priv fn config_screen_main(body:str="",init:str="config=ModConfig.get();")->str{
+    let b=if body==""{"if(client.screen==null){${config_screen_action()}}"}else{body.clone()}
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import me.shedaniel.autoconfig.AutoConfig; import me.shedaniel.autoconfig.serializer.GsonConfigSerializer; public final class Main implements ClientModInitializer {private static ModConfig config; public void onInitializeClient(){AutoConfig.register(ModConfig.class,GsonConfigSerializer::new); $init ClientTickEvents.END_CLIENT_TICK.register(client -> {$b});}}"
+}
+test "Native exact registered AutoConfig screen opens only inside typed null-screen guard"{
+    provide {java_ast.ParserC}{
+        let action=config_screen_action()
+        let null_action=config_screen_action("null")
+        let bodies=[
+            ("if(client.screen==null){$action}","config=ModConfig.get();",2u64),
+            ("if(client.screen==null){$null_action}","config=ModConfig.get();",2u64),
+            ("if(client.player==null)return; if(client.screen==null){$action}","config=ModConfig.get();",4u64),
+            ("if(client.screen!=null)return; $null_action","config=ModConfig.get();",3u64),
+            ("if(client.screen==null){$action}","",2u64)
+        ]
+        for (body,init,count) in bodies{
+            let expect:Vec<str>=if count==4u64{["if host.local_player().is_none() {","    return;","}","if host.playing() {","    host.open_mod_settings(ID);","}"]}else if count==3u64{["if !host.playing() {","    return;","}","host.open_mod_settings(ID);"]}else{["if host.playing() {","    host.open_mod_settings(ID);","}"]}
+            let fs=config_alias_files(config_screen_main(body,init))
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,fs)
+            let .Some(g)=cache.graph else{assert false;return}
+            let p=semantic.config_screen_proofs(g)
+            assert p.len()==1u64
+            assert p[0].statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files:fs})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==5u64&&!c.complete
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==expect
+            assert c.sunrise.keys_cloned().len()==0u64
+        }
+    }
+}
+test "Native config screen refuses unguarded arbitrary parent foreign identity and other callback effects"{
+    provide {java_ast.ParserC}{
+        let action=config_screen_action();let m=config_screen_main();let cfg=config_alias_config()
+        let other=config_screen_action("other.screen");let foreign=config_screen_action("foreign()")
+        for fs in [
+            config_alias_files(config_screen_main(action)),
+            config_alias_files(config_screen_main("if(client.screen!=null){$action}")),
+            config_alias_files(config_screen_main("if(client.screen==null)return;$action")),
+            config_alias_files(config_screen_main("if(other.screen==null){$action}")),
+            config_alias_files(config_screen_main("if(client.player!=null){$action}")),
+            config_alias_files(config_screen_main("if(client.screen==null){$other}")),
+            config_alias_files(config_screen_main("if(client.screen==null){$foreign}")),
+            config_alias_files(config_screen_main("if(client.screen==null){$action foreign();}")),
+            config_alias_files(m.replace("client.setScreen(","other.setScreen(")),
+            config_alias_files(m.replace("getConfigScreen(ModConfig.class","getConfigScreen(Other.class")),
+            config_alias_files(m.replace("getConfigScreen(ModConfig.class,client.screen).get()","getConfigScreen(ModConfig.class,client.screen).other()")),
+            config_alias_files(m.replace("import me.shedaniel.autoconfig.AutoConfig;","import fake.AutoConfig;")),
+            config_alias_files(m.replace("GsonConfigSerializer::new","CustomSerializer::new")),
+            config_alias_files(m.replace("AutoConfig.register(ModConfig.class,GsonConfigSerializer::new);","")),
+            config_alias_files(m.replace("config=ModConfig.get();","config=new ModConfig();")),
+            config_alias_files(m.replace("config=ModConfig.get();","return config=ModConfig.get();")),
+            config_alias_files(m.replace("config=ModConfig.get();","config=ModConfig.get();config=ModConfig.get();")),
+            config_alias_files(m.replace("private static ModConfig config;","private static ModConfig config; static AutoConfig AutoConfig;")),
+            config_alias_files(m,cfg.replace("public Hud hud=new Hud();","public Hud hud=null;")),
+            config_alias_files(m,cfg.replace("return big;","foreign();return big;"))
+        ]{
+            let req=converter.ParsedRequest{files:fs.clone()};let legacy=converter.convert(fs)
+            let enc=std.json.encode(legacy);let cache=NativeSourceCache{}
+            assert std.json.encode(augment_config_screen_hooks_cached(legacy,req,mut cache))==enc
+        }
+    }
+}

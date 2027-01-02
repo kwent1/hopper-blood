@@ -75,3 +75,7 @@ certifies exactly one independently identified START and END listener in
 either source order and requires the actual stock tool's generated pre and
 post hook uses. Only exact certified pair-of-method source grammar can be
 stock built. See [source-only stock artifacts](../artifacts/autoport-mixed-phase/README.md).
+
+The [single-click key certificate](../generator/AUTOPORT-KEY-ONCE.md) checks
+exact registered-key source/bytecode and independent if-only Rust stock grammar,
+not the legacy click-draining while profile. See the [real source-only artifacts](../artifacts/autoport-key-once/README.md).

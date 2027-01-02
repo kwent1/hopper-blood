@@ -1,0 +1,6 @@
+[
+  {
+    "path": "Test.java",
+    "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    \n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            MutableComponent a = Component.literal(\"a\"); a.append(\"b\"); client.player.sendSystemMessage(a);\n        MutableComponent b = Component.literal(\"b\"); client.player.sendSystemMessage(b.withStyle(ChatFormatting.RED)); client.player.sendSystemMessage(b);\n        });\n    }\n}"
+  }
+]

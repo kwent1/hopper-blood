@@ -61,6 +61,7 @@ priv fn cmd_typed_compatible(a:Usage,b:Usage)->bool{
         // need not equal Brigadier's LinkedHashMap). Admit only disjoint
         // boolean versus numeric integer/long domains.
         if x.kind==""||y.kind==""{return true}
+        if cmd_terminal_new_pair(a,b){return true}
         return x.kind=="boolean"&&y.kind=="integer"||x.kind=="integer"&&y.kind=="boolean"
     }
     a.parts.len()!=b.parts.len()
@@ -98,6 +99,7 @@ priv fn command_typed_routes(ts:Vec<Token>,found:Vec<Usage>)->Vec<bool>{
         for i in 0u64..group.len(){for j in i+1u64..group.len(){
             let x=found[group[i]];let y=found[group[j]]
             if !cmd_typed_compatible(x,y){safe=false}
+            if cmd_terminal_new_pair(x,y){advanced=true}
             if overlaps(x.parts,y.parts)&&!ordered_terminal_siblings(x,y,true,true){advanced=true}
         }}
         if safe&&advanced{for j in group{typed[j]=true}}

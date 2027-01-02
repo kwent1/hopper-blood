@@ -1,0 +1,69 @@
+namespace converter
+
+priv fn cto_source(tree:str)->str{
+    "import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback; import net.fabricmc.fabric.api.client.command.v2.ClientCommands; import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource; import com.mojang.brigadier.arguments.IntegerArgumentType; import com.mojang.brigadier.arguments.LongArgumentType; import com.mojang.brigadier.arguments.StringArgumentType; import net.minecraft.network.chat.Component; import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal; import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument; class Demo {void init(){ClientCommandRegistrationCallback.EVENT.register((d,a)->{d.register($tree);});}}"
+}
+priv fn cto_run(tree:str)->Converted{convert([JavaFile{path:"Demo.java",text:cto_source(tree)}])}
+priv fn cto_int_first()->str{
+    r#"literal("home")
+        .then(argument("n",IntegerArgumentType.integer(1,9)).executes(c->{c.getSource().sendFeedback(Component.literal("int="+IntegerArgumentType.getInteger(c,"n")));return 1;}))
+        .then(argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("word="+StringArgumentType.getString(c,"name")));return 1;}))
+        .then(literal("list").executes(c->{c.getSource().sendFeedback(Component.literal("list"));return 1;}))"#
+}
+priv fn cto_word_first()->str{
+    r#"literal("alias")
+        .then(argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("word="+StringArgumentType.getString(c,"name")));return 1;}))
+        .then(argument("num",IntegerArgumentType.integer(1,9)).executes(c->{c.getSource().sendFeedback(Component.literal("int="+IntegerArgumentType.getInteger(c,"num")));return 1;}))
+        .then(literal("list").executes(c->{c.getSource().sendFeedback(Component.literal("list"));return 1;}))"#
+}
+priv fn cto_ranges()->str{
+    r#"literal("range")
+        .then(argument("low",IntegerArgumentType.integer(-10,-1)).executes(c->{c.getSource().sendFeedback(Component.literal("low="+IntegerArgumentType.getInteger(c,"low")));return 1;}))
+        .then(argument("high",IntegerArgumentType.integer(0,10)).executes(c->{c.getSource().sendFeedback(Component.literal("high="+IntegerArgumentType.getInteger(c,"high")));return 1;}))"#
+}
+priv fn cto_wide()->str{
+    r#"literal("wide")
+        .then(argument("wide",LongArgumentType.longArg(2147483648L,9223372036854775807L)).executes(c->{c.getSource().sendFeedback(Component.literal("wide="+LongArgumentType.getLong(c,"wide")));return 1;}))
+        .then(argument("small",IntegerArgumentType.integer()).executes(c->{c.getSource().sendFeedback(Component.literal("small="+IntegerArgumentType.getInteger(c,"small")));return 1;}))"#
+}
+test "terminal command exact ordered integer word literal siblings use both typed parsers"{
+    for tree in [cto_int_first(),cto_word_first()]{
+        let c=cto_run(tree);let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+        assert c.converted==c.statements&&c.converted>0
+        assert h.contains("client_command_invocation(event.command)")&&h.contains("CommandArgumentValue::Integer")&&h.contains("CommandArgumentValue::String")
+        assert s.contains(":integer(1,9)>")&&s.contains(":word>")&&!s.contains("TODO")
+    }
+}
+test "terminal command disjoint bounded integer and long domains ignore report ordering"{
+    let ranges=cto_run(cto_ranges());let h=typed_cmd_hook(ranges,"command");let s=typed_cmd_hook(ranges,"register_client_commands",true)
+    assert ranges.converted==ranges.statements&&ranges.converted>0&&h.contains("client_command_invocation(event.command)")
+    assert s.contains("<low:integer(-10,-1)>")&&s.contains("<high:integer(0,10)>")&&!s.contains("TODO")
+    let wide=cto_run(cto_wide());let wh=typed_cmd_hook(wide,"command");let ws=typed_cmd_hook(wide,"register_client_commands",true)
+    assert wide.converted==wide.statements&&wide.converted>0&&wh.contains("CommandArgumentValue::Long")&&wh.contains("CommandArgumentValue::Integer")
+    assert ws.contains("<wide:long(2147483648,9223372036854775807)>")&&!ws.contains("TODO")
+}
+test "terminal command exact shared typed prefix is permitted but deeper divergence remains inert"{
+    let prefix=cto_run(r#"literal("zone").then(argument("where",StringArgumentType.word())
+       .then(argument("n",IntegerArgumentType.integer(1,9)).executes(c->{c.getSource().sendFeedback(Component.literal("int"));return 1;}))
+       .then(argument("name",StringArgumentType.word()).executes(c->{c.getSource().sendFeedback(Component.literal("word"));return 1;})))"#)
+    let h=typed_cmd_hook(prefix,"command");let s=typed_cmd_hook(prefix,"register_client_commands",true)
+    assert prefix.converted==prefix.statements&&prefix.converted>0&&h.contains("client_command_invocation(event.command)")&&s.contains("<where:word> <n:integer(1,9)>")&&!s.contains("TODO")
+    let deep=cto_run(r#"literal("zone").then(argument("a",IntegerArgumentType.integer()).then(literal("one").executes(c->{return 1;}))).then(argument("b",StringArgumentType.word()).then(literal("two").executes(c->{return 1;})))"#)
+    assert deep.converted==0&&typed_cmd_hook(deep,"command")==""
+}
+test "terminal command order mismatch overlapping ranges and greedy do not gain typed route"{
+    let mismatch=cto_run(cto_word_first().replace("\"num\"","\"n\""))
+    assert !typed_cmd_hook(mismatch,"command").contains("client_command_invocation(event.command)")&&typed_cmd_hook(mismatch,"register_client_commands",true).contains("TODO")&&!typed_cmd_hook(mismatch,"register_client_commands",true).contains("executes_client(")
+    let intersect=cto_run(cto_ranges().replace("0,10","-1,10"))
+    assert !typed_cmd_hook(intersect,"command").contains("client_command_invocation(event.command)")&&typed_cmd_hook(intersect,"register_client_commands",true).contains("TODO")
+    let greedy=cto_run(cto_int_first().replace("StringArgumentType.word()","StringArgumentType.greedyString()"))
+    assert !typed_cmd_hook(greedy,"command").contains("client_command_invocation(event.command)")&&typed_cmd_hook(greedy,"register_client_commands",true).contains("TODO")
+}
+test "terminal command aligned typed root requires all effects and target literals"{
+    let missing=cto_run(cto_int_first().replace("c.getSource().sendFeedback(Component.literal(\"word=\"+StringArgumentType.getString(c,\"name\")));","unknown(c);"))
+    let h=typed_cmd_hook(missing,"command")
+    assert !h.contains("client_command_invocation(event.command)")&&!h.contains("<n:integer")
+    let upper=cto_run(cto_int_first().replace("\"home\"","\"HOME\""))
+    let uh=typed_cmd_hook(upper,"command");let us=typed_cmd_hook(upper,"register_client_commands",true)
+    assert upper.converted==upper.statements&&upper.converted>0&&uh.contains("client_command_invocation(event.command)")&&us.contains("uppercase literals")&&!us.contains("executes_client(")
+}

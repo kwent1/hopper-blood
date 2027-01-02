@@ -1,0 +1,13 @@
+namespace hopper.cli
+test "stock single key click refuses draining loop and wrong target control" {
+    for target in ["horizon","sunrise"] {
+        let p=fixture_pin(target);let old=example_key_code(p,"demo","open");let code=old.replace("while host.","if host.")
+        assert stock_key_body_certified(code,p,4u64,"demo",true)&&!stock_key_body_certified(code,p,4u64,"demo")
+        assert !stock_key_body_certified(old,p,4u64,"demo",true)
+        assert !stock_key_body_certified(code.replace("if host.","while host."),p,4u64,"demo",true)
+        assert !stock_key_body_certified(code.replace("key.demo.open","key.other.open"),p,4u64,"demo",true)
+        let c=fixture_cert(p);c.certification="strict_fabric_guarded_key_single_click_literal_chat_v1";c.converter_statements=4u64;c.converter_converted=4u64
+        assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.converter_statements=20u64;c.converter_converted=20u64;assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+    }
+}

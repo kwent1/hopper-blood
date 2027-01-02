@@ -1,0 +1,90 @@
+{
+  "generator_sha256": "7e131de2b2a9a91a5b12f0bc94f091123d423f47f6b5f9d08d8f53398ca331e8",
+  "original_generator_oracle_sha256": "a9222758648d5b17960298e141b6dfb7e619b8c35b2f6cfc87de97e91bf8b47c",
+  "targets": {
+    "horizon": {
+      "rows": [
+        {
+          "case": "guarded_current_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            host.open_mod_settings(ID);\n        }"
+        },
+        {
+          "case": "guarded_null_parent",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            host.open_mod_settings(ID);\n        }"
+        },
+        {
+          "case": "guarded_player_then_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }"
+        },
+        {
+          "case": "early_screen_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if !host.playing() {\n            return;\n        }\n        host.open_mod_settings(ID);"
+        },
+        {
+          "case": "registered_without_config_slot_init",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            host.open_mod_settings(ID);\n        }"
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables)]\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        if !host.playing() {\n            return;\n        }\n        host.open_mod_settings(ID);\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }\n}\n",
+      "stderr": "     Locking 79 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-screen-horizon-proof v0.0.0 (/tmp/tmpqxx0n4xi/horizon)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.40s\n"
+    },
+    "sunrise": {
+      "rows": [
+        {
+          "case": "guarded_current_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }"
+        },
+        {
+          "case": "guarded_null_parent",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }"
+        },
+        {
+          "case": "guarded_player_then_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }"
+        },
+        {
+          "case": "early_screen_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if !host.playing() {\n            return;\n        }\n        // TODO: open the mod's settings page. Sunrise has no function for it."
+        },
+        {
+          "case": "registered_without_config_slot_init",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }"
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables)]\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        if !host.playing() {\n            return;\n        }\n        // TODO: open the mod's settings page. Sunrise has no function for it.\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }\n}\n",
+      "stderr": "     Locking 89 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-screen-sunrise-proof v0.0.0 (/tmp/tmpqxx0n4xi/sunrise)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s\n"
+    }
+  }
+}

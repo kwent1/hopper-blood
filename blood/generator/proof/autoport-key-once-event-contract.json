@@ -1,0 +1,24 @@
+{
+  "scope": "Previously publisher-authenticated pinned official SDK source contracts document taking one pending click per call. The independent authored original Java JDK25 fixture proof and controlled queue traces are separate; actual gameplay and screen behavior are not claimed.",
+  "targets": [
+    {
+      "target": "horizon",
+      "sdk_pin": "b7fad5b4222906033b3a3621924169e9256b1eee",
+      "authenticated_api_source_sha256": "0be715a8dab7b988472524b03a5f5b79cc956e696ecf7c526831fede5d3c744b",
+      "authenticated_surface_sha256": "85d471d8cb2225ef2cd1c7060df68a46eec96bed87d315d2fb0e12fb069027f5",
+      "api_contract_member": "./crates/horizon-mod-vocab/src/host/client_input.rs",
+      "api_contract_member_sha256": "32059cdf2771e191936286218d331740170d43c5954fb407fb3e1df8c2c59eb0",
+      "operation": "Consume exactly one pending click, return true iff a pending click was consumed; do not loop the method call in a single-click callback."
+    },
+    {
+      "target": "sunrise",
+      "sdk_pin": "814d486a73389a36d02a4e5b1e04e43edd13a439",
+      "authenticated_api_source_sha256": "607444a16d8004a6462ece443638d40155a3e09d3cbe4011a589b99806854418",
+      "authenticated_surface_sha256": "08589a4272d520da0ab78333d6b05504b0ac7e711e4d08aadc4996544ad13bff",
+      "api_contract_member": "./crates/sunrise-mod-vocab/generated/mod_api_generated_host.rs",
+      "api_contract_member_sha256": "a011411e23d513e4653275039308e1f68e23076ce09466580fdf0fda8eea6d87",
+      "operation": "Consume exactly one pending click, return true iff a pending click was consumed; do not loop the method call in a single-click callback."
+    }
+  ],
+  "original_java_evidence": "Authored actual JDK25 classpath fixture symbolic executable verification and recording traces, not game implementation source."
+}

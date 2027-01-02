@@ -57,13 +57,43 @@ priv fn owned_text_chain(ts:Vec<Token>,a:u64,b:u64,ctx:Context,factory:str,base:
     if n==0u64||i!=b{return .None}
     .Some(value)
 }
-priv fn owned_text_observation(ts:Vec<Token>,a:u64,b:u64,ctx:Context,factory:str,name:str)->bool{
-    if b<=a+6u64||ctx.client==""{return false}
-    // Exactly one direct observation of the owned value, no copy, alias,
-    // callback, nested return, getter, or other lifetime crossing.
-    let plain=compact(ts,a,b)
-    if factory=="Component"{return plain=="${ctx.client}.player.sendSystemMessage($name);"}
-    plain=="${ctx.client}.player.sendMessage($name,false);"
+// Exact top-level chat receiver and argument. No alternate receiver, nested
+// transfer, aliases, or action-bar projection. A unique owner's final fluent
+// call may itself be the first chat argument; its Java result is that owner.
+priv fn owned_text_chat_argument(ts:Vec<Token>,a:u64,b:u64,ctx:Context,factory:str,name:str)->Option<Range>{
+    if b<=a+6u64||ctx.client==""||t(ts,b-1u64)!=";"||t(ts,b-2u64)!=")"{return .None}
+    let op=ts[b-2u64].pair
+    if op<=a+2u64||op>=b-2u64{return .None}
+    let receiver=compact(ts,a,op)
+    let args=split_args(ts,op+1u64,b-2u64)
+    if factory=="Component"{
+        if receiver!="${ctx.client}.player.sendSystemMessage"||args.len()!=1u64{return .None}
+    }else{
+        if receiver!="${ctx.client}.player.sendMessage"||args.len()!=2u64||compact(ts,args[1].a,args[1].b)!="false"{return .None}
+    }
+    let r=args[0]
+    if r.a>=r.b||t(ts,r.a)!=name{return .None}
+    .Some(r)
+}
+priv struct OwnedTextPlan {last:u64,fluent:u64=0u64}
+// The fluent observation is an exact argument previously proved in the
+// entire owner use graph. Reassign the consuming target value once before
+// transferring it; clone only when a later direct observation needs it.
+// Emit both lines as one converted Java statement. The exact player chat
+// receiver is side-effect free; no other evaluated arguments are permitted.
+priv fn owned_text_fluent_observation(ts:Vec<Token>,a:u64,b:u64,ctx:Context)->Option<Output>{
+    if read_only(ctx)||b<=a+6u64||t(ts,b-1u64)!=";"{return .None}
+    for local in ctx.hook_locals{
+        if !local.unique_text||!local.mutable||local.text_fluent<a||local.text_fluent>=b||local.text_fluent==0u64{continue}
+        let factory=owned_text_type(ts,t(ts,local.at-1u64),ctx)?
+        let r=owned_text_chat_argument(ts,a,b,ctx,factory,local.java)?
+        if r.a!=local.text_fluent||r.b<=r.a+1u64{return .None}
+        let base=HookValue{rust:local.rust.clone(),kind:"Text",owned:true,text_fresh:true}
+        let v=owned_text_chain(ts,r.a+1u64,r.b,ctx,factory,base)?
+        let result=if local.text_last==r.a{local.rust.clone()}else{"${local.rust}.clone()"}
+        return .Some(Output{lines:["${local.rust} = ${v.rust};","let _ = host.chat_line($result);"],seen:1u64,done:1u64})
+    }
+    .None
 }
 // The condition itself is never a receiver/alias use. Restrict dynamic
 // branching to the existing side-effect-free client pause query and a
@@ -113,33 +143,49 @@ priv fn owned_text_branch(ts:Vec<Token>,a:u64,b:u64,ctx:Context,factory:str,name
     let _=owned_text_chain(ts,a+1u64,b-1u64,ctx,factory,base)?
     .Some(1u64)
 }
-priv fn owned_text_local(ts:Vec<Token>,l:Listener,at:u64,end:u64,ty:str,name:str,ctx:Context,init:HookValue)->bool{
+priv fn owned_text_local(ts:Vec<Token>,l:Listener,at:u64,end:u64,ty:str,name:str,ctx:Context,init:HookValue)->Option<OwnedTextPlan>{
     if read_only(ctx)||ctx.execute_depth!=0u64||ctx.loop_depth!=0u64||ctx.shape.origin!=""||ctx.shape.state_fields.len()!=0u64||
-        ctx.client==""||!(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")||!init.text_fresh||!init.owned||init.kind!="Text"{return false}
-    let .Some(factory)=owned_text_type(ts,ty,ctx) else{return false}
-    if !owned_text_factory(ts,at+3u64,end-1u64,factory){return false}
+        ctx.client==""||!(ctx.shape.hook=="client_tick_pre"||ctx.shape.hook=="client_tick_post")||!init.text_fresh||!init.owned||init.kind!="Text"{return .None}
+    let factory=owned_text_type(ts,ty,ctx)?
+    if !owned_text_factory(ts,at+3u64,end-1u64,factory){return .None}
     let uses=0u64
     for j in l.a..l.b{if j!=at+1u64&&t(ts,j)==name{uses+=1u64}}
-    if uses<2u64||uses>17u64{return false}
-    let i=end;let changes=0u64;let observed=false;let covered=0u64
+    if uses==0u64||uses>17u64{return .None}
+    let i=end;let changes=0u64;let last=0u64;let fluent=0u64;let covered=0u64;let gap=false
     while i<l.b{
         let next=stmt_end(ts,i,l.b,0u64)
-        if next<=i{return false}
+        if next<=i{return .None}
         let count=0u64
         for j in i..next{if t(ts,j)==name{count+=1u64}}
         if count!=0u64{
-            if observed{return false}
-            if count==1u64&&changes>0u64&&t(ts,next-1u64)==";"&&owned_text_observation(ts,i,next,ctx,factory,name){observed=true}
-            else{
-                let .Some(n)=owned_text_branch(ts,i,next,ctx,factory,name,0u64) else{return false}
-                if n!=count{return false}
+            if fluent!=0u64&&gap{return .None}
+            let obs:Option<Range>=if count==1u64{owned_text_chat_argument(ts,i,next,ctx,factory,name)}else{.None}
+            if obs is .Some(r){
+                if r.b==r.a+1u64{
+                    // Preserve the prior one-observation profile. The new
+                    // repeated suffix is specifically the proved fluent first
+                    // observation followed by direct immutable reads.
+                    if changes==0u64||last!=0u64&&fluent==0u64{return .None}
+                    last=r.a
+                }else{
+                    // No mutation is allowed after *any* observation.
+                    if last!=0u64{return .None}
+                    let base=HookValue{rust:variable(name),kind:"Text",owned:true,text_fresh:true}
+                    let _=owned_text_chain(ts,r.a+1u64,r.b,ctx,factory,base)?
+                    changes+=1u64;fluent=r.a;last=r.a
+                }
+            }else{
+                if last!=0u64{return .None}
+                let n=owned_text_branch(ts,i,next,ctx,factory,name,0u64)?
+                if n!=count{return .None}
                 changes+=n
             }
             covered+=count
-        }
+        }else if fluent!=0u64{gap=true}
         i=next
     }
-    changes>0u64&&observed&&covered==uses
+    if changes==0u64||last==0u64||covered!=uses{return .None}
+    .Some(OwnedTextPlan{last,fluent})
 }
 priv fn owned_text_mutation(ts:Vec<Token>,a:u64,b:u64,ctx:Context,local:HookLocal)->Option<str>{
     if local.kind!="Text"||!local.mutable||!local.owned||!local.unique_text||read_only(ctx){return .None}

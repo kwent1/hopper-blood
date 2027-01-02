@@ -1,0 +1,13 @@
+namespace semantic
+test "registered key if consumes one pending click, projects exact per-target conditional" {
+    provide {java_ast.ParserC} {
+        let src=key_source("if(client.player==null)return;if(OPEN.consumeClick()){client.player.sendSystemMessage(Component.literal(\"Hi\"));}","KeyMappingHelper.registerKeyMapping(OPEN);")
+        for version in ["26.3","26.4.1"] {
+            let .Ok(e)=emit_sources_for_game(src,version) else{assert false;return}
+            assert e.converted==4&&e.kept==0&&e.key_bindings.len()==1
+            let h=e.hooks.get_cloned("client_tick_post")??[];let s=e.sunrise.get_cloned("client_tick_post")??[]
+            assert h[0].lines[3]=="if host.consume_click(ID, \"open\") {"
+            assert s[0].lines[3]=="if host.mod_key_mapping(ID, \"open\").and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+        }
+    }
+}

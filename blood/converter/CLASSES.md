@@ -673,3 +673,27 @@ variants (including the reproduced unresolved suffix collision), and
 identical native folder/app class output. The
 [69 original class capture regression](class-overloads-original-regression-results.json)
 checks that earlier methods and exact modules are retained.
+
+### Scalar and String callback helper frames
+
+A separate source-resolved callback path now supports bounded void methods owned
+by the exact lexical class (private/final or closed package-local instance,
+or static), and explicitly imported public static helpers with inert class
+initialization. It plans the declaration before reading caller values; arguments
+are evaluated once, left-to-right, into fresh typed frame bindings. Parameter
+mutation and helper return stay scoped to the frame. Scalar literals,
+lexically declared callback locals, non-null String values and exact registered
+key boolean operations are admitted; the helper body accepts typed local
+parameter mutation, scalar/explicit Minecraft player guards, direct
+Component.literal chat and helper-local return. String references are copied
+as values; Java String identity, null, arbitrary object references, state writes,
+recursive/ambiguous/virtual calls, shadowed APIs and unsupported initializers
+remain explicit Java TODOs. Class and import identity are checked against the
+provided source project; no new host API is fabricated.
+
+See scalar-callback-helpers-differential-results.json and
+scalar-callback-helpers-original-class-regression-results.json. Original raw
+missing-import/undeclared-name captures stay unchanged; independently valid
+corrected sources are evaluated against original Rust only where the entire
+original hook converts, and otherwise against the JVM as an explicitly labeled
+native extension. The pinned target SDK typechecks are not in-game playtests.

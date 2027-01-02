@@ -107,7 +107,7 @@ priv fn verified_converter_lines(converted:converter.Converted,cert:JavaComplete
     if blocks.len()!=1 || blocks[0].file!=cert.source_path {fail Invalid{message:"Converter omitted or added a listener body"}}
     let lines=blocks[0].lines.clone()
     let expected:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
-    if cert.key is .Some(k) {expected.push("while host.consume_click(ID, ${toml_str(k.id)}) {")}
+    if cert.key is .Some(k) {let flow=if cert.single_click {"if"}else{"while"};expected.push("$flow host.consume_click(ID, ${toml_str(k.id)}) {")}
     for message in cert.messages {expected.push("${if with_key {"    "}else{""}}let _ = host.chat_line(Text::literal(${toml_str(message)}));")}
     if with_key {expected.push("}")}
     if lines!=expected {fail Invalid{message:"Converter body differs from certified literal-chat operations; no unverified Rust is emitted"}}
@@ -115,7 +115,8 @@ priv fn verified_converter_lines(converted:converter.Converted,cert:JavaComplete
     // one known read. Do not rewrite arbitrary Java or converter snippets.
     let adapted=lines.clone()
     if cert.key is .Some(k) {
-        adapted[3]="while host.mod_key_mapping(ID, ${toml_str(k.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+        let flow=if cert.single_click {"if"}else{"while"}
+        adapted[3]="$flow host.mod_key_mapping(ID, ${toml_str(k.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false) {"
     }
     for hook in converted.sunrise.keys_cloned() {
         let other=converted.sunrise.get_cloned(hook)??[]
@@ -147,7 +148,8 @@ priv fn verified_semantic_lines(graph:semantic.SemanticEmit,converted:converter.
         if kb.owner!=cert.class_name||kb.field_name!=k.field_name||kb.lang_key!=k.lang_key||kb.id!=k.id||kb.default_key!=k.default_key||kb.sdl_scancode!=k.default_code||kb.category!=k.category||kb.declaration.file!=0||kb.registration.file!=0||kb.declaration==kb.registration{fail Invalid{message:"AST semantic owner/field/scancode differs from the independently certified Java key mapping"}}
         let sunrise=graph.sunrise.get_cloned("client_tick_post")??[]
         let expected=lines.clone()
-        expected[3]="while host.mod_key_mapping(ID, ${toml_str(k.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false) {"
+        let flow=if cert.single_click {"if"}else{"while"}
+        expected[3]="$flow host.mod_key_mapping(ID, ${toml_str(k.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false) {"
         if sunrise.len()!=1||sunrise[0].file!=cert.source_path||sunrise[0].lines!=expected{fail Invalid{message:"AST semantic Sunrise key projection differs from pinned mapping-handle adaptation"}}
         if target.target=="sunrise"{lines=sunrise[0].lines.clone()}
     }else if graph.key_bindings.len()!=0||graph.sunrise.keys_cloned().len()!=0 {fail Invalid{message:"Unexpected AST semantic key or alternate hook in guarded-chat profile"}}
@@ -188,11 +190,11 @@ priv fn autoport_manifest(target:AutoportTarget,id:str,name:str,version:str,auth
 priv fn check_native_ast(cert:JavaCompleteCert,text:str) needs {java_ast.ParserC} fails {Invalid} {
     let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:cert.source_path.clone(),text:text.clone()}]
     if cert.key is .Some(key) {
-        let ast=match java_coverage.certify_fabric_key(files) {
+        let ast=match (if cert.single_click {java_coverage.certify_fabric_key_once(files)}else{java_coverage.certify_fabric_key(files)}) {
             .Ok(value)=>value.clone(),
             .Err(e)=>fail Invalid{message:"Native Java key AST coverage refused: ${e.message}"}
         }
-        if ast.class_name!=cert.class_name || ast.class_path!=cert.class_path || ast.source_path!=cert.source_path || ast.messages!=cert.messages || ast.key.field_name!=key.field_name || ast.key.lang_key!=key.lang_key || ast.key.default_key!=key.default_key || ast.key.sdl_scancode!=key.default_code || ast.key.category!=key.category || ast.key.key_id!=key.id || !ast.coverage.source_complete || ast.coverage.files.len()!=1 || ast.coverage.claims.len()!=ast.coverage.files[0].nodes || ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {
+        if (cert.single_click&&ast.coverage.profile!="fabric.guarded-key-single-click-literal-chat.v1")||ast.class_name!=cert.class_name || ast.class_path!=cert.class_path || ast.source_path!=cert.source_path || ast.messages!=cert.messages || ast.key.field_name!=key.field_name || ast.key.lang_key!=key.lang_key || ast.key.default_key!=key.default_key || ast.key.sdl_scancode!=key.default_code || ast.key.category!=key.category || ast.key.key_id!=key.id || !ast.coverage.source_complete || ast.coverage.files.len()!=1 || ast.coverage.claims.len()!=ast.coverage.files[0].nodes || ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {
             fail Invalid{message:"Native AST key inventory disagrees with complete lexical certificate"}
         }
     }else{
@@ -264,7 +266,7 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
     let cert=match legacy {
         .Ok(value)=>value.clone(),
         .Err(legacy_error)=>{
-            if (try certify_java_source(path,text,true)) is .Ok(start) {start.clone()}else{
+            if (try certify_java_source(path,text,true)) is .Ok(start) {start.clone()}else if (try certify_java_source(path,text,false,true)) is .Ok(once){once.clone()}else{
             let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
             let provenance=CertifiedCodeInputs{jar_digest:trusted_jar_sha512.clone(),source_digest:trusted_source_sha512.clone(),mod_url:mod_url.clone(),source_url:source_url.clone(),ref_name:ref_name.clone(),source_root:source_root.clone()}
             if (try certify_multi_java_source(path,text)) is .Ok(multi) {return prepare_complete_multi_end(target,ex,original,source,mut exl,mut jl,mut sl,root,provenance,multi,text)?}
@@ -336,15 +338,15 @@ pub fn prepare_complete_autoport(target_name:str,export:[u8],jar:[u8],trusted_ja
         .Err(why)=>fail Invalid{message:"AST semantic graph emission refused: $why"}
     }
     let lines=verified_semantic_lines(graph,converted,cert,target)?
-    let certificate=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:trusted_jar_sha512.clone(),source_archive_sha512:trusted_source_sha512.clone(),modrinth_url:mod_url.clone(),source_url:source_url.clone(),source_files:[path.clone()],source_class:cert.class_name.clone(),certification:if cert.start {"strict_fabric_start_guarded_literal_chat_v1"}else if cert.key is .Some {"strict_fabric_guarded_key_literal_chat_v1"}else{"strict_fabric_guarded_literal_chat_v1"},source_bytecode_verified:true,converter_statements:converted.statements,converter_converted:converted.converted,converter_kept:converted.kept,converter_generic_complete:converted.complete,missing:[],complete:true,sdk_compilation_verified:false}
+    let certificate=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:trusted_jar_sha512.clone(),source_archive_sha512:trusted_source_sha512.clone(),modrinth_url:mod_url.clone(),source_url:source_url.clone(),source_files:[path.clone()],source_class:cert.class_name.clone(),certification:if cert.start {"strict_fabric_start_guarded_literal_chat_v1"}else if cert.single_click {"strict_fabric_guarded_key_single_click_literal_chat_v1"}else if cert.key is .Some {"strict_fabric_guarded_key_literal_chat_v1"}else{"strict_fabric_guarded_literal_chat_v1"},source_bytecode_verified:true,converter_statements:converted.statements,converter_converted:converted.converted,converter_kept:converted.kept,converter_generic_complete:converted.complete,missing:[],complete:true,sdk_compilation_verified:false}
     let credits="Certified whole-source Java port of $name $version, $mod_url. Original MIT notices retained."
     let manifest=autoport_manifest(target,id,name,version,authors,credits)?
     let cargo=cargo_toml(id,name,"MIT",target.target,false)?.replace("version = \"0.1.0\"","version = ${toml_str(version)}").replace("publish = false","publish = false\nbuild = false")
     let provenance="Verified original JAR SHA-512: $trusted_jar_sha512\nIndependently supplied source ZIP SHA-512: $trusted_source_sha512\nSource URL: $source_url\nReported tree ref: $ref_name\nComplete whole-source and symbolic JVM instructions certified for restricted client tick guarded literal chat. All hook statements emitted by the actual local Blood converter and matched to the certificate. Rust SDK compilation/launcher behavior are separate.\nOriginal Fabric metadata (not loaded by native SDK):\n${std.bytes.to_str(mb)?}\n"
     let readme="# Certified client tick literal-chat source port\n\nWhole Java source and original JVM bytecode certified, actual converter hook emitted as ordinary native Rust source. The generic converter remains incomplete outside this restricted certified grammar. Users compile with the pinned SDK. No native binary or gameplay test claimed by this archive.\n"
     if cert.key is .Some(k) {
-        provenance.push("\nNative Java AST nodes and source spans independently accounted for; certified one modern Fabric keyboard registration: ${k.lang_key}, default ${k.default_key} (SDL scancode ${k.default_code}), original category MISC. The target SDK registration preserves the original label translation key and modern category translation key key.category.minecraft.misc, under the target-native mod heading. The guarded callback drains only pending clicks; Sunrise uses the pinned mapping-handle API.\n")
-        readme.push("\nThe certified key profile preserves one keyboard mapping, label, default and click-drain behavior. Its Controls category is target-native under the mod heading; not a claim of exact UI layout. This raw source candidate must be built with the stock pinned SDK to add API-use evidence before installation.\n")
+        provenance.push("\nNative Java AST nodes and source spans independently accounted for; certified one modern Fabric keyboard registration: ${k.lang_key}, default ${k.default_key} (SDL scancode ${k.default_code}), original category MISC. The target SDK registration preserves the original label translation key and modern category translation key key.category.minecraft.misc, under the target-native mod heading. ${if cert.single_click {"The guarded callback consumes at most one pending click per tick, leaving further pending clicks for later ticks, rather than draining the queue."}else{"The guarded callback drains only pending clicks;"}} Sunrise uses the pinned mapping-handle API.\n")
+        readme.push("\nThe certified key profile preserves one keyboard mapping, label, default and ${if cert.single_click {"single-click-per-tick"}else{"click-drain"}} behavior. Its Controls category is target-native under the mod heading; not a claim of exact UI layout. This raw source candidate must be built with the stock pinned SDK to add API-use evidence before installation.\n")
     }
     if cert.start {
         provenance.push("\nThe verified original START_CLIENT_TICK registration and exact JVM StartTick callback are mapped to the actual pinned client_tick_pre hook (ClientTickPreEvent). No END_CLIENT_TICK or additional callbacks are emitted. The phase is before the target client's tick; this is not a live game execution claim.\n")
