@@ -11,6 +11,10 @@ A port of Hopper from Rust to **Anomaly Blood 0.0.29**, without decompiling or r
 - `limits_tests.blood`: 19 tests of counters, limits, TOML, stored/deflated/ZIP64 entries, comments and names, and text helpers.
 - `oracle/regenerate.py`, `oracle/rust_oracle.rs.in`: reproducible local generator of class fixtures and expected results. Does not require Cargo or third-party Rust dependencies.
 
+## Review hardening
+
+The packed constant pool marks validated printable ASCII slots in place and normalizes other UTF-8 slots lazily at most once into a per-class arena. Rejected long text references do not allocate a separate name, and accepted names still charge every use against the original budgets. The ZIP preflight checks the entire bounded end-record search window and refuses competing exact or zero-padded end records before allocating directory entries; the reader and preflight cannot silently select different records.
+
 ## Integration API
 
 The package is `hopper.classfile`, with namespaces `hopper.classfile` (model/parser) and `hopper.limits` (limits/ZIP).
@@ -92,7 +96,7 @@ existing exact symbolic bytecode certificates. The layout alone cannot admit
 a class or certify a port. Exception edges are recorded separately and are
 not included in normal-flow unreachable calculations.
 
-Reproduce with a native executable (no Rust/JVM runtime is used to scan):
+Foundation library checks run from `blood/` with `blood --frozen check` and `blood --frozen test classfile --engine native`. The executable proof below requires part 3 (integration; original series revision `d9b4b931166515463b6ad788be30b2d098343a56`) (the scanner does not use a Rust/JVM runtime):
 
     blood --frozen build hopper.apps.bytecode_layout.main --release -o hopper-bytecode-layout
     ./hopper-bytecode-layout < path/to/LegalInput.class
@@ -120,6 +124,8 @@ effects run. Exception handling, synchronized methods, and class initialization
 are not emulated. Input/locals/stack/steps and CLI aggregate output are bounded.
 This is an independent **differential helper**, not a general JVM or an
 all-input mathematical proof. Target SDK behavior remains separate.
+
+The following native CLI proof also requires part 3 (integration; original series revision `d9b4b931166515463b6ad788be30b2d098343a56`):
 
     blood --frozen build hopper.apps.int_eval.main --release -o hopper-int-eval
     python3 classfile/proof/int_eval_differential.py --binary ./hopper-int-eval --jdk /path/to/jdk-25.0.2 --out result.json
