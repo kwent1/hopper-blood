@@ -155,3 +155,47 @@ inputs with no recorded errors/regressions. All 26 queue, projection and gate
 unit tests pass. This does not prove semantic parity when reports differ;
 the other compiler/JVM, native runtime, stock SDK and gameplay boundaries
 remain as documented.
+
+### Preflight before freezing a production lane
+
+A new lexical or AST fallback must first replay each proposed source fixture
+through the **previous integrated default CLI and native application backend**,
+not only the lower-level lexical converter. A previously complete differently
+routed AST result is not a new positive target. Record whole previous output,
+actual imported Java source identity, and prior complete hook/class bytes
+before creating a new route or fallback priority. For ambiguous ownership,
+imports, aliases and registrations, include explicit adversarial source tests
+before the final production freeze. Where original Hopper's generated result
+differs from actual valid Java behavior, separately execute the original
+generated code, show the divergence, and document the deliberate corrected
+behavior; never claim original byte/runtime parity on that case.
+
+All lanes freeze source (and report exact changed paths) before the shared
+release builds. If a concrete defect is found after freezing, discard the
+stale output and rerun final compiler/tests and each affected integrated
+receipt against the replacement executable hashes. Do not increase timeouts
+or remove unrelated negative tests to obtain a quick green result. Actual
+shorter serial shared builds are preferable to duplicate memory-heavy release
+builds or knowingly publishing stale receipts.
+
+### Route verified draft proofs into actual application integration
+
+```sh
+python blood/reports/draft_integration_queue.py \
+  --out blood/reports/draft-integration-queue-wave17.json
+python -m unittest discover -s blood/reports -p test_draft_integration_queue.py
+```
+
+The [wave17 queue](draft-integration-queue-wave17.json) indexes all 111
+previously differential-tested draft source functions against the current
+831-declaration application audit. Every original source fragment must match
+one unique literal location in its tracked Rust file and the exact ledger
+identity; the queue also carries the receipt SHA and current native symbol.
+90 draft-proven functions are still partial production entries, and 21 are
+already implemented-tested; these are different evidence levels, not 111
+new production functions. Groups prioritize the original writer and game
+helpers, then state, command, config and other tightly related routes.
+Seven tests guard source drift, ambiguous/duplicate identity and conflicting
+proofs. The queue never promotes a draft automatically: an agent integrates
+the actual common production call, then rechecks original behavior, previous
+guards and the integrated workspace before any ledger upgrade.
