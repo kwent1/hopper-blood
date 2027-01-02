@@ -102,11 +102,12 @@ priv fn cr_root(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->bool{
     ca_static_call(g,n,ctx.schema.get)||cr_holder(g,n,g.classes[ctx.schema.root])
 }
 priv fn cr_hud(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->bool{
+    let .Some(nested)=ctx.schema.nested else{return false}
     let n=ca_unwrap(g,r)
-    if ast_kind(g.files,n)!="field_access"||named(g,n,"field")!=g.fields[ctx.schema.ownership].name{return false}
+    if ast_kind(g.files,n)!="field_access"||named(g,n,"field")!=g.fields[nested.ownership].name{return false}
     let .Some(o)=object_of(g,n) else{return false}
     if !cr_root(g,o,ctx){return false}
-    if resolved_field(g,n) is .Some(fid){return fid==ctx.schema.ownership}
+    if resolved_field(g,n) is .Some(fid){return fid==nested.ownership}
     // The exact AutoConfig holder chain externally returns the known
     // owner type; resolved_field need not know external generic signatures.
     cr_holder(g,o,g.classes[ctx.schema.root])
@@ -115,8 +116,9 @@ priv fn cr_field(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->Option<u64>{
     let n=ca_unwrap(g,r)
     if ast_kind(g.files,n)=="method_invocation"{
         if args_of(g,n).len()!=0||!cr_hud(g,object_of(g,n)?,ctx){return .None}
+        let nested=ctx.schema.nested?
         let found:Option<u64>=.None
-        for id in ctx.schema.hud.methods{
+        for id in nested.hud.methods{
             if g.methods[id].name!=named(g,n,"name"){continue}
             if found is .Some(_){return .None};found=.Some(id)
         }
@@ -126,11 +128,11 @@ priv fn cr_field(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->Option<u64>{
         // The receiver is the single fresh, unaliased concrete nested
         // instance in the closed schema. Its getter is an exact field-only
         // public method; no arbitrary virtual dispatch is replaced.
-        return cr_getter_field(g,ctx.schema.hud,g.methods[mid])
+        return cr_getter_field(g,nested.hud,g.methods[mid])
     }
     if ast_kind(g.files,n)!="field_access"{return .None}
     let o=object_of(g,n)?
-    let owner=if cr_root(g,o,ctx){ctx.schema.root}else if cr_hud(g,o,ctx){ctx.schema.hud.id}else{return .None}
+    let owner=if cr_root(g,o,ctx){ctx.schema.root}else if cr_hud(g,o,ctx){(ctx.schema.nested?).hud.id}else{return .None}
     let fid:Option<u64>=.None
     for id in g.classes[owner].fields{
         if g.fields[id].name!=named(g,n,"field"){continue}
@@ -141,7 +143,7 @@ priv fn cr_field(g:SemanticGraph,r:Ref,ctx:ConfigReadFrame)->Option<u64>{
     if resolved_field(g,n) is .Some(v){if v!=id{return .None}}
     else{
         if owner==ctx.schema.root&&!cr_holder(g,o,g.classes[ctx.schema.root]){return .None}
-        if owner==ctx.schema.hud.id{
+        if ca_nested_owner(ctx.schema,owner){
             let base=object_of(g,o)?
             if !cr_holder(g,base,g.classes[ctx.schema.root]){return .None}
         }
@@ -213,7 +215,7 @@ priv fn cr_registered(g:SemanticGraph,root:ClassInfo,schema:ConfigOwnedSchema,ro
     let b=m.body?
     let stmts=ast_named(g.files,b)
     if (count!=2u64&&count!=3u64)||stmts.len()!=count||ast_parent(g.files,route.node)!=.Some(stmts[count-1])||
-        ast_kind(g.files,stmts[0])!="expression_statement"{return .None}
+        ast_kind(g.files,stmts[0])!="expression_statement"||ast_kind(g.files,stmts[count-1])!="expression_statement"{return .None}
     let reg=ast_named(g.files,stmts[0])
     if reg.len()!=1||ast_kind(g.files,reg[0])!="method_invocation"||named(g,reg[0],"name")!="register"||
         !canonical_qualifier(g,object_of(g,reg[0])?,"me.shedaniel.autoconfig.AutoConfig")||
@@ -280,9 +282,9 @@ priv fn cr_installed_uses(g:SemanticGraph,schema:ConfigOwnedSchema,installed:Con
             if u.field!=slot{return false}
             if u.at==left&&u.access=="write"{writes+=1;continue}
             if u.access!="read"||!node_inside(g,u.at,cb.body){return false}
-        }else if fid.owner==schema.root||fid.owner==schema.hud.id{
+        }else if ca_schema_owner(schema,fid.owner){
             if node_inside(g,u.at,cb.body)&&one_of(["read","possible_receiver_effect"],u.access){continue}
-            if fid.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+            if ca_nested_getter_use(schema,fid.owner,u){continue}
             return false
         }
     }
@@ -291,7 +293,7 @@ priv fn cr_installed_uses(g:SemanticGraph,schema:ConfigOwnedSchema,installed:Con
         if call.method==.Some(schema.get)&&call.at!=right&&!node_inside(g,call.at,cb.body){return false}
         if call.method==.Some(schema.save){return false}
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
-        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+        if ca_unexpected_nested_alloc(g,schema,call){return false}
     }
     true
 }
@@ -335,7 +337,7 @@ priv fn cr_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigReadP
 
 pub fn config_read_proofs(g:SemanticGraph)->Vec<ConfigReadProof>{
     let out:Vec<ConfigReadProof>=[]
-    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<3u64||g.classes.len()>5u64{return out}
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<2u64||g.classes.len()>5u64{return out}
     for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ClientTickEvents","Component"],c.name){return out}}
     for f in 0..g.files.len(){
         for n in 0..g.files[f].nodes.len(){

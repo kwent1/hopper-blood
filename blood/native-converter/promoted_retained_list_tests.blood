@@ -1,0 +1,65 @@
+namespace hopper.native_converter
+
+priv fn promoted_retained_src(code:str,members:str="",extra:str="",imports:bool=true)->str{
+    let proper=if imports{"import java.util.List; import java.util.ArrayList; import net.minecraft.network.chat.Component; import net.minecraft.client.KeyMapping; import org.lwjgl.glfw.GLFW; import net.fabricmc.api.ClientModInitializer;"}else{""}
+    let body=if members==""{"static List<String> all=new ArrayList<>(); static void add(String name){all.add(name);} static String last(){return all.get(all.size()-1);}"}else{members}
+    "$proper import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import org.slf4j.Logger; class Main implements ClientModInitializer { static final KeyMapping KEY=new KeyMapping(\"key.a.go\",GLFW.GLFW_KEY_N,\"a\"); static class Names { $body } $extra public void onInitializeClient(){ClientTickEvents.END_CLIENT_TICK.register(client->{ $code });} }"
+}
+priv fn promoted_retained_convert(src:str)->converter.Converted needs {java_ast.ParserC}{
+    convert_native_selected(converter.ParsedRequest{files:[converter.JavaFile{path:"Test.java",text:src.clone()}]})
+}
+
+test "Native promoted retained list exact captured typed add then read and chat or pause"{
+    provide {java_ast.ParserC}{
+        let a=promoted_retained_convert(promoted_retained_src(r#"Names.add("a"); String last=Names.last(); client.player.sendSystemMessage(Component.literal(last));"#))
+        assert a.converted==3u64&&a.statements==3u64&&a.classes.keeps&&a.classes.methods==2u64&&a.classes.left==0u64&&a.classes.files.len()==1u64
+        let code=a.classes.files[0].1
+        assert code.contains("Kept<Vec<String>>")&&code.contains("pub fn last() -> String")&&code.contains("all.push(hopper_value)")&&code.contains("i32::wrapping_sub")
+        assert (a.hooks.get_cloned("client_tick_post")??[])[0].lines==["classes::test::Names::add(\"a\");","let last = classes::test::Names::last();","let _ = host.chat_line(Text::literal(last.clone()));"]
+        let b=promoted_retained_convert(promoted_retained_src(r#"Names.add("a"); if(Names.last().isEmpty()&&client.isPaused())return;"#))
+        assert b.converted==3u64&&b.statements==3u64&&b.classes.files[0].1==code
+        assert (b.hooks.get_cloned("client_tick_post")??[])[0].lines==["classes::test::Names::add(\"a\");","if classes::test::Names::last().is_empty() && host.is_paused() {","    return;","}"]
+        let raw=promoted_retained_convert(promoted_retained_src(r#"Names.add("a"); String last=Names.last(); client.player.sendSystemMessage(Component.literal(last));"#,"","",false))
+        assert raw.converted==0u64&&raw.classes.files.len()==0u64
+    }
+}
+test "Native promoted retained list preserves proven private-final behavior and renamed exact owner"{
+    provide {java_ast.ParserC}{
+        let base=promoted_retained_src(r#"Names.add("a"); String last=Names.last(); client.player.sendSystemMessage(Component.literal(last));"#)
+        let old=promoted_retained_convert(base.replace("static List<String> all","private static final List<String> all"))
+        let current=promoted_retained_convert(base)
+        assert old.converted==3u64&&std.json.encode(old)==std.json.encode(current)
+        let varied=promoted_retained_convert(base.replace("Names","History").replace("all","values").replace("add(","push(").replace("values.push(","values.add(").replace("last()","recent()"))
+        assert varied.converted==3u64&&varied.classes.keeps&&varied.classes.files[0].1.contains("pub fn recent() -> String")
+        let repeat=promoted_retained_convert(promoted_retained_src(r#"Names.add("a"); String last=Names.last(); Names.add(last); client.player.sendSystemMessage(Component.literal(Names.last()));"#))
+        assert repeat.converted==4u64&&repeat.statements==4u64&&repeat.classes.keeps
+    }
+}
+test "Native promoted retained list refuses missing dominance ref escape rebinding and unmatched callers"{
+    provide {java_ast.ParserC}{
+        let body="static List<String> all=new ArrayList<>(); static void add(String name){all.add(name);} static String last(){return all.get(all.size()-1);}"
+        let code=r#"Names.add("a"); String last=Names.last(); client.player.sendSystemMessage(Component.literal(last));"#
+        for src in [
+            promoted_retained_src(r#"String last=Names.last(); other.run(()->Names.add(last));"#),
+            promoted_retained_src(r#"Names.add(Names.last());"#,body,r#"void more(){Names.add("b");}"#),
+            promoted_retained_src(r#"String last=Names.last(); Names.add("a"); client.player.sendSystemMessage(Component.literal(last));"#),
+            promoted_retained_src(r#"Names.add(null); String last=Names.last(); client.player.sendSystemMessage(Component.literal(last));"#),
+            promoted_retained_src(code,body.replace("all.add(name);","all=new ArrayList<>(); all.add(name);")),
+            promoted_retained_src(code,body.replace("all.add(name);","List<String> alias=all; alias.add(name);")),
+            promoted_retained_src(code,body.replace("all.add(name);","all.add(null);")),
+            promoted_retained_src(code,body.replace("all.size()-1","all.size()-2")),
+            promoted_retained_src(code,body,r#"void more(){Names.add("b");}"#),
+            promoted_retained_src(code,body,"void leak(){Object x=Names.all;}"),
+            promoted_retained_src(code,body,"void reflect(){Names.class.getDeclaredField(\"all\");}"),
+            promoted_retained_src(code,body,"void create(){new Names();}"),
+            promoted_retained_src(code,body,"void methodRef(){other.run(Names::last);}"),
+            promoted_retained_src(code,body,"void another(){ClientTickEvents.END_CLIENT_TICK.register(c->{Names.add(\"b\"); c.player.sendSystemMessage(Component.literal(Names.last()));});}"),
+            promoted_retained_src(code,body.replace("static List<String>","public static List<String>")),
+            promoted_retained_src(code,body.replace("static List<String>","static volatile List<String>"))
+        ]{
+            let c=promoted_retained_convert(src)
+            assert c.classes.files.len()==0u64&&!c.classes.keeps
+            assert !std.json.encode(c).contains("classes::test::Names::")
+        }
+    }
+}

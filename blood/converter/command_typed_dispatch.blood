@@ -151,7 +151,7 @@ priv fn command_typed_code(ts:Vec<Token>,u:Usage)->Option<CmdCode>{
         out.sunrise.push("    let Some(CommandArgumentValue::$variant($binding)) = invocation.argument(\"$key\") else { return None };")
         if binding!="_"{out.sunrise.push("    let $name = ${cmd_typed_binding(p,name)};")}
     }
-    for line in action.lines{out.sunrise.push(if line=="return Flow::Cancel;"{"    Some(1)"}else{"    $line"})}
+    for i in 0u64..action.lines.len(){out.sunrise.push(command_sunrise_action_line(action.lines[i],i+1u64==action.lines.len()))}
     out.sunrise.push("}));")
     .Some(out)
 }

@@ -3,12 +3,14 @@ namespace converter
 // A closed command action evaluator using the existing Java-width scalar
 // expression rules. Only immutable primitive/String locals, fresh literal
 // Text aliases, known typed argument getters and bounded if/else statements
-// are admitted. No unknown host effects, loops, assignments, exceptions or
-// early command returns are inferred.
+// are admitted. No unknown host effects, loops, assignments or exceptions
+// are inferred. Explicit source-proved successful exits are allowed only
+// when returning from the actual command, not an ignored-result helper.
 priv struct CmdRichEnv{
     context:Vec<str>,sources:Vec<str>=[],expr:CEnv,
     texts:std.BTreeMap<str,str>=std.BTreeMap.new<str,str>(),
     delegate:Option<CmdDelegateScope>=.None,
+    allow_early_success:bool=false,
 }
 priv struct CmdRichBody{lines:Vec<str>=[],seen:u64=0,returned:bool=false}
 // A final String local is an ordinary Java type declaration, not a
@@ -147,6 +149,7 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
                 out.lines.push("} else {")
                 for line in no.lines{out.lines.push("    $line")}
                 out.seen+=no.seen
+                out.returned=yes.returned&&no.returned
             }
             out.lines.push("}")
             i=end;continue
@@ -154,10 +157,11 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
         if t(ts,end-1u64)!=";"{return .None}
         let r=Range{a:i,b:end-1u64}
         if t(ts,i)=="return"{
-            if !top||end!=b{return .None}
-            let value=compact(ts,i+1u64,r.b)
-            if value!="1"&&value!="Command.SINGLE_SUCCESS"{
-                let proof=cmd_delegate_call(ts,Range{a:i+1u64,b:r.b},u,active,mut used)?
+            if end!=b||!top&&!active.allow_early_success{return .None}
+            let value=Range{a:i+1u64,b:r.b}
+            if !command_success_value(ts,value){
+                if !top{return .None}
+                let proof=cmd_delegate_call(ts,value,u,active,mut used)?
                 for line in proof.lines{out.lines.push(line.clone())}
                 out.seen+=proof.seen
             }
@@ -213,7 +217,7 @@ priv fn cmd_rich_body(ts:Vec<Token>,a:u64,b:u64,u:Usage,env:CmdRichEnv,mut used:
 priv fn command_rich_actions(ts:Vec<Token>,u:Usage)->Option<Action>{
     if u.exec.params.len()!=1u64||!cmd_alias_authority(ts,u)||!helper_body_types(ts,u.exec){return .None}
     if !cmd_rich_string_authority(ts){return .None}
-    let env=CmdRichEnv{context:u.exec.params.clone(),expr:CEnv{class_name:"",imp:std.BTreeMap.new<str,str>(),vars:[],methods:[],ready:[],static_:true,extended_values:false}}
+    let env=CmdRichEnv{context:u.exec.params.clone(),expr:CEnv{class_name:"",imp:std.BTreeMap.new<str,str>(),vars:[],methods:[],ready:[],static_:true,extended_values:false},allow_early_success:true}
     let used:Vec<str>=[]
     let b=cmd_rich_body(ts,u.exec.a,u.exec.b,u,env,mut used,0u64,true)?
     if !b.returned{return .None}

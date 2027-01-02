@@ -4,7 +4,7 @@ namespace converter
 // Resolve the declaration before lowering any caller values. Each scalar is
 // evaluated into a fresh frame local in Java argument order, including unused
 // parameters. Frame writes and returns cannot change the caller's locals/flow.
-priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false}
+priv struct ScalarFrameSite{source:u64,a:u64,b:u64,args:Vec<Range>,target:EventFile,method:KHMethod,client:str,caller:Listener,comment:str,keys:Vec<str>=[],has_scalar:bool=false,overloaded:bool=false}
 priv struct ScalarFramePlan{root:ScalarFrameSite,edges:Vec<ScalarFrameSite>=[]}
 priv struct ScalarFrameRender{source:u64,depth:u64,edges:Vec<ScalarFrameSite>}
 priv fn sf_kind(ty:str)->bool{ct_in(["int","long","float","double","boolean","String"],ty)}
@@ -111,14 +111,15 @@ priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,l:Listener,caller_client
     for f in sources{for c in class_sites(f.ts){if c.full==owner.site.full{count+=1}}}
     if count!=1{return .None}
     if target.ts.len()>20000{return .None}
-    let m=kh_method(target.ts,owner,t(ts,open-1))?
+    let args=split_args(ts,open+1,close)
+    let choice=callback_arity_method(target.ts,owner,t(ts,open-1),args.len())?
+    let m=choice.method
     if !same&&(!m.site.static_method||!m.site.public_method){return .None}
     if same{
         if receiver=="this"&&m.site.static_method||receiver==enclosing.site.name&&!m.site.static_method{return .None}
         if !m.site.static_method&&(!helper_instance_context(ts,enclosing.site,a)||!m.site.private_method&&!m.final_&&!kh_closed_instance(sources,owner)){return .None}
     }
     if !owned_text_import(target.ts,"Minecraft","net.minecraft.client.Minecraft")||kh_type_shadowed(target.ts,"Minecraft")||!owned_text_import(target.ts,"Component","net.minecraft.network.chat.Component")||kh_type_shadowed(target.ts,"Component"){return .None}
-    let args=split_args(ts,open+1,close)
     if args.len()!=m.site.types.len()||args.len()>8{return .None}
     let client=""
     let names:Vec<str>=[]
@@ -158,7 +159,7 @@ priv fn sf_plan(source:EventFile,sources:Vec<EventFile>,l:Listener,caller_client
     }
     let shown=raw(source.file.text,ts,a,close+1)
     let comment=if same{"// $shown:"}else{"// $shown, from ${target.file.path}:"}
-    .Some(ScalarFrameSite{source:source.index,a,b:end,args,target,method:m,client,caller:l.clone(),comment,keys,has_scalar:scalar>0})
+    .Some(ScalarFrameSite{source:source.index,a,b:end,args,target,method:m,client,caller:l.clone(),comment,keys,has_scalar:scalar>0,overloaded:choice.overloaded})
 }
 // A graph edge is an exact whole method-invocation statement, never an
 // expression, arbitrary evaluated receiver, lambda or extracted substring.
@@ -265,9 +266,9 @@ priv fn scalar_frame_plans(source:EventFile,sources:Vec<EventFile>,shape:Shape,l
                 let edges:Vec<ScalarFrameSite>=[]
                 if sf_graph_edges(p,sources,[],0u64,mut edges){
                     // Client-only leaf roots retain the dedicated preexisting
-                    // key/client helper route and output. New client-only
-                    // roots are admitted only with a real nested helper edge.
-                    if p.args.len()==0||p.has_scalar||edges.len()>0{
+                    // key/client output unless an actual unique fixed-arity
+                    // overload family or nested helper graph proves a new route.
+                    if p.args.len()==0||p.has_scalar||edges.len()>0||p.overloaded{
                         if result.len()>=8{return []}
                         result.push(ScalarFramePlan{root:p.clone(),edges})
                     }
@@ -396,7 +397,14 @@ priv fn sf_render(ts:Vec<Token>,p:ScalarFrameSite,ctx:Context,edges:Vec<ScalarFr
     if depth>6u64{return .None}
     let target=p.target.ts
     let l=p.method.site.listener
-    let label=if depth==0u64{"hopper_helper_${p.a}"}else{"${ctx.execute_label}_s${p.source}_c${p.a}"}
+    let arity_root=p.overloaded
+    if depth==0u64{for edge in edges{if edge.overloaded{arity_root=true}}}
+    // A new arity frame is a safe source fallback, not a reason to
+    // suppress an already complete native AST-owned graph. Its root
+    // label is an exact internal marker for the existing native bridge.
+    let label=if depth==0u64{
+        if arity_root{"hopper_helper_arity_${p.a}"}else{"hopper_helper_${p.a}"}
+    }else{"${ctx.execute_label}_s${p.source}_c${p.a}"}
     let frame=Context{shape:Shape{hook:ctx.shape.hook.clone(),roles:["client"]},client:p.client.clone(),minecraft_known:true,hook_minecraft:true,sunrise:ctx.sunrise,execute_label:label.clone()}
     frame.rich=rich_policy(target,l)
     let names:Vec<str>=[]

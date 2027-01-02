@@ -184,3 +184,38 @@ priv fn certify_multi_java_source(path:str,text:str,mixed:bool=false)->MultiChat
     if mixed&&(starts.len()!=2||starts[0]==starts[1]) {fail Invalid{message:"Mixed phase requires one START and one END"}}
     MultiChatCert{class_name:"$package.$cls",class_path,source_path:path.clone(),callbacks,starts}
 }
+
+// Two distinct keys in declaration/registration/action order. The sole END
+// callback has one player guard, then one exact if or while per key.
+struct DualKeyCert {class_name:str,class_path:str,source_path:str,keys:Vec<CertifiedKey>,single:Vec<bool>,messages:Vec<Vec<str>>}
+priv fn certify_dual_key_source(path:str,source:str)->DualKeyCert fails {Invalid} {
+    let c=CertCursor{tokens:lex_complete(source)?,at:0}
+    c.expect("package")?;let package=c.qualified()?;c.expect(";")?
+    let imports=Set.new<str>();let allowed:Vec<str>=["net.fabricmc.api.ClientModInitializer","net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents","net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper","net.minecraft.client.KeyMapping","com.mojang.blaze3d.platform.InputConstants","net.minecraft.network.chat.Component"]
+    while c.peek()=="import" {
+        c.expect("import")?;let imp=c.qualified()?;c.expect(";")?
+        if !imports.insert(imp.clone())||!allowed.contains(imp){fail Invalid{message:"Unexpected dual-key import"}}
+    }
+    if imports.len()!=6 {fail Invalid{message:"Dual-key certificate requires exact six imports"}}
+    c.sequence(["public","final","class"])?;let name=c.ident()?
+    c.sequence(["implements","ClientModInitializer","{"])?
+    let keys:Vec<CertifiedKey>=[certified_key_field(mut c)?,certified_key_field(mut c)?]
+    if keys[0].field_name==keys[1].field_name||keys[0].id==keys[1].id||keys[0].lang_key==keys[1].lang_key||keys[0].default_code==keys[1].default_code {fail Invalid{message:"Dual-key profile requires independent fields/IDs/default keys"}}
+    c.sequence(["@","Override","public","void","onInitializeClient","(",")","{"])?
+    for key in keys {c.sequence(["KeyMappingHelper",".","registerKeyMapping","(",key.field_name.clone(),")",";"])?}
+    c.sequence(["ClientTickEvents",".","END_CLIENT_TICK",".","register","("])?;let client=c.ident()?
+    if client==keys[0].field_name||client==keys[1].field_name {fail Invalid{message:"Callback shadows a dual key"}}
+    c.sequence(["->","{","if","(",client.clone(),".","player","==","null",")","return",";"])?
+    let single:Vec<bool>=[];let messages:Vec<Vec<str>>=[]
+    for key in keys {
+        let flow=c.take()?
+        if flow!="if"&&flow!="while" {fail Invalid{message:"Expected exact independent dual-key click test"}}
+        single.push(flow=="if")
+        c.sequence(["(",key.field_name.clone(),".","consumeClick","(",")",")","{"])?
+        messages.push(complete_chat_messages(mut c,client)?);c.expect("}")?
+    }
+    c.sequence(["}",")",";","}","}"])?
+    let class_path="${package.replace(".","/")}/$name"
+    if c.at!=c.tokens.len()||path!="src/main/java/$class_path.java" {fail Invalid{message:"Additional unsupported dual-key source or wrong path"}}
+    DualKeyCert{class_name:"$package.$name",class_path,source_path:path.clone(),keys,single,messages}
+}

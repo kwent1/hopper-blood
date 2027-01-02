@@ -1,0 +1,118 @@
+namespace hopper.native_converter
+
+priv fn config_flat_config()->str{
+    "package demo; import me.shedaniel.autoconfig.ConfigData; import me.shedaniel.autoconfig.AutoConfig; public class ModConfig implements ConfigData {public boolean shown; public static ModConfig get(){return AutoConfig.getConfigHolder(ModConfig.class).getConfig();} public static void save(){AutoConfig.getConfigHolder(ModConfig.class).save();}}"
+}
+priv fn config_flat_files(body:str,init:str="config=ModConfig.get();",cfg:str="")->Vec<converter.JavaFile>{
+    config_alias_files(config_screen_main(body,init),if cfg==""{config_flat_config()}else{cfg.clone()})
+}
+test "Native flat AutoConfig schema needs no invented nested owner for registered writes reads and screen"{
+    provide {java_ast.ParserC}{
+        let cases=[
+            ("if(config.shown)return; config.shown=false; ModConfig.save();","config=ModConfig.get();",4u64),
+            ("config.shown=!config.shown; ModConfig.save();","config=ModConfig.get();",2u64),
+            ("if(!config.shown){config.shown=true;ModConfig.save();}","config=ModConfig.get();",3u64),
+            ("if(client.player==null)return; config.shown=!config.shown; ModConfig.save();","config=ModConfig.get();",4u64),
+            ("ModConfig.get().shown=!ModConfig.get().shown; ModConfig.save();","",2u64),
+            ("if(ModConfig.get().shown)return; ModConfig.get().shown=false; ModConfig.save();","",4u64),
+            ("if(!ModConfig.get().shown){ModConfig.get().shown=true;ModConfig.save();}","",3u64)
+        ]
+        for (body,init,count) in cases{
+            let files=config_flat_files(body,init)
+            let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let proof=semantic.config_write_proofs(g)
+            assert proof.len()==1u64&&proof[0].flat
+            assert proof[0].body.statements==count
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==count&&c.statements==count&&c.settings.len()==1u64&&!c.complete
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines==proof[0].body.horizon
+            assert (c.sunrise.get_cloned("client_tick_post")??[])[0].lines==proof[0].body.sunrise
+        }
+        let read_files=config_flat_files("if(client.player==null)return; if(config.shown){client.player.sendSystemMessage(Component.literal(\"Hi\"));}")
+        // The test fixture uses exactly the standard Component import.
+        read_files[0].text=read_files[0].text.replace("import me.shedaniel.autoconfig.AutoConfig;","import net.minecraft.network.chat.Component; import me.shedaniel.autoconfig.AutoConfig;")
+        let r=convert_native_selected(converter.ParsedRequest{files:read_files})
+        assert r.converted==4u64&&r.statements==4u64&&r.settings.len()==1u64
+        assert (r.hooks.get_cloned("client_tick_post")??[])[0].lines==["if host.local_player().is_none() {","    return;","}","if host.setting_bool(\"shown\").unwrap_or(false) {","    let _ = host.chat_line(Text::literal(\"Hi\"));","}"]
+        let screen_files=config_flat_files("if(client.screen==null){client.setScreen(AutoConfig.getConfigScreen(ModConfig.class,client.screen).get());}","")
+        let s=convert_native_selected(converter.ParsedRequest{files:screen_files})
+        assert s.converted==2u64&&s.statements==2u64&&s.settings.len()==1u64
+        assert (s.hooks.get_cloned("client_tick_post")??[])[0].lines==["if host.playing() {","    host.open_mod_settings(ID);","}"]
+        assert s.sunrise.keys_cloned().len()==0u64
+    }
+}
+test "Native flat config partial save transaction preserves exact typed prefix and source-bound Sunrise proof"{
+    provide {java_ast.ParserC}{
+        for body in [
+            "if(ModConfig.get().shown)return; ModConfig.get().shown=false; ModConfig.save();",
+            "if(!ModConfig.get().shown){ModConfig.get().shown=true;ModConfig.save();}"
+        ]{
+            let files=config_flat_files(body,"");let req=converter.ParsedRequest{files:files.clone()}
+            let legacy=converter.convert(files);let cache=NativeSourceCache{}
+            assert ensure_native_graph(mut cache,req.files)
+            let .Some(g)=cache.graph else{assert false;return}
+            let proof=semantic.config_write_proofs(g)
+            assert proof.len()==1u64&&proof[0].flat
+            assert legacy.converted+1u64==proof[0].body.statements
+            let b=(legacy.hooks.get_cloned("client_tick_post")??[])[0]
+            assert b.lines==proof[0].before_save
+            let result=augment_config_write_hooks_cached(legacy,req,mut cache)
+            assert result.converted==proof[0].body.statements
+            // Alter a previously converted line and separately alter the
+            // Sunrise source fragment: either mutation must roll back.
+            let bad=converter.convert(req.files)
+            let hb=(bad.hooks.get_cloned("client_tick_post")??[])[0].clone()
+            hb.lines[0]="if false {"
+            bad.hooks.insert("client_tick_post",[hb])
+            let enc=std.json.encode(bad)
+            assert std.json.encode(augment_config_write_hooks_cached(bad,req,mut cache))==enc
+            let badsun=converter.convert(req.files)
+            let sb=(badsun.sunrise.get_cloned("client_tick_post")??[])[0].clone()
+            sb.lines[0]="// TODO (Java): unrelated();"
+            badsun.sunrise.insert("client_tick_post",[sb])
+            let enc2=std.json.encode(badsun)
+            assert std.json.encode(augment_config_write_hooks_cached(badsun,req,mut cache))==enc2
+        }
+    }
+}
+test "Native flat config schema rejects null getter foreign aggregate unavailable owner and unproved save"{
+    provide {java_ast.ParserC}{
+        let cfg=config_flat_config();let body="if(config.shown)return; config.shown=false; ModConfig.save();"
+        let m=config_screen_main(body,"config=ModConfig.get();")
+        for files in [
+            config_flat_files(body,"config=ModConfig.get();",cfg.replace("return AutoConfig.getConfigHolder(ModConfig.class).getConfig();","return null;")),
+            config_flat_files(body,"config=ModConfig.get();",cfg.replace("public boolean shown;","public boolean shown; public Object unknown;")),
+            config_flat_files(body,"config=ModConfig.get();",cfg.replace("public boolean shown;","public boolean shown; public int[] unknown;")),
+            config_flat_files(body,"config=ModConfig.get();",cfg.replace("public boolean shown;","private boolean shown;")),
+            config_flat_files(body,"",cfg),
+            config_flat_files(body,"config=new ModConfig();",cfg),
+            config_flat_files(body,"return config=ModConfig.get();",cfg),
+            config_flat_files(body,"config=ModConfig.get();",cfg.replace("AutoConfig.getConfigHolder(ModConfig.class).save();","foreign();AutoConfig.getConfigHolder(ModConfig.class).save();")),
+            config_flat_files("config.shown=false; if(config.shown)return; ModConfig.save();"),
+            config_flat_files("if(config.shown){config.shown=false;} ModConfig.save();"),
+            config_flat_files("config.shown=false; Other.save();"),
+            config_flat_files("config.shown=false;"),
+            config_alias_files(m.replace("GsonConfigSerializer::new","CustomSerializer::new"),cfg),
+            config_alias_files(m.replace("import me.shedaniel.autoconfig.AutoConfig;","import fake.AutoConfig;"),cfg)
+        ]{
+            let req=converter.ParsedRequest{files:files.clone()};let legacy=converter.convert(files)
+            let enc=std.json.encode(legacy);let cache=NativeSourceCache{}
+            assert std.json.encode(augment_config_write_hooks_cached(legacy,req,mut cache))==enc
+        }
+    }
+}
+
+test "Native flat config supports proved bounded range and enum conditions without a nested instance"{
+    provide {java_ast.ParserC}{
+        let cfg=config_flat_config().replace("import me.shedaniel.autoconfig.AutoConfig;","import me.shedaniel.autoconfig.AutoConfig; import me.shedaniel.autoconfig.annotation.ConfigEntry;").replace("public boolean shown;","public boolean shown; @ConfigEntry.BoundedDiscrete(min=1,max=20) public int size=5; public Mode mode=Mode.RIGHT; public enum Mode{LEFT,RIGHT,IN_THE_MIDDLE;}")
+        for (cond,want) in [("config.size>3","if (host.setting_f64(\"size\").unwrap_or(5.0) as i32) > 3 {"),("config.mode==ModConfig.Mode.LEFT","if host.setting_choice(\"mode\") == Some(0) {")]{
+            let files=config_flat_files("if(client.player==null)return; if($cond){client.player.sendSystemMessage(Component.literal(\"Hi\"));}","config=ModConfig.get();",cfg)
+            files[0].text=files[0].text.replace("import me.shedaniel.autoconfig.AutoConfig;","import net.minecraft.network.chat.Component; import me.shedaniel.autoconfig.AutoConfig;")
+            let c=convert_native_selected(converter.ParsedRequest{files})
+            assert c.converted==4u64&&c.statements==4u64&&c.settings.len()==3u64
+            assert (c.hooks.get_cloned("client_tick_post")??[])[0].lines[3]==want
+        }
+    }
+}

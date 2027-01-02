@@ -1,0 +1,38 @@
+[
+  {
+    "row": 220,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static class Names {\n        static List<String> all = new ArrayList<>();\n        static void add(String name) { all.add(name); }\n        static String last() { return all.get(all.size() - 1); }\n    }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            Names.add(\"a\"); String last = Names.last(); client.player.sendSystemMessage(Component.literal(last));\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 221,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static class Names {\n        static List<String> all = new ArrayList<>();\n        static void add(String name) { all.add(name); }\n        static String last() { return all.get(all.size() - 1); }\n    }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            Names.add(\"a\"); if (Names.last().isEmpty() && client.isPaused()) return;\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 222,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static class Names {\n        static List<String> all = new ArrayList<>();\n        static void add(String name) { all.add(name); }\n        static String last() { return all.get(all.size() - 1); }\n    }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            String last = Names.last(); other.run(() -> Names.add(last));\n        });\n    }\n}"
+      }
+    ]
+  },
+  {
+    "row": 223,
+    "files": [
+      {
+        "path": "Test.java",
+        "text": "\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\nimport org.slf4j.Logger;\nclass Main implements ClientModInitializer {\n    static final KeyMapping KEY = new KeyMapping(\"key.a.go\", GLFW.GLFW_KEY_N, \"a\");\n    static class Names {\n        static List<String> all = new ArrayList<>();\n        static void add(String name) { all.add(name); }\n        static String last() { return all.get(all.size() - 1); }\n    } void more() { Names.add(\"b\"); }\n    public void onInitializeClient() {\n        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n            Names.add(Names.last());\n        });\n    }\n}"
+      }
+    ]
+  }
+]

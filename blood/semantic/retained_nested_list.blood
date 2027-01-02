@@ -6,14 +6,15 @@ namespace semantic
 pub struct NestedListMethod{pub id:u64,pub name:str,pub params:Vec<str>,pub result:str}
 @derive(std.Json,Eq)
 pub struct NestedListClass{
-    pub id:u64,pub file:u64,pub path:str,pub name:str,pub source:str,pub methods:Vec<NestedListMethod>,pub fields:Vec<u64>
+    pub id:u64,pub file:u64,pub path:str,pub name:str,pub source:str,pub methods:Vec<NestedListMethod>,pub fields:Vec<u64>,
+    pub promoted_add:Option<u64>=.None,pub promoted_last:Option<u64>=.None
 }
 @derive(std.Json,Eq)
 pub struct NestedListModule{pub class:NestedListClass,pub module:str}
 @derive(std.Json,Eq)
 pub struct NestedListHook{
     pub file:str,pub hook:str,pub before:Vec<str>,pub lines:Vec<str>,
-    pub old_statements:u64,pub statements:u64,
+    pub old_statements:u64,pub statements:u64,pub promoted:Vec<u64>=[]
 }
 priv fn nested_list_simple_type(ty:TypeInfo)->str{
     if ty.class_id is .Some(_)||ty.dimensions!=0{return ""}
@@ -35,10 +36,8 @@ priv fn nested_list_generic_string(g:SemanticGraph,r:Ref,owner:u64,canonical:str
     }
     false
 }
-priv fn nested_list_field(g:SemanticGraph,f:FieldInfo)->bool{
-    // A private final reference cannot be rebound or exposed to another mod.
-    // Its contents may change only inside methods that are all emitted.
-    if !one_of(f.modifiers,"private")||!one_of(f.modifiers,"static")||!one_of(f.modifiers,"final")||f.annotations.len()!=0||f.record_component||f.enum_constant{return false}
+priv fn nested_list_field_shape(g:SemanticGraph,f:FieldInfo)->bool{
+    if !one_of(f.modifiers,"static")||f.annotations.len()!=0||f.record_component||f.enum_constant{return false}
     let .Some(ty)=ast_field(g.files,f.declaration,"type") else{return false}
     if !nested_list_generic_string(g,ty,f.owner,"java.util.List",false)&&!nested_list_generic_string(g,ty,f.owner,"java.util.ArrayList",false){return false}
     let .Some(init)=f.initializer else{return false}
@@ -46,6 +45,11 @@ priv fn nested_list_field(g:SemanticGraph,f:FieldInfo)->bool{
     for ch in ast_named(g.files,init){if ast_kind(g.files,ch)=="class_body"{return false}}
     let .Some(created)=ast_field(g.files,init,"type") else{return false}
     nested_list_generic_string(g,created,f.owner,"java.util.ArrayList",true)
+}
+priv fn nested_list_field(g:SemanticGraph,f:FieldInfo)->bool{
+    // The established private-final route is unchanged. A separate closed
+    // graph proof below handles the original package-static mutable reference.
+    one_of(f.modifiers,"private")&&one_of(f.modifiers,"final")&&nested_list_field_shape(g,f)
 }
 priv fn nested_list_receiver_use(g:SemanticGraph,use:FieldUse,id:u64)->bool{
     let .Some(caller)=use.caller else{return false}
@@ -78,16 +82,127 @@ priv fn nested_list_safe_name(name:str,upper:bool)->bool{
     }
     true
 }
-priv fn nested_list_source(g:SemanticGraph,c:ClassInfo)->str{
+priv fn nested_list_source(g:SemanticGraph,c:ClassInfo,promoted:bool=false)->str{
     let f=g.files[c.at.file]
     let parts:Vec<str>=[]
     for n in ast_named(g.files,Ref{file:c.at.file,node:f.root}){
         if ast_kind(g.files,n)=="package_declaration"||ast_kind(g.files,n)=="import_declaration"{parts.push(ast_text(g.files,n))}
     }
-    // Actual isolated static-nested body; no outer fields/captures survive the
-    // ownership test. Remove only the class's nesting modifier/wrapper.
-    parts.push("class ${c.name} ${ast_text(g.files,c.body)}")
+    if promoted{
+        // Internal class-writer projection only: exact declaration/body
+        // source ranges are retained. The owner proof establishes that
+        // making this one backing reference private/final cannot change
+        // any supplied Java observation. The original source is untouched.
+        let field=g.fields[c.fields[0]]
+        let .Some(ty)=ast_field(g.files,field.declaration,"type") else{return ""}
+        parts.push("class ${c.name} {")
+        parts.push("private static final ${ast_text(g.files,ty)} ${ast_text(g.files,field.at)};")
+        for n in ast_named(g.files,c.body){
+            if ast_kind(g.files,n)=="method_declaration"{parts.push(ast_text(g.files,n))}
+        }
+        parts.push("}")
+    }else{
+        // Existing isolated static nested body, unchanged.
+        parts.push("class ${c.name} ${ast_text(g.files,c.body)}")
+    }
     std.text.join(parts,"\n")
+}
+// The closed non-final profile deliberately admits precisely two methods:
+// one pushes a non-null String parameter and one reads the last element.
+// All names and parameters are identified by source AST binding/field IDs,
+// not a substring or an assumed class/method spelling.
+priv fn promoted_list_call(g:SemanticGraph,r:Ref,field:u64,name:str,arity:u64)->bool{
+    if ast_kind(g.files,r)!="method_invocation"||named(g,r,"name")!=name||args_of(g,r).len()!=arity{return false}
+    let .Some(o)=object_of(g,r) else{return false}
+    resolved_field(g,o)==.Some(field)
+}
+priv fn promoted_list_one_statement(g:SemanticGraph,m:MethodInfo)->Option<Ref>{
+    let body=m.body?
+    if ast_kind(g.files,body)!="block"{return .None}
+    let list:Vec<Ref>=[]
+    for r in ast_named(g.files,body){if !g.files[r.file].nodes[r.node].extra{list.push(r)}}
+    if list.len()!=1{return .None}
+    .Some(list[0])
+}
+priv fn promoted_list_method_pair(g:SemanticGraph,c:ClassInfo,field:u64)->Option<(u64,u64)>{
+    if c.methods.len()!=2{return .None}
+    let add:Option<u64>=.None;let last:Option<u64>=.None
+    for id in c.methods{
+        let m=g.methods[id]
+        if !one_of(m.modifiers,"static")||one_of(m.modifiers,"public")||one_of(m.modifiers,"protected")||m.annotations.len()!=0{return .None}
+        let st=promoted_list_one_statement(g,m)?
+        let children=ast_named(g.files,st)
+        if children.len()!=1{return .None}
+        let call=children[0]
+        if nested_list_simple_type(m.return_type)=="void"&&m.params.len()==1&&nested_list_simple_type(m.params[0].ty)=="string"&&
+            !m.params[0].vararg&&ast_kind(g.files,st)=="expression_statement"&&promoted_list_call(g,call,field,"add",1u64){
+            let arg=args_of(g,call)[0]
+            if ast_kind(g.files,arg)!="identifier"{return .None}
+            let bind=visible_binding(g,arg,ast_text(g.files,arg))?
+            let p=g.bindings[bind]
+            if p.owner_method!=id||p.kind!="parameter"||p.at!=m.params[0].at||add is .Some(_){return .None}
+            add=.Some(id);continue
+        }
+        if nested_list_simple_type(m.return_type)=="string"&&m.params.len()==0u64&&ast_kind(g.files,st)=="return_statement"&&promoted_list_call(g,call,field,"get",1u64){
+            let expr=args_of(g,call)[0]
+            if ast_kind(g.files,expr)!="binary_expression"||named(g,expr,"operator")!="-"{return .None}
+            let lhs=ast_field(g.files,expr,"left")?;let rhs=ast_field(g.files,expr,"right")?
+            if !promoted_list_call(g,lhs,field,"size",0u64)||ast_kind(g.files,rhs)!="decimal_integer_literal"||ast_text(g.files,rhs)!="1"||last is .Some(_){return .None}
+            last=.Some(id);continue
+        }
+        return .None
+    }
+    .Some((add?,last?))
+}
+priv fn promoted_list_owner_closed(g:SemanticGraph,c:ClassInfo,field:u64)->bool{
+    // Complete source set, one package-private static reference, no exotic
+    // modifiers. Unresolved occurrences of either owner or field name are
+    // refusals, including method references, aliases, subclasses, new
+    // instances, class literals, reflective access and static imports.
+    let f=g.fields[field]
+    if g.files.len()>128u64{return false}
+    let nodes=0u64
+    for file in g.files{nodes+=file.nodes.len();if nodes>100000u64{return false}}
+    if f.modifiers.len()!=1u64||!one_of(f.modifiers,"static")||one_of(c.modifiers,"public")||one_of(c.modifiers,"protected"){return false}
+    for fi in g.file_infos{for imp in fi.imports{if imp.static_{return false}}}
+    let c_decl=ast_field(g.files,c.at,"name")
+    let f_decl=ast_field(g.files,f.at,"name")
+    if c_decl is .None||f_decl is .None{return false}
+    let class_calls=0u64;let receiver_uses=0u64
+    let reflect:Vec<str>=["getClass","forName","loadClass","getField","getFields","getDeclaredField","getDeclaredFields","getMethod","getMethods","getDeclaredMethod","getDeclaredMethods","MethodHandles","VarHandle","Unsafe","setAccessible","invoke"]
+    for i in 0u64..g.files.len(){
+        for n in 0u64..g.files[i].nodes.len(){
+            let r=Ref{file:i,node:n}
+            let k=ast_kind(g.files,r)
+            if k=="string_literal"{
+                let text=ast_text(g.files,r)
+                if text=="\"${c.name}\""||text=="\"${f.name}\""||text.contains(std.text.join(["$",c.name.clone(),"\""],""))||text.contains(".${c.name}\""){return false}
+                continue
+            }
+            if k!="identifier"&&k!="type_identifier"{continue}
+            let name=ast_text(g.files,r)
+            if reflect.contains(name){return false}
+            if name==c.name{
+                if c_decl==.Some(r){continue}
+                let .Some(p)=ast_parent(g.files,r) else{return false}
+                if ast_kind(g.files,p)!="method_invocation"||object_of(g,p)!=.Some(r){return false}
+                let resolved=resolve_call(g,p)
+                let .Some(mid)=resolved.method else{return false}
+                if resolved.receiver_kind!="class"||resolved.proof!="static method"||g.methods[mid].owner!=c.id{return false}
+                class_calls+=1u64;if class_calls>32u64{return false}
+            }
+            if name==f.name{
+                if f_decl==.Some(r){continue}
+                if resolved_field(g,r)!=.Some(field){return false}
+                let .Some(p)=ast_parent(g.files,r) else{return false}
+                if ast_kind(g.files,p)!="method_invocation"||object_of(g,p)!=.Some(r){return false}
+                receiver_uses+=1u64;if receiver_uses>3u64{return false}
+            }
+        }
+    }
+    // Exactly add's receiver and last's get + size receivers. A missed
+    // name use or an uncaptured reference cannot establish non-aliasing.
+    class_calls>=2u64&&receiver_uses==3u64
 }
 pub fn retained_nested_classes(g:SemanticGraph)->Vec<NestedListClass>{
     let out:Vec<NestedListClass>=[]
@@ -97,6 +212,7 @@ pub fn retained_nested_classes(g:SemanticGraph)->Vec<NestedListClass>{
     if !found{return out}
     let uses=collect_field_uses(g)
     let calls=collect_calls(g)
+    let promotion_attempts=0u64
     for c in g.classes{
         if c.parent is .None||!one_of(c.modifiers,"static")||c.kind!="class_declaration"||c.open||c.mixin||c.superclass!=""||c.interfaces.len()!=0||c.annotations.len()!=0||!nested_list_safe_name(c.name,true){continue}
         if c.fields.len()==0||c.fields.len()>8||c.methods.len()==0||c.methods.len()>32{continue}
@@ -108,8 +224,18 @@ pub fn retained_nested_classes(g:SemanticGraph)->Vec<NestedListClass>{
             if k!="field_declaration"&&k!="method_declaration"&&!g.files[n.file].nodes[n.node].extra{bad=true;break}
         }
         if bad{continue}
+        let promoted:Option<(u64,u64)>=.None
         for id in c.fields{if !nested_list_field(g,g.fields[id]){bad=true;break}}
-        if bad{continue}
+        if bad{
+            if c.fields.len()!=1u64{continue}
+            let id=c.fields[0];let f=g.fields[id]
+            if !nested_list_field_shape(g,f){continue}
+            promoted=promoted_list_method_pair(g,c,id)
+            if promoted is .None||promotion_attempts>=8u64{continue}
+            promotion_attempts+=1u64
+            if !promoted_list_owner_closed(g,c,id){continue}
+            bad=false
+        }
         let methods:Vec<NestedListMethod>=[]
         let names=Set.new<str>()
         for id in c.methods{
@@ -146,14 +272,18 @@ pub fn retained_nested_classes(g:SemanticGraph)->Vec<NestedListClass>{
             if !c.fields.contains(field)||!one_of(["size","isEmpty","clear","add","get","contains","remove","set"],call.name){bad=true;break}
         }
         if bad{continue}
-        out.push(NestedListClass{id:c.id,file:c.at.file,path:g.files[c.at.file].path.clone(),name:c.name.clone(),source:nested_list_source(g,c),methods,fields:c.fields.clone()})
+        let a:Option<u64>=if promoted is .Some(pair){.Some(pair.0)}else{.None}
+        let z:Option<u64>=if promoted is .Some(pair){.Some(pair.1)}else{.None}
+        let source=nested_list_source(g,c,promoted is .Some)
+        if source==""{continue}
+        out.push(NestedListClass{id:c.id,file:c.at.file,path:g.files[c.at.file].path.clone(),name:c.name.clone(),source,methods,fields:c.fields.clone(),promoted_add:a,promoted_last:z})
     }
     out
 }
 
 priv struct NestedLocal{binding:u64,rust:str,kind:str}
 priv struct NestedValue{kind:str,code:str,borrowed:bool=false,tight:u64=20}
-priv struct NestedHookContext{env:EmitEnv,modules:Vec<NestedListModule>,locals:Vec<NestedLocal>=[],used:Vec<u64>=[]}
+priv struct NestedHookContext{env:EmitEnv,modules:Vec<NestedListModule>,locals:Vec<NestedLocal>=[],used:Vec<u64>=[],nonempty:Vec<u64>=[]}
 priv struct NestedBody{lines:Vec<str>=[],count:u64=0}
 priv fn nested_list_method(g:SemanticGraph,r:Ref,mut ctx:NestedHookContext,depth:u64)->Option<NestedValue>{
     if depth>16||ast_kind(g.files,r)!="method_invocation"{return .None}
@@ -175,6 +305,11 @@ priv fn nested_list_method(g:SemanticGraph,r:Ref,mut ctx:NestedHookContext,depth
         if v.kind=="string"&&!v.borrowed{written.push("&${v.code}")}
         else{written.push(v.code.clone())}
     }
+    // Promoted refs can only grow through the exact add method, and
+    // each callback begins with no proven nonempty invariant. A read must
+    // be dominated by a completed add within this closed straight tick.
+    if mod.class.promoted_last==.Some(id)&&!ctx.nonempty.contains(mod.class.id){return .None}
+    if mod.class.promoted_add==.Some(id)&&!ctx.nonempty.contains(mod.class.id){ctx.nonempty.push(mod.class.id)}
     if !ctx.used.contains(mod.class.id){ctx.used.push(mod.class.id)}
     let path="classes::${mod.module}::${mod.class.name}::${java_ast.class_variable(m.name)}"
     .Some(NestedValue{kind:m.result.clone(),code:"$path(${std.text.join(written,", ")})"})
@@ -316,7 +451,9 @@ pub fn retained_nested_hooks(g:SemanticGraph,modules:Vec<NestedListModule>)->Vec
                 count+=st.count;old+=1
             }
             if bad||ctx.used.len()==0||count==0||!nested_list_closed_calls(g,cb.body,ctx,calls){continue}
-            out.push(NestedListHook{file:g.files[f].path.clone(),hook:route.hook.clone(),before,lines,old_statements:old,statements:count})
+            let promoted:Vec<u64>=[]
+            for m in modules{if m.class.promoted_add is .Some&&ctx.used.contains(m.class.id){promoted.push(m.class.id)}}
+            out.push(NestedListHook{file:g.files[f].path.clone(),hook:route.hook.clone(),before,lines,old_statements:old,statements:count,promoted})
         }
     }
     out

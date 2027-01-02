@@ -1,0 +1,178 @@
+{
+  "native_sha256": "ad2cee05262cc71d5bb8598e0ae4be99d860ffb68735d3bd9d389af87fc3ebb7",
+  "backend_sha256": "f3a279ac2f0f0bedfa7e8045e741ffc3886fbedda56cd92c9514038d21eba5c8",
+  "generator_sha256": "a241966aea284d0c09bab73d601f5596eb3055b682b442d693d75fece62c3c79",
+  "original_generator_oracle_sha256": "a9222758648d5b17960298e141b6dfb7e619b8c35b2f6cfc87de97e91bf8b47c",
+  "targets": {
+    "horizon": {
+      "rows": [
+        {
+          "case": "flat_retained_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");"
+        },
+        {
+          "case": "flat_retained_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+        },
+        {
+          "case": "flat_retained_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }"
+        },
+        {
+          "case": "flat_player_guard_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+        },
+        {
+          "case": "flat_registered_getter_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });"
+        },
+        {
+          "case": "flat_typed_getter_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");"
+        },
+        {
+          "case": "flat_typed_getter_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }"
+        },
+        {
+          "case": "flat_registered_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            host.open_mod_settings(ID);\n        }"
+        },
+        {
+          "case": "flat_retained_bool_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }"
+        },
+        {
+          "case": "flat_retained_range_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        if (host.setting_f64(\"size\").unwrap_or(5.0) as i32) > 3 {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }"
+        },
+        {
+          "case": "flat_retained_enum_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        if host.setting_choice(\"mode\") == Some(0) {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }"
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables,unused_imports,unused_parens)]\nuse mod_api::Text;\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        host.set_setting(ID, \"shown\", if !host.setting_bool(\"shown\").unwrap_or(false) { \"true\" } else { \"false\" });\n}\nfn tick_5(host:&mut dyn mod_api::ClientHost){\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            return;\n        }\n        host.set_setting(ID, \"shown\", \"false\");\n}\nfn tick_6(host:&mut dyn mod_api::ClientHost){\n        if !host.setting_bool(\"shown\").unwrap_or(false) {\n            host.set_setting(ID, \"shown\", \"true\");\n        }\n}\nfn tick_7(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            host.open_mod_settings(ID);\n        }\n}\nfn tick_8(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        if host.setting_bool(\"shown\").unwrap_or(false) {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }\n}\nfn tick_9(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        if (host.setting_f64(\"size\").unwrap_or(5.0) as i32) > 3 {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }\n}\nfn tick_10(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        if host.setting_choice(\"mode\") == Some(0) {\n            let _ = host.chat_line(Text::literal(\"Hi\"));\n        }\n}\n",
+      "stderr": "     Locking 79 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-flat-horizon-proof v0.0.0 (/tmp/tmpft9csbv_/horizon)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.52s\n",
+      "stock_config_api_sha256": "f6295a2f750be9a2f6fb9fbfa34a078716b03967acd7cc8bb2fc561f22690705"
+    },
+    "sunrise": {
+      "rows": [
+        {
+          "case": "flat_retained_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(config.shown)return;\n        // TODO (Java): config.shown=false;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_retained_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): config.shown=!config.shown;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_retained_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(!config.shown){config.shown=true;ModConfig.save();}"
+        },
+        {
+          "case": "flat_player_guard_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): config.shown=!config.shown;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_registered_getter_toggle",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): ModConfig.get().shown=!ModConfig.get().shown;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_typed_getter_early_return",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(ModConfig.get().shown)return;\n        // TODO (Java): ModConfig.get().shown=false;\n        // TODO (Java): ModConfig.save();"
+        },
+        {
+          "case": "flat_typed_getter_branch_save",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        // TODO (Java): if(!ModConfig.get().shown){ModConfig.get().shown=true;ModConfig.save();}"
+        },
+        {
+          "case": "flat_registered_screen",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }"
+        },
+        {
+          "case": "flat_retained_bool_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.shown){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"
+        },
+        {
+          "case": "flat_retained_range_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.size>3){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"
+        },
+        {
+          "case": "flat_retained_enum_read",
+          "full_members": 9,
+          "differences": [],
+          "exact_members": true,
+          "actual_generated_hook": "        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.mode==ModConfig.Mode.LEFT){client.player.sendSystemMessage(Component.literal(\"Hi\"));}"
+        }
+      ],
+      "sdk_check_passed": true,
+      "source": "#![allow(dead_code,unused_variables,unused_imports,unused_parens)]\nuse mod_api::Text;\nconst ID:&str=\"demo\";\nfn tick_0(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(config.shown)return;\n        // TODO (Java): config.shown=false;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_1(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): config.shown=!config.shown;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_2(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(!config.shown){config.shown=true;ModConfig.save();}\n}\nfn tick_3(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): config.shown=!config.shown;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_4(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): ModConfig.get().shown=!ModConfig.get().shown;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_5(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(ModConfig.get().shown)return;\n        // TODO (Java): ModConfig.get().shown=false;\n        // TODO (Java): ModConfig.save();\n}\nfn tick_6(host:&mut dyn mod_api::ClientHost){\n        // TODO (Java): if(!ModConfig.get().shown){ModConfig.get().shown=true;ModConfig.save();}\n}\nfn tick_7(host:&mut dyn mod_api::ClientHost){\n        if host.playing() {\n            // TODO: open the mod's settings page. Sunrise has no function for it.\n        }\n}\nfn tick_8(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.shown){client.player.sendSystemMessage(Component.literal(\"Hi\"));}\n}\nfn tick_9(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.size>3){client.player.sendSystemMessage(Component.literal(\"Hi\"));}\n}\nfn tick_10(host:&mut dyn mod_api::ClientHost){\n        if host.local_player().is_none() {\n            return;\n        }\n        // TODO (Java): if(config.mode==ModConfig.Mode.LEFT){client.player.sendSystemMessage(Component.literal(\"Hi\"));}\n}\n",
+      "stderr": "     Locking 89 packages to highest Rust 1.101.0 compatible versions\n    Checking hopper-config-flat-sunrise-proof v0.0.0 (/tmp/tmpft9csbv_/sunrise)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.62s\n",
+      "stock_config_api_sha256": "3f3e5ec1b46d2d80f87871c2d27003b58b0e21705316077dedf776fee5301dbe"
+    }
+  }
+}

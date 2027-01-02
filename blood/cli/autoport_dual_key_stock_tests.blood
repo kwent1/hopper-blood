@@ -1,0 +1,17 @@
+namespace hopper.cli
+priv fn example_dual_stock(p:AutoportPin)->str{
+    let first=if p.target=="horizon"{"host.consume_click(ID, \"first\")"}else{"host.mod_key_mapping(ID, \"first\").and_then(|k| k.consume_click(host)).unwrap_or(false)"}
+    let second=if p.target=="horizon"{"host.consume_click(ID, \"second\")"}else{"host.mod_key_mapping(ID, \"second\").and_then(|k| k.consume_click(host)).unwrap_or(false)"}
+    "// Automatically emitted from fully certified Java two registered keys via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, KeyRegistration, Registrar, RegistrationContext, Text};\n\npub const ID: &str = \"demo\";\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${p.target}_mod]\nimpl Hooks for AutoportMod {\n    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {\n        r.register_key_mapping(KeyRegistration::new(\"first\", \"key.keyboard.o\").label(\"key.demo.first\").category(\"key.category.minecraft.misc\"));\n        r.register_key_mapping(KeyRegistration::new(\"second\", \"key.keyboard.z\").label(\"key.demo.second\").category(\"key.category.minecraft.misc\"));\n    }\n\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n        if host.local_player().is_none() {\n            return;\n        }\n        while $first {\n            let _ = host.chat_line(Text::literal(\"first\"));\n        }\n        if $second {\n            let _ = host.chat_line(Text::literal(\"second\"));\n        }\n    }\n}\n"
+}
+test "dual-key stock grammar requires distinct keys and exact click modes in registration order" {
+    for target in ["horizon","sunrise"] {
+        let p=fixture_pin(target);let code=example_dual_stock(p)
+        assert stock_dual_key_body_certified(code,p,6u64,"demo",false,true)
+        assert !stock_dual_key_body_certified(code,p,6u64,"demo",true,false)&&!stock_dual_key_body_certified(code,p,7u64,"demo",false,true)
+        for bad in [code.replace("key.keyboard.z","key.keyboard.o"),code.replace("ID, \"second\"","ID, \"first\""),code.replace("key.demo.second","key.demo.first"),code.replace("key.demo.second","key.other.second"),code.replace("while host.","if host.")] {assert !stock_dual_key_body_certified(bad,p,6u64,"demo",false,true)}
+        let c=fixture_cert(p);c.certification="strict_fabric_two_registered_keys_drain_then_single_literal_chat_v1";c.converter_statements=6u64;c.converter_converted=6u64
+        assert certificate_matches(c,p,"jar","mod-url","source","repo-url")
+        c.converter_statements=37u64;c.converter_converted=37u64;assert !certificate_matches(c,p,"jar","mod-url","source","repo-url")
+    }
+}

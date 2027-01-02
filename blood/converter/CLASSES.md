@@ -728,3 +728,41 @@ scalar-callback-graph-original-class-regression-results.json for the raw
 original source capture 145, its independently valid acyclic derivative,
 exact JVM/original Rust/target proofs, prior frame/guard preservation, and
 bounded-refusal cases. Pinned SDK typechecks do not constitute live gameplay.
+
+### Fixed-arity callback helper overload families
+
+Callback helper dispatch now has a narrow original-compatible overload lane.
+The established unique-name resolver remains first. Otherwise a complete
+same-name source declaration family must have plain, fixed-arity signatures,
+no invalid reserved/duplicate formal names, no duplicate normalized signature,
+and exactly one candidate taking the actual number of arguments. The chosen
+method must be void and must independently pass the existing owner, visibility,
+receiver, exact type/import, argument frame, initialization and body proof.
+Other fixed-arity siblings are not executed; recognized nonvoid siblings can
+contribute their declarations without changing the selected call.
+
+This is the original Own::method arity criterion rather than speculative Java
+overload selection. The new lexical frame refuses same-arity ambiguity,
+generic/varargs/array/annotation, native/throws or otherwise unresolved
+sibling signatures, virtual dispatch and unsafe argument/receiver cases.
+An already-established semantic graph may have admitted a particular fixed
+call despite an unsupported sibling; its prior report is retained unchanged,
+not counted as a new lexical admission or a new native refusal. Existing
+leaf and nested graph frames are preserved. A client-only leaf with an actual
+proved overload family now uses the same scoped frame even without a key
+registration.
+
+The new lexical frames are marked only at a proved arity root. This lets the
+existing production AST-owned or direct semantic graph retain its complete
+previous output for an entirely marked fallback block, under its unchanged
+full source, hook-identity, key, state and gap checks. A marker never grants
+replacement of mixed previously executable lines. Previously complete routes exercised here retain their exact hook/class bytes
+and counts while newly supported source falls through to the verified frame
+when the previous graph refuses.
+
+See callback-arity-overloads-differential-results.json and
+callback-arity-overloads-original-class-regression-results.json for actual
+original capture 125, its proper-import valid derivative, neighboring
+ambiguous/varargs/virtual/private controls, exact JVM/original Rust/target
+proofs and prior callback graph/frame regression. Pinned SDK typechecks do
+not constitute live gameplay.

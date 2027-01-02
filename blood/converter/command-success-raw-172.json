@@ -1,0 +1,4 @@
+{
+  "path": "Test.java",
+  "text": "\nimport net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;\nclass Calls {\n    void init() {\n        ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {\n            dispatcher.register(ClientCommands.literal(\"a\").executes(context -> { return Command.SINGLE_SUCCESS; }));\n        });\n    }\n    int hello(CommandContext context) {\n        context.getSource().sendFeedback(Text.literal(\"Hi\"));\n        return 1;\n    }\n}"
+}

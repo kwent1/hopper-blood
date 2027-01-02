@@ -342,7 +342,7 @@ priv fn actions_direct(ts:Vec<Token>,u:Usage)->Option<Action>{
             if locals.contains(name)||contexts.contains(name)||sources.contains(name)||text_locals.contains(name){return .None}
             if t(ts,decl)!="var"&&t(ts,decl)!=p.java_type{return .None}
             locals.insert(name,p.clone())
-        }else if (t(ts,i)=="return"&&((b==i+2&&t(ts,i+1)=="1")||compact(ts,i+1,b)=="Command.SINGLE_SUCCESS"))||(i==u.exec.a&&e==u.exec.b&&compact(ts,i,b)=="1"){
+        }else if (t(ts,i)=="return"&&command_legacy_success_value(ts,Range{a:i+1u64,b}))||(i==u.exec.a&&e==u.exec.b&&command_success_value(ts,Range{a:i,b})){
             lines.push("return Flow::Cancel;");returned=true
         }else if t(ts,b-1)==")"{
             let open=ts[b-1].pair
@@ -582,10 +582,7 @@ priv fn command_block(s:str,ts:Vec<Token>,l:Listener)->Option<CmdCode>{
             out.sunrise.push("    // TODO (Java): only if .requires$condition (also preserve command availability)")
             out.sunrise.push("    if host.local_player().is_none() { return None; }")
         }
-        for line in action.lines{
-            if line=="return Flow::Cancel;"{out.sunrise.push("    Some(1)")}
-            else{out.sunrise.push("    $line")}
-        }
+        for i in 0u64..action.lines.len(){out.sunrise.push(command_sunrise_action_line(action.lines[i],i+1u64==action.lines.len()))}
         out.sunrise.push("}));")
     }
     // One actual parse for all fully proved typed roots; each arm matches the

@@ -8,11 +8,22 @@ pub fn has_todo(block:converter.Block)->bool{
     for line in block.lines{if line.trim().starts_with("// TODO (Java):"){return true}}
     false
 }
+// The dedicated fixed-arity callback path supplies a closed lexical
+// fallback. Preserve any *already complete* native AST-owned resolution
+// instead of preempting it with the new fallback. This marker is emitted
+// only by the new proved overload root, never by ordinary hook output.
+priv fn arity_fallback_block(block:converter.Block)->bool{
+    for line in block.lines{
+        let row=line.trim()
+        if row.starts_with("'hopper_helper_arity_")&&row.ends_with(": {"){return true}
+    }
+    false
+}
 priv fn compatible_blocks(before:Vec<converter.Block>,after:Vec<semantic.HookBlock>)->bool{
     if before.len()!=after.len(){return false}
     for i in 0..before.len(){
         if before[i].file!=after[i].file{return false}
-        if before[i].lines!=after[i].lines&&!has_todo(before[i]){return false}
+        if before[i].lines!=after[i].lines&&!has_todo(before[i])&&!arity_whole_fallback_block(before[i]){return false}
     }
     true
 }
@@ -103,7 +114,7 @@ priv fn augment_native_selected_cached(pure:converter.Converted,request:converte
     legacy=augment_sibling_scopes_cached(legacy,request,mut cache)
     legacy=augment_owned_arrays_cached(legacy,request,mut cache)
     let todo=false
-    for hook in legacy.hooks.keys_cloned(){for block in legacy.hooks.get_cloned(hook)??[]{if has_todo(block){todo=true}}}
+    for hook in legacy.hooks.keys_cloned(){for block in legacy.hooks.get_cloned(hook)??[]{if has_todo(block)||arity_whole_fallback_block(block){todo=true}}}
     if !todo{return legacy}
     if ensure_native_graph(mut cache,request.files)&&cache.graph is .Some(source_graph){
         let graph=semantic.emit_graph_for_game(source_graph,request.source_game)

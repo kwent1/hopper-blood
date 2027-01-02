@@ -1,0 +1,92 @@
+namespace converter
+
+priv fn csr_source(tree:str,helpers:str="")->str{
+    "import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback; import net.fabricmc.fabric.api.client.command.v2.ClientCommands; import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource; import com.mojang.brigadier.Command; import com.mojang.brigadier.context.CommandContext; import com.mojang.brigadier.arguments.IntegerArgumentType; import com.mojang.brigadier.arguments.BoolArgumentType; import com.mojang.brigadier.arguments.StringArgumentType; import net.minecraft.network.chat.Component; class Demo {void init(){ClientCommandRegistrationCallback.EVENT.register((d,a)->{d.register($tree);});} $helpers}"
+}
+priv fn csr_early()->str{
+    r#"ClientCommands.literal("early").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(c->{
+        int n=IntegerArgumentType.getInteger(c,"n");
+        if(n<0){c.getSource().sendFeedback(Component.literal("negative"));return 1;}
+        c.getSource().sendFeedback(Component.literal("ok="+n));return 1;
+    }))"#
+}
+priv fn csr_both()->str{
+    r#"ClientCommands.literal("both").then(ClientCommands.argument("flag",BoolArgumentType.bool()).executes(c->{
+        if(BoolArgumentType.getBool(c,"flag")){c.getSource().sendFeedback(Component.literal("yes"));return Command.SINGLE_SUCCESS;}
+        else{c.getSource().sendFeedback(Component.literal("no"));return 1;}
+    }))"#
+}
+priv fn csr_helper()->str{
+    r#"private int done(CommandContext<FabricClientCommandSource> c){
+        final int n=IntegerArgumentType.getInteger(c,"n");
+        if(n==0){c.getSource().sendFeedback(Component.literal("zero"));return Command.SINGLE_SUCCESS;}
+        c.getSource().sendFeedback(Component.literal("n="+n));return 1;
+    }"#
+}
+priv fn csr_run(src:str)->Converted{convert([JavaFile{path:"Demo.java",text:src.clone()}])}
+test "command exact early success exits callback in Horizon and Sunrise"{
+    let c=csr_run(csr_source(csr_early()));let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==7u64&&c.statements==7u64&&h.contains("client_command_invocation(event.command)")
+    assert h.split("return Flow::Cancel;").len()==3&&h.contains("negative")&&h.contains("ok=")
+    assert s.contains("return Some(1);")&&s.split("Some(1)").len()==3&&!s.contains("Flow::Cancel")&&!s.contains("TODO")
+}
+test "command exact real Brigadier constant and both terminal branches"{
+    let c=csr_run(csr_source(csr_both()));let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==6u64&&c.statements==6u64&&h.contains("client_command_invocation(event.command)")
+    assert h.split("return Flow::Cancel;").len()==3&&s.split("return Some(1);").len()==3&&!s.contains("Flow::Cancel")&&!s.contains("TODO")
+}
+test "command exact early success terminal same owner references and wrapper exits"{
+    for exec in ["this::done","ctx -> done(ctx)","ctx -> { return this.done(ctx); }"]{
+        let c=csr_run(csr_source("ClientCommands.literal(\"ref\").then(ClientCommands.argument(\"n\",IntegerArgumentType.integer()).executes($exec))",csr_helper()))
+        let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+        assert c.converted==c.statements&&c.converted>0&&h.contains("client_command_invocation(event.command)")&&h.split("return Flow::Cancel;").len()==3
+        assert s.contains("return Some(1);")&&s.contains("zero")&&s.contains("n=")&&!s.contains("Flow::Cancel")
+    }
+}
+test "command exact nested early result preserves branch scoped locals and suffix"{
+    let c=csr_run(csr_source(r#"ClientCommands.literal("nested").then(ClientCommands.argument("n",IntegerArgumentType.integer()).then(ClientCommands.argument("flag",BoolArgumentType.bool()).executes(c->{
+      int n=IntegerArgumentType.getInteger(c,"n");
+      if(n>0){if(BoolArgumentType.getBool(c,"flag")){int doubled=n*2;c.getSource().sendFeedback(Component.literal("double="+doubled));return Command.SINGLE_SUCCESS;}
+        c.getSource().sendFeedback(Component.literal("positive"));}
+      c.getSource().sendFeedback(Component.literal("done="+n));return 1;
+    })))"#))
+    let h=typed_cmd_hook(c,"command");let s=typed_cmd_hook(c,"register_client_commands",true)
+    assert c.converted==c.statements&&c.converted>0&&h.contains("i32::wrapping_mul")&&h.contains("positive")&&h.contains("done=")
+    assert s.contains("return Some(1);")&&!s.contains("Flow::Cancel")&&s.split("Some(1)").len()==3
+}
+test "command success constant authority rejects real shadow and wrong import but preserves old raw compatibility"{
+    let simple=r#"ClientCommands.literal("simple").executes(c->{return Command.SINGLE_SUCCESS;})"#
+    let good=csr_run(csr_source(simple))
+    assert good.converted==good.statements&&good.converted==2
+    let implicit=csr_run(csr_source(r#"ClientCommands.literal("simple").executes(c->Command.SINGLE_SUCCESS)"#))
+    assert implicit.converted==implicit.statements&&implicit.converted==2
+    let old=csr_run(csr_source(simple).replace("import com.mojang.brigadier.Command;",""))
+    assert old.converted==2&&!typed_cmd_hook(old,"command").contains("client_command_invocation(event.command)")
+    let bad=csr_run(csr_source(simple,r#"static final class Command { static final int SINGLE_SUCCESS=0; }"#))
+    assert bad.converted==0&&!bad.hooks.contains("command")
+    let wrong=csr_run(csr_source(simple).replace("import com.mojang.brigadier.Command;","import other.Command;"))
+    assert wrong.converted==0&&!wrong.hooks.contains("command")
+    let early_missing=csr_run(csr_source(csr_both()).replace("import com.mojang.brigadier.Command;",""))
+    assert early_missing.converted==0&&!early_missing.hooks.contains("command")
+}
+test "command exact early unsupported results unreachable or unknown effects remain inert"{
+    let good=csr_source(csr_early())
+    for bad in [
+        good.replace("return 1;","return 0;"),
+        good.replace("return 1;","return n;"),
+        good.replace("return 1;}","return 1;unknown(c);}"),
+        good.replace("return 1;}","unknown(c);return 1;}"),
+    ]{
+        let c=csr_run(bad)
+        assert c.converted==0&&!c.hooks.contains("command")
+    }
+    let ignored=csr_run(csr_source(r#"ClientCommands.literal("ref").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(c->{done(c);return done(c);}))"#,csr_helper()))
+    assert ignored.converted==0&&!ignored.hooks.contains("command")
+}
+test "command exact early typed root target case and unknown sibling guard"{
+    let u=csr_run(csr_source(csr_early().replace("\"early\"","\"Early\"")))
+    let uh=typed_cmd_hook(u,"command");let us=typed_cmd_hook(u,"register_client_commands",true)
+    assert u.converted==u.statements&&u.converted>0&&uh.contains("client_command_invocation(event.command)")&&us.contains("uppercase literals")&&!us.contains("executes_client(")
+    let bad=csr_run(csr_source(r#"ClientCommands.literal("early").then(ClientCommands.argument("n",IntegerArgumentType.integer()).executes(c->{if(IntegerArgumentType.getInteger(c,"n")<0)return 1;return 1;})).then(ClientCommands.argument("other",StringArgumentType.word()).executes(c->{unknown(c);return 1;}))"#))
+    assert bad.converted==0&&!bad.hooks.contains("command")
+}

@@ -5,7 +5,8 @@ namespace semantic
 // owned nested settings object; a save is consumed only on paths with a
 // proved write. No unknown or externally visible save effects are erased.
 pub struct ConfigWriteProof{
-    pub body:ConfigAliasProof,pub extras:Vec<ConfigReadExtra>,pub prefix:Vec<str>,pub prefix_count:u64
+    pub body:ConfigAliasProof,pub extras:Vec<ConfigReadExtra>,pub prefix:Vec<str>,pub prefix_count:u64,
+    pub flat:bool,pub before_save:Vec<str>
 }
 priv struct ConfigWriteInstaller{
     owner:u64,slot:Option<u64>=.None,left:Option<Ref>=.None,right:Option<Ref>=.None,callback:Listener
@@ -51,7 +52,7 @@ priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteIns
             if inst.slot!=.Some(u.field){return false}
             if inst.left==.Some(u.at)&&u.access=="write"{init_writes+=1;continue}
             if u.access!="read"||!node_inside(g,u.at,inst.callback.body){return false}
-        }else if f.owner==schema.root||f.owner==schema.hud.id{
+        }else if ca_schema_owner(schema,f.owner){
             if node_inside(g,u.at,inst.callback.body){
                 if u.access=="write"{
                     if !writes.contains(u.at){return false}
@@ -60,7 +61,7 @@ priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteIns
                 if one_of(["read","possible_receiver_effect"],u.access){continue}
                 return false
             }
-            if f.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+            if ca_nested_getter_use(schema,f.owner,u){continue}
             return false
         }
     }
@@ -73,7 +74,7 @@ priv fn cwrite_uses(g:SemanticGraph,schema:ConfigOwnedSchema,inst:ConfigWriteIns
             saves+=1
         }
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
-        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+        if ca_unexpected_nested_alloc(g,schema,call){return false}
     }
     saves==1u64
 }
@@ -100,12 +101,14 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
     let source:Vec<str>=[];let barriers:Vec<str>=[]
     let writes:Vec<Ref>=[];let count=prefix_count
     let unconditional=false;let saved=false
+    let save_at:Option<u64>=.None;let save_todo:Vec<str>=[]
     for i in start..body.len(){
         let s=body[i];let last=i+1==body.len()
         source.push(ast_text(g.files,s))
         for l in prefix_todo(ast_text(g.files,s)){sunrise.push(l.clone())}
         if cwrite_save(g,s,schema){
             if !last||!unconditional||writes.len()==0||saved{return .None}
+            save_at=.Some(horizon.len());save_todo=prefix_todo(ast_text(g.files,s))
             count+=1;saved=true;continue
         }
         if ast_kind(g.files,s)=="if_statement"{
@@ -129,7 +132,11 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
                 saved=true;count+=1
             }else if last{return .None}
             writes.push(w.left)
-            horizon.push("if $cond {");horizon.push("    ${w.line}");horizon.push("}")
+            horizon.push("if $cond {");horizon.push("    ${w.line}")
+            if ss.len()==2{
+                save_at=.Some(horizon.len());save_todo=indent_lines(prefix_todo(ast_text(g.files,ss[1])))
+            }
+            horizon.push("}")
             count+=2
             if !last{barriers.push(no_space(std.text.join(source,"")))}
             continue
@@ -139,13 +146,23 @@ priv fn cwrite_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigW
         horizon.push(w.line.clone());writes.push(w.left);count+=1;unconditional=true
     }
     if !saved||writes.len()==0||!cwrite_uses(g,schema,inst,writes){return .None}
+    // Independent exact projection of the same typed hook with its one
+    // Java save still a TODO. Used only for root-only partial conversion.
+    let at=save_at?
+    if save_todo.len()==0||at>horizon.len(){return .None}
+    let before_save:Vec<str>=[]
+    for i in 0..horizon.len(){
+        if at==i{for line in save_todo{before_save.push(line.clone())}}
+        before_save.push(horizon[i].clone())
+    }
+    if at==horizon.len(){for line in save_todo{before_save.push(line.clone())}}
     let p=ConfigAliasProof{file:g.files[cb.body.file].path.clone(),hook:route.hook.clone(),source,barriers,horizon,sunrise,
         options:schema.options.clone(),root:root.name.clone(),statements:count}
-    .Some(ConfigWriteProof{body:p,extras,prefix,prefix_count})
+    .Some(ConfigWriteProof{body:p,extras,prefix,prefix_count,flat:schema.nested is .None,before_save})
 }
 pub fn config_write_proofs(g:SemanticGraph)->Vec<ConfigWriteProof>{
     let out:Vec<ConfigWriteProof>=[]
-    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<3u64||g.classes.len()>5u64{return out}
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<2u64||g.classes.len()>5u64{return out}
     for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ClientTickEvents"],c.name){return out}}
     for f in 0..g.files.len(){
         for n in 0..g.files[f].nodes.len(){

@@ -74,13 +74,13 @@ test "rich command unknown direct references and ambiguous mixed routes remain i
         r#"private int name(CommandContext<FabricClientCommandSource> ctx){ctx.getSource().sendFeedback(Component.literal("name"));return 1;}"#))
     assert overlap.converted==0&&!overlap.hooks.contains("command")
 }
-test "rich command unknown effects early return invalid divisor and branch local escape roll back"{
+test "rich command unknown effects non-success early return invalid divisor and branch local escape roll back"{
     let raw=crr_rich_tree()
     for bad in [
         raw.replace("int half=n/2;","int half=n/n;"),
         raw.replace("int half=n/2;","int half=n/0;"),
         raw.replace("int half=n/2;","unknown(ctx);int half=n/2;"),
-        raw.replace("if(name.length()>2)source.sendFeedback(Component.literal(\"long\"));","if(name.length()>2)return 1;"),
+        raw.replace("if(name.length()>2)source.sendFeedback(Component.literal(\"long\"));","if(name.length()>2)return 0;"),
         raw.replace("return 1;","source.sendFeedback(Component.literal(feedback));return 1;"),
         raw.replace("int sum=n+1;","int sum=n+1;sum++;"),
     ]{

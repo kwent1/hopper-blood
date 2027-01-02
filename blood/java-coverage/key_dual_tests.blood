@@ -1,0 +1,15 @@
+namespace java_coverage
+priv fn dual_key_example()->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping FIRST=new KeyMapping(\"key.demo.first\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static final KeyMapping SECOND=new KeyMapping(\"key.demo.second\",InputConstants.Type.KEYBOARD,InputConstants.KEY_Z,KeyMapping.Category.MISC); @Override public void onInitializeClient(){ KeyMappingHelper.registerKeyMapping(FIRST); KeyMappingHelper.registerKeyMapping(SECOND); ClientTickEvents.END_CLIENT_TICK.register(client->{ if(client.player==null)return; while(FIRST.consumeClick()){client.player.sendSystemMessage(Component.literal(\"first\"));} if(SECOND.consumeClick()){client.player.sendSystemMessage(Component.literal(\"second\"));} }); } }"
+}
+test "dual distinct keys whole AST certificate binds exact declaration registration and handler order" {
+    provide {java_ast.ParserC} {
+        let text=dual_key_example();let input=key_files(text)
+        let .Ok(c)=certify_fabric_dual_key(input) else{assert false;return}
+        let .Ok(ast)=java_ast.parse_project(input) else{assert false;return}
+        assert c.single==[false,true]&&c.messages==[["first"],["second"]]&&c.keys[0].key_id=="first"&&c.keys[1].key_id=="second"
+        assert c.declarations[0].node<c.declarations[1].node&&c.registrations[0].node<c.registrations[1].node&&c.registrations[1].node<c.tick_registration.node
+        assert c.coverage.source_complete&&c.coverage.claims.len()==ast.files[0].nodes.len()
+        for bad in [text.replace("KEY_Z","KEY_O"),text.replace("key.demo.second","key.demo.first"),text.replace("registerKeyMapping(SECOND)","registerKeyMapping(FIRST)"),text.replace("if(SECOND.consumeClick())","if(FIRST.consumeClick())"),text.replace("while(FIRST.consumeClick())","if(SECOND.consumeClick())")] {assert certify_fabric_dual_key(key_files(bad)) is .Err(_)}
+    }
+}

@@ -1,0 +1,58 @@
+namespace converter
+
+test "Callback arity actual original distinct argument count client-only family"{
+    let c=kh_convert(kh_main("greet(client);","void greet(Minecraft client){client.player.sendSystemMessage(Component.literal(\"Hi\"));}void greet(Minecraft client,int n){}"))
+    let lines=sf_test_lines(c)
+    assert c.converted==2&&c.statements==2
+    assert !lines.contains("TODO")&&lines.contains("// greet(client):")&&lines.contains("Text::literal(\"Hi\")")
+}
+test "Callback arity exact private static fixed families preserve argument roles"{
+    let c=sf_test_convert("this.greet(client,7);Main.give(2,client);","private void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}private void greet(Minecraft mc,int n){mc.player.sendSystemMessage(Component.literal(\"two:\"+n));}private static void give(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"zero\"));}private static void give(int n,Minecraft mc){n++;mc.player.sendSystemMessage(Component.literal(\"give:\"+n));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("two:")&&lines.contains("give:")&&!lines.contains("\"one\"")&&!lines.contains("\"zero\"")
+    assert lines.contains("wrapping_add(1)")
+}
+test "Callback arity exact imported public static family with unrelated fixed sibling"{
+    let main=sf_test_src("Helper.run(client);Helper.run(2,client);","").replace("package demo;","package demo;import example.Helper;")
+    let helper="package example;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;public class Helper{public static void run(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}public static void run(int n,Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"two:\"+n));}public static int run(int a,int b,int c){return a+b+c;}}"
+    let c=convert([JavaFile{path:"Main.java",text:main.clone()},JavaFile{path:"Helper.java",text:helper.clone()}])
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&c.converted==4&&!lines.contains("TODO")
+    assert lines.contains("Helper.run(client), from Helper.java")&&lines.contains("Helper.run(2,client), from Helper.java")
+    assert lines.contains("one")&&lines.contains("two:")
+}
+test "Callback arity nested graph resolves exact fixed child declarations"{
+    let c=sf_test_convert("outer(2,\"hi\",client);","private void outer(int n,String text,Minecraft mc){inner(mc);inner(n,text,mc);mc.player.sendSystemMessage(Component.literal(text+n));}private void inner(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}private void inner(int n,String text,Minecraft mc){n++;mc.player.sendSystemMessage(Component.literal(text+n));}")
+    let lines=sf_test_lines(c)
+    assert c.converted==c.statements&&!lines.contains("TODO")
+    assert lines.contains("// inner(mc):")&&lines.contains("// inner(n,text,mc):")
+    assert lines.contains("wrapping_add(1)")&&lines.contains("one")
+}
+test "Callback arity other argument counts may share but selected count must be unique"{
+    let c=sf_test_convert("greet(client);","private void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}private void greet(Minecraft mc,int n){mc.player.sendSystemMessage(Component.literal(\"int\"));}private void greet(Minecraft mc,String n){mc.player.sendSystemMessage(Component.literal(\"str\"));}")
+    assert c.converted==c.statements&&!sf_test_lines(c).contains("TODO")
+    let amb=sf_test_convert("greet(client,1);","private void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}private void greet(Minecraft mc,int n){mc.player.sendSystemMessage(Component.literal(\"int\"));}private void greet(Minecraft mc,String n){mc.player.sendSystemMessage(Component.literal(\"str\"));}")
+    assert kh_todo(amb)&&!sf_test_lines(amb).contains("hopper_helper_")
+}
+test "Callback arity refuses same arity varargs generic annotations and virtual receiver"{
+    let one="private void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}"
+    for sibling in [
+      "private void greet(Object mc){}",
+      "private void greet(Minecraft mc,int... more){}",
+      "private <T> void greet(Minecraft mc,T more){}",
+      "@Deprecated private void greet(Minecraft mc,int n){}",
+      "private void greet(Minecraft mc,int n) throws Exception{}",
+      "private void greet(Minecraft mc,int n){}private void greet(net.minecraft.client.Minecraft mc,int n){}",
+      "private native void greet(Minecraft mc,int n);",
+      "private void greet(Minecraft mc,int[] a){}",
+      "private void greet(Minecraft mc,int if){}",
+      "private void greet(Minecraft mc,int mc){}",
+    ]{
+      let c=sf_test_convert("greet(client);","$one$sibling")
+      assert kh_todo(c)&&!sf_test_lines(c).contains("hopper_helper_")
+    }
+    let virtual=sf_test_src("greet(client);","void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}void greet(Minecraft mc,int n){}").replace("class Main{","public class Main{")
+    let c=convert([JavaFile{path:"Main.java",text:virtual}])
+    assert kh_todo(c)&&!sf_test_lines(c).contains("hopper_helper_")
+}

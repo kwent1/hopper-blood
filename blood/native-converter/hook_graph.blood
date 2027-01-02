@@ -14,12 +14,37 @@ pub fn direct_inert_block(block:converter.Block)->bool{
     }
     todo
 }
+// A block consisting solely of new top-level arity fallback frames and
+// inert comments was an inert TODO before the lexical extension. Preserve
+// the prior complete direct AST graph for exactly that case. Never use the
+// marker to authorize overwriting a mixed, previously executable block.
+priv fn arity_whole_fallback_block(block:converter.Block)->bool{
+    if !arity_fallback_block(block){return false}
+    let inside=false
+    let saw=false
+    for line in block.lines{
+        if inside{
+            // Generated child/control braces are indented inside the root.
+            // The exact unindented brace ends the marked top-level frame.
+            if line=="}"{inside=false;continue}
+            if !line.starts_with("    "){return false}
+            continue
+        }
+        let t=line.trim()
+        if t==""||t.starts_with("//"){continue}
+        if line.starts_with("'hopper_helper_arity_")&&line.ends_with(": {"){
+            inside=true;saw=true;continue
+        }
+        return false
+    }
+    saw&&!inside
+}
 priv fn direct_replaceable(before:Vec<converter.Block>,after:Vec<semantic.HookBlock>)->bool{
     if before.len()!=after.len(){return false}
     for i in 0u64..before.len(){
         if before[i].file!=after[i].file||after[i].lines.len()==0{return false}
         if before[i].lines==after[i].lines{continue}
-        if !direct_inert_block(before[i]){return false}
+        if !direct_inert_block(before[i])&&!arity_whole_fallback_block(before[i]){return false}
     }
     true
 }

@@ -1,0 +1,83 @@
+namespace converter
+
+// The original callback Own::method admits one fixed-arity match, not
+// arbitrary Java overload selection. Keep the established no-overload path
+// unchanged; a new family must have entirely explicit signatures and a
+// unique requested argument count, even when other arities are ambiguous.
+priv struct CallbackArityChoice{method:KHMethod,overloaded:bool=false}
+priv fn callback_arity_type(ts:Vec<Token>,ty:str)->Option<str>{
+    if ct_in(["byte","short","char","int","long","float","double","boolean"],ty){return .Some(ty.clone())}
+    if ty=="String"||ty=="java.lang.String"{return .Some("java.lang.String")}
+    // Object can be a fixed-arity sibling, never a translated scalar role.
+    if ty=="Object"||ty=="java.lang.Object"{return .Some("java.lang.Object")}
+    if kh_type(ts,ty,"net.minecraft.client.Minecraft"){return .Some("net.minecraft.client.Minecraft")}
+    if kh_type(ts,ty,"net.minecraft.client.KeyMapping"){return .Some("net.minecraft.client.KeyMapping")}
+    .None
+}
+priv fn callback_arity_param(name:str)->bool{
+    // Java's reserved words are token-shaped identifiers in the legacy
+    // scanner but not formal parameter declarations. Contextual keywords
+    // used as ordinary variable names are not rejected.
+    ident(name)&&!ct_in(["_","abstract","assert","boolean","break","byte","case","catch","char","class","const","continue","default","do","double","else","enum","extends","final","finally","float","for","goto","if","implements","import","instanceof","int","interface","long","native","new","package","private","protected","public","return","short","static","strictfp","super","switch","synchronized","this","throw","throws","transient","try","void","volatile","while","true","false","null"],name)
+}
+priv fn callback_arity_method(ts:Vec<Token>,owner:KHClass,name:str,takes:u64)->Option<CallbackArityChoice>{
+    if kh_method(ts,owner,name) is .Some(old){
+        if old.site.types.len()!=takes{return .None}
+        return .Some(CallbackArityChoice{method:old})
+    }
+    if name==owner.site.name||takes>8u64{return .None}
+    let count=0u64
+    let signatures:Vec<str>=[]
+    let chosen:Option<KHMethod>=.None
+    for i in owner.site.a..owner.site.b{
+        if i==0u64||ts[i].braces!=1u64||t(ts,i)!=name||t(ts,i+1)!="("||t(ts,i-1)=="."||t(ts,i-1)=="new"{continue}
+        let close=ts[i+1].pair
+        if !ct_in(["{",";","throws"],t(ts,close+1)){continue}
+        // Every same-name declaration must be fully accounted for. A
+        // native/abstract/annotated/throws/varargs/generic unresolved sibling
+        // never disappears from the candidate family just because it is
+        // not the first source declaration.
+        if close<=i+1u64||close+1u64>=owner.site.b||t(ts,close+1)!="{"||ts[close+1].pair>=owner.site.b{return .None}
+        let ret_start=i-1u64
+        while ret_start>=2u64&&t(ts,ret_start-1u64)=="."&&ident(t(ts,ret_start-2u64)){ret_start-=2u64}
+        let ret=compact(ts,ret_start,i)
+        if ret!="void"&&callback_arity_type(ts,ret) is .None{return .None}
+        let start=ret_start
+        while start>owner.site.a&&!ct_in([";","}","{"],t(ts,start-1u64)){start-=1u64}
+        let mods:Vec<str>=[]
+        let visibility=0u64
+        for j in start..ret_start{
+            let tok=t(ts,j)
+            if !ct_in(["private","public","protected","static","final"],tok)||mods.contains(tok){return .None}
+            if ct_in(["private","public","protected"],tok){visibility+=1u64;if visibility>1u64{return .None}}
+            mods.push(tok.clone())
+        }
+        let ranges=split_args(ts,i+2u64,close)
+        if ranges.len()>8u64{return .None}
+        let names:Vec<str>=[];let types:Vec<str>=[];let signature=""
+        for r in ranges{
+            let first=if t(ts,r.a)=="final"{r.a+1u64}else{r.a}
+            if r.b<=first+1u64||!callback_arity_param(t(ts,r.b-1u64)){return .None}
+            let param=t(ts,r.b-1u64)
+            if names.contains(param){return .None}
+            let ty=compact(ts,first,r.b-1u64)
+            // This positive type grammar excludes varargs, brackets, type
+            // parameters, annotations and unresolved sibling signatures.
+            let canonical=callback_arity_type(ts,ty)?
+            signature="$signature;$canonical"
+            names.push(param.clone());types.push(ty)
+        }
+        if signatures.contains(signature){return .None}
+        signatures.push(signature.clone())
+        count+=1u64
+        if count>16u64{return .None}
+        if ranges.len()==takes{
+            if ret!="void"||chosen is .Some(_){return .None}
+            let site=MethodSite{listener:Listener{params:names,a:close+2u64,b:ts[close+1].pair},types,name:name.clone(),private_method:mods.contains("private"),public_method:mods.contains("public"),static_method:mods.contains("static")}
+            chosen=.Some(KHMethod{site,final_:mods.contains("final")})
+        }
+    }
+    if count<2u64{return .None}
+    let method=chosen?
+    .Some(CallbackArityChoice{method,overloaded:true})
+}

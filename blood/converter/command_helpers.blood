@@ -81,7 +81,9 @@ priv fn helper_body_types(ts:Vec<Token>,l:Listener)->bool{
             "StringArgumentType"|"IntegerArgumentType"|"LongArgumentType"|"BoolArgumentType"|"DoubleArgumentType"|"FloatArgumentType"=>"com.mojang.brigadier.arguments.$name",
             _=>continue,
         }
-        if !command_class(ts,name,full,false)||receiver_shadowed(ts,name){return false}
+        if name=="Command"{
+            if !command_success_value(ts,Range{a:i,b:i+3u64}){return false}
+        }else if !command_class(ts,name,full,false)||receiver_shadowed(ts,name){return false}
     }
     true
 }

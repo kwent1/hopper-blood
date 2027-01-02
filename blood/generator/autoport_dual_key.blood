@@ -1,0 +1,75 @@
+namespace generator
+
+priv fn dual_key_label(single:[bool])->str {
+    if single[0] {if single[1] {"strict_fabric_two_registered_keys_single_then_single_literal_chat_v1"}else{"strict_fabric_two_registered_keys_single_then_drain_literal_chat_v1"}}else{if single[1] {"strict_fabric_two_registered_keys_drain_then_single_literal_chat_v1"}else{"strict_fabric_two_registered_keys_drain_then_drain_literal_chat_v1"}}
+}
+priv fn dual_expected_lines(c:DualKeyCert,sunrise:bool=false)->Vec<str> {
+    let out:Vec<str>=["if host.local_player().is_none() {","    return;","}"]
+    for i in 0..2u64 {
+        let key=c.keys[i];let flow=if c.single[i] {"if"}else{"while"}
+        let control=if sunrise {"host.mod_key_mapping(ID, ${toml_str(key.id)}).and_then(|k| k.consume_click(host)).unwrap_or(false)"}else{"host.consume_click(ID, ${toml_str(key.id)})"}
+        out.push("$flow $control {")
+        for m in c.messages[i]{out.push("    let _ = host.chat_line(Text::literal(${toml_str(m)}));")}
+        out.push("}")
+    }
+    out
+}
+priv fn certified_dual_dispatch(c:DualKeyCert,ast:java_coverage.DualKeyFabricCertificate,graph:semantic.SemanticEmit,converted:converter.Converted,target:AutoportTarget)->Vec<str> fails {Invalid} {
+    let total=c.messages[0].len()+c.messages[1].len()+4u64
+    if graph.source_game!=target.game||graph.recognized!=1||graph.emitted!=1||graph.statements!=total||graph.converted!=total||graph.kept!=0||!graph.gaps.is_empty()||!graph.hud_bindings.is_empty()||!graph.variables.is_empty()||!graph.state_variables.is_empty()||!graph.client_prefixes.is_empty()||graph.callback_bindings.len()!=1||graph.key_bindings.len()!=2||graph.keys.len()!=2||graph.key_defaults.keys_cloned().len()!=2||graph.key_ids.keys_cloned().len()!=2||graph.hooks.keys_cloned()!=["client_tick_post"]||graph.sunrise.keys_cloned()!=["client_tick_post"] {fail Invalid{message:"Independent semantic dual-key inventory incomplete"}}
+    if converted.statements!=total||converted.converted!=total||converted.kept!=0||!converted.warnings.is_empty()||!converted.variables.is_empty()||!converted.settings.is_empty()||converted.classes.files.len()!=0||converted.classes.keeps||converted.classes.draws||converted.classes.statements!=0||converted.classes.methods!=0||converted.classes.left!=0||converted.keys.len()!=2||converted.key_ids.keys_cloned().len()!=2||converted.key_defaults.keys_cloned().len()!=2||converted.resource_fragments.len()!=0||converted.hooks.keys_cloned()!=["client_tick_post"] {fail Invalid{message:"Established converter did not fully emit both registered key handlers"}}
+    let callback=graph.callback_bindings[0]
+    if callback.registration.file!=ast.tick_registration.file||callback.registration.node!=ast.tick_registration.node||callback.installer_owner!=c.class_name||callback.installer_name!="onInitializeClient"||callback.callback_file!=c.source_path||callback.callback_method is .Some||callback.callback_owner!=""||callback.callback_name!=""||callback.hook!="client_tick_post"||callback.roles!=["client"] {fail Invalid{message:"Dual-key semantic callback identity differs from source"}}
+    let ids=Set.new<u64>()
+    for i in 0..2u64 {
+        let k=c.keys[i];let a=ast.keys[i];let kb=graph.key_bindings[i]
+        if kb.owner!=c.class_name||kb.field_name!=k.field_name||kb.lang_key!=k.lang_key||kb.id!=k.id||kb.default_key!=k.default_key||kb.sdl_scancode!=k.default_code||kb.category!=k.category||!ids.insert(kb.field_id)||kb.declaration.file!=ast.declarations[i].file||kb.declaration.node!=ast.declarations[i].node||kb.registration.file!=ast.registrations[i].file||kb.registration.node!=ast.registrations[i].node||!graph.keys.contains(k.lang_key)||!converted.keys.contains(k.lang_key)||graph.key_ids.get_cloned(k.lang_key)!=.Some(k.id.clone())||converted.key_ids.get_cloned(k.lang_key)!=.Some(k.id.clone())||graph.key_defaults.get_cloned(k.lang_key)!=.Some(k.default_key.clone())||converted.key_defaults.get_cloned(k.lang_key)!=.Some(k.default_key.clone()) || a.field_name!=kb.field_name {fail Invalid{message:"Dual-key semantic key metadata/registration order differs from independent source"}}
+    }
+    let expected=dual_expected_lines(c);let alternate=dual_expected_lines(c,true)
+    let blocks=graph.hooks.get_cloned("client_tick_post")??[];let sunrise=graph.sunrise.get_cloned("client_tick_post")??[];let lexical=converted.hooks.get_cloned("client_tick_post")??[]
+    if blocks.len()!=1||sunrise.len()!=1||lexical.len()!=1||blocks[0].file!=c.source_path||sunrise[0].file!=c.source_path||lexical[0].file!=c.source_path||blocks[0].lines!=expected||lexical[0].lines!=expected||sunrise[0].lines!=alternate||graph.tick_dispatch.get_cloned("client_tick_post")!=.Some(expected.clone())||graph.sunrise_tick_dispatch.get_cloned("client_tick_post")!=.Some(alternate.clone()) {fail Invalid{message:"Dual-key exact ordered independent click projection differs from source"}}
+    for hook in converted.sunrise.keys_cloned() {
+        let other=converted.sunrise.get_cloned(hook)??[]
+        if hook!="client_tick_post"||other.len()!=1||other[0].file!=c.source_path||!(other[0].lines==expected||other[0].lines==alternate){fail Invalid{message:"Unexpected established converter target-specific dual-key override"}}
+    }
+    if target.target=="sunrise"{sunrise[0].lines.clone()}else{blocks[0].lines.clone()}
+}
+priv fn dual_key_source_rust(target:AutoportTarget,c:DualKeyCert,graph:semantic.SemanticEmit,lines:[str],id:str)->str fails {Invalid} {
+    let code="// Automatically emitted from fully certified Java two registered keys via the local semantic graph.\nuse mod_api::{ClientHost, ClientTickPostEvent, Hooks, KeyRegistration, Registrar, RegistrationContext, Text};\n\npub const ID: &str = ${toml_str(id)};\n\n#[derive(Default)]\nstruct AutoportMod;\n\n#[mod_api::${target.target}_mod]\nimpl Hooks for AutoportMod {\n    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {\n"
+    for k in c.keys {
+        let .Some(key_id)=graph.key_ids.get_cloned(k.lang_key) else{fail Invalid{message:"Missing certified dual-key graph action"}}
+        let .Some(default)=graph.key_defaults.get_cloned(k.lang_key) else{fail Invalid{message:"Missing certified dual-key graph default"}}
+        code.push("        r.register_key_mapping(KeyRegistration::new(${toml_str(key_id)}, ${toml_str(default)}).label(${toml_str(k.lang_key)}).category(\"key.category.minecraft.misc\"));\n")
+    }
+    code.push("    }\n\n    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {\n")
+    for line in lines {code.push("        $line\n")}
+    code.push("    }\n}\n");code
+}
+priv fn prepare_complete_dual_key(target:AutoportTarget,ex:zip.Archive,original:zip.Archive,source:zip.Archive,mut exl:hopper.limits.Limits,mut jl:hopper.limits.Limits,mut sl:hopper.limits.Limits,root:std.json.DocNode,p:CertifiedCodeInputs,c:DualKeyCert,text:str)->AutoportPackage needs {java_ast.ParserC} fails {Invalid,hopper.limits.LimitError,zip.Error,std.Malformed} {
+    let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:c.source_path.clone(),text:text.clone()}]
+    let ast=match java_coverage.certify_fabric_dual_key(files){.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native dual-key AST coverage refused: ${e.message}"}}
+    if ast.class_name!=c.class_name||ast.class_path!=c.class_path||ast.source_path!=c.source_path||ast.keys.len()!=2||ast.single!=c.single||ast.messages!=c.messages||ast.declarations.len()!=2||ast.registrations.len()!=2||ast.coverage.profile!="fabric.dual-key-ordered-guarded-chat.v1"||!ast.coverage.source_complete||ast.coverage.files.len()!=1||ast.coverage.claims.len()!=ast.coverage.files[0].nodes||ast.coverage.files[0].sha256!=std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(text))) {fail Invalid{message:"Independent dual-key AST coverage identity differs"}}
+    for i in 0..2u64 {
+        let a=ast.keys[i];let k=c.keys[i]
+        if a.field_name!=k.field_name||a.lang_key!=k.lang_key||a.default_key!=k.default_key||a.sdl_scancode!=k.default_code||a.category!=k.category||a.key_id!=k.id||ast.declarations[i].file!=0||ast.registrations[i].file!=0 {fail Invalid{message:"Independent dual-key declaration/scancode/order differs"}}
+    }
+    let report=doc_checked(export_member(ex,"report.json",mut exl,4*1024*1024)?,4*1024*1024)?
+    check_autoport_scan(report.root(),target,true)?
+    let class_file="${c.class_path}.class"
+    certify_dual_key_original_class(export_member(original,class_file,mut jl,1_048_576)?,c)?
+    let identity=verify_certified_code_inventory(target,ex,original,source,mut exl,mut jl,mut sl,root,p,c.class_name,[class_file],[c.source_path.clone()])?
+    for k in c.keys {if k.lang_key!="key.${identity.id}.${k.id}"||!valid_id(identity.id) {fail Invalid{message:"Dual-key label owner differs from original mod identity"}}}
+    exl.check()?;jl.check()?;sl.check()?
+    let graph=match semantic.emit_sources_for_game(files,target.game){.Ok(v)=>v.clone(),.Err(e)=>fail Invalid{message:"Native semantic dual-key graph failed: $e"}}
+    let converted=converter.convert([converter.JavaFile{path:c.source_path.clone(),text:text.clone()}])
+    let lines=certified_dual_dispatch(c,ast,graph,converted,target)?
+    let cert=AutoportCertificate{schema:1,target:target.target.clone(),game:target.game.clone(),sdk:target.sdk.clone(),mixins:target.mixins.clone(),original_jar_sha512:p.jar_digest.clone(),source_archive_sha512:p.source_digest.clone(),modrinth_url:p.mod_url.clone(),source_url:p.source_url.clone(),source_files:[c.source_path.clone()],source_class:c.class_name.clone(),certification:dual_key_label(c.single),source_bytecode_verified:true,converter_statements:graph.statements,converter_converted:graph.converted,converter_kept:graph.kept,converter_generic_complete:graph.complete,missing:[],complete:true,sdk_compilation_verified:false}
+    let credits="Certified whole-source Java two registered keys port of ${identity.name} ${identity.version}, ${p.mod_url}. Original MIT notices retained."
+    let manifest=autoport_manifest(target,identity.id,identity.name,identity.version,identity.authors,credits)?
+    let cargo=cargo_toml(identity.id,identity.name,"MIT",target.target,false)?.replace("version = \"0.1.0\"","version = ${toml_str(identity.version)}").replace("publish = false","publish = false\nbuild = false")
+    let provenance="Verified original JAR SHA-512: ${p.jar_digest}\nIndependently supplied source ZIP SHA-512: ${p.source_digest}\nSource URL: ${p.source_url}\nReported tree ref: ${p.ref_name}\nComplete lexical and independent Java AST source coverage; exact two distinct private static-final mapping constructors and original JVM registration order, exact END lambda guard/control and both separate ordered key checks. Independent semantic graph binding identities and original local converter agree on exact target code. Each mapping's own pending click queue is independently consumed per original if or while. The SDK Controls grouping is target-native; stock compilation and gameplay remain separate.\nOriginal Fabric metadata (not loaded by native SDK):\n${std.bytes.to_str(identity.metadata)?}\n"
+    provenance.push(local_analysis_provenance(report.root(),root,p.source_digest)?)
+    let readme="# Certified two-key ordered client tick literal-chat port\n\nWhole source and original JVM certified; ordinary Rust source preserves two distinct registered key identities and ordered independent queues. The raw candidate still requires actual stock SDK check/build/uses evidence before installation. No binary or gameplay claim.\n"
+    let members:Vec<File>=[text_file("${target.target}-mod.toml",manifest),text_file("Cargo.toml",cargo),text_file("src/lib.rs",dual_key_source_rust(target,c,graph,lines,identity.id)?),File{path:"LICENSE",bytes:identity.license.clone()},File{path:"NOTICE-Source-MIT.txt",bytes:identity.source_license.clone()},text_file("NOTICE-Hopper.txt",HOPPER_NOTICE),text_file("NOTICE-Port.txt",provenance),text_file("NOTICE-AUTOPORT.json",std.json.encode(cert)),text_file("README.md",readme)]
+    AutoportPackage{bytes:zip_stored(members)?,certificate:cert}
+}

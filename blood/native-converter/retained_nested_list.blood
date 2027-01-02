@@ -1,5 +1,6 @@
 namespace hopper.native_converter
 
+priv struct PromotedNestedStage{class:u64,module:str,code:str,methods:u64,statements:u64}
 // AST-owned static nested retained classes. Delegate actual method/collection
 // lowering to the existing class writer, require its complete kept output.
 pub fn augment_retained_nested_lists(legacy:converter.Converted,request:converter.ParsedRequest)->converter.Converted needs {java_ast.ParserC}{
@@ -17,9 +18,14 @@ priv fn augment_retained_nested_lists_cached(legacy:converter.Converted,request:
     if candidates.len()==0{return legacy.clone()}
     let out=legacy.clone()
     let admitted:Vec<semantic.NestedListModule>=[]
+    let staged:Vec<PromotedNestedStage>=[];let published:Vec<u64>=[]
     let modules=Set.new<str>()
     for (name,_) in out.classes.files{modules.insert(name.clone())}
+    // Existing private-final modules take precedence over newly promoted
+    // modules when more than one nested class would use the same path.
+    for promoted in [false,true]{
     for c in candidates{
+        if (c.promoted_add is .Some)!=promoted{continue}
         // The actual class emitter checks every method/field. Any remaining
         // declaration, unsupported expression or partial kept state refuses.
         let made=converter.convert_classes([converter.JavaFile{path:c.path.clone(),text:c.source.clone()}])
@@ -29,12 +35,16 @@ priv fn augment_retained_nested_lists_cached(legacy:converter.Converted,request:
         let valid=true
         for m in c.methods{if !code.contains("pub fn ${java_ast.class_variable(m.name)}("){valid=false;break}}
         if !valid{continue}
+        let entry=semantic.NestedListModule{class:c.clone(),module:module.clone()}
+        if promoted&&!promoted_nested_hook_matches(legacy,g,entry){continue}
         modules.insert(module.clone())
-        admitted.push(semantic.NestedListModule{class:c.clone(),module:module.clone()})
-        out.classes.files.push((module.clone(),code.clone()))
-        out.classes.keeps=true
-        out.classes.methods+=made.methods;out.classes.statements+=made.statements
-    }
+        admitted.push(entry)
+        if promoted{staged.push(PromotedNestedStage{class:c.id,module:module.clone(),code:code.clone(),methods:made.methods,statements:made.statements})}
+        else{
+            out.classes.files.push((module.clone(),code.clone()));out.classes.keeps=true
+            out.classes.methods+=made.methods;out.classes.statements+=made.statements
+        }
+    }}
     if admitted.len()==0{return legacy.clone()}
     let proofs=semantic.retained_nested_hooks(g,admitted)
     for p in proofs{
@@ -50,6 +60,8 @@ priv fn augment_retained_nested_lists_cached(legacy:converter.Converted,request:
         let matching=0u64
         for q in proofs{if q.hook==p.hook&&q.file==p.file&&q.before==p.before{matching+=1}}
         if matching!=1{continue}
+        let ready=for id in p.promoted{if !(for item in staged{if item.class==id{break true}}else{false}){break false}}else{true}
+        if !ready{continue}
         if out.sunrise.get_cloned(p.hook) is .Some(sun){
             if sun.len()!=blocks.len()||sun[i].file!=p.file||sun[i].lines!=p.before{continue}
             sun[i].lines=p.lines.clone();out.sunrise.insert(p.hook.clone(),sun)
@@ -57,6 +69,35 @@ priv fn augment_retained_nested_lists_cached(legacy:converter.Converted,request:
         blocks[i].lines=p.lines.clone();out.hooks.insert(p.hook.clone(),blocks)
         out.statements=out.statements-p.old_statements+p.statements
         out.converted+=p.statements
+        // Commit newly projected storage only alongside its exact callback.
+        for item in staged{
+            if !p.promoted.contains(item.class)||published.contains(item.class){continue}
+            out.classes.files.push((item.module.clone(),item.code.clone()));out.classes.keeps=true
+            out.classes.methods+=item.methods;out.classes.statements+=item.statements;published.push(item.class)
+        }
     }
     out
+}
+
+
+// Only stage a nonfinal source-owned class when exactly one complete hook
+// matches this previously inert block, with matching Sunrise projection.
+// The existing private-final class-only path remains untouched.
+priv fn promoted_nested_hook_matches(legacy:converter.Converted,g:semantic.SemanticGraph,entry:semantic.NestedListModule)->bool{
+    let proofs=semantic.retained_nested_hooks(g,[entry.clone()])
+    if proofs.len()!=1u64{return false}
+    let p=proofs[0]
+    let blocks=legacy.hooks.get_cloned(p.hook)??[]
+    let chosen:Option<u64>=.None
+    for i in 0u64..blocks.len(){
+        if blocks[i].file==p.file&&blocks[i].lines==p.before&&direct_inert_block(blocks[i]){
+            if chosen is .Some(_){return false};chosen=.Some(i)
+        }
+    }
+    let .Some(i)=chosen else{return false}
+    if legacy.statements<p.old_statements{return false}
+    if legacy.sunrise.get_cloned(p.hook) is .Some(sun){
+        if sun.len()!=blocks.len()||sun[i].file!=p.file||sun[i].lines!=p.before{return false}
+    }
+    true
 }

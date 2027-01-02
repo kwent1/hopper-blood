@@ -638,3 +638,107 @@ priv fn certify_multi_original_class(data:[u8],c:MultiChatCert) fails {Invalid} 
     }
     if !attrs.contains("BootstrapMethods")||r.at!=r.end {fail Invalid{message:"Missing multiple-END bootstrap or trailing JVM bytes"}}
 }
+
+// Exact two-key class and independent per-mapping control flow. No common
+// click queue, cross-field reference, duplicate or reordered executable effect.
+priv fn bc_dual_initializer(code:[u8],pool:[BCConst],cert:DualKeyCert) fails {Invalid} {
+    let r=BCReader{end:code.len()}
+    for key in cert.keys {
+        bc_key_field_op(mut r,code,pool,0xb2,cert.class_path,key)?
+        bc_member_op(mut r,code,pool,0xb8,10,"net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper","registerKeyMapping","(Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;")?
+        r.op(code,0x57)?
+    }
+    bc_member_op(mut r,code,pool,0xb2,9,"net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents","END_CLIENT_TICK","Lnet/fabricmc/fabric/api/event/Event;")?
+    r.op(code,0xba)?;let dyn=bc_get(pool,r.u2(code)?,18)?
+    if dyn.a!=0||!bc_name_desc(pool,dyn.b,"onEndTick","()Lnet/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick;")?||r.u2(code)?!=0 {fail Invalid{message:"Unexpected dual-key callback bootstrap"}}
+    bc_member_op(mut r,code,pool,0xb6,10,"net/fabricmc/fabric/api/event/Event","register","(Ljava/lang/Object;)V")?
+    r.op(code,0xb1)?;if r.at!=r.end{fail Invalid{message:"Extra dual-key initializer work"}}
+}
+priv fn bc_dual_class_init(code:[u8],pool:[BCConst],cert:DualKeyCert) fails {Invalid} {
+    let r=BCReader{end:code.len()}
+    for key in cert.keys {
+        bc_key_construct(mut r,code,pool,key)?
+        bc_key_field_op(mut r,code,pool,0xb3,cert.class_path,key)?
+    }
+    r.op(code,0xb1)?;if r.at!=r.end{fail Invalid{message:"Extra dual-key static initializer work"}}
+}
+priv fn bc_dual_key_frames(table:[u8],expected:[u64]) fails {Invalid} {
+    let r=BCReader{end:table.len()}
+    if r.u2(table)?!=3||expected.len()!=3 {fail Invalid{message:"Unexpected dual-key verifier frame count"}}
+    let prior=0u64
+    for i in 0..3u64{
+        let typ=r.u1(table)?;let delta=if typ<=63 {typ}else if typ==251 {r.u2(table)?}else{fail Invalid{message:"Unexpected dual-key verifier frame type"}}
+        let actual=if i==0 {delta}else{prior+delta+1u64}
+        if actual!=expected[i] {fail Invalid{message:"Unexpected dual-key verifier frame offset"}}
+        prior=actual
+    }
+    if r.at!=r.end {fail Invalid{message:"Trailing dual-key verifier metadata"}}
+}
+priv fn bc_dual_lambda(pool:[BCConst],method:BCMethodData,cert:DualKeyCert) fails {Invalid} {
+    let code=method.code.clone();let r=BCReader{end:code.len()}
+    bc_player(mut r,code,pool)?;r.op(code,0xc7)?;if r.u2(code)?!=4{fail Invalid{message:"Unexpected dual-key null guard jump"}}
+    r.op(code,0xb1)?
+    let frames:Vec<u64>=[r.at]
+    for i in 0..2u64 {
+        let start=r.at;let key=cert.keys[i]
+        bc_key_field_op(mut r,code,pool,0xb2,cert.class_path,key)?
+        bc_member_op(mut r,code,pool,0xb6,10,"net/minecraft/client/KeyMapping","consumeClick","()Z")?
+        let branch=r.at;r.op(code,0x99)?;let exit=r.u2(code)?
+        if exit>=32768 {fail Invalid{message:"Dual-key conditional must jump forward"}}
+        for message in cert.messages[i] {
+            bc_player(mut r,code,pool)?
+            bc_string(mut r,code,pool,message)?
+            bc_member_op(mut r,code,pool,0xb8,11,"net/minecraft/network/chat/Component","literal","(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;")?
+            bc_member_op(mut r,code,pool,0xb6,10,"net/minecraft/client/player/LocalPlayer","sendSystemMessage","(Lnet/minecraft/network/chat/Component;)V")?
+        }
+        if !cert.single[i]{
+            let back=r.at;r.op(code,0xa7)?
+            if back<=start||back-start>=32768||r.u2(code)?!=65536u64-(back-start){fail Invalid{message:"Dual-key drain back edge differs from its own key"}}
+        }
+        if branch+exit!=r.at{fail Invalid{message:"Dual-key conditional must exit to its next ordered group"}}
+        frames.push(r.at)
+    }
+    r.op(code,0xb1)?;if r.at!=r.end{fail Invalid{message:"Extra original dual-key executable work"}}
+    let .Some(table)=method.stackmap else {fail Invalid{message:"Missing dual-key verifier frames"}}
+    bc_dual_key_frames(table,frames)?
+}
+priv fn certify_dual_key_original_class(data:[u8],cert:DualKeyCert) fails {Invalid} {
+    if data.len()<10||data.len()>1_048_576||cert.keys.len()!=2||cert.single.len()!=2||cert.messages.len()!=2{fail Invalid{message:"Invalid dual-key class/profile budget"}}
+    bc_check_class_layout(data,cert.class_path,4)?
+    let r=BCReader{end:data.len()}
+    if r.u4(data)?!=0xcafebabeu64||r.u2(data)?!=0{fail Invalid{message:"Invalid dual-key class header"}}
+    let major=r.u2(data)?;if major<65||major>69{fail Invalid{message:"Dual-key profile requires Java21 through Java25"}}
+    let pool=bc_pool(mut r,data)?
+    if r.u2(data)?!=0x0031||bc_class(pool,r.u2(data)?)?!=cert.class_path||bc_class(pool,r.u2(data)?)?!="java/lang/Object"||r.u2(data)?!=1||bc_class(pool,r.u2(data)?)?!="net/fabricmc/api/ClientModInitializer"||r.u2(data)?!=2{fail Invalid{message:"Unexpected dual-key original class/field inventory"}}
+    for key in cert.keys {
+        if r.u2(data)?!=0x001a||bc_utf(pool,r.u2(data)?)?!=key.field_name||bc_utf(pool,r.u2(data)?)?!="Lnet/minecraft/client/KeyMapping;"||r.u2(data)?!=0{fail Invalid{message:"Unexpected dual-key field order/modifiers/identity"}}
+    }
+    if r.u2(data)?!=4{fail Invalid{message:"Unexpected dual-key executable method count"}}
+    let seen=Set.new<str>()
+    for _ in 0..4u64{
+        let flags=r.u2(data)?;let name=bc_utf(pool,r.u2(data)?)?;let desc=bc_utf(pool,r.u2(data)?)?
+        if !seen.insert(name.clone()){fail Invalid{message:"Duplicate dual-key executable method"}}
+        if name=="<init>"&&flags==1&&desc=="()V"{bc_constructor(bc_method_code(data,pool,mut r,1,1,0)?,pool)?}
+        else if name=="onInitializeClient"&&flags==1&&desc=="()V"{bc_dual_initializer(bc_method_code(data,pool,mut r,2,1,0)?,pool,cert)?}
+        else if name=="lambda$$onInitializeClient$$0"&&flags==0x100a&&desc=="(Lnet/minecraft/client/Minecraft;)V"{bc_dual_lambda(pool,bc_read_method(data,pool,mut r,2,1)?,cert)?}
+        else if name=="<clinit>"&&flags==0x0008&&desc=="()V"{bc_dual_class_init(bc_method_code(data,pool,mut r,6,0,0)?,pool,cert)?}
+        else{fail Invalid{message:"Unaccounted dual-key executable method $name"}}
+    }
+    let count=r.u2(data)?;if count==0||count>3{fail Invalid{message:"Unexpected dual-key class metadata"}}
+    let attrs=Set.new<str>()
+    for _ in 0..count{
+        let name=bc_utf(pool,r.u2(data)?)?;let length=r.u4(data)?;let start=r.span(length)?;let a=BCReader{at:start,end:start+length}
+        if !attrs.insert(name.clone()){fail Invalid{message:"Duplicate dual-key class attribute"}}
+        if name=="BootstrapMethods"{bc_bootstrap(data,pool,mut a,cert.class_path)?}
+        else if name=="SourceFile"{let parts=cert.class_path.split("/");if bc_utf(pool,a.u2(data)?)?!="${parts[parts.len()-1]}.java"||a.at!=a.end{fail Invalid{message:"Dual-key source file identity mismatch"}}}
+        else if name=="InnerClasses" {
+            let n=a.u2(data)?;if n==0||n>4||length!=2+8*n{fail Invalid{message:"Invalid dual-key inner classes"}}
+            let inner_seen=Set.new<str>()
+            for _ in 0..n{
+                let inner=bc_class(pool,a.u2(data)?)?;let outer=bc_class(pool,a.u2(data)?)?;let short=bc_utf(pool,a.u2(data)?)?;let _=a.u2(data)?
+                if !inner_seen.insert(inner.clone())||!(inner=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents$$EndTick"&&outer=="net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientTickEvents"&&short=="EndTick"||inner=="java/lang/invoke/MethodHandles$$Lookup"&&outer=="java/lang/invoke/MethodHandles"&&short=="Lookup"||inner=="com/mojang/blaze3d/platform/InputConstants$$Type"&&outer=="com/mojang/blaze3d/platform/InputConstants"&&short=="Type"||inner=="net/minecraft/client/KeyMapping$$Category"&&outer=="net/minecraft/client/KeyMapping"&&short=="Category"){fail Invalid{message:"Unaccounted dual-key inner class"}}
+            }
+        }else{fail Invalid{message:"Unaccounted dual-key class metadata"}}
+    }
+    if !attrs.contains("BootstrapMethods")||r.at!=r.end{fail Invalid{message:"Missing dual-key bootstrap or trailing class bytes"}}
+}

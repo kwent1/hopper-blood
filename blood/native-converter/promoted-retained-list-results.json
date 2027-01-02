@@ -1,0 +1,1778 @@
+{
+  "cases": 51,
+  "positive": 6,
+  "unchanged_prior": 21,
+  "unchanged_guards": 24,
+  "default_cli_replays": 51,
+  "ticks_per_positive": 257,
+  "captures": {
+    "220": {
+      "raw_sha256": "108a41d2249c660f1a475aedc5ecf07633b79c6fc000db81fa150b5c78efa6ce",
+      "proper_sha256": "cd20bd8a59abd0511f1ce7509ccaebd57972f915c9037b19e8bf565ce362f639",
+      "genuine_imports_added": [
+        "java.util.List",
+        "java.util.ArrayList",
+        "net.minecraft.network.chat.Component",
+        "net.minecraft.client.KeyMapping",
+        "org.lwjgl.glfw.GLFW",
+        "net.fabricmc.api.ClientModInitializer"
+      ]
+    },
+    "221": {
+      "raw_sha256": "b0652b37d1d339b42fb6e557d57c241b8b157618142b5d8726e0315e89ba30c7",
+      "proper_sha256": "af81f95c4992ff529cef25a5b772a032f63563c3d32824fa707dd81dc09eb34f",
+      "genuine_imports_added": [
+        "java.util.List",
+        "java.util.ArrayList",
+        "net.minecraft.client.KeyMapping",
+        "org.lwjgl.glfw.GLFW",
+        "net.fabricmc.api.ClientModInitializer"
+      ]
+    },
+    "222": {
+      "raw_sha256": "6246f13a9cd993f456f083ebb72a0073dc06632139efd3983cb579b260392d93",
+      "proper_sha256": "9a4d456d3dd81655085850221bece0558204f3d532a90cd613a175b8c7fb1b66",
+      "genuine_imports_added": [
+        "java.util.List",
+        "java.util.ArrayList",
+        "net.minecraft.client.KeyMapping",
+        "org.lwjgl.glfw.GLFW",
+        "net.fabricmc.api.ClientModInitializer"
+      ]
+    },
+    "223": {
+      "raw_sha256": "3544cdd6fa9c86aa99efda1ad8a73fb5e6b95263cb98c5fe1b2010937af56fef",
+      "proper_sha256": "489e70fcfc3386a58f5c6f6b5ded37ef45465d25e1a3049da7fe3bd856fd0239",
+      "genuine_imports_added": [
+        "java.util.List",
+        "java.util.ArrayList",
+        "net.minecraft.client.KeyMapping",
+        "org.lwjgl.glfw.GLFW",
+        "net.fabricmc.api.ClientModInitializer"
+      ]
+    }
+  },
+  "kept_source_sha256": "fa6f92d022b5c885ba4a40697f6905361328c934ec6b8b1b8464690aff1ee8c7",
+  "sdk": {
+    "horizon": {
+      "cases": 6,
+      "actual_sdk_host_typecheck": "passed",
+      "sdk_linked_runtime": "not-run",
+      "host_source_sha256": "a47fa7bcfc8e06dc5e1964be3c95541f5d31c3dd8b6e2c872c71e0e60ac3997b",
+      "sdk_manifest_sha256": "431f5da622332e2c85e92b2c5f84403da13fe3281891d066adc88cfb389b400d"
+    },
+    "sunrise": {
+      "cases": 6,
+      "actual_sdk_host_typecheck": "passed",
+      "sdk_linked_runtime": "not-run",
+      "host_source_sha256": "a47fa7bcfc8e06dc5e1964be3c95541f5d31c3dd8b6e2c872c71e0e60ac3997b",
+      "sdk_manifest_sha256": "5f3d1d83c7def75c93b0ca4b77f58e46506fe066514d288c7762ea32e0327c59"
+    }
+  },
+  "binary_sha256": {
+    "baseline": "2afe0799672a156d20fefa9034267c39b7ec076ed13ab1e2e5a58ac4265830a3",
+    "baseline_backend": "a789ef75733d845243d35f7d9861d4f781669f2e5206194464c17b89c43e908b",
+    "backend": "f3a279ac2f0f0bedfa7e8045e741ffc3886fbedda56cd92c9514038d21eba5c8",
+    "reference": "6722de96b24568c3d0709608435b9d4792c3a55eb05ed0711add8d0c0bec6cb4",
+    "oracle": "716b6beb5ddc68560991183f778acf358226890771b33fb5eb7c54692962b8f9",
+    "front": "ad2cee05262cc71d5bb8598e0ae4be99d860ffb68735d3bd9d389af87fc3ebb7"
+  },
+  "rows": [
+    {
+      "case": "renamed-class-field-method-identities",
+      "mode": "positive",
+      "original_capture_row": null,
+      "source_sha256": "1322f7919dbc3c56e3558ad52a2fcc04edde789f58d59c1703a0c9d10ff5b46b",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|0|1|a|1|a",
+        "1|false|0|2|a|1|a",
+        "2|false|0|3|a|1|a"
+      ],
+      "jvm_tail": [
+        "253|false|0|254|a|1|a",
+        "254|false|0|255|a|1|a",
+        "255|false|0|256|a|1|a",
+        "256|false|0|257|a|1|a"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "hooks-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931"
+      },
+      "original_recording_runs": {}
+    },
+    {
+      "case": "nonempty-dominates-repeat-add-read",
+      "mode": "positive",
+      "original_capture_row": null,
+      "source_sha256": "3d356ca7c001afb0399ddc9a3e0c704b85ca9ed1381101abc4f6b96f5d95cc8d",
+      "baseline": [
+        0,
+        4
+      ],
+      "native": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "66bca4571e263aa4fc1d91ad7e7e5f43f5916e555532a7af18af8efe1d3c08c1",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|0|2|a|1|a",
+        "1|false|0|4|a|1|a",
+        "2|false|0|6|a|1|a"
+      ],
+      "jvm_tail": [
+        "253|false|0|508|a|1|a",
+        "254|false|0|510|a|1|a",
+        "255|false|0|512|a|1|a",
+        "256|false|0|514|a|1|a"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "66bca4571e263aa4fc1d91ad7e7e5f43f5916e555532a7af18af8efe1d3c08c1",
+        "hooks-True": "66bca4571e263aa4fc1d91ad7e7e5f43f5916e555532a7af18af8efe1d3c08c1",
+        "sunrise-False": "66bca4571e263aa4fc1d91ad7e7e5f43f5916e555532a7af18af8efe1d3c08c1",
+        "sunrise-True": "66bca4571e263aa4fc1d91ad7e7e5f43f5916e555532a7af18af8efe1d3c08c1"
+      },
+      "original_recording_runs": {}
+    },
+    {
+      "case": "empty-string-pause-short-circuit",
+      "mode": "positive",
+      "original_capture_row": null,
+      "source_sha256": "fd15a925aa34b2a407be531ad3d7792e0ab206eb3d12b0eebbfae3a07b28eb82",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "b00c5d10bbbaa0293c616b668563031bfc5310f1c4fea7f92656727e5eba9b9a",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|1|1||0|",
+        "1|false|1|2||0|",
+        "2|false|1|3||0|"
+      ],
+      "jvm_tail": [
+        "253|false|1|254||0|",
+        "254|false|1|255||0|",
+        "255|false|1|256||0|",
+        "256|false|1|257||0|"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "b00c5d10bbbaa0293c616b668563031bfc5310f1c4fea7f92656727e5eba9b9a",
+        "hooks-True": "b00c5d10bbbaa0293c616b668563031bfc5310f1c4fea7f92656727e5eba9b9a",
+        "sunrise-False": "b00c5d10bbbaa0293c616b668563031bfc5310f1c4fea7f92656727e5eba9b9a",
+        "sunrise-True": "b00c5d10bbbaa0293c616b668563031bfc5310f1c4fea7f92656727e5eba9b9a"
+      },
+      "original_recording_runs": {}
+    },
+    {
+      "case": "second-literal-ordered-last",
+      "mode": "positive",
+      "original_capture_row": null,
+      "source_sha256": "0f769d6b728ced3e20c29f3771c764f6fbb99ddffa4009629b40b94afa9878a1",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "4e0475f78a81eee93995d55ec4beea20df726aca9f40cf6225a7455f2d4fbd31",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|0|2|z|1|z",
+        "1|false|0|4|z|1|z",
+        "2|false|0|6|z|1|z"
+      ],
+      "jvm_tail": [
+        "253|false|0|508|z|1|z",
+        "254|false|0|510|z|1|z",
+        "255|false|0|512|z|1|z",
+        "256|false|0|514|z|1|z"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "4e0475f78a81eee93995d55ec4beea20df726aca9f40cf6225a7455f2d4fbd31",
+        "hooks-True": "4e0475f78a81eee93995d55ec4beea20df726aca9f40cf6225a7455f2d4fbd31",
+        "sunrise-False": "4e0475f78a81eee93995d55ec4beea20df726aca9f40cf6225a7455f2d4fbd31",
+        "sunrise-True": "4e0475f78a81eee93995d55ec4beea20df726aca9f40cf6225a7455f2d4fbd31"
+      },
+      "original_recording_runs": {}
+    },
+    {
+      "case": "read-before-add",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "531b531917cfaa8bfabcd532881f44a7c1e9597838c9c25fb200e64ee7a8ee3d",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "null-add",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "9fdd894ad47bdd2c3c0b3c2b3098b720d69cdb7d4b0b5c1d4cc1b7d9f3fd515d",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "reference-rebind",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "0e0c9c7f737fdc0b641f66e673634c87caebf053c67b146b0e75f8e2682e9248",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "reference-alias",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "b29ca2fc4793ea6ddb4d4bff4252f18669295b6a8bedfea477ae896dff870391",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "null-insertion",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "aee08f8b9d49831961a0e4a6668c57c46e480e8f9fdbd723b3699d709329fffe",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "index-not-last",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "c00145350945d13f46b65c6587fe8d6078039960a70e0f3daa866f97cd23488e",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "external-caller",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "016280895756873318592c12537bc9287131f7d911ba35a4f2c909638ce1d08a",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "outer-field-escape",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "c1f0e238f7792499685f21f9af99ab104b92b6383b4ab58c764e85c24c5bf8fe",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [],
+      "original_cli_exact": true,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "reflective-field",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "4aa58e1802557121acc5bf40ba0ba56d75b071ce24bc226b5530ff227d3ae40f",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "reflective-string",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "b2d82958797f60af19493d7c4c76598c00627fc2179ce3cf164969559cda6dc3",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "new-owner",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "481051e9583020ace381dda33d2e978b29a91827d5b8f9e4a6277ce023cab96f",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "method-reference",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "2a946e64e66a8b6634c9940c79929ecc6337308c8bfbceb64dc800f42cd09b17",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "second-tick-owner",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "c18b29a2c6eabb6db34c5493d507ec9703b0d869c6861a98f5a27025f932f3b3",
+      "baseline": [
+        0,
+        5
+      ],
+      "native": [
+        0,
+        5
+      ],
+      "rust": [
+        5,
+        5
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "public-field",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "028a14e71fbd943f23919253774f9886be650b486313f541d932e9f4766e7636",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "volatile-field",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "b10e103856abc986fb6bcde2161d52d08cee29e04a97739a149cce1b7b8b8362",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "wrong-collection-import",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "fb7d5903793eb26fbde0af0cba5301560a471c4be4c49f8416afc55728094f61",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "extra-clear-method",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "fb972bde47652d3314d7dc2e7774d14e7c18da528056bf81f848f82eb3d960e5",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        0,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "alias-callback-value",
+      "mode": "refuse",
+      "original_capture_row": null,
+      "source_sha256": "610444e4b1c9b0ee192be3b1d20ad83f3a0cc895851b2c58391f0283875d273f",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        1,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-220-raw",
+      "mode": "refuse",
+      "original_capture_row": 220,
+      "source_sha256": "108a41d2249c660f1a475aedc5ecf07633b79c6fc000db81fa150b5c78efa6ce",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-220-proper",
+      "mode": "positive",
+      "original_capture_row": 220,
+      "source_sha256": "cd20bd8a59abd0511f1ce7509ccaebd57972f915c9037b19e8bf565ce362f639",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|0|1|a|1|a",
+        "1|false|0|2|a|1|a",
+        "2|false|0|3|a|1|a"
+      ],
+      "jvm_tail": [
+        "253|false|0|254|a|1|a",
+        "254|false|0|255|a|1|a",
+        "255|false|0|256|a|1|a",
+        "256|false|0|257|a|1|a"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "hooks-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931"
+      },
+      "original_recording_runs": {
+        "hooks-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "hooks-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-False": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931",
+        "sunrise-True": "7ee4aae9a4c615c40cc4080a47eb04042258a5d18ce1ba4c56dacd328b5ae931"
+      }
+    },
+    {
+      "case": "original-221-raw",
+      "mode": "refuse",
+      "original_capture_row": 221,
+      "source_sha256": "b0652b37d1d339b42fb6e557d57c241b8b157618142b5d8726e0315e89ba30c7",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-221-proper",
+      "mode": "positive",
+      "original_capture_row": 221,
+      "source_sha256": "af81f95c4992ff529cef25a5b772a032f63563c3d32824fa707dd81dc09eb34f",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": false,
+      "core_exact": false,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+      "jvm_observations": 258,
+      "jvm_head": [
+        "-1|false|0|0|<none>|0|",
+        "0|true|0|1|a|0|",
+        "1|false|0|2|a|0|",
+        "2|false|0|3|a|0|"
+      ],
+      "jvm_tail": [
+        "253|false|0|254|a|0|",
+        "254|false|0|255|a|0|",
+        "255|false|0|256|a|0|",
+        "256|false|0|257|a|0|"
+      ],
+      "native_recording_runs": {
+        "hooks-False": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "hooks-True": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "sunrise-False": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "sunrise-True": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9"
+      },
+      "original_recording_runs": {
+        "hooks-False": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "hooks-True": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "sunrise-False": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9",
+        "sunrise-True": "59a02908c23ca5d7c942db8e5a23122965e54dbc41f09e143357f092a75b37a9"
+      }
+    },
+    {
+      "case": "original-222-raw",
+      "mode": "refuse",
+      "original_capture_row": 222,
+      "source_sha256": "6246f13a9cd993f456f083ebb72a0073dc06632139efd3983cb579b260392d93",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-222-proper",
+      "mode": "refuse",
+      "original_capture_row": 222,
+      "source_sha256": "9a4d456d3dd81655085850221bece0558204f3d532a90cd613a175b8c7fb1b66",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-223-raw",
+      "mode": "refuse",
+      "original_capture_row": 223,
+      "source_sha256": "3544cdd6fa9c86aa99efda1ad8a73fb5e6b95263cb98c5fe1b2010937af56fef",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "original-223-proper",
+      "mode": "refuse",
+      "original_capture_row": 223,
+      "source_sha256": "489e70fcfc3386a58f5c6f6b5ded37ef45465d25e1a3049da7fe3bd856fd0239",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-mixed_retained_end_tick",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "b5689ee46ddfba5653f969c4c6d1b59c49ede9d11ff395942fb5c6b2a8742202",
+      "baseline": [
+        6,
+        6
+      ],
+      "native": [
+        6,
+        6
+      ],
+      "rust": [
+        6,
+        6
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-nullable_bool_const_array_start_tick",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "54e94e9c58063b63e6103dc3ad2b4b66090dea6270adde7ba2f748e5f03efb04",
+      "baseline": [
+        4,
+        4
+      ],
+      "native": [
+        4,
+        4
+      ],
+      "rust": [
+        4,
+        4
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-nested_static_arguments_order",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "867ad39f5eeb340ff0740f4d3104f7ee240c617bfd26fa2b5ce4bfd274a2db68",
+      "baseline": [
+        5,
+        5
+      ],
+      "native": [
+        5,
+        5
+      ],
+      "rust": [
+        5,
+        5
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-direct_outer_field",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "82c29bec42fd7b32a3cdaa4c5dbc8cac7512217858de813db958565c66aecf29",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        4,
+        8
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-unknown_callback",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "9c5633b9f096d87efe45372f45430e6e13ae8266f90447fe5ac8f7fe8024f42f",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        3,
+        8
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-instance_qualified_static",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "cb3b02fb495e9fc75e5281b722e8bded8d589d0b420bc9a9e1f9013a40dd2659",
+      "baseline": [
+        0,
+        2
+      ],
+      "native": [
+        0,
+        2
+      ],
+      "rust": [
+        0,
+        2
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-list_alias",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "e6a9451c5585fb89de6e12dcc04c17ae28933384697ade13098cf6c77596e078",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-external_escape",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "c7d765a5fe09bf64eefb87235ea389ad0108bf4ff620c602a2ccd82db4d70502",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-uncertain_array_index",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "8cdbfc51ca715e5da46f55f8e9ca94ffd6fe61ac1297eee636bb8c2c296c8359",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-unproved_local_array",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "a00855a5b2478cdeddbb448e01a57c6fe244422e7d0e2b6489261a8157344aef",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "classes",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-string_reference_identity",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "10d62be230314446b416aa6cdda5d599e87710e0640f1b65e875743dd3e921a0",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-wrong_generic_constructor",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "11164f2f90d825e8118974b0c2fbea2bc425de509813a9fcc79f4d4f9e9d5500",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-outer_initializer",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "50952ef5dc87099070a88e81b91ad70da1a0912e903c9db81d3b2fa8480529a4",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-outer_static_initializer",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "4bce5a2884a109f980fa52293e007a980b97418b3c5b7f3fb8ebb2f7667c651e",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-alternate_method",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "92814fc1072438c9d6baba2dea95a30874662853903cf6c19d43c59cb015b005",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-pre_registration_state_write",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "c15e1f5ca42c2a32755080078fe4188c87327773e9c116bae06c5932eeae73c4",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        0,
+        1
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-unresolved_imports",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "963513352d3a79f277fd8662ebc7f270cbc3df7c072f261a3414e264c4d2695a",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-unchecked_division",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "2e1bd2a19f2e11cc9764923de78793c043fbf78f7ba9dc0b13a87ef7cccdabef",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-nested-synchronized_method",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "01acd896f37af1cbbd1237a9a5f407bcef667241dbeca9e451aae250316bb0cc",
+      "baseline": [
+        0,
+        1
+      ],
+      "native": [
+        0,
+        1
+      ],
+      "rust": [
+        3,
+        7
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "variables",
+        "converted",
+        "statements"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-private-final",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "eba903e46e58ed07c0665441a42673b439112f0c7342512bd7f36e50c58decf4",
+      "baseline": [
+        3,
+        3
+      ],
+      "native": [
+        3,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "classes"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    },
+    {
+      "case": "prior-static-final-no-chat-import",
+      "mode": "prior",
+      "original_capture_row": null,
+      "source_sha256": "120eeb6362157c249319673dd18b15ac1a804f6106b746a972acd2f042f70f8e",
+      "baseline": [
+        0,
+        3
+      ],
+      "native": [
+        0,
+        3
+      ],
+      "rust": [
+        3,
+        3
+      ],
+      "baseline_exact": true,
+      "core_exact": true,
+      "original_core_differences": [
+        "hooks",
+        "classes",
+        "converted"
+      ],
+      "original_cli_exact": false,
+      "jvm_trace_sha256": null,
+      "jvm_observations": 0,
+      "jvm_head": [],
+      "jvm_tail": [],
+      "native_recording_runs": {},
+      "original_recording_runs": {}
+    }
+  ]
+}

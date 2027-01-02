@@ -1,0 +1,26 @@
+namespace generator
+priv fn dual_key_fixture_text()->str {
+    "package demo; import net.fabricmc.api.ClientModInitializer; import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents; import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; import net.minecraft.client.KeyMapping; import com.mojang.blaze3d.platform.InputConstants; import net.minecraft.network.chat.Component; public final class Main implements ClientModInitializer { private static final KeyMapping FIRST=new KeyMapping(\"key.demo.first\",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,KeyMapping.Category.MISC); private static final KeyMapping SECOND=new KeyMapping(\"key.demo.second\",InputConstants.Type.KEYBOARD,InputConstants.KEY_Z,KeyMapping.Category.MISC); @Override public void onInitializeClient(){ KeyMappingHelper.registerKeyMapping(FIRST); KeyMappingHelper.registerKeyMapping(SECOND); ClientTickEvents.END_CLIENT_TICK.register(client->{ if(client.player==null)return; while(FIRST.consumeClick()){client.player.sendSystemMessage(Component.literal(\"first\"));} if(SECOND.consumeClick()){client.player.sendSystemMessage(Component.literal(\"second\"));} }); } }"
+}
+test "dual-key lexical AST semantic and established converter agree on ordered independent handlers" {
+    provide {java_ast.ParserC} {
+        let text=dual_key_fixture_text();let path="src/main/java/demo/Main.java";let c=certify_dual_key_source(path,text)?
+        assert c.single==[false,true]&&c.messages==[["first"],["second"]]&&c.keys[0].default_code==18&&c.keys[1].default_code==29
+        let files:Vec<java_ast.SourceFile>=[java_ast.SourceFile{path:path.clone(),text:text.clone()}]
+        let .Ok(ast)=java_coverage.certify_fabric_dual_key(files) else{assert false;return}
+        let .Ok(graph)=semantic.emit_sources_for_game(files,"26.4.1") else{assert false;return}
+        let old=converter.convert([converter.JavaFile{path:path.clone(),text:text.clone()}])
+        let body=certified_dual_dispatch(c,ast,graph,old,autoport_target("horizon")?)?
+        assert body==dual_expected_lines(c)
+        assert dual_key_label(c.single)=="strict_fabric_two_registered_keys_drain_then_single_literal_chat_v1"
+        assert (try certify_dual_key_source(path,text.replace("KEY_Z","KEY_O"))) is .Err
+        assert (try certify_dual_key_source(path,text.replace("registerKeyMapping(SECOND)","registerKeyMapping(FIRST)"))) is .Err
+        assert (try certify_dual_key_source(path,text.replace("if(SECOND.consumeClick())","if(FIRST.consumeClick())"))) is .Err
+        assert (try certify_java_source(path,text)) is .Err
+    }
+}
+test "dual-key verifier three exact frame deltas and extended forms" {
+    bc_dual_key_frames([0u8,3u8,8u8,23u8,20u8],[8u64,32u64,53u64])?
+    bc_dual_key_frames([0u8,3u8,8u8,251u8,0u8,70u8,20u8],[8u64,79u64,100u64])?
+    assert (try bc_dual_key_frames([0u8,3u8,8u8,22u8,20u8],[8u64,32u64,53u64])) is .Err
+}

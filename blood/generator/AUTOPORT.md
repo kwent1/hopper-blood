@@ -172,3 +172,5 @@ common official Fabric pattern storing the returned registered mapping into
 one private static field before callback installation. Distinct drain and
 single-click cases use independent exact source/JVM/field-use verification,
 and matching target native key registration/consumption stock grammar.
+
+- [Certified two independently registered key handlers with ordered drain/single-click modes](AUTOPORT-DUAL-KEY.md).

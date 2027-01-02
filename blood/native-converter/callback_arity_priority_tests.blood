@@ -1,0 +1,47 @@
+namespace hopper.native_converter
+
+// Lexical arity lowering must not change previously complete AST-owned
+// output. Existing graph authority and helper block compatibility remain
+// required before the newly marked fallback may be replaced.
+test "Native callback arity fallback preserves complete prior AST graph report"{
+    provide {java_ast.ParserC}{
+        let files:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:"package demo;import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;class Main{void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{greet(client);});}private void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"one\"));}private void greet(Minecraft mc,int n){mc.player.sendSystemMessage(Component.literal(\"int\"));}private void greet(Minecraft mc,String n){mc.player.sendSystemMessage(Component.literal(\"str\"));}}"}]
+        let pure=converter.convert(files)
+        let before=pure.hooks.get_cloned("client_tick_post")??[]
+        assert pure.converted==2&&before.len()==1&&arity_fallback_block(before[0])
+        let .Some(native)=convert_native_request(std.bytes.of_str(std.json.encode(files))) else{assert false;return}
+        let hooks=native.hooks.get_cloned("client_tick_post")??[]
+        assert native.converted==2&&hooks.len()==1
+        let cache=NativeSourceCache{}
+        assert ensure_native_graph(mut cache,files)
+        let .Some(g)=cache.graph else{assert false;return}
+        let graph=semantic.emit_graph_for_game(g,"")
+        assert graph.recognized==graph.emitted
+        assert graph.gaps.len()==0
+        assert !has_owned(graph)
+        assert arity_whole_fallback_block(before[0])
+        let adjusted=augment_direct_java_graph(pure,graph)
+        let got=(adjusted.hooks.get_cloned("client_tick_post")??[])[0].lines
+        let expected:Vec<str>=["// greet(client):","{","    let _ = host.chat_line(Text::literal(\"one\"));","}"]
+        assert std.json.encode(got)==std.json.encode(expected)
+        assert std.json.encode(hooks[0].lines)==std.json.encode(got)
+        assert !arity_fallback_block(hooks[0])
+    }
+}
+test "Native callback arity fallback stays when existing key authority excludes AST graph"{
+    provide {java_ast.ParserC}{
+        let files:Vec<converter.JavaFile>=[converter.JavaFile{path:"Main.java",text:"package demo;import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.Minecraft;import net.minecraft.network.chat.Component;import net.minecraft.client.KeyMapping;import org.lwjgl.glfw.GLFW;class Main{static final KeyMapping KEY=new KeyMapping(\"key.demo.go\",GLFW.GLFW_KEY_G,\"demo\");void init(){ClientTickEvents.END_CLIENT_TICK.register(client->{greet(client);});}void greet(Minecraft mc){mc.player.sendSystemMessage(Component.literal(\"Hi\"));}void greet(Minecraft mc,int n){}}"}]
+        let .Some(native)=convert_native_request(std.bytes.of_str(std.json.encode(files))) else{assert false;return}
+        let hooks=native.hooks.get_cloned("client_tick_post")??[]
+        assert native.converted==2&&hooks.len()==1&&arity_fallback_block(hooks[0])
+        assert native.key_ids.get_cloned("key.demo.go")==.Some("go")
+    }
+}
+
+test "Native callback arity marker never authorizes replacing mixed prior executable direct code"{
+    let block=converter.Block{file:"Main.java",lines:["let _ = host.chat_line(Text::literal(\"independent\"));","// greet(client):","'hopper_helper_arity_70: {","    let _ = host.chat_line(Text::literal(\"one\"));","}"]}
+    assert arity_fallback_block(block)&&!arity_whole_fallback_block(block)&&!direct_inert_block(block)
+    let before:Vec<converter.Block>=[block]
+    let after:Vec<semantic.HookBlock>=[semantic.HookBlock{file:"Main.java",lines:["changed"]}]
+    assert !direct_replaceable(before,after)
+}

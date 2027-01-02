@@ -84,3 +84,5 @@ The [initializer-assigned key certificates](../generator/AUTOPORT-ASSIGNED-KEY.m
 cover one exact stored registered mapping identity before on-tick action,
 with separate source/JVM drain and single-click variants and distinct stock
 source header/grammar. See [real source-only artifacts](../artifacts/autoport-assigned-key/README.md).
+
+- [Certified two independently registered key handlers with ordered drain/single-click modes](../generator/AUTOPORT-DUAL-KEY.md).

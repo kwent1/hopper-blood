@@ -10,7 +10,23 @@ pub struct ConfigAliasProof{
     pub root:str,pub statements:u64
 }
 priv struct ConfigAliasFrame{root:u64,inner:u64,ownership:u64,binding:u64,options:Vec<ConfigAliasOption>}
-priv struct ConfigOwnedSchema{root:u64,hud:ClassInfo,ownership:u64,get:u64,save:u64,options:Vec<ConfigAliasOption>}
+priv struct ConfigOwnedNested{hud:ClassInfo,ownership:u64}
+priv struct ConfigOwnedSchema{root:u64,nested:Option<ConfigOwnedNested>,get:u64,save:u64,options:Vec<ConfigAliasOption>}
+priv fn ca_nested_owner(schema:ConfigOwnedSchema,owner:u64)->bool{
+    if schema.nested is .Some(n){return n.hud.id==owner}
+    false
+}
+priv fn ca_schema_owner(schema:ConfigOwnedSchema,owner:u64)->bool{owner==schema.root||ca_nested_owner(schema,owner)}
+priv fn ca_nested_getter_use(schema:ConfigOwnedSchema,owner:u64,u:FieldUse)->bool{
+    if schema.nested is .Some(n)&&n.hud.id==owner&&u.caller is .Some(mid){return n.hud.methods.contains(mid)&&u.access=="read"}
+    false
+}
+priv fn ca_unexpected_nested_alloc(g:SemanticGraph,schema:ConfigOwnedSchema,call:CallInfo)->bool{
+    if schema.nested is .Some(n){
+        return call.kind=="object_creation_expression"&&call.constructor_class==.Some(n.hud.id)&&g.fields[n.ownership].initializer!=.Some(call.at)
+    }
+    false
+}
 priv fn ca_import(g:SemanticGraph,file:u64,name:str,full:str)->bool{
     let count=0u64
     for i in g.file_infos[file].imports{
@@ -137,13 +153,23 @@ priv fn ca_inner_getter(g:SemanticGraph,c:ClassInfo,m:MethodInfo)->bool{
     let .Some(fid)=resolved_field(g,ns[0]) else{return false}
     g.fields[fid].owner==c.id&&ca_option(g,g.fields[fid],true) is .Some(_)
 }
-priv fn ca_root_fields(g:SemanticGraph,root:ClassInfo,inner:ClassInfo,owned:u64)->bool{
+priv fn ca_root_fields(g:SemanticGraph,root:ClassInfo,nested:Option<ConfigOwnedNested>)->bool{
     for id in root.fields{
         let f=g.fields[id]
         if f.annotations.len()>0&&!ca_import(g,root.at.file,"ConfigEntry","me.shedaniel.autoconfig.annotation.ConfigEntry"){return false}
         for a in f.annotations{if !one_of(["ConfigEntry.BoundedDiscrete","ConfigEntry.Gui.Excluded","ConfigEntry.Gui.CollapsibleObject"],a){return false}}
-        if id==owned{continue}
-        if f.ty.class_id==.Some(inner.id){return false}
+        if nested is .Some(n){
+            if id==n.ownership{continue}
+            if f.ty.class_id==.Some(n.hud.id){return false}
+        }else{
+            // Root-only must not fabricate a nested owner or accept an
+            // unproved external/nullable aggregate as a flat setting.
+            if f.ty.dimensions!=0||f.annotations.contains("ConfigEntry.Gui.CollapsibleObject"){return false}
+            if !f.ty.primitive{
+                let .Some(cid)=f.ty.class_id else{return false}
+                if g.classes[cid].kind!="enum_declaration"||g.classes[cid].parent!=.Some(root.id){return false}
+            }
+        }
         if f.initializer is .Some(n){
             if f.ty.primitive&&f.ty.dimensions==0&&one_of(["true","false","decimal_integer_literal","decimal_floating_point_literal"],ast_kind(g.files,n)){continue}
             if f.ty.class_id is .Some(e)&&g.classes[e].kind=="enum_declaration"&&g.classes[e].parent==.Some(root.id){
@@ -183,25 +209,29 @@ priv fn ca_schema(g:SemanticGraph,root:ClassInfo)->Option<ConfigOwnedSchema>{
             inner=.Some(c.clone());owned=.Some(id)
         }
     }
-    let hud=inner?;let hud_field=owned?
-    if !ca_root_fields(g,root,hud,hud_field){return .None}
+    let nested:Option<ConfigOwnedNested>=.None
+    if inner is .Some(hud){nested=.Some(ConfigOwnedNested{hud:hud.clone(),ownership:owned?})}
+    else if owned is .Some(_){return .None}
+    if !ca_root_fields(g,root,nested){return .None}
     let opts:Vec<ConfigAliasOption>=[]
     for id in root.fields{let f=g.fields[id];if ca_option(g,f,false) is .Some(o){opts.push(o)}}
-    for id in hud.fields{opts.push(ca_option(g,g.fields[id],true)?)}
-    if hud.fields.len()==0{return .None}
+    if nested is .Some(n){
+        for id in n.hud.fields{opts.push(ca_option(g,g.fields[id],true)?)}
+        if n.hud.fields.len()==0{return .None}
+        for mid in n.hud.methods{if !ca_inner_getter(g,n.hud,g.methods[mid]){return .None}}
+        for r in ast_named(g.files,n.hud.body){if !one_of(["field_declaration","method_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
+    }
     let keys=Set.new<str>()
     for p in opts{if keys.contains(p.key){return .None};keys.insert(p.key.clone())}
-    for mid in hud.methods{if !ca_inner_getter(g,hud,g.methods[mid]){return .None}}
-    for r in ast_named(g.files,hud.body){if !one_of(["field_declaration","method_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
     for r in ast_named(g.files,root.body){if !one_of(["field_declaration","method_declaration","class_declaration","enum_declaration","line_comment","block_comment"],ast_kind(g.files,r)){return .None}}
-    .Some(ConfigOwnedSchema{root:root.id,hud:hud.clone(),ownership:hud_field,get,save,options:opts})
+    .Some(ConfigOwnedSchema{root:root.id,nested,get,save,options:opts})
 }
 
 priv fn ca_closed_classes(g:SemanticGraph,schema:ConfigOwnedSchema,owner:u64)->bool{
-    // Exactly the two top-level classes and the single owned nested
-    // config object; enum options are inert simple source declarations.
+    // Exactly the two top-level classes and, if present, the single
+    // owned nested config object; enum options are inert declarations.
     for c in g.classes{
-        if c.id==schema.root||c.id==schema.hud.id||c.id==owner{continue}
+        if ca_schema_owner(schema,c.id)||c.id==owner{continue}
         if c.parent!=.Some(schema.root)||c.kind!="enum_declaration"||c.open||c.interfaces.len()!=0||c.methods.len()!=0||c.annotations.len()!=0{return false}
         for fid in c.fields{if !g.fields[fid].enum_constant{return false}}
         for r in ast_named(g.files,c.body){
@@ -218,7 +248,9 @@ priv fn ca_closed_classes(g:SemanticGraph,schema:ConfigOwnedSchema,owner:u64)->b
 
 priv fn ca_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigAliasProof>{
     let schema=ca_schema(g,root)?
-    let hud=schema.hud.clone();let hud_field=schema.ownership
+    // Keep the previous alias route strictly nested; flat retained and
+    // getter paths are handled by the source-keyed read/write/screen lane.
+    let n=schema.nested?;let hud=n.hud.clone();let hud_field=n.ownership
     let get=schema.get;let save=schema.save
     let opts=schema.options.clone()
     let oid=context(g,route.node).class_id?

@@ -1,0 +1,41 @@
+{
+  "scope": "Two-key profile independently preserves two distinct owner/action IDs and ordered per-key click queues. Prior exact Fabric registration and authenticated SDK consume/registration sources are cross-linked; no input-screen/global inter-mod gameplay claims.",
+  "previous_receipts": {
+    "autoport-assigned-key-event-contract.json": "8f03dd6568a78d605e7532f07126a8da1b98c9072140ed3c37da45aceaf36f8f",
+    "autoport-key-once-event-contract.json": "6aa3e25b2b7953c4a46e791c36b4e3e9ddcf6a9361eac8ed61fa68be440c5fe6"
+  },
+  "fabric": [
+    {
+      "game": "26.3",
+      "publisher_verified_source_sha256": "dc62f0bfe2005c7a9a3fc962d3ec4032e7c753a11e5eaf56f8d8c401cc1399c9",
+      "helper_member_sha256": "c3a0c064bd5c476a13b07ce267235b48aa565189c2df8f7133e22129485c0c5a",
+      "implementation_member_sha256": "ec91df69f3186af65c6f66e3397fb689346cb2d438129d403b07f0367a38ff87",
+      "contract": "Official helper examples register multiple named keys; actual registry rejects duplicate IDs or duplicate object registration, appends each distinct mapping. Authored bytecode and source prove registration order in current profile."
+    },
+    {
+      "game": "26.4.1",
+      "publisher_verified_source_sha256": "eb772018cc3e10925a0bb2042042cc3c11822b850e8d1fdc7f898058843774b4",
+      "helper_member_sha256": "c3a0c064bd5c476a13b07ce267235b48aa565189c2df8f7133e22129485c0c5a",
+      "implementation_member_sha256": "ec91df69f3186af65c6f66e3397fb689346cb2d438129d403b07f0367a38ff87",
+      "contract": "Official helper examples register multiple named keys; actual registry rejects duplicate IDs or duplicate object registration, appends each distinct mapping. Authored bytecode and source prove registration order in current profile."
+    }
+  ],
+  "targets": [
+    {
+      "target": "horizon",
+      "sdk_pin": "b7fad5b4222906033b3a3621924169e9256b1eee",
+      "authenticated_api_source_sha256": "0be715a8dab7b988472524b03a5f5b79cc956e696ecf7c526831fede5d3c744b",
+      "registrar_member": "./crates/horizon-mod-vocab/src/parts/key_mappings.rs",
+      "registrar_member_sha256": "aabb7fcc160b9280b589c58b24ae0ff200e89e7d1d4e4c6a584c5ffd1a543c99",
+      "contract": "Native registration retains owner-bound distinct local mapping IDs; consume APIs in prior receipt target specific owner/action or mapping handle. Queue behavior in proof uses separate recording doubles; actual game timing not proven."
+    },
+    {
+      "target": "sunrise",
+      "sdk_pin": "814d486a73389a36d02a4e5b1e04e43edd13a439",
+      "authenticated_api_source_sha256": "607444a16d8004a6462ece443638d40155a3e09d3cbe4011a589b99806854418",
+      "registrar_member": "./crates/sunrise-mod-vocab/src/parts/key_mappings.rs",
+      "registrar_member_sha256": "9532f36da6a94ceacf813e364e309f69f971ebb26bf4396c2bfa2d4012953161",
+      "contract": "Native registration retains owner-bound distinct local mapping IDs; consume APIs in prior receipt target specific owner/action or mapping handle. Queue behavior in proof uses separate recording doubles; actual game timing not proven."
+    }
+  ]
+}

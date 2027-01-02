@@ -1,0 +1,44 @@
+namespace converter
+
+// The only source-proved command result is genuine Brigadier SINGLE_SUCCESS.
+// A lookalike Command class or a competing variable cannot authorize it.
+// The historical raw, missing-import single-return heuristic is kept
+// separate from newly admitted typed early-success paths.
+priv fn command_success_value(ts:Vec<Token>,r:Range)->bool{
+    if r.b==r.a+1u64&&t(ts,r.a)=="1"{return true}
+    if r.b!=r.a+3u64||compact(ts,r.a,r.b)!="Command.SINGLE_SUCCESS"||!command_class(ts,"Command","com.mojang.brigadier.Command",false){return false}
+    for i in 0u64..ts.len(){
+        if t(ts,i)!="Command"||import_token(ts,i){continue}
+        // A type declaration, local binding, qualified different owner or
+        // assignment does not look exactly like this imported constant.
+        if i+3u64>ts.len()||compact(ts,i,i+3u64)!="Command.SINGLE_SUCCESS"||i>0u64&&t(ts,i-1u64)=="."{return false}
+        if t(ts,i+3u64)=="="||t(ts,i+3u64)=="++"||t(ts,i+3u64)=="--"{return false}
+    }
+    true
+}
+// Existing incomplete raw captures used this spelling without importing
+// Command. Preserve their old simple-return projection only when the
+// supplied source contains no evidence of a competing type or binding;
+// never use this heuristic to authorize a new typed early-return action.
+priv fn command_legacy_success_value(ts:Vec<Token>,r:Range)->bool{
+    if command_success_value(ts,r){return true}
+    if r.b!=r.a+3u64||compact(ts,r.a,r.b)!="Command.SINGLE_SUCCESS"||imports(ts).contains("Command"){return false}
+    for i in 0u64..ts.len(){
+        if t(ts,i)!="Command"||import_token(ts,i){continue}
+        if i+3u64>ts.len()||compact(ts,i,i+3u64)!="Command.SINGLE_SUCCESS"||i>0u64&&t(ts,i-1u64)=="."{return false}
+        if t(ts,i+3u64)=="="||t(ts,i+3u64)=="++"||t(ts,i+3u64)=="--"{return false}
+    }
+    true
+}
+// The Horizon hook returns Flow::Cancel for a handled client command.
+// Sunrise's actual typed executor has Option<i32> as its result. A
+// successful early return must leave that closure, not just its if block;
+// only the ordinary unindented terminal return becomes a tail expression.
+priv fn command_sunrise_action_line(line:str,last:bool)->str{
+    if line.trim()=="return Flow::Cancel;"{
+        if last&&line=="return Flow::Cancel;"{return "    Some(1)"}
+        let indent=line.len()-line.trim_start().len()
+        return "    ${line[..indent]}return Some(1);"
+    }
+    "    $line"
+}

@@ -35,7 +35,7 @@ GUARDS={
  'unknown_source':RICH.replace('source.sendFeedback(feedback);','unknown(ctx);source.sendFeedback(feedback);'),
  'unproved_divisor':RICH.replace('int half=n/2;','int half=n/n;'),
  'zero_divisor':RICH.replace('int half=n/2;','int half=n/0;'),
- 'early_return':RICH.replace('if(name.length()>2)source.sendFeedback(Component.literal("long"));','if(name.length()>2)return 1;'),
+ 'early_non_success_return':RICH.replace('if(name.length()>2)source.sendFeedback(Component.literal("long"));','if(name.length()>2)return 0;'),
  'branch_escape':RICH.replace('return 1;','source.sendFeedback(Component.literal(feedback));return 1;'),
  'mutation':RICH.replace('int sum=n+1;','int sum=n+1;sum++;'),
  'fake_context':REF.replace('com.mojang.brigadier.context.CommandContext','other.CommandContext'),

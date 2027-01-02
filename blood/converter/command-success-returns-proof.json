@@ -1,0 +1,1286 @@
+{
+  "base": "wave16",
+  "converter_sha256": "f3a279ac2f0f0bedfa7e8045e741ffc3886fbedda56cd92c9514038d21eba5c8",
+  "prior_sha256": "a789ef75733d845243d35f7d9861d4f781669f2e5206194464c17b89c43e908b",
+  "official_brigadier_queries": 83,
+  "horizon_native_runtime_checks": 97,
+  "sunrise_native_runtime_checks": 93,
+  "sunrise_uppercase_omission_checks": 4,
+  "actual_java_invalid_authority_counterexample": 1,
+  "original_valid_runtime_checks": 27,
+  "fixtures": {
+    "early": {
+      "native": [
+        7,
+        7
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        7,
+        7
+      ],
+      "original_valid_runtime_checks": 5,
+      "java_queries": [
+        {
+          "input": "early -3",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-3"
+            ]
+          ],
+          "messages": [
+            "negative"
+          ]
+        },
+        {
+          "input": "early 0",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "ok=0"
+          ]
+        },
+        {
+          "input": "early 3",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "3"
+            ]
+          ],
+          "messages": [
+            "ok=3"
+          ]
+        },
+        {
+          "input": "early -2147483648",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "negative"
+          ]
+        },
+        {
+          "input": "early 2147483647",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "ok=2147483647"
+          ]
+        },
+        {
+          "input": "early -2147483649",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "early_constant": {
+      "native": [
+        7,
+        7
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        7,
+        7
+      ],
+      "original_valid_runtime_checks": 5,
+      "java_queries": [
+        {
+          "input": "early -3",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-3"
+            ]
+          ],
+          "messages": [
+            "negative"
+          ]
+        },
+        {
+          "input": "early 0",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "ok=0"
+          ]
+        },
+        {
+          "input": "early 3",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "3"
+            ]
+          ],
+          "messages": [
+            "ok=3"
+          ]
+        },
+        {
+          "input": "early -2147483648",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "negative"
+          ]
+        },
+        {
+          "input": "early 2147483647",
+          "ok": true,
+          "literals": [
+            "early"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "ok=2147483647"
+          ]
+        },
+        {
+          "input": "early -2147483649",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early  1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "early 1 extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "both": {
+      "native": [
+        6,
+        6
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        6,
+        6
+      ],
+      "original_valid_runtime_checks": 2,
+      "java_queries": [
+        {
+          "input": "both true",
+          "ok": true,
+          "literals": [
+            "both"
+          ],
+          "args": [
+            [
+              "flag",
+              "bool",
+              "true"
+            ]
+          ],
+          "messages": [
+            "yes"
+          ]
+        },
+        {
+          "input": "both false",
+          "ok": true,
+          "literals": [
+            "both"
+          ],
+          "args": [
+            [
+              "flag",
+              "bool",
+              "false"
+            ]
+          ],
+          "messages": [
+            "no"
+          ]
+        },
+        {
+          "input": "both TRUE",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "both yes",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "both",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "both true extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "both  true",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "reference": {
+      "native": [
+        7,
+        7
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        7,
+        7
+      ],
+      "original_valid_runtime_checks": 5,
+      "java_queries": [
+        {
+          "input": "ref -1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "n=-1"
+          ]
+        },
+        {
+          "input": "ref 0",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "zero"
+          ]
+        },
+        {
+          "input": "ref 1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "n=1"
+          ]
+        },
+        {
+          "input": "ref 2147483647",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "n=2147483647"
+          ]
+        },
+        {
+          "input": "ref -2147483648",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "n=-2147483648"
+          ]
+        },
+        {
+          "input": "ref 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "terminal_wrapper": {
+      "native": [
+        8,
+        8
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        8,
+        8
+      ],
+      "original_valid_runtime_checks": 5,
+      "java_queries": [
+        {
+          "input": "ref -1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ]
+          ],
+          "messages": [
+            "n=-1"
+          ]
+        },
+        {
+          "input": "ref 0",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ]
+          ],
+          "messages": [
+            "zero"
+          ]
+        },
+        {
+          "input": "ref 1",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ]
+          ],
+          "messages": [
+            "n=1"
+          ]
+        },
+        {
+          "input": "ref 2147483647",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ]
+          ],
+          "messages": [
+            "n=2147483647"
+          ]
+        },
+        {
+          "input": "ref -2147483648",
+          "ok": true,
+          "literals": [
+            "ref"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ]
+          ],
+          "messages": [
+            "n=-2147483648"
+          ]
+        },
+        {
+          "input": "ref 2147483648",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref +1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "ref x",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "nested": {
+      "native": [
+        10,
+        10
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        10,
+        10
+      ],
+      "original_valid_runtime_checks": 4,
+      "java_queries": [
+        {
+          "input": "nested -3 true",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-3"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ]
+          ],
+          "messages": [
+            "done=-3"
+          ]
+        },
+        {
+          "input": "nested 0 false",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ]
+          ],
+          "messages": [
+            "done=0"
+          ]
+        },
+        {
+          "input": "nested 2 false",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ]
+          ],
+          "messages": [
+            "positive",
+            "done=2"
+          ]
+        },
+        {
+          "input": "nested 2 true",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ]
+          ],
+          "messages": [
+            "double=4"
+          ]
+        },
+        {
+          "input": "nested 2147483647 true",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ]
+          ],
+          "messages": [
+            "double=-2"
+          ]
+        },
+        {
+          "input": "nested 2147483647 false",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ]
+          ],
+          "messages": [
+            "positive",
+            "done=2147483647"
+          ]
+        },
+        {
+          "input": "nested -2147483648 true",
+          "ok": true,
+          "literals": [
+            "nested"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ]
+          ],
+          "messages": [
+            "done=-2147483648"
+          ]
+        },
+        {
+          "input": "nested 2147483648 false",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "nested 1 yes",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "nested 1",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "nested 1 true extra",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "nested  1 true",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    },
+    "previous_rich_guard": {
+      "native": [
+        15,
+        15
+      ],
+      "prior": [
+        0,
+        1
+      ],
+      "original": [
+        0,
+        1
+      ],
+      "original_valid_runtime_checks": 0,
+      "java_queries": [
+        {
+          "input": "report 3 true \"long name\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "3"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ],
+            [
+              "name",
+              "str",
+              "long name"
+            ]
+          ],
+          "messages": [
+            "long name:4:2147483651"
+          ]
+        },
+        {
+          "input": "report 2 true \"😀x\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ],
+            [
+              "name",
+              "str",
+              "😀x"
+            ]
+          ],
+          "messages": [
+            "😀x:3:2147483650"
+          ]
+        },
+        {
+          "input": "report 1 true \"😀\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "1"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ],
+            [
+              "name",
+              "str",
+              "😀"
+            ]
+          ],
+          "messages": [
+            "😀:2:2147483649"
+          ]
+        },
+        {
+          "input": "report -1 true a",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-1"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ],
+            [
+              "name",
+              "str",
+              "a"
+            ]
+          ],
+          "messages": [
+            "half=0:1"
+          ]
+        },
+        {
+          "input": "report 2147483647 true \"long\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "2147483647"
+            ],
+            [
+              "flag",
+              "bool",
+              "true"
+            ],
+            [
+              "name",
+              "str",
+              "long"
+            ]
+          ],
+          "messages": [
+            "long:-2147483648:4294967295"
+          ]
+        },
+        {
+          "input": "report -2147483648 false \"x\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "-2147483648"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ],
+            [
+              "name",
+              "str",
+              "x"
+            ]
+          ],
+          "messages": [
+            "half=-1073741824:1"
+          ]
+        },
+        {
+          "input": "report 0 false \"\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "0"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ],
+            [
+              "name",
+              "str",
+              ""
+            ]
+          ],
+          "messages": [
+            "half=0:0"
+          ]
+        },
+        {
+          "input": "report 3 false \"a b\"",
+          "ok": true,
+          "literals": [
+            "report"
+          ],
+          "args": [
+            [
+              "n",
+              "int",
+              "3"
+            ],
+            [
+              "flag",
+              "bool",
+              "false"
+            ],
+            [
+              "name",
+              "str",
+              "a b"
+            ]
+          ],
+          "messages": [
+            "half=1:3"
+          ]
+        },
+        {
+          "input": "report +1 true a",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "report 2147483648 true a",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "report 3 true",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        },
+        {
+          "input": "report  2 true a",
+          "ok": false,
+          "literals": [],
+          "args": [],
+          "messages": []
+        }
+      ]
+    }
+  },
+  "guards": {
+    "early_zero": "affected registration remains inert",
+    "early_argument_result": "affected registration remains inert",
+    "unreachable_suffix": "affected registration remains inert",
+    "unknown_effect_before_success": "affected registration remains inert",
+    "ignored_helper_early": "affected registration remains inert",
+    "unimported_nested_constant": "affected registration remains inert",
+    "wrong_nested_constant_import": "affected registration remains inert",
+    "missing_typed_success_branch": "affected registration remains inert",
+    "prior_non_success_guard": "affected registration remains inert"
+  },
+  "constant_authority": {
+    "actual_java_lookalike_result": 0,
+    "prior_native_falsely_emitted_success": 2,
+    "current_native_shadowed_constant_refused": 0,
+    "wrong_import_refused": true
+  },
+  "raw_original_capture_172": {
+    "source_sha256": "77c7ad81659eea08551eccae1434f98f5539f2e5bfb17411b57706afceca517d",
+    "raw_native_and_prior_exact": true,
+    "raw_native": [
+      2,
+      2
+    ],
+    "original": [
+      2,
+      2
+    ],
+    "raw_status": "historical unresolved simple-return compatibility preserved, not valid source proof",
+    "corrected_native": [
+      2,
+      2
+    ],
+    "corrected_java_queries": [
+      {
+        "input": "a",
+        "ok": true,
+        "literals": [
+          "a"
+        ],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "a extra",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "A",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "no",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ]
+  },
+  "implicit_constant": {
+    "prior": 0,
+    "native": 2,
+    "java_queries": [
+      {
+        "input": "one",
+        "ok": true,
+        "literals": [
+          "one"
+        ],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "one extra",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "ONE",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "no",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ]
+  },
+  "upper": {
+    "native": [
+      7,
+      7
+    ],
+    "java_queries": [
+      {
+        "input": "Early -1",
+        "ok": true,
+        "literals": [
+          "Early"
+        ],
+        "args": [
+          [
+            "n",
+            "int",
+            "-1"
+          ]
+        ],
+        "messages": [
+          "negative"
+        ]
+      },
+      {
+        "input": "Early 1",
+        "ok": true,
+        "literals": [
+          "Early"
+        ],
+        "args": [
+          [
+            "n",
+            "int",
+            "1"
+          ]
+        ],
+        "messages": [
+          "ok=1"
+        ]
+      },
+      {
+        "input": "early 1",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      },
+      {
+        "input": "Early nope",
+        "ok": false,
+        "literals": [],
+        "args": [],
+        "messages": []
+      }
+    ],
+    "sunrise": "whole root omitted"
+  },
+  "sdk": {
+    "horizon": {
+      "source_typecheck": "passed",
+      "fixture_modules": 10
+    },
+    "sunrise": {
+      "source_typecheck": "passed",
+      "fixture_modules": 10
+    }
+  },
+  "scope": "Actual official Brigadier JDK parses and executes complete source callbacks, including early SINGLE_SUCCESS and both terminal branches; Fabric source/Text are recording doubles. Actual emitted Rust receives typed invocation and preserves feedback/early exit order; source checked against both pinned SDK APIs. Original executed on valid supported controls. No arbitrary non-success result, game dispatcher/parser execution or live mod packaging claim. Legacy raw omitted-import simple result preserved separately, never authorized as new typed early path."
+}

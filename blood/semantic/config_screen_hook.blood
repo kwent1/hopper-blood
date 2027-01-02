@@ -56,15 +56,15 @@ priv fn cs_registered_uses(g:SemanticGraph,schema:ConfigOwnedSchema,reg:ConfigRe
     for u in collect_field_uses(g){
         let f=g.fields[u.field]
         if f.owner==reg.owner{return false}
-        if f.owner==schema.root||f.owner==schema.hud.id{
-            if f.owner==schema.hud.id&&u.caller is .Some(mid)&&schema.hud.methods.contains(mid)&&u.access=="read"{continue}
+        if ca_schema_owner(schema,f.owner){
+            if ca_nested_getter_use(schema,f.owner,u){continue}
             return false
         }
     }
     for call in collect_calls(g){
         if call.method==.Some(schema.get)||call.method==.Some(schema.save){return false}
         if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.root){return false}
-        if call.kind=="object_creation_expression"&&call.constructor_class==.Some(schema.hud.id)&&g.fields[schema.ownership].initializer!=.Some(call.at){return false}
+        if ca_unexpected_nested_alloc(g,schema,call){return false}
     }
     true
 }
@@ -119,7 +119,7 @@ priv fn cs_proof(g:SemanticGraph,root:ClassInfo,route:Route)->Option<ConfigScree
 }
 pub fn config_screen_proofs(g:SemanticGraph)->Vec<ConfigScreenProof>{
     let out:Vec<ConfigScreenProof>=[]
-    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<3u64||g.classes.len()>5u64{return out}
+    if !g.complete_sources||g.files.len()!=2u64||g.classes.len()<2u64||g.classes.len()>5u64{return out}
     for c in g.classes{if one_of(["AutoConfig","ConfigData","ConfigEntry","Config","GsonConfigSerializer","ClientTickEvents","Minecraft","MinecraftClient","Screen"],c.name){return out}}
     for f in 0..g.files.len(){
         for n in 0..g.files[f].nodes.len(){
