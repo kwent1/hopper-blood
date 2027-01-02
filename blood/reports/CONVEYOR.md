@@ -199,3 +199,23 @@ Seven tests guard source drift, ambiguous/duplicate identity and conflicting
 proofs. The queue never promotes a draft automatically: an agent integrates
 the actual common production call, then rechecks original behavior, previous
 guards and the integrated workspace before any ledger upgrade.
+
+### Inventory authentic source-only artifacts separately from raw candidates
+
+```sh
+python blood/reports/stock_artifact_inventory.py \
+  --out blood/reports/stock-artifact-inventory-wave18.json
+python -m unittest discover -s blood/reports -p test_stock_artifact_inventory.py
+```
+
+The [wave18 inventory](stock-artifact-inventory-wave18.json) verifies the
+recorded stock archive hashes, exact per-target source-only member allowlists,
+CRC, unique stock API-use identities and target metadata schema. It excludes
+raw source candidates and unrelated illustrative/resource-only packages.
+69 distinct historically stock-verified archive variants exist (27 Horizon,
+42 Sunrise): 41 in the newer profile directories and 28 earlier stock/local/
+request workflow variants. The latter repeat some profiles; neither count is
+a count of distinct finished Java mods. This inventory rechecks actual archive
+bytes against their recorded official proof, not fresh stock compilation or
+gameplay. New authentic archives should be included only with their original
+receipt, never with a raw candidate or failed stock attempt.
