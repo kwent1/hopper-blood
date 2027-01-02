@@ -1164,3 +1164,79 @@ oracle; the script checks exact original copied source and fixture
 bytes first. See
 [proof/translator-wave15-proof-summary.json](proof/translator-wave15-proof-summary.json)
 for full actual source provenance and exact inputs/results.
+
+### Retained-code parsing and ordered argument assembly (wave 16)
+
+The independent `retained_text` lowerer admits the exact source AST
+shapes and input/output types of four original helpers:
+
+* `classes/writer.rs::arguments`: nested delimiters, commas, byte
+  indices, alternating escaped quotes and Rust Unicode whitespace.
+  The dependency `end_of_text` must match its complete local AST.
+* `classes/writer.rs::placed`: exact base-name ASCII guard, nested
+  brackets and three borrowed substrings (including the untouched
+  suffix); malformed input returns the original `None`.
+* `classes/writer.rs::change_kept`: original non-callback direct
+  change, array-assignment and call forms, exact list of ordered
+  temporary declarations, maximum two arguments, and borrowed
+  text-lifetime refusal branches.
+* `classes/game.rs::with`: ordered tuple binding and code wrapping;
+  a single value and the empty/multiple-value cases retain the
+  original punctuation. The `Many` alias must resolve to the exact
+  original standard-library `Vec` import.
+
+The two borrowing roots emit **`Vec<view str> from {code}`** and
+**`Option<(view str,view str,view str)> from {line}`**. These are not
+owned-string substitutes: callers must keep the actual input lender
+alive and cannot move returned views beyond it. The Rust Unicode
+whitespace set is derived from the exact compiler's
+`char::is_whitespace` predicate, not guessed from an ASCII table.
+Within `change_kept` only, the body substring is explicitly cloned
+to satisfy Blood's nested lender restriction before invoking
+the same borrowed argument scanner; the function itself returns
+an owned string. This is one internal allocation difference, not a
+speed claim. `with` takes a read-only slice of string pairs;
+its Rust `(&str,String)` ownership distinction is not required at
+the Blood caller boundary because neither member is mutated.
+
+The module requires the complete original source-proven signatures,
+AST shapes, same-file sibling dependency bodies and known alias.
+Unresolved imports, standard type/macro shadowing, conditional or
+altered sibling bodies, and non-matching delimiter/trim semantics
+are refused. No production ledger status is promoted by the tool.
+
+**Proof:** the complete original Rust core private functions were
+executed on 2,042 unique vectors with exact expected return values:
+673 argument scans, 597 array placements, 595 retained changes and
+177 tuple bindings. These include all pinned Unicode whitespace
+scalars, UTF-8/astral text, control characters, nested and malformed
+delimiters, escaped/unclosed quotes, tuple lengths 0–8, and
+both accepted and refused original changes. The final actual
+Blood modules pass 86/86 test groups with 3,748 assertions on
+both VM and native. The compiler additionally refuses both
+intentionally escaped local-lender return shapes.
+The actual original oracle was reused for final compiler
+hardening only after exact source/workspace and input equality.
+
+Reproduce using pinned Rust/Blood/LLVM, with actual Rust crate
+dependencies cached for offline verification:
+
+```sh
+DIR=blood/tools/port-assistant
+cargo test --locked --manifest-path "$DIR/Cargo.toml"
+cargo build --locked --manifest-path "$DIR/Cargo.toml"
+python3 "$DIR/proof/retained_text_proof.py" \
+  --assistant "$PWD/$DIR/target/debug/hopper-port-assistant" \
+  --upstream "$PWD" --blood "$(command -v blood)" \
+  --cargo "$(command -v cargo)" --out /tmp/retained-proof-new
+```
+
+Use `--target` for a trusted pinned Cargo build cache.
+See [proof/translator-wave16-proof-summary.json](proof/translator-wave16-proof-summary.json)
+for exact original source declarations, cases, compiler receipts and
+previous generated draft stability.
+
+Final hardening passed 44/44 Rust unit tests (including 13 new
+shape/alias guard refusal cases) and all 54 prior regression checks.
+All 98 previously verified original draft bodies and all four new
+compiled draft bodies re-emitted byte-for-byte.

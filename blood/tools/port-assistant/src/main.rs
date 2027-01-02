@@ -1,6 +1,7 @@
 //! Development-only, fail-closed Rust AST inventory and Blood draft assistant.
 //! Not a production transpiler; no writes, fetches, or automatic edits.
 mod aggregate;
+mod retained_text;
 mod collection_fields;
 mod enum_queries;
 mod option_dispatch;
@@ -2192,6 +2193,14 @@ fn draft(f: &Found, namespace: &str) -> Draft {
                 "Opaque value types must be mapped to reviewed Blood payloads with equivalent value/drop/clone semantics. No unresolved field layout is guessed.".into(),
                 "Borrowed accessors carry lender provenance; do not replace view results with ownership-changing copies.".into(),
                 "No generated code is applied or considered parity until reviewed and differential-tested.".into()
+            ]};
+        }
+    }
+    if code.is_none() && !conditional.0 {
+        if let Some((blood,aggregate_evidence))=retained_text::emit(f,namespace){
+            return Draft{status:"draft".into(),blood:Some(blood),issues:vec![],supporting_types:vec![],supporting_functions:vec![],field_projection:None,aggregate_evidence,assumptions:vec![
+                "Source-proven retained text/byte scanner; original borrowed outputs preserve a lender in Blood and Unicode whitespace follows the pinned Rust compiler.".into(),
+                "Exact original supported dependency AST shape required. Do not promote a generated draft before compiler/differential and integration review.".into()
             ]};
         }
     }
